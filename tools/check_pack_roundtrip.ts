@@ -28,6 +28,7 @@ import {
   type PackLibraries,
   type WfwsLibraries,
 } from '../src/utils/packExporter';
+import { emitPack as emitAppPack } from '../src/utils/modExporter';
 import {
   generateModToml,
   generatePackProfile,
@@ -82,7 +83,7 @@ const LIBRARIES: PackLibraries = {
 const fetchLocalBytes = async (url: string): Promise<Uint8Array | null> =>
   existsSync(url) ? new Uint8Array(readFileSync(url)) : null;
 
-/** `emitPack` as the app calls it, with the libraries supplied. */
+/** `emitPackFiles` with the libraries supplied: the emitter's library path, not what an app export passes. */
 const emitPack = (pack: PackProject) => emitPackFiles(pack, LIBRARIES, fetchLocalBytes);
 
 let failures = 0;
@@ -1353,9 +1354,9 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     [...muzzlePackFiles.keys()].join(', '),
   );
 
-  // Web exports include `wf-lib/wfws_sdk/` and never bundle `wf-lib/effects_sdk/`
-  // (effects live in `wf.sdk` 0.4.0+); desktop EXE exports (`libraries = {}`) omit
-  // all `wf-lib/` paths while keeping `dependencies = ["wfws.sdk", "wf.sdk"]`.
+  // The emitter still supports libraries and never bundles `wf-lib/effects_sdk/`
+  // (effects live in `wf.sdk` 0.4.0+); an empty `libraries = {}` omits all
+  // `wf-lib/` paths while keeping `dependencies = ["wfws.sdk", "wf.sdk"]`.
   const sdkDepsPack: PackProject = {
     ...pack([
       bareProject({
@@ -1378,7 +1379,7 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
   const desktopKeys = [...desktopExportFiles.keys()];
   const webKeys = [...webExportFiles.keys()];
   ok(
-    'web export includes wf-lib/wfws_sdk, never bundles wf-lib/effects_sdk, and depends on wf.sdk',
+    'emitter given libraries includes wf-lib/wfws_sdk, never bundles wf-lib/effects_sdk, and depends on wf.sdk',
     webKeys.some((k) => k.startsWith('wf-lib/wfws_sdk/')) &&
       !webKeys.some((k) => k.startsWith('wf-lib/effects_sdk/')) &&
       webExportFiles.has('sdkpack/mod.toml') &&
@@ -1396,6 +1397,19 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
       desktopModToml.includes('"wf.sdk"') &&
       !desktopModToml.includes('"effects.sdk"'),
     `${desktopModToml} | keys=${desktopKeys.join(', ')}`,
+  );
+
+  // The app exporter supplies no libraries at all: a ZIP is the bundle folder
+  // and nothing else, so unpacking it cannot overwrite the SDKs installed in
+  // `Mods/wf-lib/` or double every download.
+  const appExportFiles = await emitAppPack(sdkDepsPack);
+  const appKeys = [...appExportFiles.keys()];
+  ok(
+    'app export ships only the bundle folder (no wf-lib/ SDK files)',
+    !appKeys.some((k) => k.startsWith('wf-lib/')) &&
+      appExportFiles.has('sdkpack/mod.toml') &&
+      appExportFiles.has('sdkpack/weapons/alpha.lua'),
+    appKeys.join(', '),
   );
 }
 

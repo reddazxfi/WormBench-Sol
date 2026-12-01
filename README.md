@@ -103,10 +103,10 @@ The site is served at `https://<user>.github.io/<repo>/`.
 
 `vite.config.ts` uses `base: './'`, so the build works from any repository subpath, and `assetUrl()` resolves the logo and default sprites the same way in the dev server, Pages and the Tauri webview.
 
-On web builds, `wf-lib/wfws_sdk/` is bundled inside the exported ZIP so browser users get the latest flight/firing SDK. Effects helpers (`wf-lib/effects/*`) live in WormBench's core `wf.sdk` (0.4.0+) under `WormBench/Mods/wf-lib/sdk/` and are never bundled into exports. On Tauri desktop EXE builds, `wf-lib/` is omitted completely so older local executables do not overwrite newer server or installed SDKs in `WormBench/Mods/`.
+Exports write only your bundle folder. The `wf-lib/` SDKs are installed separately: the flight, aiming and firing builders (`wfws.sdk`) and the effects helpers (`wf-lib/effects/*`, `wf.sdk` 0.4.0+) both live under `WormBench/Mods/wf-lib/`. They are never bundled into a ZIP, so an export cannot overwrite a newer installed copy.
 
 ### Tauri Desktop Builds
-The `src-tauri/` project is included, so desktop installers can be built locally with `bun run tauri build`. There is no desktop release workflow in this repository yet. Desktop EXE exports write only your weapon bundle folder and omit `wf-lib/`.
+The `src-tauri/` project is included, so desktop installers can be built locally with `bun run tauri build`. There is no desktop release workflow in this repository yet. Web and desktop exports write the same ZIP: only your weapon bundle folder.
 
 ## Hotkeys
 
@@ -129,9 +129,8 @@ When clicking **Export Mod (.zip)**, the archive contains:
     hold.png (when hold art is enabled; the hand-drawn fallback is written until you upload a sheet)
     missile.png (when custom flight art is enabled; the hand-drawn fallback is written until you upload a sheet)
     trail.png / bit.png / bit_homing.png / bit_trail.png / body.png (only for the pack-art slots you uploaded)
-wf-lib/wfws_sdk/ (web exports only: the flight and aiming builder)
 ```
-Drop the extracted folder into `WormBench/Mods/` next to `wf-lib/` and launch Worms Armageddon! On web exports, if `Mods/wf-lib/wfws_sdk` already exists, extracting updates it in place; desktop EXE exports omit `wf-lib/` and rely on the SDKs already installed in `Mods/`. Exports that use effects require `wf.sdk` 0.4.0+ (`wf-lib/sdk/`) in `WormBench/Mods/`. Keep one copy of each mod, because the engine refuses a mod installed twice.
+Drop the extracted folder into `WormBench/Mods/` and launch Worms Armageddon! Keep the SDKs installed under `WormBench/Mods/wf-lib/`: exports that use the flight, aiming or firing builders require `wfws.sdk`, and exports that use effects require `wf.sdk` 0.4.0+ (`wf-lib/sdk/`). Keep one copy of each mod, because the engine refuses a mod installed twice.
 
 ## Credits and disclaimer
 

@@ -394,7 +394,11 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
           {/* 50 Hz Live Preview (max 4 demo projectiles, no collisions) */}
           {!hidePreview ? (
-            <AirstrikePreview config={air} gravityPct={gravityPct} />
+            <AirstrikePreview
+              config={air}
+              gravityPct={gravityPct}
+              packPlane={project.packArt?.strike_plane}
+            />
           ) : onFocusStage ? (
             <button
               type="button"

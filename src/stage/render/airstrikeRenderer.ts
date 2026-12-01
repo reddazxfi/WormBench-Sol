@@ -1,4 +1,8 @@
-import type { AirstrikeConfig, ExplosionEffectConfig } from '../../types/weapon';
+import type {
+  AirstrikeConfig,
+  AirstrikePlanePartConfig,
+  ExplosionEffectConfig,
+} from '../../types/weapon';
 import { DEFAULT_EXPLOSION_EFFECT } from '../../data/explosionPresets';
 import {
   drawPxExplosionBurst,
@@ -91,6 +95,94 @@ function drawPlaneSilhouette(
   ctx.restore();
 }
 
+export function drawAirstrikePart(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  part: AirstrikePlanePartConfig,
+  state: {
+    x: number;
+    y: number;
+    tick: number;
+    phase: string;
+    dir: 1 | -1;
+    bankDeg: number;
+    gunAngleRad: number;
+    alpha: number;
+    /** Canvas pixels per world pixel for offsets and art, default 1. */
+    oxScale?: number;
+    oyScale?: number;
+    artScale?: number;
+    /** The hull mirrors its art on this heading. */
+    hullFacingFlip?: boolean;
+  },
+): void {
+  const strip = resolvePreviewSpriteStrip(
+    img.naturalWidth,
+    img.naturalHeight,
+    part.frames,
+    { columns: 1 },
+  );
+  const frames = Math.max(1, strip.frames);
+  let idx = 0;
+  if (part.aimSync) {
+    const norm = Math.max(0, Math.min(1, (state.gunAngleRad + Math.PI) / (Math.PI * 1.5)));
+    idx = Math.floor((1 - norm) * (frames - 1));
+  } else if (part.firingFrames) {
+    idx = state.phase === 'release' ? Math.min(1, frames - 1) : 0;
+  } else if (frames > 1) {
+    const fps = part.fps ?? 15;
+    const raw = fps > 0 ? Math.floor((state.tick * fps) / 50) : 0;
+    idx =
+      part.play === 'once'
+        ? Math.min(frames - 1, raw)
+        : part.play === 'pingpong' && frames >= 3
+          ? (() => {
+              const span = 2 * frames - 2;
+              const m = raw % span;
+              return m >= frames ? span - m : m;
+            })()
+          : raw % frames;
+  }
+  const sx = strip.orientation === 'horizontal' ? idx * strip.cellW : 0;
+  const sy = strip.orientation === 'vertical' ? idx * strip.cellH : 0;
+  const scale = Math.max(0.01, part.scale ?? 1) * (state.artScale ?? 1);
+  const drawW = strip.cellW * scale;
+  const drawH = strip.cellH * scale;
+  const right = state.dir >= 0;
+  const planeFace = state.hullFacingFlip ? -state.dir : state.dir;
+  const face = part.facingFlip ? -planeFace : planeFace;
+  let rot: number;
+  if (part.trackGun) {
+    const final = right ? state.gunAngleRad : Math.PI - state.gunAngleRad;
+    rot = -(Math.PI / 2 + final) + ((part.angleOffset ?? 0) * Math.PI) / 180;
+  } else {
+    rot =
+      ((state.bankDeg * (part.bankScale ?? 1) * state.dir + (part.angleOffset ?? 0)) *
+        Math.PI) /
+      180;
+  }
+  ctx.save();
+  ctx.translate(
+    state.x + (part.ox ?? 0) * (right ? 1 : -1) * (state.oxScale ?? 1),
+    state.y + (part.oy ?? 0) * (state.oyScale ?? 1),
+  );
+  ctx.globalAlpha = state.alpha;
+  ctx.rotate(rot);
+  ctx.scale(face < 0 ? -1 : 1, 1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    img,
+    sx,
+    sy,
+    strip.cellW,
+    strip.cellH,
+    -drawW / 2,
+    -drawH / 2,
+    drawW,
+    drawH,
+  );
+  ctx.restore();
+}
 export function renderUnifiedAirstrike(
   ctx: CanvasRenderingContext2D,
   plan: UnifiedAirstrikePlan,
@@ -98,6 +190,7 @@ export function renderUnifiedAirstrike(
   opts: {
     shotTick: number;
     planeImg: HTMLImageElement | null;
+    planePartImgs?: (HTMLImageElement | null)[];
     cursorX: number;
     cursorY: number;
     showGuides: boolean;
@@ -106,7 +199,7 @@ export function renderUnifiedAirstrike(
   },
 ): void {
   const { sim } = plan;
-  const { shotTick, planeImg, cursorX, cursorY, showGuides, pxSheets, tintCache } = opts;
+  const { shotTick, planeImg, planePartImgs, cursorX, cursorY, showGuides, pxSheets, tintCache } = opts;
 
   if (showGuides) {
     ctx.save();
@@ -201,6 +294,30 @@ export function renderUnifiedAirstrike(
   // Active aircraft (`fadeAlpha` is 0..255 in `AirstrikeSimResult`)
   if (f && f.hasPlane && f.fadeAlpha > 2) {
     const alpha = Math.max(0, Math.min(1, f.fadeAlpha / 255));
+    const parts = air.plane?.parts ?? [];
+    const drawParts = (front: boolean) => {
+      for (let i = 0; i < parts.length; i += 1) {
+        const part = parts[i];
+        const img = planePartImgs?.[i];
+        if (!img || !img.complete || img.naturalWidth <= 0) continue;
+        const depth = part.depthOffset ?? -1;
+        if ((depth >= 0) !== front) continue;
+        drawAirstrikePart(ctx, img, part, {
+          x: f.x,
+          y: f.y,
+          tick: f.tick,
+          phase: f.phase,
+          dir: sim.dir,
+          bankDeg: f.bankDeg,
+          gunAngleRad: f.gunAngleRad,
+          alpha,
+          hullFacingFlip: air.plane?.facingFlip,
+        });
+      }
+    };
+    // A part at the default depth sits behind the hull; a positive offset
+    // draws over it, which is how WA's depth stack reads.
+    drawParts(false);
     if (planeImg && planeImg.complete && planeImg.naturalWidth > 0) {
       const strip = resolvePreviewSpriteStrip(
         planeImg.naturalWidth,
@@ -261,6 +378,7 @@ export function renderUnifiedAirstrike(
         air.release.mode === 'strafe',
       );
     }
+    drawParts(true);
   }
 
   // Terrain crash explosion (full `px_effects` burst when configured on the plane)

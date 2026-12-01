@@ -16,7 +16,7 @@ import {
   MISSILE_ANIM_HINT,
   MISSILE_ANIM_TYPES,
 } from '../data/recordSchema';
-import { StockSpriteInput } from './StockSpriteInput';
+import { StockSpriteInput, StockSpriteThumb } from './StockSpriteInput';
 import { TRAIL_SPRITES } from '../data/stockSprites';
 import {
   Code2,
@@ -2496,6 +2496,15 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           }
                         }}
                         className={inputClass}
+                      />
+                      <StockSpriteThumb
+                        value={
+                          project.recordOverrides['missile.sprite'] ??
+                          (project.missileSprite?.hideStock
+                            ? 0
+                            : (project.missileSprite?.stockSprite ??
+                              field('missile.sprite', 'bazooka')))
+                        }
                       />
                     </div>
                     {animField('missile.animation', 'Flight Animation', 0)}

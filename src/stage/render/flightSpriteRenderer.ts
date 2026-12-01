@@ -237,6 +237,86 @@ export function evaluateRecordAnimation(
 }
 
 /**
+ * WA's direction strips index frame 0 pointing up and turn clockwise. A sheep
+ * chooses the cell from its flight heading, the same arithmetic PX's
+ * orientation(vx, vy) uses, and never rotates the whole sprite.
+ */
+export function nativeDirectionFrame(vx: number, vy: number, frames: number): number {
+  const count = Math.max(1, Math.round(frames));
+  if (count <= 1) return 0;
+  if (Math.hypot(vx, vy) < 0.001) return 0;
+  const deg = (Math.atan2(vx, -vy) * 180) / Math.PI;
+  const step = Math.round(deg / (360 / count));
+  return ((step % count) + count) % count;
+}
+
+/**
+ * Draws native pack art without the builder's bitmap rotation. Direction strips
+ * slice the cell from the velocity; animation strips advance by tick; a single
+ * pose stays upright. This is the sheep and walking-pose path, not sb.flight.
+ */
+export function drawNativeStrip(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  opts: {
+    x: number;
+    y: number;
+    vx?: number;
+    vy?: number;
+    tick?: number;
+    frames?: number;
+    fps?: number;
+    play?: 'loop' | 'once' | 'pingpong';
+    directional?: boolean;
+    animate?: boolean;
+    scale?: number;
+    alpha?: number;
+  },
+): boolean {
+  if (!img.complete || img.naturalWidth <= 0) return false;
+  const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, opts.frames, {
+    columns: 1,
+  });
+  const frames = Math.max(1, strip.frames);
+  let frameIdx = 0;
+  if (frames > 1 && opts.directional) {
+    frameIdx = nativeDirectionFrame(opts.vx ?? 0, opts.vy ?? 0, frames);
+  } else if (frames > 1 && opts.animate) {
+    const fps = Math.max(1, opts.fps ?? 15);
+    const raw = Math.max(0, Math.floor(((opts.tick ?? 0) * fps) / 50));
+    if (opts.play === 'once') {
+      frameIdx = Math.min(frames - 1, raw);
+    } else if (opts.play === 'pingpong' && frames >= 3) {
+      const span = 2 * frames - 2;
+      const m = raw % span;
+      frameIdx = m >= frames ? span - m : m;
+    } else {
+      frameIdx = raw % frames;
+    }
+  }
+  const sx = strip.orientation === 'horizontal' ? frameIdx * strip.cellW : 0;
+  const sy = strip.orientation === 'vertical' ? frameIdx * strip.cellH : 0;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (opts.alpha !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha));
+  ctx.translate(opts.x, opts.y);
+  const scale = opts.scale ?? 1;
+  if (scale !== 1) ctx.scale(scale, scale);
+  ctx.drawImage(
+    img,
+    sx,
+    sy,
+    strip.cellW,
+    strip.cellH,
+    -strip.cellW / 2,
+    -strip.cellH / 2,
+    strip.cellW,
+    strip.cellH,
+  );
+  ctx.restore();
+  return true;
+}
+/**
  * Renders native/packArt projectiles (`strike_sprite`, `cluster_sprite`,
  * `cluster_homing_sprite`) sliced using WormForgeNew's strip rules and animated
  * according to the weapon record's animation mode (`0..6`).

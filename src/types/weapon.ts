@@ -567,8 +567,10 @@ export interface PackArtAsset {
  */
 /**
  * One sheet the engine installs as a WA sprite for a roaming animal. WA picks
- * between the two fields and rotates the flying art itself, so a sheet is a
- * rotation strip: one cell per direction (`frames` in mod.toml slices them).
+ * the cell from the flight heading and alternates the two fields for motion;
+ * it never rotates the whole bitmap. The strip has one cell per direction
+ * (`frames` in mod.toml slices them), frame 0 up and clockwise. A single pose
+ * stays upright.
  */
 export interface RoamSheetAsset {
   file?: File;

@@ -61,8 +61,10 @@ import { imagePixelSize } from '../utils/imagePixelSize';
 import { stockSpriteName } from '../data/stockSprites';
 import { assetUrl } from '../utils/assetUrl';
 import { recordField } from '../utils/recordField';
+import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { defaultArtFor } from '../utils/defaultArt';
 import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
+import { nativeDirectionFrame } from '../stage/render/flightSpriteRenderer';
 import { hexToRgb, mergeFlightTrailConfig, rgbToHex } from '../data/flightTrail';
 import { buildRotationSheet } from '../utils/rotateSheet';
 import {
@@ -116,6 +118,22 @@ import {
 } from 'lucide-react';
 
 export type FlightSlotRole = 'primary' | 'homing' | 'clusters' | 'homing_bit' | 'roam' | 'dig';
+
+/** Record animation 2/3 pick a strip cell from the heading; HoldPreview has no
+ *  strip art for native roles, so the procedural pose only has to point the
+ *  same way. Forcing rotation was the old default and it hid the heading. */
+function recordAnimToMissileAnim(raw: unknown): MissileAnimType {
+  switch (Number(raw)) {
+    case 0: return 'none';
+    case 1: return 'rotation';
+    case 2:
+    case 3: return 'track';
+    case 4: return 'slow';
+    case 5: return 'medium';
+    case 6: return 'fast';
+    default: return 'none';
+  }
+}
 
 interface HoldPreviewProps {
   project: WeaponProject;
@@ -1152,6 +1170,45 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const [activeFrameDisplay, setActiveFrameDisplay] = useState(0);
   const roleImgRef = useRef<HTMLImageElement | null>(null);
   const [roleLoadedImg, setRoleLoadedImg] = useState<HTMLImageElement | null>(null);
+
+  // Native roles draw WA's own sprite. Resolve the record's sprite id to the
+  // Gfx.dir atlas only when the role is handed back to the engine; builder
+  // roles keep their uploaded sheet or the holy placeholder.
+  const nativeStockPreview = (() => {
+    if (activeFlightRole === 'primary') {
+      if (builderOn) return null;
+      return stockSpritePreviewFor(
+        recordField(project, 'missile.sprite', project.body.sprite),
+      );
+    }
+    if (activeFlightRole === 'clusters') {
+      if (bitFlight.mode !== 'native') return null;
+      return stockSpritePreviewFor(
+        recordField(project, 'clusters.bit.sprite', project.body.clustlet.sprite),
+      );
+    }
+    if (activeFlightRole === 'homing') {
+      if (homingRole.mode !== 'native') return null;
+      return stockSpritePreviewFor(recordField(project, 'missile.homing.sprite', 0));
+    }
+    if (activeFlightRole === 'homing_bit') {
+      if (homingBitRole.mode !== 'native') return null;
+      return stockSpritePreviewFor(project.body.clustlet.homing_sprite ?? 0);
+    }
+    if (activeFlightRole === 'roam') {
+      if (roamRoleMode === 'builder' || project.roamSheets?.flight1?.preview) return null;
+      const flight1 = project.roamConfig.flight_1 ?? 0;
+      const flight2 = project.roamConfig.flight_2 ?? 0;
+      return stockSpritePreviewFor(flight1 !== 0 ? flight1 : flight2);
+    }
+    if (activeFlightRole === 'dig') {
+      if (digRoleMode !== 'native') return null;
+      return stockSpritePreviewFor(project.digConfig.dive_sprite);
+    }
+    return null;
+  })();
+  const [stockRoleLoadedImg, setStockRoleLoadedImg] = useState<HTMLImageElement | null>(null);
+  const nativeStockDirectional = !!nativeStockPreview && nativeStockPreview.frames >= 8;
   const [trailLoadedImg, setTrailLoadedImg] = useState<HTMLImageElement | null>(null);
   const trailPoolRef = useRef<PreviewTrailPool>({
     n: 0,
@@ -1322,9 +1379,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           : activeFlightRole === 'roam'
             ? roamRoleMode === 'builder'
               ? roamRole.sheetPreview
-              : builderOn
-                ? missile.sheetPreview
-                : project.roamSheets?.flight1?.preview
+              : project.roamSheets?.flight1?.preview ?? (builderOn ? missile.sheetPreview : undefined)
             : activeFlightRole === 'dig'
               ? digRoleMode !== 'native'
                 ? digBitEnabled && !digMainEnabled && bitFlight.mode === 'builder'
@@ -1351,6 +1406,23 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       setRoleLoadedImg(null);
     }
   }, [secondarySheetPreview]);
+
+  const nativeStockUrl = nativeStockPreview?.url;
+  useEffect(() => {
+    if (nativeStockUrl) {
+      let cancelled = false;
+      const img = new Image();
+      img.onload = () => {
+        if (cancelled) return;
+        setStockRoleLoadedImg(img);
+      };
+      img.src = nativeStockUrl;
+      return () => {
+        cancelled = true;
+      };
+    }
+    setStockRoleLoadedImg(null);
+  }, [nativeStockUrl]);
 
   // The supplied stock-style defaults stand in until a PNG is uploaded. They
   // are the same files the exporter writes, so the preview is honest.
@@ -1645,11 +1717,29 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     if (activeFlightRole === 'clusters') {
       if (bitFlight.mode === 'builder') return bitFlight;
       if (bitFlight.mode === 'inherit') return missile;
-      return { ...bitFlight, anim: 'rotation' as MissileAnimType, frames: 1 };
+      if (nativeStockPreview) {
+        return {
+          ...bitFlight,
+          anim: 'none' as MissileAnimType,
+          frames: nativeStockPreview.frames,
+        };
+      }
+      return {
+        ...bitFlight,
+        anim: recordAnimToMissileAnim(project.body?.clustlet?.animation),
+        frames: 1,
+      };
     }
     if (activeFlightRole === 'homing') {
       if (homingRole.mode === 'builder') return homingRole;
       if (homingRole.mode === 'inherit') return missile;
+      if (nativeStockPreview) {
+        return {
+          ...homingRole,
+          anim: 'none' as MissileAnimType,
+          frames: nativeStockPreview.frames,
+        };
+      }
       return { ...homingRole, anim: 'track' as MissileAnimType, frames: 1 };
     }
     if (activeFlightRole === 'homing_bit') {
@@ -1657,13 +1747,29 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       if (homingBitRole.mode === 'inherit') {
         return bitFlight.mode === 'builder' ? bitFlight : missile;
       }
+      if (nativeStockPreview) {
+        return {
+          ...homingBitRole,
+          anim: 'none' as MissileAnimType,
+          frames: nativeStockPreview.frames,
+        };
+      }
       return { ...homingBitRole, anim: 'track' as MissileAnimType, frames: 1 };
     }
     if (activeFlightRole === 'roam') {
       // Own sheet: the role's own art and animation. Round's sheet: the primary
       // row is what flies (and what the export keeps), so preview that.
       if (roamRoleMode === 'builder') return roamRole;
-      if (!builderOn && project.roamSheets?.flight1?.preview) {
+      // Native sheep art wins over the primary builder: `anim = native`
+      // hands roam back to WA even when a main projectile sheet exists.
+      if (nativeStockPreview) {
+        return {
+          ...missile,
+          anim: 'none' as MissileAnimType,
+          frames: nativeStockPreview.frames,
+        };
+      }
+      if (project.roamSheets?.flight1?.preview) {
         return {
           ...missile,
           anim: 'none' as MissileAnimType,
@@ -1674,6 +1780,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
     if (activeFlightRole === 'dig') {
       if (digRoleMode === 'native') {
+        if (nativeStockPreview) {
+          return {
+            ...DEFAULT_ROLE_ART,
+            anim: 'none' as MissileAnimType,
+            frames: nativeStockPreview.frames,
+          };
+        }
         return { ...DEFAULT_ROLE_ART, anim: 'track' as MissileAnimType, frames: 1 };
       }
       const ownerCfg =
@@ -1683,8 +1796,22 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         frames: digRole.frames > 1 ? digRole.frames : ownerCfg.frames || 1,
       };
     }
+    if (nativeStockPreview) {
+      return {
+        ...missile,
+        anim: 'none' as MissileAnimType,
+        frames: nativeStockPreview.frames,
+      };
+    }
     return missile;
   })();
+
+  // Native sheep art is a 32-cell direction strip. The hidden legacy preview
+  // must slice it from the heading instead of cycling the cells as frames.
+  const nativeRoamDirection =
+    activeFlightRole === 'roam' &&
+    roamRoleMode !== 'builder' &&
+    !!project.roamSheets?.flight1?.preview;
 
   // A role's own enabled trail wins. Otherwise a dig preview inherits whichever
   // round owns the dig: the bit when the bit sheet drives the dig, else the
@@ -2156,14 +2283,30 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         frame = 0;
       }
 
+      if (nativeStockDirectional && numFrames > 1) {
+        frame = flightMode === 'walk' ? 0 : nativeDirectionFrame(vx, vy, numFrames);
+        rot = 0;
+      }
+      if (nativeRoamDirection && numFrames > 1) {
+        frame = flightMode === 'walk' ? 0 : nativeDirectionFrame(vx, vy, numFrames);
+        rot = 0;
+      }
+
       // Trail emission uses the builder's post-draw anchor: the art offset
       // turns with `drawn`, while the trail nozzle turns with the unmodified
       // world heading. A mirrored roam pose negates both at draw time.
       const mirrorOn = activeRolePreviewCfg.mirror !== false;
       const roamMirror = anim === 'roam' && mirrorOn && roamLeft;
-      const facing = anim === 'roam' ? (roamMirror ? -1 : 1) : mirrorOn && vx < 0 ? -1 : 1;
-      const angleOffset =
-        (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
+      const facing = nativeRoamDirection || nativeStockDirectional
+        ? 1
+        : anim === 'roam'
+          ? (roamMirror ? -1 : 1)
+          : mirrorOn && vx < 0
+            ? -1
+            : 1;
+      const angleOffset = nativeRoamDirection || nativeStockDirectional
+        ? 0
+        : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
       const drawRot = roamMirror ? -rot : rot;
       const drawn = drawRot + angleOffset;
       const previewScale = (activeRolePreviewCfg.scale || 1.0) * (missile.size ?? 1);
@@ -2229,11 +2372,18 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // lies flat. This is exactly the builder's `roam_side` pose.
       const roamAnim = anim === 'roam';
       const roamMirror = roamAnim && mirror && roamLeft;
-      const facing = roamAnim ? (roamMirror ? -1 : 1) : mirror && vx < 0 ? -1 : 1;
+      const facing = nativeStockDirectional
+        ? 1
+        : roamAnim
+          ? (roamMirror ? -1 : 1)
+          : mirror && vx < 0
+            ? -1
+            : 1;
       // `angle` is added to the drawn rotation, negated on a mirrored sheet (or
       // on a left-mirrored roam pose), as the builder does it.
-      const angleOffset =
-        (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
+      const angleOffset = nativeStockDirectional
+        ? 0
+        : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
       const drawRot = roamMirror ? -rot : rot;
 
       // DRAW CANVAS
@@ -2347,10 +2497,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       const offsetY = missile.offsetY ?? 0;
       if (offsetX || offsetY) ctx.translate(offsetX, offsetY);
 
+      const stockImg = nativeStockPreview ? stockRoleLoadedImg : null;
       const activeImg =
         activeFlightRole === 'primary'
-          ? missileImgRef.current
-          : roleLoadedImg || roleImgRef.current;
+          ? missileImgRef.current ?? stockImg
+          : roleLoadedImg || roleImgRef.current || stockImg;
 
       if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
         const strip = resolvePreviewSpriteStrip(
@@ -2420,6 +2571,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     activeFlightRole,
     builderOn,
     roamRoleMode,
+    nativeRoamDirection,
+    nativeStockDirectional,
+    nativeStockPreview?.file,
+    nativeStockPreview?.frames,
     roamRole.sheetPreview,
     roamRole.anim,
     roamRole.frames,
@@ -2431,6 +2586,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     project.roamSheets?.flight1?.frames,
     project.roamSheets?.flight1?.preview,
     roleLoadedImg,
+    stockRoleLoadedImg,
     trailLoadedImg,
     previewTrailKey,
     isMissilePlaying,

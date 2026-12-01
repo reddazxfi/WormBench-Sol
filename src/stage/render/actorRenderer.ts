@@ -76,10 +76,15 @@ export function renderShooterWorm(
       { columns: 1 },
     );
     const frames = Math.max(1, strip.frames);
+    // `animate = true` loops `weaponlnk*` at 25 Hz instead of using the aim
+    // angle as a frame index. Other pose strips still index from the aim.
+    const animateAim = wormSpritesEnabled && !!project.wormSprites?.animate && role === 'aim';
     const aimFrame =
-      frames >= 32
-        ? Math.min(31, Math.max(0, Math.round(aimT * 31)))
-        : Math.min(frames - 1, Math.floor((ambientTick / 6) % frames));
+      animateAim
+        ? Math.min(frames - 1, Math.floor(ambientTick / 2) % frames)
+        : frames >= 32
+          ? Math.min(31, Math.max(0, Math.round(aimT * 31)))
+          : Math.min(frames - 1, Math.floor((ambientTick / 6) % frames));
     const sx = strip.orientation === 'horizontal' ? aimFrame * strip.cellW : 0;
     const sy = strip.orientation === 'vertical' ? aimFrame * strip.cellH : 0;
 

@@ -1,4 +1,5 @@
 import type { WeaponProject } from '../../types/weapon';
+import { recordField } from '../../utils/recordField';
 import {
   GROUND_Y,
   LEDGE,
@@ -8,6 +9,9 @@ import {
   WALL_X,
   WORLD_W,
 } from '../types';
+
+/** Native guns fire from the worm's hands, not its feet. */
+const HITSCAN_MUZZLE_RISE = 14;
 
 export interface HitscanRaySample {
   dispatchFrame: number;
@@ -49,44 +53,69 @@ export function buildHitscanRays(
   showWall: boolean,
 ): HitscanRaySample[] {
   const rays: HitscanRaySample[] = [];
-  const shots = Math.max(1, Math.min(12, Number(project.recordOverrides?.['gun.shots'] ?? 4)));
-  const pellets = Math.max(1, Math.min(8, Number(project.recordOverrides?.['gun.pellets'] ?? 1)));
-  const spreadDeg = Math.max(2, Number(project.recordOverrides?.['gun.spread_deg'] ?? 8));
+  // Native gun fields. gun.bullets is the number of sequential shots per
+  // trigger, gun.burst_size the pellets per shot, and the two spread fields
+  // are total cones in degrees. The old preview read invented gun.shots and
+  // gun.pellets keys, so every imported firearm showed four generic rays.
+  const bullets = Math.max(1, Math.min(40, Math.round(Number(recordField(project, 'gun.bullets', 1)))));
+  const pellets = Math.max(1, Math.min(40, Math.round(Number(recordField(project, 'gun.burst_size', 1)))));
+  const spreadDeg = Math.max(0, Number(recordField(project, 'gun.spread_deg', 0)));
+  const pelletSpreadDeg = Math.max(0, Number(recordField(project, 'gun.burst_spread_deg', 0)));
+  // A zero interval means "no reload delay", not "every round on the same
+  // frame": WA still spends a tick per shot, and the automatic weapons in the
+  // stock donor table (uzi, minigun) store 0 there. Keep at least one 50 Hz
+  // frame between rounds so a burst reads as a burst instead of one shotgun
+  // blast. A positive interval is rounded to the engine's 20 ms steps.
   const intervalFrames = Math.max(
-    2,
-    Math.round(Number(project.recordOverrides?.['gun.shot_interval_ms'] ?? 120) / 20),
+    1,
+    Math.round(Number(recordField(project, 'gun.shot_interval_ms', 0)) / 20),
   );
 
-  for (let s = 0; s < shots; s += 1) {
+  const hits = recordField(project, 'gun.hits', undefined) as
+    | Record<string, boolean>
+    | undefined;
+  const hitsTerrain = hits ? hits.land !== false : true;
+  const hitsWorms = hits
+    ? Object.entries(hits).some(([key, value]) => value && key.startsWith('worms'))
+    : true;
+
+  for (let s = 0; s < bullets; s += 1) {
     const df = s * intervalFrames;
     for (let p = 0; p < pellets; p += 1) {
-      const jitter = (hash01(s * 31 + p * 17 + 7) - 0.5) * spreadDeg;
-      const rad = (-(aimDeg + jitter) * Math.PI) / 180;
+      const shotSpread = (hash01(s * 31 + 7) - 0.5) * spreadDeg;
+      const pelletAngle =
+        pellets > 1
+          ? (p / (pellets - 1) - 0.5) * pelletSpreadDeg +
+            (hash01(s * 131 + p * 17 + 11) - 0.5) * Math.min(2, pelletSpreadDeg)
+          : 0;
+      const rad = (-(aimDeg + shotSpread + pelletAngle) * Math.PI) / 180;
       const dx = Math.cos(rad) * facing;
       const dy = Math.sin(rad);
       const x0 = SHOOTER_POS.x + dx * 22;
-      const y0 = SHOOTER_POS.y + dy * 22;
+      const y0 = SHOOTER_POS.y - HITSCAN_MUZZLE_RISE + dy * 22;
 
       let maxDist = 720;
-      if (showWall && dx > 0.05) {
+      if (hitsTerrain && showWall && dx > 0.05) {
         const wd = (WALL_X - x0) / dx;
         const wy = y0 + dy * wd;
         if (wd > 0 && wy >= WALL_TOP_Y && wy <= GROUND_Y) {
           maxDist = Math.min(maxDist, wd);
         }
       }
-      if (dy > 0.05) {
+      if (hitsTerrain && dy > 0.05) {
         const gd = (GROUND_Y - y0) / dy;
         if (gd > 0) maxDist = Math.min(maxDist, gd);
       }
 
       let hitWormId: number | undefined;
-      for (const w of TARGET_WORMS) {
-        const along = (w.x - x0) * dx + (w.y - y0) * dy;
-        const perp = Math.abs((w.x - x0) * -dy + (w.y - y0) * dx);
-        if (along > 0 && along < maxDist && perp <= 15) {
-          maxDist = along;
-          hitWormId = w.id;
+      if (hitsWorms) {
+        for (const w of TARGET_WORMS) {
+          const along = (w.x - x0) * dx + (w.y - y0) * dy;
+          const perp = Math.abs((w.x - x0) * -dy + (w.y - y0) * dx);
+          if (along > 0 && along < maxDist && perp <= 15) {
+            maxDist = along;
+            hitWormId = w.id;
+          }
         }
       }
 

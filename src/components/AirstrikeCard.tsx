@@ -36,6 +36,7 @@ import {
   AIRSTRIKE_PRESETS,
   STOCK_PLANE_SPRITES,
   mergeAirstrikeConfig,
+  nativeAirstrikeConfig,
 } from '../data/airstrike';
 import { DEFAULT_EMITTER } from '../data/emitter';
 import { STOCK_WEAPONS } from '../data/stockWeapons';
@@ -363,6 +364,26 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             : ' (using WA’s native strike record; configure the native flyover in the strike record tab)'}
         </span>
       </div>
+
+      {!air.enabled && (
+        <div className="space-y-2">
+          <AirstrikePreview
+            config={nativeAirstrikeConfig(project)}
+            gravityPct={gravityPct}
+            packPlane={project.packArt?.strike_plane}
+          />
+          {hidePreview && onFocusStage && (
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
+            >
+              <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Frame Sky + Targets in Unified Stage</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {air.enabled && (
         <>

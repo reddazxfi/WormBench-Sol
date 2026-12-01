@@ -11,7 +11,8 @@ import {
   WORM_HURT_URL,
   WORM_IDLE_URL,
 } from '../data/beamAssets';
-import { DEFAULT_AIRSTRIKE, cloneAirstrikeConfig } from '../data/airstrike';
+import { nativeAirstrikeConfig } from '../data/airstrike';
+import { renderSpecialToolPreview } from './render/specialToolRenderer';
 import { DEFAULT_EMITTER } from '../data/emitter';
 import { mergeFireSequenceConfig, supportsFireSequence } from '../data/fireSequence';
 import { DEFAULT_FLIGHT_TRAIL } from '../data/flightTrail';
@@ -91,6 +92,12 @@ import { buildArmageddonMeteors, buildFlameStream, buildHitscanRays } from './si
 import { drawFlightSprite, drawNativeStrip, drawPackArtProjectile, evaluateFlightSpritePose, evaluateRecordAnimation } from './render/flightSpriteRenderer';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
+import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
+import {
+  stockWormAimPreview,
+  stockWormFirePreview,
+  stockWormPoseSubtype,
+} from '../data/stockWormPoses';
 import { ARMAGEDDON_SUBTYPE } from '../data/recordSchema';
 
 /**
@@ -300,6 +307,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const wormPoseAimRef = useRef<HTMLImageElement | null>(null);
     const wormPoseThrowRef = useRef<HTMLImageElement | null>(null);
     const wormPoseFireRef = useRef<HTMLImageElement | null>(null);
+    const stockWormAimRef = useRef<HTMLImageElement | null>(null);
+    const stockWormFireRef = useRef<HTMLImageElement | null>(null);
     const missileImgRef = useRef<HTMLImageElement | null>(null);
     const bitImgRef = useRef<HTMLImageElement | null>(null);
     const homingImgRef = useRef<HTMLImageElement | null>(null);
@@ -318,6 +327,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const stockSheepARef = useRef<HTMLImageElement | null>(null);
     const stockSheepBRef = useRef<HTMLImageElement | null>(null);
     const stockDigImgRef = useRef<HTMLImageElement | null>(null);
+    const stockDigImgsRef = useRef<Map<number, HTMLImageElement | null>>(new Map());
     const stockMeteorImgRef = useRef<HTMLImageElement | null>(null);
     const planeImgRef = useRef<HTMLImageElement | null>(null);
     const packPlaneImgRef = useRef<HTMLImageElement | null>(null);
@@ -375,6 +385,16 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       wormPoseAimRef.current = loadImg(project.wormSprites?.poses?.weaponlnk?.preview, bump);
       wormPoseThrowRef.current = loadImg(project.wormSprites?.poses?.wthrow?.preview, bump);
       wormPoseFireRef.current = loadImg(project.wormSprites?.poses?.weaponfire?.preview, bump);
+      const stockPoseSubtype = stockWormPoseSubtype(project);
+      const stockPoseSprite = project.body?.sprite;
+      stockWormAimRef.current = loadImg(
+        stockWormAimPreview(stockPoseSubtype, stockPoseSprite)?.url,
+        bump,
+      );
+      stockWormFireRef.current = loadImg(
+        stockWormFirePreview(stockPoseSubtype, stockPoseSprite)?.url,
+        bump,
+      );
       missileImgRef.current = loadImg(project.missileSprite?.sheetPreview, bump);
       bitImgRef.current = loadImg(project.bitFlight?.sheetPreview, bump);
       homingImgRef.current = loadImg(project.behaviorArt?.homing?.sheetPreview, bump);
@@ -408,18 +428,21 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         )?.url,
         bump,
       );
+      const roamFlight1 = project.roamConfig?.flight_1;
+      const roamFlight2 = project.roamConfig?.flight_2;
       stockSheepARef.current = loadImg(
-        stockSpritePreviewFor(project.roamConfig?.flight_1)?.url,
+        stockSpritePreviewFor(roamFlight1 !== 0 ? roamFlight1 : roamFlight2 !== 0 ? roamFlight2 : 653)
+          ?.url,
         bump,
       );
-      stockSheepBRef.current = loadImg(
-        stockSpritePreviewFor(project.roamConfig?.flight_2)?.url,
-        bump,
+      stockSheepBRef.current = loadImg(stockSpritePreviewFor(roamFlight2)?.url, bump);
+      const digConfig = effectiveDigConfig(project);
+      const digIds = digSpriteIds(digConfig);
+      stockDigImgsRef.current = new Map(
+        digIds.map((id) => [id, loadImg(stockSpritePreviewFor(id)?.url, bump)]),
       );
-      stockDigImgRef.current = loadImg(
-        stockSpritePreviewFor(project.digConfig?.dive_sprite)?.url,
-        bump,
-      );
+      stockDigImgRef.current =
+        stockDigImgsRef.current.get(Number(digConfig?.dive_sprite)) ?? null;
       stockMeteorImgRef.current = loadImg(
         stockSpritePreviewFor(recordField(project, 'armageddon.meteor.sprite', 'meteor'))?.url,
         bump,
@@ -433,7 +456,11 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       packPlaneImgRef.current = loadImg(project.packArt?.strike_plane?.previewUrl, bump);
       stockPlaneImgRef.current = loadImg(
         stockSpritePreviewFor(
-          recordField(project, 'strike.plane', project.airstrike?.plane?.stockSprite ?? 'airjetg'),
+          recordField(
+            project,
+            'strike.plane',
+            project.airstrike?.enabled ? project.airstrike.plane.stockSprite : 'airjetg',
+          ),
         )?.url,
         bump,
       );
@@ -461,6 +488,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const isDrop = fireType === 'drop';
     const isFlame = fireType === 'spray';
     const isArmageddon = fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE;
+    const isSpecialTool = fireType === 'special' && !isArmageddon;
 
     const seqCfg = useMemo(
       () =>
@@ -477,7 +505,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     const projPlan = useMemo(
       () =>
-        !isBeam && !isMelee && !isAirstrike && !isTeleport && !isDrop && !isFlame && !isArmageddon
+        !isBeam &&
+        !isMelee &&
+        !isAirstrike &&
+        !isTeleport &&
+        !isDrop &&
+        !isFlame &&
+        !isArmageddon &&
+        !isSpecialTool
           ? simulateProjectilesPlan(aimDeg, facing, project, showWall, previewRole)
           : null,
       [
@@ -488,6 +523,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         isDrop,
         isFlame,
         isArmageddon,
+        isSpecialTool,
         aimDeg,
         facing,
         project,
@@ -520,13 +556,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (beamPlan) return beamPlan.totalFrames;
       if (airPlan) return airPlan.endFrame;
       if (isMelee) return Math.max(48, (project.aimClip?.ticks || 24) + 28);
-      if (isHitscan) return 76;
+      if (isHitscan) {
+        const lastRay = hitscanRays.reduce((m, ray) => Math.max(m, ray.dispatchFrame), 0);
+        return Math.max(76, lastRay + 24);
+      }
       if (isFlame) return 80;
       if (isArmageddon) return 120;
+      if (isSpecialTool) return 96;
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
       return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
-    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isDrop, isTeleport, projPlan, project.aimClip?.ticks, project.body?.fuse]);
+    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
 
     useEffect(() => {
       if (fireNonce !== lastFireNonceRef.current) {
@@ -748,6 +788,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         wormPoseAim: wormPoseAimRef.current,
         wormPoseThrow: wormPoseThrowRef.current,
         wormPoseFire: wormPoseFireRef.current,
+        stockWormAim: stockWormAimRef.current,
+        stockWormFire: stockWormFireRef.current,
       };
 
       // Precompute craters for active impacts in this frame
@@ -974,10 +1016,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       else if (airPlan) {
         const air = project.airstrike?.enabled
           ? project.airstrike
-          : cloneAirstrikeConfig(DEFAULT_AIRSTRIKE);
+          : nativeAirstrikeConfig(project);
         const packPlane = project.packArt?.strike_plane;
         const stockPlane = stockSpritePreviewFor(
-          recordField(project, 'strike.plane', project.airstrike?.plane?.stockSprite ?? 'airjetg'),
+          recordField(
+            project,
+            'strike.plane',
+            project.airstrike?.enabled ? project.airstrike.plane.stockSprite : 'airjetg',
+          ),
         );
         const planeArt = packPlane ?? stockPlane;
         const airWithPackPlane = planeArt
@@ -1387,6 +1433,54 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             }
             ctx.restore();
           }
+        } else if (isSpecialTool) {
+          const specialSubtype = Number(project.specialSubtype ?? 1);
+          const damagingSpecial =
+            specialSubtype === 1 || specialSubtype === 2 || specialSubtype === 8;
+          const canHit = damagingSpecial && shotTick >= 8 && shotTick <= 30;
+          if (canHit) {
+            const damageField =
+              specialSubtype === 1
+                ? 'fire_punch.damage'
+                : specialSubtype === 2
+                  ? 'baseball_bat.damage'
+                  : 'drill.damage';
+            const hitDamage = Math.round(
+              Number(recordField(project, damageField, project.body?.damage ?? 30)),
+            );
+            targetStates.set(1, {
+              hurting: true,
+              hurtAge: (shotTick - 8) % 14,
+              ...(hitDamage > 0 ? { damageText: `-${hitDamage}` } : {}),
+            });
+          }
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role:
+              posePreview === 'auto'
+                ? shotTick >= 0 && shotTick < 38
+                  ? 'firing'
+                  : 'aim'
+                : posePreview,
+            roleFrame: shotTick,
+            ambientTick,
+            images: actorImages,
+          });
+          if (shotTick >= 0) {
+            renderSpecialToolPreview(
+              ctx,
+              project,
+              shotTick,
+              aimDeg,
+              facing,
+              SHOOTER_POS.x,
+              SHOOTER_POS.y - 8,
+            );
+          }
         } else if (isArmageddon) {
           for (const w of TARGET_WORMS) {
             const hit = shotTick >= 40 && shotTick <= 70;
@@ -1476,7 +1570,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                 targetStates.set(ray.hitWormId, {
                   hurting: true,
                   hurtAge: age,
-                  damageText: `-${Math.round(Number(project.recordOverrides?.['gun.damage'] ?? 15))}`,
+                  damageText: `-${Math.round(Number(recordField(project, 'gun.damage', 15)))}`,
                 });
               }
             }
@@ -1516,6 +1610,22 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               ctx.beginPath();
               ctx.moveTo(ray.x0, ray.y0);
               ctx.lineTo(ray.x1, ray.y1);
+              ctx.stroke();
+              // Native bullets leave a small impact spark at the end of the
+              // trace: warm on terrain, red on a worm.
+              const impactP = Math.max(0, 1 - age / 8);
+              ctx.globalAlpha = impactP;
+              ctx.fillStyle = ray.hitWormId ? '#fca5a5' : '#fff7cc';
+              ctx.beginPath();
+              ctx.arc(ray.x1, ray.y1, 1.5 + impactP * 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = ctx.fillStyle;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(ray.x1 - 4 * impactP, ray.y1);
+              ctx.lineTo(ray.x1 + 4 * impactP, ray.y1);
+              ctx.moveTo(ray.x1, ray.y1 - 4 * impactP);
+              ctx.lineTo(ray.x1, ray.y1 + 4 * impactP);
               ctx.stroke();
             }
             ctx.restore();
@@ -1605,7 +1715,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           for (const df of dispatchFrames) {
             if (ff >= df) lastShotDf = df;
           }
-          const isSeqFire = shotTick >= 0 && lastShotDf >= 0 && ff - lastShotDf < 8;
+          // A stock thrown weapon (no sprite builder) keeps WA's short firing
+          // pose: three frames of `wthrow`, then back to the held grenade.
+          // Custom hold art still uses its own fire window.
+          const stockThrowFire =
+            !project.wormSprites?.enabled &&
+            !project.hold?.enabled &&
+            stockWormPoseSubtype(project) === 2;
+          const fireWindow = stockThrowFire
+            ? 3
+            : Math.max(1, Math.round(Number(project.hold?.fireTicks) || 8));
+          const isSeqFire = shotTick >= 0 && lastShotDf >= 0 && ff - lastShotDf < fireWindow;
           const autoRole: HoldPoseRole = isSeqBuf ? 'buffer' : isSeqFire ? 'firing' : 'aim';
           shooterRole = posePreview === 'auto' ? autoRole : posePreview;
           shooterRoleFrame =
@@ -1749,12 +1869,24 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                 };
 
                 if (isRoamStage) {
-                  const flightSheet = project.roamSheets?.flight1;
+                  const flightSheet =
+                    project.roamSheets?.flight1?.preview
+                      ? project.roamSheets.flight1
+                      : project.roamSheets?.flight2?.preview
+                        ? project.roamSheets.flight2
+                        : undefined;
                   const stockFlightMeta =
                     stockSpritePreviewFor(project.roamConfig?.flight_1) ??
-                    stockSpritePreviewFor(project.roamConfig?.flight_2);
-                  const sheepA = sheepARef.current ?? stockSheepARef.current;
-                  const sheepB = sheepBRef.current ?? stockSheepBRef.current;
+                    stockSpritePreviewFor(project.roamConfig?.flight_2) ??
+                    stockSpritePreviewFor(653);
+                  const upload1 = project.roamSheets?.flight1?.preview
+                    ? sheepARef.current
+                    : null;
+                  const upload2 = project.roamSheets?.flight2?.preview
+                    ? sheepBRef.current
+                    : null;
+                  const sheepA = upload1 ?? upload2 ?? stockSheepARef.current;
+                  const sheepB = upload1 && upload2 ? upload2 : null;
                   const sheepImg = !cur.grounded && (sheepA || sheepB)
                     ? Math.floor(lf / 4) % 2 === 0
                       ? (sheepA ?? sheepB)
@@ -1892,22 +2024,28 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     true,
                   );
                 } else if (cur.digging && digRole.mode === 'native') {
-                  const stockDig = stockSpritePreviewFor(project.digConfig?.dive_sprite);
+                  const firstDig = r.traj.findIndex((sample) => sample.digging);
+                  const digTick = Math.max(0, lf - (firstDig >= 0 ? firstDig : lf));
+                  const nativeDig = effectiveDigConfig(project);
+                  const digId = digSpriteIdAt(nativeDig, digTick);
+                  const stockDig = stockSpritePreviewFor(digId);
                   const stockDigImg =
-                    stockDigImgRef.current?.complete && stockDigImgRef.current.naturalWidth > 0
+                    (digId !== undefined ? stockDigImgsRef.current.get(digId) : null) ??
+                    (stockDigImgRef.current?.complete && stockDigImgRef.current.naturalWidth > 0
                       ? stockDigImgRef.current
-                      : stockMainImgRef.current;
+                      : stockMainImgRef.current);
                   if (stockDig && stockDigImg && stockDigImg.complete && stockDigImg.naturalWidth > 0) {
                     drawPackArtProjectile(ctx, stockDigImg, {
                       x: cur.x,
                       y: cur.y,
                       vx: cur.vx,
                       vy: cur.vy,
-                      tick: lf,
+                      tick: digTick,
                       traj: r.traj,
                       frames: stockDig.frames,
                       fps: stockDig.fps,
-                      recordAnimation: 2,
+                      recordAnimation: 4,
+                      animate: true,
                       columns: 1,
                     });
                   } else {
@@ -2107,7 +2245,42 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                       );
                     }
 
-                    if (blf <= bit.impactIdx) {
+                    const bitAction = bitActionOf(project);
+                    const isDigBit = bitAction === 'dig' || previewRole === 'dig';
+                    const digConfig = effectiveDigConfig(project);
+                    const digIds = digSpriteIds(digConfig);
+                    if (isDigBit && digIds.length > 0) {
+                      // A digging bit does not fly as the helmeted sheep stored in
+                      // `clusters.bit.sprite`; it burrows with its own dig chain.
+                      // Walk that chain from launch so the whole preview shows the
+                      // mole (158, 159, 160), not only once it reaches impact.
+                      const digTick = Math.max(0, blf);
+                      const digId = digSpriteIdAt(digConfig, digTick);
+                      const stockDig = stockSpritePreviewFor(digId);
+                      const stockDigImg = digId !== undefined
+                        ? stockDigImgsRef.current.get(digId)
+                        : null;
+                      if (
+                        stockDig &&
+                        stockDigImg &&
+                        stockDigImg.complete &&
+                        stockDigImg.naturalWidth > 0
+                      ) {
+                        drawPackArtProjectile(ctx, stockDigImg, {
+                          x: bitCur.x,
+                          y: bitCur.y,
+                          vx: bitCur.vx,
+                          vy: bitCur.vy,
+                          tick: Math.max(0, blf),
+                          traj: bit.traj,
+                          frames: stockDig.frames,
+                          fps: stockDig.fps,
+                          recordAnimation: 4,
+                          animate: true,
+                          columns: 1,
+                        });
+                      }
+                    } else if (blf <= bit.impactIdx) {
                       const baseGlobal = {
                         size: msCfg?.size ?? 1,
                         angle: msCfg?.angle ?? 0,

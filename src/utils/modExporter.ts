@@ -1,51 +1,21 @@
-// The app-side exporter: the library bundles an export ships, the ZIP, and the
-// download. The emitter itself lives in `packExporter.ts`, which takes the
-// libraries as arguments and so can be exercised without Vite's `?raw` imports.
+// The app-side exporter: the ZIP and its download. The emitter itself lives in
+// `packExporter.ts`, which can be exercised without Vite's `?raw` imports.
 import JSZip from 'jszip';
 import { isTauri } from '@tauri-apps/api/core';
 import { downloadDir, join } from '@tauri-apps/api/path';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { PackProject, WeaponProject } from '../types/weapon';
-import {
-  WFWS_AIRSTRIKE_LUA,
-  WFWS_FIRING_LUA,
-  WFWS_SDK_MOD_TOML,
-  WFWS_SDK_SHEETS,
-  WFWS_SPRITE_BUILDER_LUA,
-  WFWS_SWING_LUA,
-  WFWS_TRAIL_LUA,
-} from '../data/wfwsSdk';
 import { singleWeaponPack } from './luaGenerator';
-import { emitPackFiles, type PackLibraries } from './packExporter';
+import { emitPackFiles } from './packExporter';
 
 export {
   emitPackFiles,
   safeBundlePath,
   weaponBundlePart,
   type BundleFileContent,
-  type PackLibraries,
   type WeaponBundlePart,
-  type WfwsLibraries,
 } from './packExporter';
-
-/**
- * The library bundle web exports ship (`wf-lib/wfws_sdk/`).
- * Effects libraries live in WormBench's `wf.sdk` (`Mods/wf-lib/sdk/`) and are
- * never bundled here, because shipping `effects_sdk` alongside `dependencies = ["wf.sdk"]`
- * triggers ambiguous library export errors at load.
- */
-const LIBRARIES: PackLibraries = {
-  wfws: {
-    modToml: WFWS_SDK_MOD_TOML,
-    spriteBuilderLua: WFWS_SPRITE_BUILDER_LUA,
-    swingLua: WFWS_SWING_LUA,
-    airstrikeLua: WFWS_AIRSTRIKE_LUA,
-    firingLua: WFWS_FIRING_LUA,
-    trailLua: WFWS_TRAIL_LUA,
-    sheets: WFWS_SDK_SHEETS,
-  },
-};
 
 /** True when running inside the Tauri desktop executable rather than a browser. */
 export function isDesktopBuild(): boolean {
@@ -53,32 +23,16 @@ export function isDesktopBuild(): boolean {
 }
 
 /**
- * Web exports bundle `wf-lib/wfws_sdk/` so browser downloads stay
- * self-contained. Tauri desktop EXE exports omit `wf-lib/` so older local
- * executables do not overwrite newer installed or server SDKs.
+ * Every file a bundle is made of, keyed by the path inside the ZIP.
+ *
+ * The ZIP never ships `wf-lib/`. It declares `wfws.sdk` / `wf.sdk` as
+ * dependencies, and WormBench resolves both from the SDKs installed under
+ * `Mods/wf-lib/`, so an export can never overwrite or fork them.
  */
-export function shouldBundleSdks(): boolean {
-  return !isDesktopBuild();
-}
-
-/** The `wfws.sdk` sheets, fetched from `spec/` at export time. */
-async function fetchBytes(url: string): Promise<Uint8Array | null> {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    return new Uint8Array(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
-}
-
-/** Every file a bundle is made of, keyed by the path inside the ZIP. */
 export async function emitPack(
   pack: PackProject,
-  options?: { bundleSdks?: boolean },
 ): Promise<Map<string, string | Uint8Array>> {
-  const bundleSdks = options?.bundleSdks ?? shouldBundleSdks();
-  return emitPackFiles(pack, bundleSdks ? LIBRARIES : {}, fetchBytes);
+  return emitPackFiles(pack, {});
 }
 
 /** The ZIP for one project: the same emitter a pack uses, with one weapon in it. */

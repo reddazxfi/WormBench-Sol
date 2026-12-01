@@ -1,5 +1,5 @@
 import type { WeaponProject } from '../../types/weapon';
-import { DEFAULT_AIRSTRIKE, cloneAirstrikeConfig } from '../../data/airstrike';
+import { nativeAirstrikeConfig } from '../../data/airstrike';
 import { simulateAirstrikePreview, type AirstrikeSimResult } from '../../utils/airstrikeSim';
 import { GROUND_Y, LEDGE, WALL_TOP_Y, WALL_X } from '../types';
 import type { SimulatedRound, TrajPoint } from './projectileSim';
@@ -27,7 +27,7 @@ export function buildUnifiedAirstrikePlan(
 ): UnifiedAirstrikePlan {
   const air = project.airstrike?.enabled
     ? project.airstrike
-    : cloneAirstrikeConfig(DEFAULT_AIRSTRIKE);
+    : nativeAirstrikeConfig(project);
 
   const sim = simulateAirstrikePreview(air, {
     targetX: cursorX,

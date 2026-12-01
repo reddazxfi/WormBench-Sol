@@ -62,6 +62,7 @@ import { stockSpriteName } from '../data/stockSprites';
 import { assetUrl } from '../utils/assetUrl';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
+import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
 import { defaultArtFor } from '../utils/defaultArt';
 import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import {
@@ -1178,6 +1179,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // Native roles draw WA's own sprite. Resolve the record's sprite id to the
   // Gfx.dir atlas only when the role is handed back to the engine; builder
   // roles keep their uploaded sheet or the holy placeholder.
+  const nativeDigConfig = effectiveDigConfig(project);
   const nativeStockPreview = (() => {
     if (activeFlightRole === 'primary') {
       if (builderOn) return null;
@@ -1187,6 +1189,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
     if (activeFlightRole === 'clusters') {
       if (bitFlight.mode !== 'native') return null;
+      if (bitActionOf(project) === 'dig') {
+        // A digging bit uses the dig chain, not `clusters.bit.sprite`. Stock
+        // Mole Bomb stores the helmeted sheep walk (152) in that field, which
+        // is why resolving it directly showed the wrong animal.
+        const ids = digSpriteIds(nativeDigConfig);
+        return stockSpritePreviewFor(ids[0] ?? project.body.clustlet.sprite);
+      }
       return stockSpritePreviewFor(
         recordField(project, 'clusters.bit.sprite', project.body.clustlet.sprite),
       );
@@ -1208,11 +1217,15 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       if (flight1 !== 0 || flight2 !== 0) {
         return stockSpritePreviewFor(flight1 !== 0 ? flight1 : flight2);
       }
-      return stockSpritePreviewFor(recordField(project, 'missile.sprite', project.body.sprite));
+      // A roamer with no own flight ids is still a sheep, not its thrown
+      // body sprite. Super Sheep stores the holy grenade in `missile.sprite`,
+      // so falling back to that field showed the wrong placeholder.
+      return stockSpritePreviewFor(653);
     }
     if (activeFlightRole === 'dig') {
       if (digRoleMode !== 'native') return null;
-      return stockSpritePreviewFor(project.digConfig.dive_sprite);
+      const ids = digSpriteIds(nativeDigConfig);
+      return stockSpritePreviewFor(ids[0] ?? nativeDigConfig?.dive_sprite);
     }
     return null;
   })();
@@ -1230,7 +1243,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         project.body?.clustlet?.animation ?? project.donorBaseline?.body?.clustlet?.animation ?? 0,
       ),
     );
-    if (activeFlightRole === 'clusters') return bitAnim;
+    if (activeFlightRole === 'clusters') {
+      return bitActionOf(project) === 'dig' ? 4 : bitAnim;
+    }
     if (activeFlightRole === 'homing_bit') {
       return Number(
         recordField(
@@ -1245,9 +1260,43 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     if (activeFlightRole === 'roam') {
       return nativeStockPreview && nativeStockPreview.frames < 32 ? 1 : 2;
     }
-    return 2;
+    return activeFlightRole === 'dig' ? 4 : 2;
   })();
   const nativeStockStrip = !!nativeStockPreview && nativeStockPreview.frames > 1;
+  // Record mode 4 is WA's upright projectile: the whole bitmap stays vertical
+  // and only mirrors by travel side. Uploaded native art used to fall through
+  // the builder animation path here, which turned mode 4 into `slow` spin.
+  const nativeRoleArt =
+    activeFlightRole === 'primary'
+      ? !builderOn
+      : activeFlightRole === 'clusters'
+        ? bitFlight.mode !== 'builder'
+        : activeFlightRole === 'homing'
+          ? homingRole.mode !== 'builder'
+          : activeFlightRole === 'homing_bit'
+            ? homingBitRole.mode !== 'builder' && bitFlight.mode !== 'builder'
+            : activeFlightRole === 'roam'
+              ? roamRoleMode !== 'builder'
+              : activeFlightRole === 'dig'
+                ? digRoleMode === 'native'
+                : false;
+  const nativeUpright = nativeRoleArt && nativeStockRecordAnim === 4;
+  // A digging bit is a chain of separate strips (`dive_sprite`, then
+  // `sprite_1..3`). Showing only the first one was the Mole Bomb bug: stock
+  // stores the helmeted sheep (152) in `clusters.bit.sprite`, while the actual
+  // dig art lives in 158..160. Keep every strip loaded so the hold preview can
+  // walk the same chain the stage uses.
+  const nativeDigActive =
+    (activeFlightRole === 'dig' && digRoleMode === 'native') ||
+    (activeFlightRole === 'clusters' &&
+      bitActionOf(project) === 'dig' &&
+      bitFlight.mode === 'native');
+  const nativeDigIds = nativeDigActive ? digSpriteIds(nativeDigConfig) : [];
+  const nativeDigPreviews = nativeDigIds
+    .map((id) => stockSpritePreviewFor(id))
+    .filter((preview): preview is NonNullable<typeof preview> => !!preview);
+  const nativeDigUrlKey = nativeDigPreviews.map((preview) => preview.url).join('|');
+  const [stockDigLoaded, setStockDigLoaded] = useState<(HTMLImageElement | null)[]>([]);
   const [trailLoadedImg, setTrailLoadedImg] = useState<HTMLImageElement | null>(null);
   const trailPoolRef = useRef<PreviewTrailPool>({
     n: 0,
@@ -1393,6 +1442,16 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
   }, [missile.sheetPreview]);
 
+  // The native roam sheet can be either flight slot. Super Sheep imports
+  // sometimes fill only `flight2`, and keying everything off `flight1` dropped
+  // that upload back to the primary projectile art.
+  const roamSheet =
+    project.roamSheets?.flight1?.preview
+      ? project.roamSheets.flight1
+      : project.roamSheets?.flight2?.preview
+        ? project.roamSheets.flight2
+        : undefined;
+
   // Preload the active secondary role's preview sheet when switching hotbar slots
   const secondarySheetPreview =
     activeFlightRole === 'clusters'
@@ -1418,7 +1477,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           : activeFlightRole === 'roam'
             ? roamRoleMode === 'builder'
               ? roamRole.sheetPreview
-              : project.roamSheets?.flight1?.preview ?? (builderOn ? missile.sheetPreview : undefined)
+              : roamSheet?.preview ?? (builderOn ? missile.sheetPreview : undefined)
             : activeFlightRole === 'dig'
               ? digRoleMode !== 'native'
                 ? digBitEnabled && !digMainEnabled && bitFlight.mode === 'builder'
@@ -1462,6 +1521,25 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
     setStockRoleLoadedImg(null);
   }, [nativeStockUrl]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      nativeDigPreviews.map(
+        (preview) =>
+          new Promise<HTMLImageElement | null>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = preview.url;
+          }),
+      ),
+    ).then((imgs) => {
+      if (!cancelled) setStockDigLoaded(imgs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nativeDigUrlKey]);
 
   // The supplied stock-style defaults stand in until a PNG is uploaded. They
   // are the same files the exporter writes, so the preview is honest.
@@ -1809,11 +1887,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           frames: nativeStockPreview.frames,
         };
       }
-      if (project.roamSheets?.flight1?.preview) {
+      if (roamSheet?.preview) {
         return {
           ...missile,
+          // Native sheep sheets are direction strips, so they keep the same
+          // no-rotation flight mode they already had on `flight1`.
           anim: 'none' as MissileAnimType,
-          frames: project.roamSheets?.flight1?.frames || 1,
+          frames: roamSheet.frames || 1,
         };
       }
       return missile;
@@ -1858,7 +1938,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const nativeRoamDirection =
     activeFlightRole === 'roam' &&
     roamRoleMode !== 'builder' &&
-    !!project.roamSheets?.flight1?.preview;
+    !!roamSheet?.preview;
 
   // A role's own enabled trail wins. Otherwise a dig preview inherits whichever
   // round owns the dig: the bit when the bit sheet drives the dig, else the
@@ -2331,6 +2411,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           }
         }
 
+        // Keep mode 4 upright even though its strip still advances by time.
+        if (nativeUpright && !nativeStockStrip) rot = 0;
+
         // `cyclical_frame`: phase += anim_speed * 30 / 1000, wraps at 0.99.
         // PingPong plays 0..n-1 and back over a `2n-2` span, so one pass takes the
         // same time as one loop and the endpoints are not held twice.
@@ -2360,17 +2443,25 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // world heading. A mirrored roam pose negates both at draw time.
       const mirrorOn = activeRolePreviewCfg.mirror !== false;
       const roamMirror = anim === 'roam' && mirrorOn && roamLeft;
-      const facing = nativeRoamDirection || nativeStockStrip
+      // AnimType 4 keeps the native sprite upright and mirrors it by travel
+      // side, just like the stage. Other native strips are direction-indexed.
+      const nativeStockFacing =
+        nativeUpright && vx < 0 ? -1 : 1;
+      const facing = nativeRoamDirection
         ? 1
-        : anim === 'roam'
-          ? (roamMirror ? -1 : 1)
-          : mirrorOn && vx < 0
-            ? -1
-            : 1;
-      const angleOffset = nativeRoamDirection || nativeStockStrip
+        : nativeStockStrip
+          ? nativeStockFacing
+          : nativeUpright
+            ? nativeStockFacing
+            : anim === 'roam'
+              ? (roamMirror ? -1 : 1)
+              : mirrorOn && vx < 0
+                ? -1
+                : 1;
+      const angleOffset = nativeRoamDirection || nativeStockStrip || nativeUpright
         ? 0
         : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
-      const drawRot = nativeStockStrip || nativeRoamDirection ? 0 : roamMirror ? -rot : rot;
+      const drawRot = nativeStockStrip || nativeRoamDirection || nativeUpright ? 0 : roamMirror ? -rot : rot;
       const drawn = drawRot + angleOffset;
       const previewScale = (activeRolePreviewCfg.scale || 1.0) * (missile.size ?? 1);
       let artOx = (missile.offsetX ?? 0) * previewScale;
@@ -2436,19 +2527,27 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // lies flat. This is exactly the builder's `roam_side` pose.
       const roamAnim = anim === 'roam';
       const roamMirror = roamAnim && mirror && roamLeft;
-      const facing = nativeStockStrip || nativeRoamDirection
+      // Mode 4 is the one native strip that mirrors by travel side; the
+      // direction-indexed sheep/roam strips pick a cell instead.
+      const nativeStockFacing = nativeUpright && vx < 0 ? -1 : 1;
+      const facing = nativeRoamDirection
         ? 1
-        : roamAnim
-          ? (roamMirror ? -1 : 1)
-          : mirror && vx < 0
-            ? -1
-            : 1;
-      // `angle` is added to the drawn rotation, negated on a mirrored sheet (or
+        : nativeStockStrip
+          ? nativeStockFacing
+          : nativeUpright
+            ? nativeStockFacing
+            : roamAnim
+              ? (roamMirror ? -1 : 1)
+              : mirror && vx < 0
+                ? -1
+                : 1;
+      // angle is added to the drawn rotation, negated on a mirrored sheet (or
       // on a left-mirrored roam pose), as the builder does it.
-      const angleOffset = nativeStockStrip || nativeRoamDirection
+      const angleOffset = nativeStockStrip || nativeRoamDirection || nativeUpright
         ? 0
         : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
-      const drawRot = nativeStockStrip || nativeRoamDirection ? 0 : roamMirror ? -rot : rot;
+      const drawRot =
+        nativeStockStrip || nativeRoamDirection || nativeUpright ? 0 : roamMirror ? -rot : rot;
 
       // DRAW CANVAS
       ctx.clearRect(0, 0, width, height);
@@ -2561,20 +2660,33 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       const offsetY = missile.offsetY ?? 0;
       if (offsetX || offsetY) ctx.translate(offsetX, offsetY);
 
-      const stockImg = nativeStockPreview ? stockRoleLoadedImg : null;
+      const nativeDigId: number = nativeDigPreviews.length
+        ? (digSpriteIdAt(nativeDigConfig, stockTick) ?? nativeDigIds[0] ?? 0)
+        : 0;
+      const nativeDigIdx = nativeDigPreviews.length
+        ? Math.max(0, nativeDigIds.indexOf(nativeDigId))
+        : -1;
+      const nativeDigPreview =
+        nativeDigIdx >= 0 ? nativeDigPreviews[nativeDigIdx] : null;
+      const nativeDigImg = nativeDigIdx >= 0 ? (stockDigLoaded[nativeDigIdx] ?? null) : null;
+      const stockImg = nativeDigImg ?? (nativeStockPreview ? stockRoleLoadedImg : null);
       const activeImg =
         activeFlightRole === 'primary'
           ? missileImgRef.current ?? stockImg
           : roleLoadedImg || roleImgRef.current || stockImg;
+      const activeFrames = nativeDigPreview ? nativeDigPreview.frames : numFrames;
+      const activeFrame = nativeDigPreview
+        ? Math.floor(stockTick / 5) % Math.max(1, nativeDigPreview.frames)
+        : frame;
 
       if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
         const strip = resolvePreviewSpriteStrip(
           activeImg.naturalWidth,
           activeImg.naturalHeight,
-          numFrames,
+          activeFrames,
           { columns: 1 },
         );
-        const safeFrame = Math.min(Math.max(1, strip.frames) - 1, Math.max(0, frame));
+        const safeFrame = Math.min(Math.max(1, strip.frames) - 1, Math.max(0, activeFrame));
         const sx = strip.orientation === 'horizontal' ? safeFrame * strip.cellW : 0;
         const sy = strip.orientation === 'vertical' ? safeFrame * strip.cellH : 0;
 
@@ -2638,9 +2750,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     nativeRoamDirection,
     nativeStockStrip,
     nativeStockRecordAnim,
+    nativeUpright,
     nativeStockPreview?.file,
     nativeStockPreview?.frames,
     nativeStockPreview?.fps,
+    nativeDigUrlKey,
+    stockDigLoaded,
     roamRole.sheetPreview,
     roamRole.anim,
     roamRole.frames,
@@ -2651,6 +2766,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     roamRole.z,
     project.roamSheets?.flight1?.frames,
     project.roamSheets?.flight1?.preview,
+    project.roamSheets?.flight2?.frames,
+    project.roamSheets?.flight2?.preview,
+    roamSheet?.frames,
+    roamSheet?.preview,
     roleLoadedImg,
     stockRoleLoadedImg,
     trailLoadedImg,

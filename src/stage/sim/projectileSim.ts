@@ -6,6 +6,7 @@ import {
   supportsFireSequence,
 } from '../../data/fireSequence';
 import { GROUND_Y, LEDGE, SHOOTER_POS, TARGET_WORMS, WALL_TOP_Y, WALL_X } from '../types';
+import { recordField } from '../../utils/recordField';
 
 export type FlightRoleMode =
   | 'auto'
@@ -492,7 +493,16 @@ export function simulateProjectilesPlan(
     { ...seqCfg, beamSequenceAnchor: 'on_dispatch' },
   );
   const pellets = Math.max(1, Math.min(8, Math.round(seqCfg.burstSize)));
-  const spreadDeg = Math.max(0, Number(seqCfg.spreadDeg ?? 0));
+  // Native WA gun spread comes from the record, not the sequence spec. The
+  // editor mirrors gun.bullets / burst_size / spread_deg into the sequence
+  // fields, but the per-pellet burst cone is separate (gun.burst_spread_deg)
+  // and used to be dropped here, so every pellet flew down the exact aim.
+  const nativeGunSequence =
+    seqCfg.engine === 'native' && project.fireType === 'hitscan';
+  const pelletSpreadDeg = nativeGunSequence
+    ? Math.max(0, Number(recordField(project, 'gun.burst_spread_deg', 0)))
+    : 0;
+  const spreadDeg = Math.max(0, Number(seqCfg.spreadDeg ?? 0)) + pelletSpreadDeg;
   // Cartesian jitter is a firing.sequence (timed) spec field. Native WA gun
   // spread is owned by the record's gun spread and burst spread instead.
   const spreadX = seqCfg.engine === 'timed' ? Math.max(0, Number(seqCfg.spreadX ?? 0)) : 0;

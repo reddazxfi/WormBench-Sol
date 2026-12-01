@@ -19,6 +19,9 @@ export interface StageActorImages {
   wormPoseAim: HTMLImageElement | null;
   wormPoseThrow: HTMLImageElement | null;
   wormPoseFire: HTMLImageElement | null;
+  /** Stock WA aim/fire strips for the record firing subtype. */
+  stockWormAim: HTMLImageElement | null;
+  stockWormFire: HTMLImageElement | null;
 }
 
 const OFF_SIZE = 160;
@@ -50,6 +53,9 @@ export function renderShooterWorm(
 
   const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
   const wormSpritesEnabled = !!project.wormSprites?.enabled;
+  const stockWormFireSheet =
+    !wormSpritesEnabled && role === 'firing' ? images.stockWormFire : null;
+  const stockWormSheet = stockWormFireSheet ?? (!wormSpritesEnabled ? images.stockWormAim : null);
   const activeWormSheet =
     wormSpritesEnabled && role === 'firing' && images.wormPoseFire
       ? images.wormPoseFire
@@ -57,7 +63,7 @@ export function renderShooterWorm(
         ? images.wormPoseThrow
         : wormSpritesEnabled && images.wormPoseAim
           ? images.wormPoseAim
-          : images.wormAim;
+          : stockWormSheet ?? images.wormAim;
 
   if (activeWormSheet && activeWormSheet.complete && activeWormSheet.naturalWidth > 0) {
     const poseKey =
@@ -79,11 +85,20 @@ export function renderShooterWorm(
     // `animate = true` loops `weaponlnk*` at 25 Hz instead of using the aim
     // angle as a frame index. Other pose strips still index from the aim.
     const animateAim = wormSpritesEnabled && !!project.wormSprites?.animate && role === 'aim';
-    const aimFrame =
-      animateAim
+    // Stock aim and fire sheets are 32-direction strips: each cell is the worm
+    // at one aim angle, not one frame of a firing animation. The firing role
+    // uses the same cell number as the aim role so a shot never snaps to a
+    // different direction for the length of its firing window.
+    const directionalFrame =
+      frames >= 32 ? Math.min(31, Math.max(0, Math.round(aimT * 31))) : -1;
+    const aimFrame = stockWormFireSheet
+      ? directionalFrame >= 0
+        ? directionalFrame
+        : Math.min(frames - 1, Math.floor(ambientTick / 6) % frames)
+      : animateAim
         ? Math.min(frames - 1, Math.floor(ambientTick / 2) % frames)
-        : frames >= 32
-          ? Math.min(31, Math.max(0, Math.round(aimT * 31)))
+        : directionalFrame >= 0
+          ? directionalFrame
           : Math.min(frames - 1, Math.floor((ambientTick / 6) % frames));
     const sx = strip.orientation === 'horizontal' ? aimFrame * strip.cellW : 0;
     const sy = strip.orientation === 'vertical' ? aimFrame * strip.cellH : 0;

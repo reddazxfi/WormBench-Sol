@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
 import type { AirstrikeConfig, PackArtAsset } from '../types/weapon';
 import { drawAirstrikePart } from '../stage/render/airstrikeRenderer';
+import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import {
   MAX_DEMO_PROJECTILES,
   SIM_GROUND_Y,
@@ -169,8 +170,14 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
   // Load uploaded custom plane sheet preview image when active
   const customUrl =
     config.plane.spriteMode === 'custom' ? config.plane.sheet?.previewUrl : undefined;
-  const planeUrl = customUrl ?? packPlane?.previewUrl;
-  const planeMeta = customUrl ? config.plane : (packPlane ?? config.plane);
+  const stockPlane =
+    config.plane.spriteMode === 'stock'
+      ? stockSpritePreviewFor(config.plane.stockSprite)
+      : null;
+  const planeUrl = customUrl ?? packPlane?.previewUrl ?? stockPlane?.url;
+  // A resolved stock sprite owns its metadata. A fallback pack sheet (native
+  // strike with no stock id) still supplies its own frame count and fps.
+  const planeMeta = customUrl || stockPlane ? config.plane : (packPlane ?? config.plane);
   useEffect(() => {
     if (!planeUrl) {
       setPlaneImage(null);

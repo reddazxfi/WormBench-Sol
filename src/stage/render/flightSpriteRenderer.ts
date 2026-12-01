@@ -177,7 +177,9 @@ const TAU = Math.PI * 2;
  * Advances a record-driven rotation angle by one 50 Hz tick using WA's native
  * animation mode (`0..6`):
  * `0` horizontal speed, `1` continuous spin, `2` face flight direction,
- * `3` speed-tracked rotation, `4..6` slow/medium/fast fixed spin.
+ * `3` speed-tracked rotation, `4` upright with a horizontal side flip, and
+ * `5..6` medium/fast fixed spin. Mode 4 must not rotate: WA keeps that sprite
+ * upright and only mirrors it when the projectile travels left.
  */
 export function stepRecordAnimationRot(
   rot: number,
@@ -192,7 +194,7 @@ export function stepRecordAnimationRot(
   if (mode === 0) return rot + vx * 0.06;
   if (mode === 2) return Math.atan2(vy, vx) + Math.PI / 2;
   if (mode === 3) return rot + 0.5 * (vx * 0.15 + Math.abs(vy) * 0.01 * dir);
-  if (mode === 4) return rot + 0.5 * 0.5 * (dir || 1);
+  if (mode === 4) return rot;
   if (mode === 5) return rot + 0.8 * 0.5 * (dir || 1);
   if (mode === 6) return rot + 1.35 * 0.5 * (dir || 1);
   return rot + 0.22 * (safeFps / 15) * (dir || 1);
@@ -214,7 +216,9 @@ export function recordAnimationFrameIdx(
   if (count <= 1) return 0;
   const mode = Number.isFinite(recordAnimation) ? Math.round(recordAnimation) : 0;
   const safeFps = Math.max(1, fps);
-  if ((mode === 1 || mode < 0 || mode > 6) && (play === 'once' || play === 'pingpong' || count < 16)) {
+  // Mode 4 is upright, not frozen: its strip is a phase animation, so advance
+  // it by time while `stepRecordAnimationRot` keeps the sprite from spinning.
+  if (mode === 4 || ((mode === 1 || mode < 0 || mode > 6) && (play === 'once' || play === 'pingpong' || count < 16))) {
     const raw = Math.max(0, Math.floor((Math.max(0, tick) * safeFps) / 50));
     if (play === 'once') return Math.min(count - 1, raw);
     if (play === 'pingpong' && count >= 3) {
@@ -360,6 +364,8 @@ export function drawPackArtProjectile(
     fps?: number;
     recordAnimation?: number;
     columns?: number;
+    /** Play the strip by time even when the record mode freezes rotation. */
+    animate?: boolean;
   },
 ): void {
   if (!img.complete || img.naturalWidth <= 0) return;
@@ -386,13 +392,34 @@ export function drawPackArtProjectile(
     },
   );
 
+  const mode = Math.round(opts.recordAnimation ?? 0);
+  const sideX =
+    opts.vx !== 0 ? opts.vx : (traj[traj.length - 1]?.vx ?? 0);
+  const play = opts.asset?.play ?? 'loop';
+  const fps = Math.max(1, opts.fps ?? opts.asset?.fps ?? 15);
+  let drawnFrame = frameIdx;
+  if (opts.animate && strip.frames > 1) {
+    const raw = Math.max(0, Math.floor((Math.max(0, opts.tick) * fps) / 50));
+    if (play === 'once') drawnFrame = Math.min(strip.frames - 1, raw);
+    else if (play === 'pingpong' && strip.frames >= 3) {
+      const span = 2 * strip.frames - 2;
+      const m = raw % span;
+      drawnFrame = m >= strip.frames ? span - m : m;
+    } else drawnFrame = raw % strip.frames;
+  }
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(opts.x, opts.y);
+  if (mode === 4) {
+    // AnimType 4 is WA's upright projectile animation: no spin, just the
+    // horizontal mirror that keeps the sprite facing the way it travels.
+    ctx.scale(sideX < 0 ? -1 : 1, 1);
+  }
 
   if (strip.frames > 1) {
-    const sx = strip.orientation === 'horizontal' ? frameIdx * strip.cellW : 0;
-    const sy = strip.orientation === 'vertical' ? frameIdx * strip.cellH : 0;
+    const sx = strip.orientation === 'horizontal' ? drawnFrame * strip.cellW : 0;
+    const sy = strip.orientation === 'vertical' ? drawnFrame * strip.cellH : 0;
     ctx.drawImage(
       img,
       sx,
@@ -405,7 +432,7 @@ export function drawPackArtProjectile(
       strip.cellH,
     );
   } else {
-    ctx.rotate(rot);
+    if (mode !== 4) ctx.rotate(rot);
     ctx.drawImage(
       img,
       0,

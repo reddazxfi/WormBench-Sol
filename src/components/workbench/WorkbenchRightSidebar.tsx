@@ -34,11 +34,14 @@ interface WorkbenchRightSidebarProps {
   onRemoveWeapon: (index: number) => void;
   onMoveWeapon: (index: number, delta: -1 | 1) => void;
   onCopyId: () => void;
-  onOpenWindow: (id: WorkbenchWindowId) => void;
+  onOpenWindow: (
+    id: WorkbenchWindowId,
+    opts?: { subTab?: string; focusCamera?: boolean },
+  ) => void;
 }
 
 const inputCls =
-  'w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-900 focus:border-forge-500 focus:outline-hidden dark:border-stone-700/80 dark:bg-stone-950/90 dark:text-stone-100';
+  'w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-900 focus:border-forge-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/50 dark:border-stone-700/80 dark:bg-stone-950/90 dark:text-stone-100';
 
 export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   pack,
@@ -61,6 +64,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   const many = pack.weapons.length > 1;
   const [profileExpanded, setProfileExpanded] = useState(false);
   const [replacesDraft, setReplacesDraft] = useState<string | null>(null);
+  const [bundleIdDraft, setBundleIdDraft] = useState<string | null>(null);
   const parseReplaces = (text: string) =>
     text
       .split(',')
@@ -73,7 +77,8 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
       ? replacesDraft
       : replaces;
 
-  const renameBundle = (raw: string) => {
+  const commitBundleId = (raw: string) => {
+    setBundleIdDraft(null);
     if (!raw.replace(/[^a-zA-Z0-9_.-]/g, '').replace(/[._-]/g, '')) return;
     const next = slugId(raw, 'bundle');
     if (next === pack.id) return;
@@ -94,7 +99,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   return (
     <aside
       aria-label="Bundle and weapon manager"
-      className="z-20 flex w-full lg:w-60 xl:w-[268px] shrink-0 flex-col border-l"
+      className="z-20 flex w-full lg:w-[276px] shrink-0 flex-col border-l"
       style={{
         backgroundColor: 'var(--wb-chrome)',
         borderColor: 'var(--wb-border)',
@@ -141,8 +146,15 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={pack.id}
-                  onChange={(e) => renameBundle(e.target.value)}
+                  value={bundleIdDraft ?? pack.id}
+                  onChange={(e) => setBundleIdDraft(e.target.value)}
+                  onBlur={(e) => commitBundleId(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      commitBundleId(e.currentTarget.value);
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className={`${inputCls} font-mono`}
                 />
               </div>
@@ -388,7 +400,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           <div className="divide-y divide-stone-200/70 rounded-lg border border-stone-200/80 bg-stone-50/70 text-[11px] dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-950/60">
             <button
               type="button"
-              onClick={() => onOpenWindow('loadout')}
+              onClick={() => onOpenWindow('loadout', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
               <span className="text-stone-500 dark:text-stone-400">Kind / Donor</span>
@@ -407,6 +419,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                       : project.fireType === 'cursor' && !project.teleport
                         ? 'airstrike'
                         : 'missile',
+                  { focusCamera: true },
                 )
               }
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
@@ -422,7 +435,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onOpenWindow('effects')}
+              onClick={() => onOpenWindow('effects', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
               <span className="text-stone-500 dark:text-stone-400">Active FX</span>
@@ -432,7 +445,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onOpenWindow('code')}
+              onClick={() => onOpenWindow('code', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
               <span className="text-stone-500 dark:text-stone-400">Lua Check</span>

@@ -40,6 +40,12 @@ export type WorkbenchWindowId =
   | 'audio'
   | 'code';
 
+export interface WorkbenchSubTabDef {
+  id: string;
+  label: string;
+  keywords: string[];
+}
+
 export interface WorkbenchPanelDef {
   id: WorkbenchWindowId;
   label: string;
@@ -51,6 +57,7 @@ export interface WorkbenchPanelDef {
   cameraPreset?: CameraPreset;
   activeDot?: boolean;
   keywords: string[];
+  subTabs?: WorkbenchSubTabDef[];
 }
 
 export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[] {
@@ -99,6 +106,14 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       cameraPreset: 'stage',
       activeDot: !!project.missileSprite?.enabled || !!project.missileSprite?.trail?.enabled,
       keywords: ['flight', 'sprite builder', 'spin', 'track', 'roam', '699', 'dig', 'homing', 'particle trail', 'brush', 'smoke'],
+      subTabs: [
+        { id: 'primary', label: 'Primary Round', keywords: ['main', 'primary', 'normal', 'flight', 'missile', 'spin'] },
+        { id: 'homing', label: 'Homing Flight', keywords: ['homing', 'guidance', 'seek'] },
+        { id: 'clusters', label: 'Cluster Bits', keywords: ['bits', 'clusters', 'clustlet'] },
+        { id: 'homing_bit', label: 'Homing Bits', keywords: ['homebit', 'homing bit', 'cluster homing'] },
+        { id: 'roam', label: 'Roam / Sheep', keywords: ['roam', 'sheep', '699', 'grounded', 'tilt'] },
+        { id: 'dig', label: 'Digging', keywords: ['dig', 'mole', 'burrow', 'tunnel'] },
+      ],
     },
   ];
 
@@ -225,6 +240,20 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         'pierce',
         'clearance',
       ],
+      subTabs: [
+        ...(supportsRibbonTrail(project)
+          ? [{ id: 'trail', label: 'Ribbon Trail', keywords: ['ribbon', 'trail', 'rainbow', 'vanish', 'noise'] }]
+          : []),
+        ...(supportsExplosionEffect(project)
+          ? [{ id: 'explosion', label: 'Explosion FX', keywords: ['explosion', 'shockwave', 'blast', 'poison', 'taze', 'electric'] }]
+          : []),
+        ...(supportsEmitter(project)
+          ? [{ id: 'emitter', label: 'Emitter', keywords: ['emitter', 'bolts', 'ring', 'muzzle', 'round'] }]
+          : []),
+        ...(supportsTerrainStamp(project)
+          ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]
+          : []),
+      ],
     });
   }
 
@@ -260,6 +289,12 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     defaultSize: 'wide',
     activeDot: !!project.enableCustomLua || !!project.carriedLua?.preamble?.length || !!project.carriedLua?.hooks?.length,
     keywords: ['lua', 'code', 'mod.toml', 'profile', 'callbacks', 'hooks', 'carried', 'dependencies', 'wbcheck'],
+    subTabs: [
+      { id: 'files', label: 'Lua / TOML / Profile', keywords: ['lua', 'mod.toml', 'profile', 'wbcheck', 'preview'] },
+      { id: 'callbacks', label: 'Custom Hooks', keywords: ['callbacks', 'hooks', 'on_explode', 'on_fire', 'snippet'] },
+      { id: 'carried', label: 'Carried Lua', keywords: ['carried', 'closure', 'preamble', 'registrations'] },
+      { id: 'deps', label: 'Dependencies', keywords: ['dependencies', 'requires', 'extra'] },
+    ],
   });
 
   return panels;

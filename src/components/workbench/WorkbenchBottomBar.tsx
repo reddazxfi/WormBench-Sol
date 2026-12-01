@@ -45,7 +45,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
       }}
     >
       {/* Left: Export & Import Controls */}
-      <div className="flex items-center gap-1.5 overflow-x-auto">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
         <button
           type="button"
           onClick={onExportZip}
@@ -132,6 +132,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
         <button
           type="button"
           onClick={() => setCreditsOpen((v) => !v)}
+          aria-pressed={creditsOpen}
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
             creditsOpen
               ? 'border-forge-500/60 bg-forge-500/15 text-forge-700 dark:text-forge-300'

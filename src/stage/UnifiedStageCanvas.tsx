@@ -53,7 +53,9 @@ import {
   type PosePreviewMode,
   type StageHandle,
   type StageStatus,
+  type StageStatusBus,
   type StageTheme,
+  type StageViewportMetrics,
 } from './types';
 import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
 import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
@@ -87,11 +89,13 @@ import { ARMAGEDDON_SUBTYPE } from '../data/recordSchema';
 export interface UnifiedStageCanvasProps {
   project: WeaponProject;
   theme: StageTheme;
-  cameraPreset: CameraPreset;
+  cameraPreset: CameraPreset | null;
   cameraZoom: number;
   onCameraZoomChange: (zoom: number) => void;
   cameraPan: { x: number; y: number };
   onCameraPanChange: (pan: { x: number; y: number }) => void;
+  onManualCameraChange?: () => void;
+  onViewportMetrics?: (metrics: StageViewportMetrics) => void;
   posePreview: PosePreviewMode;
   previewRole?: FlightRoleMode;
   aimDeg: number;
@@ -104,6 +108,7 @@ export interface UnifiedStageCanvasProps {
   showGuides: boolean;
   showWall: boolean;
   scrubFrame?: number | null;
+  statusBus?: StageStatusBus;
   onStatusChange?: (status: StageStatus) => void;
   onDropThemeFiles?: (files: File[]) => void;
   className?: string;
@@ -129,6 +134,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       onCameraZoomChange,
       cameraPan,
       onCameraPanChange,
+      onManualCameraChange,
+      onViewportMetrics,
       posePreview,
       previewRole = 'auto',
       aimDeg,
@@ -141,6 +148,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       showGuides,
       showWall,
       scrubFrame = null,
+      statusBus,
       onStatusChange,
       onDropThemeFiles,
       className = '',
@@ -152,21 +160,64 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const offRef = useRef<HTMLCanvasElement | null>(null);
     const tintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
 
+    const [viewportSize, setViewportSize] = useState<{ width: number; height: number; dpr: number }>({
+      width: WORLD_W,
+      height: WORLD_H,
+      dpr: 1,
+    });
+    const viewportMetricsCbRef = useRef(onViewportMetrics);
+    viewportMetricsCbRef.current = onViewportMetrics;
+
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      const update = () => {
+        const rect = el.getBoundingClientRect();
+        const width = Math.max(1, Math.round(rect.width));
+        const height = Math.max(1, Math.round(rect.height));
+        const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+        setViewportSize((prev) =>
+          prev.width === width && prev.height === height && prev.dpr === dpr
+            ? prev
+            : { width, height, dpr },
+        );
+        const fitZoom = Math.max(0.25, Math.min(width / WORLD_W, height / WORLD_H));
+        viewportMetricsCbRef.current?.({ width, height, fitZoom });
+      };
+      update();
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      window.addEventListener('resize', update);
+      return () => {
+        ro.disconnect();
+        window.removeEventListener('resize', update);
+      };
+    }, []);
+
     // Smooth camera interpolation state
+    const lastCenterRef = useRef<{ cx: number; cy: number }>({
+      cx: CAMERA_PRESET_TARGETS[cameraPreset ?? 'stage'].cx,
+      cy: CAMERA_PRESET_TARGETS[cameraPreset ?? 'stage'].cy,
+    });
     const camRef = useRef({
-      cx: CAMERA_PRESET_TARGETS[cameraPreset].cx + cameraPan.x,
-      cy: CAMERA_PRESET_TARGETS[cameraPreset].cy + cameraPan.y,
+      cx: lastCenterRef.current.cx + cameraPan.x,
+      cy: lastCenterRef.current.cy + cameraPan.y,
       zoom: cameraZoom,
     });
     const targetCamRef = useRef({ ...camRef.current });
     const [camSnapshot, setCamSnapshot] = useState(() => ({ ...camRef.current }));
 
     useEffect(() => {
-      const base = CAMERA_PRESET_TARGETS[cameraPreset];
+      if (cameraPreset) {
+        lastCenterRef.current = {
+          cx: CAMERA_PRESET_TARGETS[cameraPreset].cx,
+          cy: CAMERA_PRESET_TARGETS[cameraPreset].cy,
+        };
+      }
       targetCamRef.current = {
-        cx: base.cx + cameraPan.x,
-        cy: base.cy + cameraPan.y,
-        zoom: Math.max(0.55, Math.min(4.0, cameraZoom)),
+        cx: lastCenterRef.current.cx + cameraPan.x,
+        cy: lastCenterRef.current.cy + cameraPan.y,
+        zoom: Math.max(0.25, Math.min(4.0, cameraZoom)),
       };
     }, [cameraPreset, cameraZoom, cameraPan.x, cameraPan.y]);
 
@@ -177,8 +228,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const [dragHover, setDragHover] = useState(false);
     const lastFireNonceRef = useRef(fireNonce);
 
-    const pointerModeRef = useRef<'none' | 'aim' | 'pan' | 'cursor'>('none');
+    const pointerModeRef = useRef<'none' | 'aim' | 'pan' | 'cursor' | 'pinch'>('none');
     const panStartRef = useRef({ clientX: 0, clientY: 0, origPanX: 0, origPanY: 0 });
+    const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+    const pinchRef = useRef<{ dist: number; cx: number; cy: number; origZoom: number; origPanX: number; origPanY: number } | null>(null);
 
     // Static & dynamic image assets
     const beamSheetsRef = useRef<BeamAssetSheets>({});
@@ -428,9 +481,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       return () => window.cancelAnimationFrame(raf);
     }, []);
 
-    // Report stage status to HUD
+    // Report stage status to HUD via non-rerendering bus (or fallback callback)
     useEffect(() => {
-      if (!onStatusChange) return;
+      if (!statusBus && !onStatusChange) return;
       let label = 'Ready';
       if (posePreview !== 'auto') {
         label =
@@ -470,12 +523,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           }
         }
       }
-      onStatusChange({
+      const nextStatus: StageStatus = {
         label,
         frame: Math.max(0, shotTick),
         total: cycleFrames,
         firing: shotTick >= 0,
-      });
+      };
+      if (statusBus) statusBus.publish(nextStatus);
+      else onStatusChange?.(nextStatus);
     }, [
       posePreview,
       previewRole,
@@ -491,6 +546,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       seqCfg,
       cycleFrames,
       project.body?.fuse,
+      statusBus,
       onStatusChange,
     ]);
 
@@ -498,17 +554,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       const canvas = canvasRef.current;
       if (!canvas) return { wx: SHOOTER_POS.x + 120, wy: SHOOTER_POS.y };
       const rect = canvas.getBoundingClientRect();
-      const scaleFit = Math.min(rect.width / WORLD_W, rect.height / WORLD_H);
-      const drawW = WORLD_W * scaleFit;
-      const drawH = WORLD_H * scaleFit;
-      const offX = rect.left + (rect.width - drawW) / 2;
-      const offY = rect.top + (rect.height - drawH) / 2;
-      const sx = (clientX - offX) / scaleFit;
-      const sy = (clientY - offY) / scaleFit;
+      const viewW = rect.width || viewportSize.width;
+      const viewH = rect.height || viewportSize.height;
+      const sx = clientX - rect.left - Math.round(viewW / 2);
+      const sy = clientY - rect.top - Math.round(viewH / 2);
       const cam = camRef.current;
       return {
-        wx: (sx - WORLD_W / 2) / cam.zoom + cam.cx,
-        wy: (sy - WORLD_H / 2) / cam.zoom + cam.cy,
+        wx: sx / cam.zoom + cam.cx,
+        wy: sy / cam.zoom + cam.cy,
       };
     };
 
@@ -533,12 +586,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       const onWheel = (e: WheelEvent) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.14 : 0.88;
-        const next = Math.max(0.55, Math.min(4.0, Number((targetCamRef.current.zoom * factor).toFixed(2))));
+        const next = Math.max(0.25, Math.min(4.0, Number((targetCamRef.current.zoom * factor).toFixed(2))));
+        onManualCameraChange?.();
         onCameraZoomChange(next);
       };
       el.addEventListener('wheel', onWheel, { passive: false });
       return () => el.removeEventListener('wheel', onWheel);
-    }, [onCameraZoomChange]);
+    }, [onCameraZoomChange, onManualCameraChange]);
 
     // =========================================================================
     // UNIFIED 50 Hz RENDER PASS
@@ -638,20 +692,32 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }
       }
 
-      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+      const { width: viewW, height: viewH, dpr } = viewportSize;
+      const targetW = Math.max(1, Math.round(viewW * dpr));
+      const targetH = Math.max(1, Math.round(viewH * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
-      // 1. Backdrop + terrain + craters + water
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // 1. Backdrop + terrain + craters + water (full-viewport sky, zero letterboxing)
       renderStageBackdrop(ctx, theme, {
         showWall,
         ambientTick,
         craters,
         cam: camSnapshot,
+        viewW,
+        viewH,
       });
 
       // Begin WORLD CAMERA TRANSFORM for actors, guides, projectiles, FX
       const cam = camSnapshot;
       ctx.save();
-      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.translate(Math.round(viewW / 2), Math.round(viewH / 2));
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.cx, -cam.cy);
 
@@ -1847,6 +1913,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       ambientTick,
       assetEpoch,
       camSnapshot,
+      viewportSize,
       beamPlan,
       projPlan,
       airPlan,
@@ -1882,6 +1949,23 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button, input, select')) return;
+          activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePointersRef.current.size === 2) {
+            const pts = Array.from(activePointersRef.current.values());
+            const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+            const cx = (pts[0].x + pts[1].x) / 2;
+            const cy = (pts[0].y + pts[1].y) / 2;
+            pointerModeRef.current = 'pinch';
+            pinchRef.current = {
+              dist,
+              cx,
+              cy,
+              origZoom: targetCamRef.current.zoom,
+              origPanX: cameraPan.x,
+              origPanY: cameraPan.y,
+            };
+            return;
+          }
           const isPan = e.button === 1 || e.button === 2 || e.shiftKey;
           if (isPan) {
             pointerModeRef.current = 'pan';
@@ -1898,10 +1982,34 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           updateAimOrCursorFromPointer(e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
+          if (activePointersRef.current.has(e.pointerId)) {
+            activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+          if (pointerModeRef.current === 'pinch' && activePointersRef.current.size >= 2 && pinchRef.current) {
+            const pts = Array.from(activePointersRef.current.values());
+            const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+            const cx = (pts[0].x + pts[1].x) / 2;
+            const cy = (pts[0].y + pts[1].y) / 2;
+            const nextZoom = Math.max(
+              0.25,
+              Math.min(4.0, Number((pinchRef.current.origZoom * (dist / pinchRef.current.dist)).toFixed(2))),
+            );
+            const z = Math.max(0.25, pinchRef.current.origZoom);
+            const dx = (cx - pinchRef.current.cx) / z;
+            const dy = (cy - pinchRef.current.cy) / z;
+            onManualCameraChange?.();
+            onCameraZoomChange(nextZoom);
+            onCameraPanChange({
+              x: Math.max(-480, Math.min(480, pinchRef.current.origPanX - dx)),
+              y: Math.max(-280, Math.min(280, pinchRef.current.origPanY - dy)),
+            });
+            return;
+          }
           if (pointerModeRef.current === 'pan') {
-            const z = Math.max(0.5, camRef.current.zoom);
+            const z = Math.max(0.25, camRef.current.zoom);
             const dx = (e.clientX - panStartRef.current.clientX) / z;
             const dy = (e.clientY - panStartRef.current.clientY) / z;
+            onManualCameraChange?.();
             onCameraPanChange({
               x: Math.max(-480, Math.min(480, panStartRef.current.origPanX - dx)),
               y: Math.max(-280, Math.min(280, panStartRef.current.origPanY - dy)),
@@ -1912,19 +2020,34 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             updateAimOrCursorFromPointer(e.clientX, e.clientY);
           }
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          activePointersRef.current.delete(e.pointerId);
+          if (activePointersRef.current.size < 2) {
+            pinchRef.current = null;
+            if (pointerModeRef.current === 'pinch') pointerModeRef.current = 'none';
+          }
+          if (activePointersRef.current.size === 0) {
+            pointerModeRef.current = 'none';
+          }
+        }}
+        onPointerCancel={(e) => {
+          activePointersRef.current.delete(e.pointerId);
+          pinchRef.current = null;
           pointerModeRef.current = 'none';
         }}
-        onPointerLeave={() => {
-          pointerModeRef.current = 'none';
+        onPointerLeave={(e) => {
+          if (pointerModeRef.current !== 'pan' && pointerModeRef.current !== 'pinch') {
+            activePointersRef.current.delete(e.pointerId);
+            pointerModeRef.current = 'none';
+          }
         }}
-        className={`relative select-none overflow-hidden bg-stone-950 ${className}`}
+        className={`relative select-none overflow-hidden touch-none ${className}`}
+        style={{ backgroundColor: theme.skyTop ?? '#071222' }}
       >
         <canvas
           ref={canvasRef}
-          width={WORLD_W}
-          height={WORLD_H}
-          className="block h-full w-full cursor-crosshair object-contain"
+          style={{ imageRendering: 'pixelated' }}
+          className="block h-full w-full cursor-crosshair touch-none"
         />
 
         {dragHover && (

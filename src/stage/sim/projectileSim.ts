@@ -155,6 +155,8 @@ function simulateIllustrativeArc(
   opts?: {
     speedOverride?: number;
     muzzleOverride?: { standoff: number; offsetX: number; offsetY: number };
+    vxJitter?: number;
+    vyJitter?: number;
     previewRole?: FlightRoleMode;
   },
 ): {
@@ -168,7 +170,12 @@ function simulateIllustrativeArc(
   const dy = Math.sin(rad);
 
   const speedPct = Number(project.recordOverrides?.['missile.speed_pct'] ?? 100);
-  const power = Math.max(4, Math.min(26, opts?.speedOverride ?? (speedPct / 100) * 13.5));
+  const configuredSpeed = opts?.speedOverride;
+  const power =
+    configuredSpeed !== undefined
+      ? Math.max(0, Math.min(80, configuredSpeed))
+      : Math.max(4, Math.min(26, (speedPct / 100) * 13.5));
+  const speedScale = configuredSpeed !== undefined ? 1 : 0.9;
   const grav = Math.max(
     0.04,
     Math.min(0.55, ((Number(project.body.gravity_pct) || 100) / 100) * 0.21),
@@ -188,15 +195,22 @@ function simulateIllustrativeArc(
   const standoff = opts?.muzzleOverride ? opts.muzzleOverride.standoff : 26;
   const offX = opts?.muzzleOverride ? opts.muzzleOverride.offsetX : 0;
   const offY = opts?.muzzleOverride ? opts.muzzleOverride.offsetY : 0;
-  const ox = isRoam ? SHOOTER_POS.x + facing * 18 : SHOOTER_POS.x + dx * standoff + offX * facing;
-  const oy = isRoam ? GROUND_Y - 5 : SHOOTER_POS.y + dy * standoff + offY;
+  const walkSpeed = Math.max(2.6, Math.min(6, (project.roamConfig?.walk_speed || 3) * 1.1));
+  let vx = isRoam ? facing * walkSpeed : dx * power * speedScale + (opts?.vxJitter ?? 0);
+  let vy = isRoam ? 0 : dy * power * speedScale + (opts?.vyJitter ?? 0);
+  const velocityLength = Math.hypot(vx, vy);
+  const standoffDx = velocityLength > 0.0001 ? vx / velocityLength : dx;
+  const standoffDy = velocityLength > 0.0001 ? vy / velocityLength : dy;
+  const ox = isRoam
+    ? SHOOTER_POS.x + facing * 18
+    : SHOOTER_POS.x + standoffDx * standoff + offX * facing;
+  const oy = isRoam
+    ? GROUND_Y - 5
+    : SHOOTER_POS.y + standoffDy * standoff + offY;
   const traj: TrajPoint[] = [];
 
   let px = ox;
   let py = oy;
-  const walkSpeed = Math.max(2.6, Math.min(6, (project.roamConfig?.walk_speed || 3) * 1.1));
-  let vx = isRoam ? facing * walkSpeed : dx * power * 0.9;
-  let vy = isRoam ? 0 : dy * power * 0.9;
   let impactIdx = -1;
   let impactSurface: 'ground' | 'ledge' | 'wall' | 'worm' | 'air' = 'air';
   let hitWormId: number | undefined;
@@ -431,7 +445,19 @@ export function simulateProjectilesPlan(
       ? mergeFireSequenceConfig(project.fireSequence)
       : null;
 
-  const baseGuide = simulateIllustrativeArc(aimDeg, facing, project, showWall, { previewRole });
+  const baseGuide = simulateIllustrativeArc(aimDeg, facing, project, showWall, {
+    previewRole,
+    ...(seqCfg
+      ? {
+          speedOverride: seqCfg.speed,
+          muzzleOverride: {
+            standoff: seqCfg.standoff,
+            offsetX: seqCfg.offsetX,
+            offsetY: seqCfg.offsetY,
+          },
+        }
+      : {}),
+  });
 
   if (!seqCfg || project.fireType === 'beam') {
     const round = attachClustersIfNeeded(
@@ -459,13 +485,20 @@ export function simulateProjectilesPlan(
     { ...seqCfg, beamSequenceAnchor: 'on_dispatch' },
   );
   const pellets = Math.max(1, Math.min(8, Math.round(seqCfg.burstSize)));
-  const spreadDeg = Math.max(0, Number(seqCfg.spreadDeg) || 0);
-  const speedOverride =
-    seqCfg.engine === 'timed' && seqCfg.speed > 0 ? Math.min(26, seqCfg.speed) : undefined;
-  const muzzleOverride =
-    seqCfg.engine === 'timed'
-      ? { standoff: seqCfg.standoff, offsetX: seqCfg.offsetX, offsetY: seqCfg.offsetY }
-      : undefined;
+  const spreadDeg = Math.max(0, Number(seqCfg.spreadDeg ?? 0));
+  // Cartesian jitter is a firing.sequence (timed) spec field. Native WA gun
+  // spread is owned by the record's gun spread and burst spread instead.
+  const spreadX = seqCfg.engine === 'timed' ? Math.max(0, Number(seqCfg.spreadX ?? 0)) : 0;
+  const spreadY = seqCfg.engine === 'timed' ? Math.max(0, Number(seqCfg.spreadY ?? 0)) : 0;
+  // Native WA gun cadence still launches through firing.launch/PAYLOAD, and the
+  // shared payload spec carries speed, standoff and muzzle offsets for both
+  // engines. Do not fall back to the record muzzle geometry for native bursts.
+  const speedOverride = seqCfg.speed;
+  const muzzleOverride = {
+    standoff: seqCfg.standoff,
+    offsetX: seqCfg.offsetX,
+    offsetY: seqCfg.offsetY,
+  };
 
   const rounds: SimulatedRound[] = [];
   let maxEnd = 64;
@@ -473,15 +506,19 @@ export function simulateProjectilesPlan(
   for (let s = 0; s < shotCount; s += 1) {
     const df = sched.dispatchFrames[s];
     for (let p = 0; p < pellets; p += 1) {
-      const angOff =
-        spreadDeg > 0
-          ? pellets > 1
-            ? (p / (pellets - 1) - 0.5) * spreadDeg
-            : (hash01(s * 97 + 13) * 2 - 1) * (spreadDeg * 0.5)
-          : 0;
+      // SDK launch/actor pellets each re-roll the spread cone and Cartesian
+      // jitter. A fan is only correct for fire_fn users such as beams, which
+      // beamSim handles separately. Keeping a stable seed makes the preview
+      // loop reproducible while still showing real shot-to-shot variation.
+      const seed = s * 131 + p * 17 + 7;
+      const angOff = spreadDeg > 0 ? (hash01(seed) * 2 - 1) * (spreadDeg * 0.5) : 0;
+      const vxJitter = spreadX > 0 ? (hash01(seed + 4099) * 2 - 1) * spreadX : 0;
+      const vyJitter = spreadY > 0 ? (hash01(seed + 8209) * 2 - 1) * spreadY : 0;
       const sim = simulateIllustrativeArc(aimDeg + angOff, facing, project, showWall, {
         speedOverride,
         muzzleOverride,
+        vxJitter,
+        vyJitter,
         previewRole,
       });
       const round = attachClustersIfNeeded(

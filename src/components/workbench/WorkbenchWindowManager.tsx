@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -13,7 +13,13 @@ import type { PackProject, WeaponProject } from '../../types/weapon';
 import type { CameraPreset } from '../../stage/types';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
 import type { RecordTabId } from '../../data/recordTabs';
-import { supportsRibbonTrail, supportsExplosionEffect, RibbonTrailCard, ExplosionEffectCard, CustomSoundsCard } from '../EffectsCards';
+import {
+  supportsRibbonTrail,
+  supportsExplosionEffect,
+  RibbonTrailCard,
+  ExplosionEffectCard,
+  CustomSoundsCard,
+} from '../EffectsCards';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import { WeaponSettings } from '../WeaponSettings';
@@ -43,26 +49,23 @@ export interface FloatingWindowState {
   pinned?: boolean;
 }
 
-interface WorkbenchWindowManagerProps {
-  windows: FloatingWindowState[];
-  panels: WorkbenchPanelDef[];
+export const FLOATING_HUD_CLEARANCE = 76;
+
+interface WorkbenchPanelBodyProps {
+  id: WorkbenchWindowId;
   pack: PackProject;
   project: WeaponProject;
   activeIndex: number;
   previewRole?: FlightRoleMode;
   onChangePreviewRole?: (role: FlightRoleMode) => void;
+  subTab?: string;
+  onChangeSubTab?: (subTab: string) => void;
   onSelectWeapon: (index: number) => void;
   onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
-  onFocusWindow: (id: WorkbenchWindowId) => void;
-  onCloseWindow: (id: WorkbenchWindowId) => void;
-  onToggleCollapse: (id: WorkbenchWindowId) => void;
-  onTogglePin: (id: WorkbenchWindowId) => void;
-  onMoveWindow: (id: WorkbenchWindowId, x: number, y: number) => void;
-  onResizeWindow: (
+  onOpenWindow: (
     id: WorkbenchWindowId,
-    patch: { width?: number; height?: number; x?: number },
+    opts?: { subTab?: string; focusCamera?: boolean },
   ) => void;
-  onOpenWindow: (id: WorkbenchWindowId) => void;
   onFocusStage: (preset: CameraPreset) => void;
 }
 
@@ -70,7 +73,9 @@ const EffectsWindowContent: React.FC<{
   project: WeaponProject;
   onChange: (patch: Partial<WeaponProject>) => void;
   onFocusStage: (preset: CameraPreset) => void;
-}> = ({ project, onChange, onFocusStage }) => {
+  subTab?: string;
+  onChangeSubTab?: (tab: string) => void;
+}> = ({ project, onChange, onFocusStage, subTab, onChangeSubTab }) => {
   const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp'; label: string; active: boolean }[] = [];
   if (supportsRibbonTrail(project)) {
     tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
@@ -84,10 +89,18 @@ const EffectsWindowContent: React.FC<{
   if (supportsTerrainStamp(project)) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
   }
-  const [sub, setSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp'>(
+  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp'>(
     tabs[0]?.id ?? 'trail',
   );
-  const cur = tabs.some((t) => t.id === sub) ? sub : tabs[0]?.id;
+
+  useEffect(() => {
+    if (subTab && tabs.some((t) => t.id === subTab)) {
+      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp');
+    }
+  }, [subTab]);
+
+  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | undefined) ?? localSub;
+  const cur = tabs.some((t) => t.id === requested) ? requested : tabs[0]?.id;
 
   if (tabs.length === 0) {
     return (
@@ -99,22 +112,34 @@ const EffectsWindowContent: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setSub(t.id)}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              cur === t.id
-                ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
-                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
-            }`}
-          >
-            {t.label}
-            {t.active && <span className="ml-1 text-amber-500">· on</span>}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="FX library tabs"
+        className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70"
+      >
+        {tabs.map((t) => {
+          const selected = cur === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setLocalSub(t.id);
+                onChangeSubTab?.(t.id);
+              }}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                selected
+                  ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              {t.label}
+              {t.active && <span className="ml-1 text-amber-500">· on</span>}
+            </button>
+          );
+        })}
       </div>
       {cur === 'trail' && (
         <RibbonTrailCard
@@ -151,11 +176,29 @@ const CodeWindowContent: React.FC<{
   activeIndex: number;
   onSelectWeapon: (idx: number) => void;
   onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
-}> = ({ pack, project, activeIndex, onSelectWeapon, onUpdateWeapon }) => {
-  const [sub, setSub] = useState<'files' | 'callbacks' | 'carried' | 'deps'>('files');
+  subTab?: string;
+  onChangeSubTab?: (tab: string) => void;
+}> = ({ pack, project, activeIndex, onSelectWeapon, onUpdateWeapon, subTab, onChangeSubTab }) => {
+  const valid = ['files', 'callbacks', 'carried', 'deps'] as const;
+  type CodeTab = (typeof valid)[number];
+  const [localSub, setLocalSub] = useState<CodeTab>('files');
+
+  useEffect(() => {
+    if (subTab && (valid as readonly string[]).includes(subTab)) {
+      setLocalSub(subTab as CodeTab);
+    }
+  }, [subTab]);
+
+  const sub: CodeTab =
+    subTab && (valid as readonly string[]).includes(subTab) ? (subTab as CodeTab) : localSub;
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70">
+      <div
+        role="tablist"
+        aria-label="Lua and export tabs"
+        className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70"
+      >
         {(
           [
             { id: 'files', label: 'Lua / TOML / Profile' },
@@ -163,24 +206,32 @@ const CodeWindowContent: React.FC<{
             { id: 'carried', label: 'Carried Lua' },
             { id: 'deps', label: 'Dependencies' },
           ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setSub(t.id)}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              sub === t.id
-                ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
-                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+        ).map((t) => {
+          const selected = sub === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setLocalSub(t.id);
+                onChangeSubTab?.(t.id);
+              }}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                selected
+                  ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {sub === 'files' && (
-        <div className="h-[460px]">
+        <div className="h-[clamp(240px,46vh,520px)]">
           <LuaPreviewModal
             project={project}
             pack={pack}
@@ -206,6 +257,130 @@ const CodeWindowContent: React.FC<{
   );
 };
 
+export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
+  id,
+  pack,
+  project,
+  activeIndex,
+  previewRole = 'auto',
+  onChangePreviewRole,
+  subTab,
+  onChangeSubTab,
+  onSelectWeapon,
+  onUpdateWeapon,
+  onOpenWindow,
+  onFocusStage,
+}) => {
+  if (id === 'loadout') {
+    return (
+      <div className="space-y-3 wb-compact">
+        <WeaponSettings
+          project={project}
+          bundleId={pack.id}
+          lockIdNamespace={pack.weapons.length > 1}
+          onChange={onUpdateWeapon}
+        />
+        <WeaponOptionsPanel project={project} onChange={onUpdateWeapon} />
+      </div>
+    );
+  }
+  if (id === 'hold') {
+    return <HoldPreview project={project} onChange={onUpdateWeapon} hidePreview section="hold" />;
+  }
+  if (id === 'flight') {
+    const flightSub =
+      subTab && ['primary', 'homing', 'clusters', 'homing_bit', 'roam', 'dig'].includes(subTab)
+        ? (subTab as FlightSlotRole)
+        : previewRole === 'auto'
+          ? 'primary'
+          : previewRole;
+    return (
+      <HoldPreview
+        project={project}
+        onChange={onUpdateWeapon}
+        hidePreview
+        section="flight"
+        activeFlightRole={flightSub}
+        onActiveFlightRoleChange={(role: FlightSlotRole) => {
+          onChangeSubTab?.(role);
+          onChangePreviewRole?.(role);
+        }}
+      />
+    );
+  }
+  if (id === 'fire_sequence') {
+    return <FireSequenceCard project={project} onChange={onUpdateWeapon} compact />;
+  }
+  if (id === 'effects') {
+    return (
+      <EffectsWindowContent
+        project={project}
+        onChange={onUpdateWeapon}
+        onFocusStage={onFocusStage}
+        subTab={subTab}
+        onChangeSubTab={onChangeSubTab}
+      />
+    );
+  }
+  if (id === 'audio') {
+    return <CustomSoundsCard project={project} onChange={onUpdateWeapon} />;
+  }
+  if (id === 'code') {
+    return (
+      <CodeWindowContent
+        pack={pack}
+        project={project}
+        activeIndex={activeIndex}
+        onSelectWeapon={onSelectWeapon}
+        onUpdateWeapon={onUpdateWeapon}
+        subTab={subTab}
+        onChangeSubTab={onChangeSubTab}
+      />
+    );
+  }
+  return (
+    <RecordEditor
+      project={project}
+      onChange={onUpdateWeapon}
+      activeSubTab={id as RecordTabId}
+      onSelectSubTab={(tab) => onOpenWindow(tab)}
+      onOpenHoldBuilder={() => onOpenWindow('hold')}
+      hideToolbar
+      hidePreview
+      onFocusStage={(preset) => onFocusStage(preset ?? 'stage')}
+    />
+  );
+};
+
+interface WorkbenchWindowManagerProps {
+  windows: FloatingWindowState[];
+  panels: WorkbenchPanelDef[];
+  pack: PackProject;
+  project: WeaponProject;
+  activeIndex: number;
+  previewRole?: FlightRoleMode;
+  onChangePreviewRole?: (role: FlightRoleMode) => void;
+  windowSubTabs?: Partial<Record<WorkbenchWindowId, string>>;
+  onChangeWindowSubTab?: (id: WorkbenchWindowId, subTab: string) => void;
+  onSelectWeapon: (index: number) => void;
+  onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
+  onFocusWindow: (id: WorkbenchWindowId) => void;
+  onCloseWindow: (id: WorkbenchWindowId) => void;
+  onToggleCollapse: (id: WorkbenchWindowId) => void;
+  onTogglePin: (id: WorkbenchWindowId) => void;
+  onMoveWindow: (id: WorkbenchWindowId, x: number, y: number) => void;
+  onResizeWindow: (
+    id: WorkbenchWindowId,
+    patch: { width?: number; height?: number; x?: number },
+  ) => void;
+  onOpenWindow: (
+    id: WorkbenchWindowId,
+    opts?: { subTab?: string; focusCamera?: boolean },
+  ) => void;
+  onFocusStage: (preset: CameraPreset) => void;
+  mode?: 'floating-only' | 'pinned-only' | 'all';
+}
+
 export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   windows,
   panels,
@@ -214,6 +389,8 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   activeIndex,
   previewRole = 'auto',
   onChangePreviewRole,
+  windowSubTabs,
+  onChangeWindowSubTab,
   onSelectWeapon,
   onUpdateWeapon,
   onFocusWindow,
@@ -224,6 +401,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   onResizeWindow,
   onOpenWindow,
   onFocusStage,
+  mode = 'floating-only',
 }) => {
   const dragRef = useRef<{
     id: WorkbenchWindowId;
@@ -242,77 +420,8 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
     origH: number;
   } | null>(null);
 
-  const renderBody = (id: WorkbenchWindowId) => {
-    if (id === 'loadout') {
-      return (
-        <div className="space-y-3 wb-compact">
-          <WeaponSettings
-            project={project}
-            bundleId={pack.id}
-            lockIdNamespace={pack.weapons.length > 1}
-            onChange={onUpdateWeapon}
-          />
-          <WeaponOptionsPanel project={project} onChange={onUpdateWeapon} />
-        </div>
-      );
-    }
-    if (id === 'hold') {
-      return <HoldPreview project={project} onChange={onUpdateWeapon} hidePreview section="hold" />;
-    }
-    if (id === 'flight') {
-      return (
-        <HoldPreview
-          project={project}
-          onChange={onUpdateWeapon}
-          hidePreview
-          section="flight"
-          activeFlightRole={previewRole === 'auto' ? 'primary' : previewRole}
-          onActiveFlightRoleChange={(role: FlightSlotRole) => onChangePreviewRole?.(role)}
-        />
-      );
-    }
-    if (id === 'fire_sequence') {
-      return <FireSequenceCard project={project} onChange={onUpdateWeapon} compact />;
-    }
-    if (id === 'effects') {
-      return (
-        <EffectsWindowContent
-          project={project}
-          onChange={onUpdateWeapon}
-          onFocusStage={onFocusStage}
-        />
-      );
-    }
-    if (id === 'audio') {
-      return <CustomSoundsCard project={project} onChange={onUpdateWeapon} />;
-    }
-    if (id === 'code') {
-      return (
-        <CodeWindowContent
-          pack={pack}
-          project={project}
-          activeIndex={activeIndex}
-          onSelectWeapon={onSelectWeapon}
-          onUpdateWeapon={onUpdateWeapon}
-        />
-      );
-    }
-    return (
-      <RecordEditor
-        project={project}
-        onChange={onUpdateWeapon}
-        activeSubTab={id as RecordTabId}
-        onSelectSubTab={(tab) => onOpenWindow(tab)}
-        onOpenHoldBuilder={() => onOpenWindow('hold')}
-        hideToolbar
-        hidePreview
-        onFocusStage={(preset) => onFocusStage(preset ?? 'stage')}
-      />
-    );
-  };
-
-  const floating = windows.filter((w) => !w.pinned);
-  const pinned = windows.filter((w) => w.pinned);
+  const floating = mode === 'pinned-only' ? [] : windows.filter((w) => !w.pinned);
+  const pinned = mode === 'floating-only' ? [] : windows.filter((w) => w.pinned);
 
   return (
     <>
@@ -320,7 +429,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
       {floating.map((win) => {
         const meta = panels.find((p) => p.id === win.id);
         const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
-        const defaultW = meta?.defaultSize === 'wide' ? 640 : 420;
+        const defaultW = meta?.defaultSize === 'wide' ? 620 : 400;
         const wPx = win.width ?? defaultW;
         const isWide = wPx >= 500;
 
@@ -369,13 +478,17 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
         return (
           <div
             key={win.id}
+            role="dialog"
+            aria-label={meta?.label ?? win.id}
             style={{
               left: win.x,
               top: win.y,
               zIndex: win.z,
               width: `min(${wPx}px, calc(100% - 24px))`,
               height: win.collapsed ? undefined : win.height ? `${win.height}px` : undefined,
-              maxHeight: win.collapsed ? undefined : `calc(100% - ${Math.round(win.y) + 100}px)`,
+              maxHeight: win.collapsed
+                ? undefined
+                : `calc(100% - ${Math.round(win.y) + FLOATING_HUD_CLEARANCE}px)`,
             }}
             onPointerDown={() => onFocusWindow(win.id)}
             className="absolute flex flex-col overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
@@ -384,7 +497,6 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
             <div
               onPointerDown={(e) => {
                 if ((e.target as HTMLElement).closest('button')) return;
-                onFocusWindow(win.id);
                 dragRef.current = {
                   id: win.id,
                   startX: e.clientX,
@@ -424,7 +536,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    onResizeWindow(win.id, { width: isWide ? 420 : 640, height: undefined })
+                    onResizeWindow(win.id, { width: isWide ? 400 : 620, height: undefined })
                   }
                   title={isWide ? 'Compact width' : 'Expand width'}
                   aria-label={isWide ? 'Compact window width' : 'Expand window width'}
@@ -435,8 +547,8 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 <button
                   type="button"
                   onClick={() => onTogglePin(win.id)}
-                  title="Pin window to right side dock"
-                  aria-label="Pin window to right side dock"
+                  title="Pin window to side dock (never covers stage)"
+                  aria-label={`Pin ${meta?.label ?? win.id} to side dock`}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-forge-600 dark:hover:bg-stone-800 dark:hover:text-forge-300 cursor-pointer"
                 >
                   <Pin className="h-3 w-3" />
@@ -454,7 +566,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                   type="button"
                   onClick={() => onCloseWindow(win.id)}
                   title="Close window"
-                  aria-label="Close window"
+                  aria-label={`Close ${meta?.label ?? win.id}`}
                   className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -468,7 +580,20 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                   className="min-h-0 flex-1 overflow-y-auto p-3.5 wb-compact wb-win-body"
                   style={{ backgroundColor: 'var(--wb-panel)' }}
                 >
-                  {renderBody(win.id)}
+                  <WorkbenchPanelBody
+                    id={win.id}
+                    pack={pack}
+                    project={project}
+                    activeIndex={activeIndex}
+                    previewRole={previewRole}
+                    onChangePreviewRole={onChangePreviewRole}
+                    subTab={windowSubTabs?.[win.id]}
+                    onChangeSubTab={(sub) => onChangeWindowSubTab?.(win.id, sub)}
+                    onSelectWeapon={onSelectWeapon}
+                    onUpdateWeapon={onUpdateWeapon}
+                    onOpenWindow={onOpenWindow}
+                    onFocusStage={onFocusStage}
+                  />
                 </div>
 
                 {/* Edge & Corner Resize Handles */}
@@ -518,63 +643,73 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
         );
       })}
 
-      {/* Pinned Side Dock Stack (inside right edge of viewport) */}
-      {pinned.length > 0 && (
-        <div
-          className="absolute bottom-14 right-2.5 top-12 z-25 flex w-[min(520px,46vw)] flex-col gap-2 overflow-y-auto pr-0.5 pointer-events-none"
-        >
-          {pinned.map((win) => {
-            const meta = panels.find((p) => p.id === win.id);
-            const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
-            return (
-              <div
-                key={win.id}
-                className="pointer-events-auto flex flex-col overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
-                style={{
-                  backgroundColor: 'var(--wb-panel)',
-                  borderColor: 'var(--wb-border)',
-                }}
-              >
-                <div
-                  className="flex items-center justify-between gap-2 border-b px-3 py-2"
-                  style={{
-                    backgroundColor: 'var(--wb-panel-header)',
-                    borderColor: 'var(--wb-border)',
-                  }}
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" />
-                    <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
-                      {meta?.label ?? win.id}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePin(win.id)}
-                      title="Unpin back to floating window"
-                      className="rounded p-1 text-forge-600 hover:bg-stone-200/70 dark:text-forge-300 dark:hover:bg-stone-800 cursor-pointer"
-                    >
-                      <PinOff className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onCloseWindow(win.id)}
-                      title="Close window"
-                      className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <div className="max-h-[420px] overflow-y-auto p-3.5 wb-compact wb-win-body">
-                  {renderBody(win.id)}
-                </div>
+      {/* Dedicated Non-Occluding Pin Dock Column Cards */}
+      {pinned.map((win) => {
+        const meta = panels.find((p) => p.id === win.id);
+        const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
+        return (
+          <section
+            key={win.id}
+            aria-label={`Docked ${meta?.label ?? win.id}`}
+            className="flex flex-col overflow-hidden rounded-xl border shadow-sm"
+            style={{
+              backgroundColor: 'var(--wb-panel)',
+              borderColor: 'var(--wb-border)',
+            }}
+          >
+            <div
+              className="flex items-center justify-between gap-2 border-b px-3 py-2"
+              style={{
+                backgroundColor: 'var(--wb-panel-header)',
+                borderColor: 'var(--wb-border)',
+              }}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" aria-hidden="true" />
+                <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
+                  {meta?.label ?? win.id}
+                </span>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(win.id)}
+                  title="Unpin back to floating window"
+                  aria-label={`Unpin ${meta?.label ?? win.id}`}
+                  className="rounded p-1 text-forge-600 hover:bg-stone-200/70 dark:text-forge-300 dark:hover:bg-stone-800 cursor-pointer"
+                >
+                  <PinOff className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCloseWindow(win.id)}
+                  title="Close window"
+                  aria-label={`Close docked ${meta?.label ?? win.id}`}
+                  className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="max-h-[48vh] overflow-y-auto p-3.5 wb-compact wb-win-body">
+              <WorkbenchPanelBody
+                id={win.id}
+                pack={pack}
+                project={project}
+                activeIndex={activeIndex}
+                previewRole={previewRole}
+                onChangePreviewRole={onChangePreviewRole}
+                subTab={windowSubTabs?.[win.id]}
+                onChangeSubTab={(sub) => onChangeWindowSubTab?.(win.id, sub)}
+                onSelectWeapon={onSelectWeapon}
+                onUpdateWeapon={onUpdateWeapon}
+                onOpenWindow={onOpenWindow}
+                onFocusStage={onFocusStage}
+              />
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 };

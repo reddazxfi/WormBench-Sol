@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Copy, FolderDown, Layers, Sliders, X } from 'lucide-react';
+import { CheckCircle2, Copy, FolderDown, Layers, Sliders, Wrench, X } from 'lucide-react';
 import { PackProject, WeaponProject } from './types/weapon';
 import { TooltipTap } from './components/TooltipTap';
 import { WepImportModal } from './components/WepImportModal';
@@ -39,12 +39,14 @@ import { DEFAULT_ROLE_ART } from './data/spriteBuilder';
 import { UnifiedStageCanvas } from './stage/UnifiedStageCanvas';
 import type { FlightRoleMode } from './stage/sim/projectileSim';
 import {
-  CAMERA_PRESET_TARGETS,
+  createStageStatusBus,
   type CameraPreset,
   type PosePreviewMode,
   type StageHandle,
   type StageStatus,
+  type StageStatusBus,
   type StageTheme,
+  type StageViewportMetrics,
 } from './stage/types';
 import {
   BUILTIN_STAGE_THEMES,
@@ -59,6 +61,7 @@ import {
 } from './utils/waAssets/themeStore';
 import {
   buildWorkbenchPanels,
+  iconForWorkbenchWindow,
   type WorkbenchWindowId,
 } from './components/workbench/workbenchPanels';
 import { WorkbenchTopBar } from './components/workbench/WorkbenchTopBar';
@@ -67,10 +70,47 @@ import { WorkbenchRightSidebar } from './components/workbench/WorkbenchRightSide
 import { WorkbenchBottomBar } from './components/workbench/WorkbenchBottomBar';
 import { WorkbenchStageHud } from './components/workbench/WorkbenchStageHud';
 import {
+  FLOATING_HUD_CLEARANCE,
+  WorkbenchPanelBody,
   WorkbenchWindowManager,
   type FloatingWindowState,
 } from './components/workbench/WorkbenchWindowManager';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
+
+const StageReadoutPill: React.FC<{
+  statusBus: StageStatusBus;
+  aimDeg: number;
+  themeName: string;
+}> = ({ statusBus, aimDeg, themeName }) => {
+  const [status, setStatus] = useState<StageStatus>(() => statusBus.get());
+
+  useEffect(() => {
+    setStatus(statusBus.get());
+    return statusBus.subscribe(setStatus);
+  }, [statusBus]);
+
+  return (
+    <div
+      className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm backdrop-blur-md tabular-nums dark:text-stone-200"
+      style={{
+        backgroundColor: 'var(--wb-hud)',
+        borderColor: 'var(--wb-border)',
+      }}
+    >
+      <span className="font-semibold">{status.label}</span>
+      <span className="text-stone-400" aria-hidden="true">·</span>
+      <span>Aim {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
+      <span className="hidden text-stone-400 md:inline" aria-hidden="true">·</span>
+      <span className="hidden text-stone-500 dark:text-stone-400 md:inline">
+        {themeName}
+      </span>
+      <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
+      <span className="hidden text-stone-400 xl:inline">
+        Wheel: Zoom · Shift/Right-Drag: Pan
+      </span>
+    </div>
+  );
+};
 
 /**
  * A fresh project is WA's own Grenade.
@@ -242,8 +282,35 @@ export default function App() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('stage');
-  const [cameraZoom, setCameraZoom] = useState<number>(CAMERA_PRESET_TARGETS.stage.zoom);
+  const [viewportDims, setViewportDims] = useState<{ width: number; height: number }>(() =>
+    typeof window === 'undefined'
+      ? { width: 1440, height: 900 }
+      : { width: window.innerWidth, height: window.innerHeight },
+  );
+  useEffect(() => {
+    const onResize = () =>
+      setViewportDims({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isDesktop = viewportDims.width >= 1024;
+  const isShortLandscape = !isDesktop && viewportDims.height <= 500 && viewportDims.width > viewportDims.height;
+
+  const stageStatusBus = useMemo(
+    () =>
+      createStageStatusBus({
+        label: 'Ready',
+        frame: 0,
+        total: 96,
+        firing: false,
+      }),
+    [],
+  );
+
+  const fitZoomRef = useRef<number>(1.0);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>('stage');
+  const [cameraZoom, setCameraZoom] = useState<number>(1.0);
   const [cameraPan, setCameraPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [posePreview, setPosePreview] = useState<PosePreviewMode>('auto');
   const [previewFlightRole, setPreviewFlightRole] = useState<FlightRoleMode>('auto');
@@ -256,12 +323,36 @@ export default function App() {
   const [showGrid, setShowGrid] = useState(true);
   const [showGuides, setShowGuides] = useState(true);
   const [showWall, setShowWall] = useState(true);
-  const [stageStatus, setStageStatus] = useState<StageStatus>({
-    label: 'Ready',
-    frame: 0,
-    total: 96,
-    firing: false,
-  });
+
+  const zoomForPreset = (preset: CameraPreset, fitZoom: number): number => {
+    const z = Math.max(0.25, fitZoom);
+    if (preset === 'pixel') return 1.0;
+    if (preset === 'sky') return Math.max(0.25, Number((z * 0.94).toFixed(2)));
+    if (preset === 'targets') return Math.max(1.05, Number((z * 1.48).toFixed(2)));
+    if (preset === 'worm') return Math.max(2.0, Number((z * 2.55).toFixed(2)));
+    return Number(z.toFixed(2));
+  };
+
+  const selectCameraPreset = (preset: CameraPreset) => {
+    setCameraPreset(preset);
+    setCameraZoom(zoomForPreset(preset, fitZoomRef.current));
+    setCameraPan({ x: 0, y: 0 });
+  };
+
+  const handleStageViewportMetrics = (metrics: StageViewportMetrics) => {
+    fitZoomRef.current = metrics.fitZoom;
+    setCameraZoom((prevZoom) => {
+      if (cameraPreset === 'stage' || cameraPreset === 'sky') {
+        return zoomForPreset(cameraPreset, metrics.fitZoom);
+      }
+      return prevZoom;
+    });
+  };
+
+  const adjustZoom = (delta: number) => {
+    setCameraPreset(null);
+    setCameraZoom((z) => Math.max(0.25, Math.min(4.0, Number((z + delta).toFixed(2)))));
+  };
 
   // Stage Themes + Preview-Only WA Weapon Icons
   const [stageThemes, setStageThemes] = useState<StageTheme[]>(BUILTIN_STAGE_THEMES);
@@ -310,11 +401,14 @@ export default function App() {
   const [leftOpen, setLeftOpen] = useState(true);
   const [leftExpanded, setLeftExpanded] = useState(false);
   const [rightOpen, setRightOpen] = useState(() =>
-    typeof window === 'undefined' ? true : window.innerWidth >= 1180,
+    typeof window === 'undefined' ? true : window.innerWidth >= 1024,
   );
-  const [mobileDrawer, setMobileDrawer] = useState<'tools' | 'bundle'>('tools');
+  const [mobileTab, setMobileTab] = useState<'tools' | 'inspector' | 'bundle'>('inspector');
+  const [mobileActiveTool, setMobileActiveTool] = useState<WorkbenchWindowId>('loadout');
+  const [windowSubTabs, setWindowSubTabs] = useState<Partial<Record<WorkbenchWindowId, string>>>({});
+  const [mobileSearchSignal, setMobileSearchSignal] = useState(0);
 
-  const zCounterRef = useRef(20);
+  const zCounterRef = useRef(30);
   const [windows, setWindows] = useState<FloatingWindowState[]>([]);
 
   const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
@@ -324,9 +418,12 @@ export default function App() {
   useEffect(() => {
     const valid = new Set(panels.map((p) => p.id));
     setWindows((prev) => prev.filter((w) => valid.has(w.id)));
-  }, [panels]);
+    if (!valid.has(mobileActiveTool)) {
+      setMobileActiveTool('loadout');
+    }
+  }, [panels, mobileActiveTool]);
 
-  // Auto-frame Sky corridor when switching to Air Strike
+  // Auto-frame Sky corridor when switching to Air Strike / Worm on Melee
   const prevFireTypeRef = useRef(project.fireType);
   useEffect(() => {
     if (prevFireTypeRef.current !== project.fireType) {
@@ -341,16 +438,6 @@ export default function App() {
     }
   }, [project.fireType, project.teleport]);
 
-  const selectCameraPreset = (preset: CameraPreset) => {
-    setCameraPreset(preset);
-    setCameraZoom(CAMERA_PRESET_TARGETS[preset].zoom);
-    setCameraPan({ x: 0, y: 0 });
-  };
-
-  const adjustZoom = (delta: number) => {
-    setCameraZoom((z) => Math.max(0.55, Math.min(4.0, Number((z + delta).toFixed(2)))));
-  };
-
   const triggerFire = () => {
     setScrubFrame(null);
     setPosePreview('auto');
@@ -358,59 +445,133 @@ export default function App() {
     setFireNonce((n) => n + 1);
   };
 
-  const clampWindowPos = (x: number, y: number, wPx = 420) => {
-    const rect = viewportRef.current?.getBoundingClientRect();
-    const maxX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 12) : 640;
-    const maxY = rect ? Math.max(12, rect.height - 150) : 420;
+  const clampWindowPos = (
+    x: number,
+    y: number,
+    wPx = 400,
+    bounds?: { width: number; height: number },
+  ) => {
+    const rect = bounds ?? viewportRef.current?.getBoundingClientRect();
+    const effW = rect ? Math.min(wPx, Math.max(240, rect.width - 24)) : wPx;
+    const maxX = rect ? Math.max(12, rect.width - effW - 12) : 640;
+    const maxY = rect
+      ? Math.max(12, rect.height - FLOATING_HUD_CLEARANCE - 180)
+      : 420;
     return {
       x: Math.max(12, Math.min(maxX, x)),
       y: Math.max(12, Math.min(maxY, y)),
     };
   };
 
+  // Re-clamp floating windows whenever stage container resizes (viewport, sidebar, rail, dock)
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const reclamp = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 100 || rect.height < 100) return;
+      setWindows((prev) => {
+        if (prev.length === 0) return prev;
+        let changed = false;
+        const next = prev.map((w) => {
+          if (w.pinned) return w;
+          const meta = panels.find((p) => p.id === w.id);
+          const defaultW = meta?.defaultSize === 'wide' ? 620 : 400;
+          const maxW = Math.max(340, rect.width - 24);
+          const nextW = w.width !== undefined ? Math.max(340, Math.min(maxW, w.width)) : w.width;
+          const effW = nextW ?? defaultW;
+          const pos = clampWindowPos(w.x, w.y, effW, rect);
+          const maxH = Math.max(200, rect.height - Math.round(pos.y) - FLOATING_HUD_CLEARANCE);
+          const nextH =
+            w.height !== undefined ? Math.max(180, Math.min(maxH, w.height)) : undefined;
+          if (pos.x !== w.x || pos.y !== w.y || nextW !== w.width || nextH !== w.height) {
+            changed = true;
+            return { ...w, x: pos.x, y: pos.y, width: nextW, height: nextH };
+          }
+          return w;
+        });
+        return changed ? next : prev;
+      });
+    };
+    const ro = new ResizeObserver(reclamp);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [panels, isDesktop]);
+
   const defaultSpawnPos = (id: WorkbenchWindowId, count: number) => {
     const rect = viewportRef.current?.getBoundingClientRect();
     const meta = panels.find((p) => p.id === id);
-    const wPx = meta?.defaultSize === 'wide' ? 640 : 420;
+    const wPx = meta?.defaultSize === 'wide' ? 620 : 400;
     const baseX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 16) : 420;
-    return clampWindowPos(baseX - (count % 3) * 20, 32 + (count % 4) * 20, wPx);
+    return clampWindowPos(baseX - (count % 6) * 24, 24 + (count % 6) * 22, wPx);
   };
 
-  const openOrFocusWindow = (id: WorkbenchWindowId) => {
+  const applySubTabSelection = (id: WorkbenchWindowId, subTab?: string) => {
+    if (!subTab) return;
+    setWindowSubTabs((prev) => ({ ...prev, [id]: subTab }));
+    if (
+      id === 'flight' &&
+      ['primary', 'homing', 'clusters', 'homing_bit', 'roam', 'dig'].includes(subTab)
+    ) {
+      setPreviewFlightRole(subTab as FlightRoleMode);
+    }
+  };
+
+  const openOrFocusWindow = (
+    id: WorkbenchWindowId,
+    opts?: { subTab?: string; focusCamera?: boolean },
+  ) => {
     zCounterRef.current += 1;
+    const nextZ = zCounterRef.current;
     const meta = panels.find((p) => p.id === id);
-    if (meta?.cameraPreset) {
+    applySubTabSelection(id, opts?.subTab);
+    if (opts?.focusCamera && meta?.cameraPreset) {
       selectCameraPreset(meta.cameraPreset);
+    }
+    if (!isDesktop) {
+      setMobileActiveTool(id);
+      setMobileTab('inspector');
+      return;
     }
     setWindows((prev) => {
       const existing = prev.find((w) => w.id === id);
       if (existing) {
         return prev.map((w) =>
-          w.id === id ? { ...w, collapsed: false, z: zCounterRef.current } : w,
+          w.id === id ? { ...w, collapsed: false, z: nextZ } : w,
         );
       }
       const pos = defaultSpawnPos(id, prev.length);
-      return [...prev, { id, x: pos.x, y: pos.y, z: zCounterRef.current, collapsed: false }];
+      return [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false }];
     });
   };
 
   const toggleWindow = (id: WorkbenchWindowId) => {
+    if (!isDesktop) {
+      setMobileActiveTool(id);
+      setMobileTab('inspector');
+      return;
+    }
+    zCounterRef.current += 1;
+    const nextZ = zCounterRef.current;
     setWindows((prev) => {
       const exists = prev.find((w) => w.id === id);
       if (exists) return prev.filter((w) => w.id !== id);
-      zCounterRef.current += 1;
-      const meta = panels.find((p) => p.id === id);
-      if (meta?.cameraPreset) {
-        selectCameraPreset(meta.cameraPreset);
-      }
       const pos = defaultSpawnPos(id, prev.length);
-      return [...prev, { id, x: pos.x, y: pos.y, z: zCounterRef.current, collapsed: false }];
+      return [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false }];
     });
   };
 
   const focusWindow = (id: WorkbenchWindowId) => {
-    zCounterRef.current += 1;
-    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, z: zCounterRef.current } : w)));
+    setWindows((prev) => {
+      const target = prev.find((w) => w.id === id);
+      if (!target) return prev;
+      const topZ = prev.reduce((m, w) => Math.max(m, w.z), 0);
+      const countAtTop = prev.filter((w) => w.z === topZ).length;
+      if (target.z === topZ && countAtTop === 1) return prev;
+      zCounterRef.current = Math.max(zCounterRef.current + 1, topZ + 1);
+      const nextZ = zCounterRef.current;
+      return prev.map((w) => (w.id === id ? { ...w, z: nextZ } : w));
+    });
   };
 
   const closeWindow = (id: WorkbenchWindowId) => {
@@ -433,7 +594,7 @@ export default function App() {
       prev.map((w) => {
         if (w.id !== id) return w;
         const meta = panels.find((p) => p.id === id);
-        const wPx = w.width ?? (meta?.defaultSize === 'wide' ? 640 : 420);
+        const wPx = w.width ?? (meta?.defaultSize === 'wide' ? 620 : 400);
         const pos = clampWindowPos(x, y, wPx);
         return { ...w, x: pos.x, y: pos.y };
       }),
@@ -449,17 +610,19 @@ export default function App() {
       prev.map((w) => {
         if (w.id !== id) return w;
         const meta = panels.find((p) => p.id === id);
-        const curW = w.width ?? (meta?.defaultSize === 'wide' ? 640 : 420);
+        const curW = w.width ?? (meta?.defaultSize === 'wide' ? 620 : 400);
         const maxW = rect ? Math.max(360, rect.width - 24) : 1100;
         const nextW =
           patch.width !== undefined
             ? Math.max(340, Math.min(maxW, Math.round(patch.width)))
             : curW;
-        const maxH = rect ? Math.max(240, rect.height - Math.round(w.y) - 96) : 640;
+        const maxH = rect
+          ? Math.max(200, rect.height - Math.round(w.y) - FLOATING_HUD_CLEARANCE)
+          : 640;
         const nextH =
           'height' in patch
             ? patch.height !== undefined
-              ? Math.max(220, Math.min(maxH, Math.round(patch.height)))
+              ? Math.max(200, Math.min(maxH, Math.round(patch.height)))
               : undefined
             : w.height;
         const pos = clampWindowPos(patch.x !== undefined ? patch.x : w.x, w.y, nextW);
@@ -469,10 +632,16 @@ export default function App() {
   };
 
   const cascadeWindows = () => {
+    let floatIdx = 0;
+    zCounterRef.current = Math.max(zCounterRef.current, 30);
     setWindows((prev) =>
-      prev.map((w, idx) => {
-        const pos = defaultSpawnPos(w.id, idx);
-        return { ...w, x: pos.x, y: pos.y, z: 20 + idx, collapsed: false, pinned: false };
+      prev.map((w) => {
+        if (w.pinned) return w;
+        const pos = defaultSpawnPos(w.id, floatIdx);
+        const z = 30 + floatIdx;
+        floatIdx += 1;
+        zCounterRef.current = Math.max(zCounterRef.current, z);
+        return { ...w, x: pos.x, y: pos.y, z, collapsed: false };
       }),
     );
   };
@@ -493,13 +662,26 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
+          searchInputRef.current.focus();
+        } else {
+          setMobileSearchSignal((s) => s + 1);
+        }
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      const interactiveRole = target?.closest(
+        'button, a, summary, input, textarea, select, [contenteditable="true"], [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"]',
+      );
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable ||
+        (e.key === ' ' && interactiveRole)
+      ) {
         return;
       }
       if (e.key === ' ') {
@@ -521,7 +703,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isThemeModalOpen, windows, panels]);
+  }, [isThemeModalOpen, windows, panels, isDesktop]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -901,6 +1083,7 @@ export default function App() {
           rightOpen={rightOpen}
           onToggleRight={() => setRightOpen((v) => !v)}
           searchInputRef={searchInputRef}
+          mobileSearchSignal={mobileSearchSignal}
         />
 
         {importWarnings.length > 0 && (
@@ -929,24 +1112,13 @@ export default function App() {
         )}
 
         {/* Main Workbench Row */}
-        <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
-          {leftOpen && (
-            <WorkbenchLeftRail
-              panels={panels}
-              openIds={openWindowIds}
-              expanded={leftExpanded}
-              onToggleExpanded={() => setLeftExpanded((v) => !v)}
-              onToggleWindow={toggleWindow}
-              luaErrorCount={luaErrorCount}
-              luaWarningCount={luaWarningCount}
-            />
-          )}
+        {(() => {
+          const pinnedWindows = windows.filter((w) => w.pinned);
+          const floatCount = windows.filter((w) => !w.pinned).length;
+          const activeToolMeta = panels.find((p) => p.id === mobileActiveTool) ?? panels[0];
+          const ActiveToolIcon = iconForWorkbenchWindow(activeToolMeta?.id ?? mobileActiveTool);
 
-          {/* Center Unified 50 Hz Viewport */}
-          <main
-            ref={viewportRef}
-            className="relative h-[46vh] lg:h-auto min-h-0 min-w-0 flex-1 overflow-hidden"
-          >
+          const renderStageCanvas = (
             <UnifiedStageCanvas
               ref={stageRef}
               project={project}
@@ -956,6 +1128,8 @@ export default function App() {
               onCameraZoomChange={setCameraZoom}
               cameraPan={cameraPan}
               onCameraPanChange={setCameraPan}
+              onManualCameraChange={() => setCameraPreset(null)}
+              onViewportMetrics={handleStageViewportMetrics}
               posePreview={posePreview}
               previewRole={previewFlightRole}
               aimDeg={aimDeg}
@@ -968,52 +1142,13 @@ export default function App() {
               showGrid={showGrid}
               showGuides={showGuides}
               showWall={showWall}
-              onStatusChange={setStageStatus}
+              statusBus={stageStatusBus}
               onDropThemeFiles={handleImportStageThemeFiles}
               className="h-full w-full"
             />
+          );
 
-            {/* Top-Right Subtle Readout Pill */}
-            <div
-              className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm backdrop-blur-md tabular-nums dark:text-stone-200"
-              style={{
-                backgroundColor: 'var(--wb-hud)',
-                borderColor: 'var(--wb-border)',
-              }}
-            >
-              <span className="font-semibold">{stageStatus.label}</span>
-              <span className="text-stone-400" aria-hidden="true">·</span>
-              <span>Aim {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
-              <span className="hidden text-stone-400 md:inline" aria-hidden="true">·</span>
-              <span className="hidden text-stone-500 dark:text-stone-400 md:inline">
-                {activeTheme.name}
-              </span>
-              <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
-              <span className="hidden text-stone-400 xl:inline">
-                Wheel: Zoom · Shift/Right-Drag: Pan
-              </span>
-            </div>
-
-            <WorkbenchWindowManager
-              windows={windows}
-              panels={panels}
-              pack={pack}
-              project={project}
-              activeIndex={activeIndex}
-              previewRole={previewFlightRole}
-              onChangePreviewRole={setPreviewFlightRole}
-              onSelectWeapon={selectWeapon}
-              onUpdateWeapon={updateProject}
-              onFocusWindow={focusWindow}
-              onCloseWindow={closeWindow}
-              onToggleCollapse={toggleCollapseWindow}
-              onTogglePin={togglePinWindow}
-              onMoveWindow={moveWindow}
-              onResizeWindow={resizeWindow}
-              onOpenWindow={openOrFocusWindow}
-              onFocusStage={selectCameraPreset}
-            />
-
+          const renderHud = (compactDocked: boolean) => (
             <WorkbenchStageHud
               playing={playing}
               onTogglePlay={() => {
@@ -1022,21 +1157,19 @@ export default function App() {
               }}
               onStepFrame={() => {
                 setPlaying(false);
+                setScrubFrame(null);
                 stageRef.current?.stepFrame(1);
               }}
               autoLoop={autoLoop}
               onToggleLoop={() => setAutoLoop((v) => !v)}
               onReplay={triggerFire}
-              stageStatus={stageStatus}
+              statusBus={stageStatusBus}
               onScrubFrame={(frame) => {
                 setPlaying(false);
                 setScrubFrame(frame);
               }}
               posePreview={posePreview}
-              onChangePose={(p) => {
-                setPosePreview(p);
-                if (p !== 'auto') selectCameraPreset('worm');
-              }}
+              onChangePose={setPosePreview}
               showRolePicker={project.fireType === 'power' || project.fireType === 'cursor'}
               previewRole={previewFlightRole}
               onChangePreviewRole={(r) => {
@@ -1051,116 +1184,311 @@ export default function App() {
               themes={stageThemes}
               onSelectTheme={selectStageTheme}
               onOpenThemeModal={() => setIsThemeModalOpen(true)}
-              openWindowCount={windows.length}
+              openWindowCount={floatCount}
               onCascadeWindows={cascadeWindows}
               onHideAllWindows={() => setWindows([])}
+              compactDocked={compactDocked}
+              cameraZoom={cameraZoom}
+              onAdjustZoom={adjustZoom}
             />
-          </main>
+          );
 
-          {/* Desktop Right Bundle Sidebar */}
-          {rightOpen && (
-            <div className="hidden lg:flex">
-              <WorkbenchRightSidebar
-                pack={pack}
-                project={project}
-                activeIndex={activeIndex}
-                waIconMap={waIconMap}
-                luaErrorCount={luaErrorCount}
-                luaWarningCount={luaWarningCount}
-                onUpdatePack={updatePack}
-                onUpdateWeapon={updateProject}
-                onSelectWeapon={selectWeapon}
-                onAddWeapon={addBlankWeapon}
-                onImportWeapon={() => {
-                  setImportMode('append');
-                  setIsModBrowserOpen(true);
-                }}
-                onDuplicateWeapon={duplicateWeapon}
-                onRemoveWeapon={removeWeapon}
-                onMoveWeapon={moveWeapon}
-                onCopyId={copyId}
-                onOpenWindow={openOrFocusWindow}
-              />
-            </div>
-          )}
+          const renderMobileDrawer = (borderCls: string) => (
+            <div
+              className={`flex min-h-0 flex-1 flex-col ${borderCls}`}
+              style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-chrome)' }}
+            >
+              <div
+                role="tablist"
+                aria-label="Mobile inspector sections"
+                className="grid grid-cols-3 shrink-0 border-b text-[11px] font-semibold"
+                style={{ borderColor: 'var(--wb-border)' }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === 'inspector'}
+                  onClick={() => setMobileTab('inspector')}
+                  className={`flex items-center justify-center gap-1 py-2 cursor-pointer ${
+                    mobileTab === 'inspector'
+                      ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
+                      : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <Sliders className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{activeToolMeta?.short ?? 'Edit'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === 'tools'}
+                  onClick={() => setMobileTab('tools')}
+                  className={`flex items-center justify-center gap-1 py-2 cursor-pointer ${
+                    mobileTab === 'tools'
+                      ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
+                      : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                  <span>Tools</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === 'bundle'}
+                  onClick={() => setMobileTab('bundle')}
+                  className={`flex items-center justify-center gap-1 py-2 cursor-pointer ${
+                    mobileTab === 'bundle'
+                      ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
+                      : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5 shrink-0" />
+                  <span>Bundle ({pack.weapons.length})</span>
+                </button>
+              </div>
 
-          {/* Mobile / Narrow Screen Tools & Bundle Drawer */}
-          <div className="flex min-h-0 flex-1 flex-col border-t lg:hidden" style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-chrome)' }}>
-            <div className="grid grid-cols-2 border-b text-xs font-semibold" style={{ borderColor: 'var(--wb-border)' }}>
-              <button
-                type="button"
-                onClick={() => setMobileDrawer('tools')}
-                className={`flex items-center justify-center gap-1.5 py-2 cursor-pointer ${
-                  mobileDrawer === 'tools'
-                    ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
-                    : 'text-stone-500 dark:text-stone-400'
-                }`}
-              >
-                <Sliders className="h-3.5 w-3.5" />
-                <span>Weapon Tools</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileDrawer('bundle')}
-                className={`flex items-center justify-center gap-1.5 py-2 cursor-pointer ${
-                  mobileDrawer === 'bundle'
-                    ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
-                    : 'text-stone-500 dark:text-stone-400'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Bundle ({pack.weapons.length})</span>
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
-              {mobileDrawer === 'tools' ? (
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {panels.map((p) => {
-                    const Icon = p.icon;
-                    const active = openWindowIds.includes(p.id);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => toggleWindow(p.id)}
-                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold cursor-pointer ${
-                          active
-                            ? 'border-forge-500 bg-forge-500/15 text-forge-700 dark:text-forge-300'
-                            : 'border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200'
-                        }`}
+              <div className="min-h-0 flex-1 overflow-y-auto p-2.5 wb-compact">
+                {mobileTab === 'inspector' ? (
+                  <div className="space-y-2.5">
+                    <div
+                      className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+                      style={{
+                        backgroundColor: 'var(--wb-panel-header)',
+                        borderColor: 'var(--wb-border)',
+                      }}
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <ActiveToolIcon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" />
+                        <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
+                          {activeToolMeta?.label ?? mobileActiveTool}
+                        </span>
+                      </div>
+                      <select
+                        aria-label="Switch active tool panel"
+                        value={activeToolMeta?.id ?? mobileActiveTool}
+                        onChange={(e) => setMobileActiveTool(e.target.value as WorkbenchWindowId)}
+                        className="rounded border border-stone-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{p.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <WorkbenchRightSidebar
-                  pack={pack}
-                  project={project}
-                  activeIndex={activeIndex}
-                  waIconMap={waIconMap}
-                  luaErrorCount={luaErrorCount}
-                  luaWarningCount={luaWarningCount}
-                  onUpdatePack={updatePack}
-                  onUpdateWeapon={updateProject}
-                  onSelectWeapon={selectWeapon}
-                  onAddWeapon={addBlankWeapon}
-                  onImportWeapon={() => {
-                    setImportMode('append');
-                    setIsModBrowserOpen(true);
-                  }}
-                  onDuplicateWeapon={duplicateWeapon}
-                  onRemoveWeapon={removeWeapon}
-                  onMoveWeapon={moveWeapon}
-                  onCopyId={copyId}
-                  onOpenWindow={openOrFocusWindow}
-                />
-              )}
+                        {panels.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <WorkbenchPanelBody
+                      id={activeToolMeta?.id ?? mobileActiveTool}
+                      pack={pack}
+                      project={project}
+                      activeIndex={activeIndex}
+                      previewRole={previewFlightRole}
+                      onChangePreviewRole={setPreviewFlightRole}
+                      subTab={windowSubTabs[activeToolMeta?.id ?? mobileActiveTool]}
+                      onChangeSubTab={(sub) =>
+                        applySubTabSelection(activeToolMeta?.id ?? mobileActiveTool, sub)
+                      }
+                      onSelectWeapon={selectWeapon}
+                      onUpdateWeapon={updateProject}
+                      onOpenWindow={openOrFocusWindow}
+                      onFocusStage={selectCameraPreset}
+                    />
+                  </div>
+                ) : mobileTab === 'tools' ? (
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {panels.map((p) => {
+                      const Icon = p.icon;
+                      const active = p.id === (activeToolMeta?.id ?? mobileActiveTool);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileActiveTool(p.id);
+                            setMobileTab('inspector');
+                          }}
+                          className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold cursor-pointer ${
+                            active
+                              ? 'border-forge-500 bg-forge-500/15 text-forge-700 dark:text-forge-300'
+                              : 'border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{p.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <WorkbenchRightSidebar
+                    pack={pack}
+                    project={project}
+                    activeIndex={activeIndex}
+                    waIconMap={waIconMap}
+                    luaErrorCount={luaErrorCount}
+                    luaWarningCount={luaWarningCount}
+                    onUpdatePack={updatePack}
+                    onUpdateWeapon={updateProject}
+                    onSelectWeapon={selectWeapon}
+                    onAddWeapon={addBlankWeapon}
+                    onImportWeapon={() => {
+                      setImportMode('append');
+                      setIsModBrowserOpen(true);
+                    }}
+                    onDuplicateWeapon={duplicateWeapon}
+                    onRemoveWeapon={removeWeapon}
+                    onMoveWeapon={moveWeapon}
+                    onCopyId={copyId}
+                    onOpenWindow={openOrFocusWindow}
+                  />
+                )}
+              </div>
             </div>
-          </div>
-        </div>
+          );
+
+          if (isDesktop) {
+            return (
+              <div className="relative flex min-h-0 flex-1 flex-row">
+                {leftOpen && (
+                  <WorkbenchLeftRail
+                    panels={panels}
+                    openIds={openWindowIds}
+                    expanded={leftExpanded}
+                    onToggleExpanded={() => setLeftExpanded((v) => !v)}
+                    onToggleWindow={toggleWindow}
+                    luaErrorCount={luaErrorCount}
+                    luaWarningCount={luaWarningCount}
+                  />
+                )}
+
+                <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+                  {renderStageCanvas}
+                  <StageReadoutPill
+                    statusBus={stageStatusBus}
+                    aimDeg={aimDeg}
+                    themeName={activeTheme.name}
+                  />
+                  <WorkbenchWindowManager
+                    mode="floating-only"
+                    windows={windows}
+                    panels={panels}
+                    pack={pack}
+                    project={project}
+                    activeIndex={activeIndex}
+                    previewRole={previewFlightRole}
+                    onChangePreviewRole={setPreviewFlightRole}
+                    windowSubTabs={windowSubTabs}
+                    onChangeWindowSubTab={applySubTabSelection}
+                    onSelectWeapon={selectWeapon}
+                    onUpdateWeapon={updateProject}
+                    onFocusWindow={focusWindow}
+                    onCloseWindow={closeWindow}
+                    onToggleCollapse={toggleCollapseWindow}
+                    onTogglePin={togglePinWindow}
+                    onMoveWindow={moveWindow}
+                    onResizeWindow={resizeWindow}
+                    onOpenWindow={openOrFocusWindow}
+                    onFocusStage={selectCameraPreset}
+                  />
+                  {renderHud(false)}
+                </main>
+
+                {/* Non-occluding Pinned Tools Side Dock Column */}
+                {pinnedWindows.length > 0 && (
+                  <aside
+                    aria-label="Pinned workbench dock"
+                    className="flex w-[min(420px,34vw)] shrink-0 flex-col gap-2 overflow-y-auto border-l p-2"
+                    style={{
+                      backgroundColor: 'var(--wb-chrome)',
+                      borderColor: 'var(--wb-border)',
+                    }}
+                  >
+                    <WorkbenchWindowManager
+                      mode="pinned-only"
+                      windows={windows}
+                      panels={panels}
+                      pack={pack}
+                      project={project}
+                      activeIndex={activeIndex}
+                      previewRole={previewFlightRole}
+                      onChangePreviewRole={setPreviewFlightRole}
+                      windowSubTabs={windowSubTabs}
+                      onChangeWindowSubTab={applySubTabSelection}
+                      onSelectWeapon={selectWeapon}
+                      onUpdateWeapon={updateProject}
+                      onFocusWindow={focusWindow}
+                      onCloseWindow={closeWindow}
+                      onToggleCollapse={toggleCollapseWindow}
+                      onTogglePin={togglePinWindow}
+                      onMoveWindow={moveWindow}
+                      onResizeWindow={resizeWindow}
+                      onOpenWindow={openOrFocusWindow}
+                      onFocusStage={selectCameraPreset}
+                    />
+                  </aside>
+                )}
+
+                {rightOpen && (
+                  <WorkbenchRightSidebar
+                    pack={pack}
+                    project={project}
+                    activeIndex={activeIndex}
+                    waIconMap={waIconMap}
+                    luaErrorCount={luaErrorCount}
+                    luaWarningCount={luaWarningCount}
+                    onUpdatePack={updatePack}
+                    onUpdateWeapon={updateProject}
+                    onSelectWeapon={selectWeapon}
+                    onAddWeapon={addBlankWeapon}
+                    onImportWeapon={() => {
+                      setImportMode('append');
+                      setIsModBrowserOpen(true);
+                    }}
+                    onDuplicateWeapon={duplicateWeapon}
+                    onRemoveWeapon={removeWeapon}
+                    onMoveWeapon={moveWeapon}
+                    onCopyId={copyId}
+                    onOpenWindow={openOrFocusWindow}
+                  />
+                )}
+              </div>
+            );
+          }
+
+          if (isShortLandscape) {
+            return (
+              <div className="relative flex min-h-0 flex-1 flex-row">
+                <div className="flex min-h-0 w-[52%] min-w-[260px] flex-col">
+                  <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+                    {renderStageCanvas}
+                    <StageReadoutPill
+                      statusBus={stageStatusBus}
+                      aimDeg={aimDeg}
+                      themeName={activeTheme.name}
+                    />
+                  </main>
+                  {renderHud(true)}
+                </div>
+                {renderMobileDrawer('w-[48%] border-l')}
+              </div>
+            );
+          }
+
+          return (
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <main ref={viewportRef} className="relative h-[42vh] min-h-[180px] shrink-0 overflow-hidden">
+                {renderStageCanvas}
+                <StageReadoutPill
+                  statusBus={stageStatusBus}
+                  aimDeg={aimDeg}
+                  themeName={activeTheme.name}
+                />
+              </main>
+              {renderHud(true)}
+              {renderMobileDrawer('border-t')}
+            </div>
+          );
+        })()}
 
         <WorkbenchBottomBar
           pack={pack}

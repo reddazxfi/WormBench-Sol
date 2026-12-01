@@ -282,6 +282,24 @@ export function setSavedActiveThemeId(id: string): void {
   }
 }
 
+async function disambiguateThemeIds(incoming: StageTheme[]): Promise<StageTheme[]> {
+  if (incoming.length === 0) return incoming;
+  const existing = await loadSavedUserStageThemes();
+  const usedIds = new Set(existing.map((t) => t.id));
+  return incoming.map((theme) => {
+    if (!usedIds.has(theme.id)) {
+      usedIds.add(theme.id);
+      return theme;
+    }
+    let idx = 2;
+    while (usedIds.has(`${theme.id}-${idx}`)) idx += 1;
+    const nextId = `${theme.id}-${idx}`;
+    const nextName = `${theme.name} (${idx})`;
+    usedIds.add(nextId);
+    return { ...theme, id: nextId, name: nextName };
+  });
+}
+
 /**
  * Ingest a list of dropped/picked files (a WA theme folder with `level.dir` +
  * optional `water.dir`, a standalone `level.dir`, or a WA PNG image map).
@@ -317,10 +335,11 @@ export async function importStageThemeFiles(files: File[]): Promise<StageTheme[]
     results.push(loadWaLevelTheme(label, levelBytes, waterBytes));
   }
 
-  for (const theme of results) {
+  const unique = await disambiguateThemeIds(results);
+  for (const theme of unique) {
     await saveUserStageTheme(theme);
   }
-  return results;
+  return unique;
 }
 
 /**
@@ -419,6 +438,7 @@ export async function loadDesktopWaLevel(entry: DesktopWaLevelEntry): Promise<St
   const levelBytes = await tauriReadFile(entry.levelPath);
   const waterBytes = entry.waterPath ? await tauriReadFile(entry.waterPath) : undefined;
   const theme = loadWaLevelTheme(entry.name, levelBytes, waterBytes);
-  await saveUserStageTheme(theme);
-  return theme;
+  const [unique] = await disambiguateThemeIds([theme]);
+  await saveUserStageTheme(unique);
+  return unique;
 }

@@ -10,6 +10,44 @@ export interface StageStatus {
   firing: boolean;
 }
 
+export interface StageViewportMetrics {
+  width: number;
+  height: number;
+  fitZoom: number;
+}
+
+export interface StageStatusBus {
+  get: () => StageStatus;
+  publish: (status: StageStatus) => void;
+  subscribe: (fn: (status: StageStatus) => void) => () => void;
+}
+
+export function createStageStatusBus(initial: StageStatus): StageStatusBus {
+  let current = initial;
+  const listeners = new Set<(status: StageStatus) => void>();
+  return {
+    get: () => current,
+    publish: (next) => {
+      if (
+        current.label === next.label &&
+        current.frame === next.frame &&
+        current.total === next.total &&
+        current.firing === next.firing
+      ) {
+        return;
+      }
+      current = next;
+      for (const fn of listeners) fn(next);
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+  };
+}
+
 export interface StageHandle {
   focusPreset: (preset: CameraPreset) => void;
   replayShot: () => void;

@@ -131,31 +131,38 @@ export function renderStageBackdrop(
     ambientTick: number;
     craters: CraterHole[];
     cam: { cx: number; cy: number; zoom: number };
+    viewW?: number;
+    viewH?: number;
   },
 ): void {
   const { showWall, ambientTick, craters, cam } = opts;
+  const vw = Math.max(1, opts.viewW ?? WORLD_W);
+  const vh = Math.max(1, opts.viewH ?? WORLD_H);
 
-  // 1. Sky fill (screen space behind camera transform)
+  // 1. Sky fill across full CSS viewport (screen space behind camera transform, zero letterboxing)
   if (theme.skyCanvas && theme.skyCanvas.width > 0) {
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(theme.skyCanvas, 0, 0, WORLD_W, WORLD_H);
+    ctx.imageSmoothingEnabled = false;
+    const scale = Math.max(vw / theme.skyCanvas.width, vh / theme.skyCanvas.height);
+    const dw = theme.skyCanvas.width * scale;
+    const dh = theme.skyCanvas.height * scale;
+    ctx.drawImage(theme.skyCanvas, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
     ctx.restore();
   } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    const grad = ctx.createLinearGradient(0, 0, 0, vh);
     grad.addColorStop(0, theme.skyTop ?? '#071222');
     grad.addColorStop(0.55, theme.skyMid ?? '#0d1e36');
     grad.addColorStop(1, theme.skyBottom ?? '#152c4e');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillRect(0, 0, vw, vh);
   }
 
   // Sol Cosmos pixel starfield & solar eclipse silhouette
   if (theme.isNight) {
     ctx.save();
     for (let i = 0; i < 64; i += 1) {
-      const sx = Math.floor(hash01(i * 19 + 3) * WORLD_W);
-      const sy = Math.floor(hash01(i * 37 + 11) * (GROUND_Y - 40));
+      const sx = Math.floor(hash01(i * 19 + 3) * vw);
+      const sy = Math.floor(hash01(i * 37 + 11) * (vh * 0.68));
       const twinkle = 0.45 + 0.55 * Math.sin(ambientTick * 0.05 + i * 1.3);
       ctx.globalAlpha = twinkle * 0.85;
       const color = i % 7 === 0 ? '#a855f7' : i % 3 === 0 ? '#7dd3fc' : '#f8fafc';
@@ -169,8 +176,8 @@ export function renderStageBackdrop(
       }
     }
     // Distant crescent Sol emblem low on the horizon
-    const sunX = 960;
-    const sunY = 178;
+    const sunX = Math.round(vw * 0.75);
+    const sunY = Math.round(vh * 0.28);
     ctx.globalAlpha = 0.22;
     const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 84);
     glow.addColorStop(0, '#fde047');
@@ -194,9 +201,9 @@ export function renderStageBackdrop(
     ctx.restore();
   }
 
-  // Begin WORLD CAMERA TRANSFORM
+  // Begin WORLD CAMERA TRANSFORM centered on live canvas viewport
   ctx.save();
-  ctx.translate(WORLD_W / 2, WORLD_H / 2);
+  ctx.translate(Math.round(vw / 2), Math.round(vh / 2));
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.cx, -cam.cy);
 
@@ -229,15 +236,15 @@ export function renderStageBackdrop(
       ctx.save();
       ctx.fillStyle = theme.isNight ? 'rgba(19, 39, 71, 0.72)' : 'rgba(125, 211, 252, 0.38)';
       ctx.beginPath();
-      ctx.moveTo(-260, GROUND_Y);
+      ctx.moveTo(-1600, GROUND_Y + 40);
+      ctx.lineTo(-400, 320);
       ctx.lineTo(120, 294);
       ctx.lineTo(310, 354);
       ctx.lineTo(540, 256);
       ctx.lineTo(750, 342);
       ctx.lineTo(980, 276);
       ctx.lineTo(1480, 346);
-      ctx.lineTo(1480, GROUND_Y + 40);
-      ctx.lineTo(-260, GROUND_Y + 40);
+      ctx.lineTo(2800, GROUND_Y + 40);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -385,18 +392,18 @@ export function renderStageBackdrop(
     ctx.restore();
   }
 
-  // Water strip at bottom of arena
+  // Water strip at bottom of arena (extends generously below and sideways for tall/zoomed viewports)
   ctx.save();
   ctx.fillStyle = theme.waterColor;
   ctx.globalAlpha = 0.86;
-  ctx.fillRect(-400, WATER_Y, WORLD_W + 800, WORLD_H - WATER_Y + 260);
+  ctx.fillRect(-2000, WATER_Y, WORLD_W + 4000, 2000);
   ctx.globalAlpha = 0.95;
   ctx.strokeStyle = theme.isNight ? '#38bdf8' : '#e0f2fe';
   ctx.lineWidth = 1.8 / cam.zoom;
   ctx.beginPath();
-  for (let wx = -360; wx <= WORLD_W + 400; wx += 18) {
+  for (let wx = -1600; wx <= WORLD_W + 1600; wx += 18) {
     const wy = WATER_Y + Math.sin(wx * 0.04 + ambientTick * 0.09) * 2.2;
-    if (wx === -360) ctx.moveTo(wx, wy);
+    if (wx === -1600) ctx.moveTo(wx, wy);
     else ctx.lineTo(wx, wy);
   }
   ctx.stroke();

@@ -62,32 +62,33 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
 
       {/* Grouped Tool Buttons */}
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5 px-1 space-y-2">
-        {GROUP_ORDER.map((group) => {
-          const items = panels.filter((p) => p.group === group);
-          if (items.length === 0) return null;
-          return (
-            <div key={group} className="space-y-1">
-              {expanded ? (
-                <div className="px-1.5 text-[9px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                  {group}
-                </div>
-              ) : (
-                <div className="mx-2 border-t border-stone-200/70 dark:border-stone-800 first:hidden" aria-hidden="true" />
-              )}
-              <div className="space-y-1">
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const isOpen = openIds.includes(item.id);
-                  const isCode = item.id === 'code';
-                  const hasCodeErr = isCode && luaErrorCount > 0;
-                  const hasCodeWarn = isCode && luaErrorCount === 0 && luaWarningCount > 0;
+        {GROUP_ORDER.map((group) => ({ group, items: panels.filter((p) => p.group === group) }))
+          .filter((entry) => entry.items.length > 0)
+          .map(({ group, items }, groupIdx) => {
+            return (
+              <div key={group} className="space-y-1">
+                {expanded ? (
+                  <div className="px-1.5 text-[9px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                    {group}
+                  </div>
+                ) : groupIdx > 0 ? (
+                  <div className="mx-2 border-t border-stone-200/70 dark:border-stone-800" aria-hidden="true" />
+                ) : null}
+                <div className="space-y-1">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const isOpen = openIds.includes(item.id);
+                    const isCode = item.id === 'code';
+                    const hasCodeErr = isCode && luaErrorCount > 0;
+                    const hasCodeWarn = isCode && luaErrorCount === 0 && luaWarningCount > 0;
 
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onToggleWindow(item.id)}
-                      title={`${item.label}: ${item.hint}`}
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={isOpen}
+                        onClick={() => onToggleWindow(item.id)}
+                        title={`${item.label}: ${item.hint}`}
                       className={`relative flex w-full items-center rounded-lg border transition-colors cursor-pointer ${
                         expanded ? 'gap-2 px-2 py-1 text-left' : 'h-10 flex-col justify-center px-0.5'
                       } ${

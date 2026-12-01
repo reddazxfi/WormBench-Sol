@@ -19,7 +19,7 @@ import sys
 
 from lupa import LuaRuntime
 
-ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'spec', 'lua_sdk', 'effects_sdk')
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'spec', 'lua_sdk', 'wf_sdk')
 lua = LuaRuntime(unpack_returned_tuples=True)
 
 FAILED = []
@@ -32,7 +32,7 @@ def check(name, ok, detail=''):
 
 
 # --------------------------------------------------------------- the fake wa ---
-STATE = {'frame': 0, 'spawned': 0, 'despawned': 0, 'drawn': [], 'quads': [], 'draws': []}
+STATE = {'frame': 0, 'spawned': 0, 'despawned': 0, 'drawn': [], 'quads': [], 'draws': [], 'brush_calls': {'box': 0, 'boxes': 0}}
 LOGS = []
 WORM = {'id': 1, 'hp': 100, 'turn': True, 'x': 1000.0, 'y': 1000.0}
 DOSES = []
@@ -129,9 +129,53 @@ def draw_quad(table):
     )
 
 
+def _is_whole_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def make_brush(spec):
+    sprite = spec['sprite']
+    if not isinstance(sprite, str) or not sprite:
+        raise ValueError('wa.draw.brush: sprite needs a sheet')
+    blend = spec['blend']
+    if blend not in (None, 'alpha', 'add'):
+        raise ValueError(f'wa.draw.brush: blend {blend!r}')
+    def_frame = spec['frame'] if spec['frame'] is not None else 0
+    def_color = spec['color'] if spec['color'] is not None else 0xFFFFFFFF
+
+    def box_fn(_self, x, y, w, h, angle=0.0, frame=None, color=None, _vis=None):
+        f = def_frame if frame is None else frame
+        col = def_color if color is None else color
+        if not _is_whole_int(f) or f < 0:
+            raise ValueError(f'brush:box: frame needs >=0 int, got {f!r}')
+        if not _is_whole_int(col):
+            raise ValueError(f'brush:box: color needs int, got {col!r}')
+        STATE['brush_calls']['box'] += 1
+        STATE['quads'].append({'sprite': sprite, 'x': float(x) - float(w) * 0.5, 'y': float(y) - float(h) * 0.5, 'color': col, 'blend': blend or 'alpha'})
+
+    def boxes_fn(_self, lst, count=None, _vis=None):
+        n = len(lst) // 7 if count is None else int(count)
+        if n < 0 or n > 4096:
+            raise ValueError(f'brush:boxes: count {n}')
+        STATE['brush_calls']['boxes'] += 1
+        for i in range(n):
+            base = i * 7
+            x, y, w, h, _ang, f, col = (
+                lst[base + 1], lst[base + 2], lst[base + 3], lst[base + 4], lst[base + 5], lst[base + 6], lst[base + 7]
+            )
+            if not _is_whole_int(f) or f < 0:
+                raise ValueError(f'brush:boxes: frame needs >=0 int, got {f!r}')
+            if not _is_whole_int(col):
+                raise ValueError(f'brush:boxes: color needs int, got {col!r}')
+            STATE['quads'].append({'sprite': sprite, 'x': float(x) - float(w) * 0.5, 'y': float(y) - float(h) * 0.5, 'color': col, 'blend': blend or 'alpha'})
+
+    return lua.table_from({'box': box_fn, 'boxes': boxes_fn})
+
+
 wa.draw = lua.table()
 wa.draw.ribbon = draw_ribbon
 wa.draw.quad = draw_quad
+wa.draw.brush = make_brush
 
 DRAW = []
 MISSILE_FRAME = []
@@ -147,9 +191,9 @@ def preload(name, path):
         source = handle.read()
     lua.execute('package.preload[%r] = function()\n%s\nend' % (name, source))
 
-preload('wf-lib/effects/trail', f'{ROOT}/libs/trail.lua')
-preload('wf-lib/effects/px_effects', f'{ROOT}/libs/px_effects.lua')
-preload('wf-lib/effects/custom_explosion', f'{ROOT}/libs/custom_explosion.lua')
+preload('wf-lib/effects/trail', f'{ROOT}/effects/trail.lua')
+preload('wf-lib/effects/px_effects', f'{ROOT}/effects/px_effects.lua')
+preload('wf-lib/effects/custom_explosion', f'{ROOT}/effects/custom_explosion.lua')
 fx = lua.eval('require("wf-lib/effects/px_effects")')
 trail = lua.eval('require("wf-lib/effects/trail")')
 blast = lua.eval('require("wf-lib/effects/custom_explosion")')
@@ -682,8 +726,8 @@ draw()
 helix_sprites = [d['sprite'] for d in STATE['drawn']]
 check(
     'helix soft trail draws 4 soft ribbon passes (2 counter-phase strands)',
-    len([s for s in helix_sprites if s == 'wf-lib/effects/sprites/px_effects/beam_soft.png']) >= 2
-    and len([s for s in helix_sprites if s == 'wf-lib/effects/sprites/px_effects/beam_glow_soft.png']) >= 2,
+    len([s for s in helix_sprites if s == 'wf-lib/px/sprites/px_effects/beam_soft.png']) >= 2
+    and len([s for s in helix_sprites if s == 'wf-lib/px/sprites/px_effects/beam_glow_soft.png']) >= 2,
     f'sprites={helix_sprites}',
 )
 trail.drop(9901)
@@ -698,8 +742,8 @@ star_b = fx.burst(lua_table(
 for _ in range(7):
     tick_actors()
 draw()
-star_quads = [q for q in STATE['quads'] if q.get('sprite') == 'wf-lib/effects/sprites/px_effects/star.png']
-plasma_ribbons = [d for d in STATE['drawn'] if d.get('sprite') == 'wf-lib/effects/sprites/px_effects/beam_plasma.png']
+star_quads = [q for q in STATE['quads'] if q.get('sprite') == 'wf-lib/px/sprites/px_effects/star.png']
+plasma_ribbons = [d for d in STATE['drawn'] if d.get('sprite') == 'wf-lib/px/sprites/px_effects/beam_plasma.png']
 check(
     'spin_star plasma burst with pulse rebuffer at frame 6 draws plasma ribbons, fx.STAR quads, and positive forward fade',
     star_b is not None
@@ -717,8 +761,8 @@ star_em = fx.emitter(lua_table(
 ))
 tick_actors()
 draw()
-em_star_quads = [q for q in STATE['quads'] if q.get('sprite') == 'wf-lib/effects/sprites/px_effects/star.png']
-em_soft_rings = [d for d in STATE['drawn'] if d.get('sprite') == 'wf-lib/effects/sprites/px_effects/beam_soft.png']
+em_star_quads = [q for q in STATE['quads'] if q.get('sprite') == 'wf-lib/px/sprites/px_effects/star.png']
+em_soft_rings = [d for d in STATE['drawn'] if d.get('sprite') == 'wf-lib/px/sprites/px_effects/beam_soft.png']
 check(
     'emitter with spin_star glow and soft star ring draws fx.STAR quads and soft ribbons',
     star_em is not None and len(em_star_quads) >= 1 and len(em_soft_rings) >= 1,
@@ -812,6 +856,27 @@ check(
     f'tazed_mines={tazed_mines}',
 )
 MINES.clear()
+
+# Expire earlier smoke puffs so only this fx.smoke instance draws
+for _ in range(60):
+    tick_actors()
+
+# fx.smoke batches all smoke puffs into a single brush:boxes call
+STATE['quads'].clear()
+STATE['brush_calls']['box'] = 0
+STATE['brush_calls']['boxes'] = 0
+sm_test = fx.smoke(lua_table('{ x = 400, y = 400, owner = WORM, kinds = 2, count = 5 }'))
+tick_actors()
+draw()
+smoke_quads = [q for q in STATE['quads'] if 'cloud.png' in str(q.get('sprite'))]
+check(
+    'fx.smoke emits all smoke puffs via a single brush:boxes call',
+    sm_test is not None and len(smoke_quads) == 10 and STATE['brush_calls']['boxes'] == 1,
+    f'smoke_quads={len(smoke_quads)}, brush_calls={STATE["brush_calls"]}',
+)
+if sm_test is not None:
+    sm_test['remove'](sm_test)
+    tick_actors()
 
 print()
 if FAILED:

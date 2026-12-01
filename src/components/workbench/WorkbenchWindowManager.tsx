@@ -1,0 +1,580 @@
+import React, { useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  GripHorizontal,
+  Maximize2,
+  Minimize2,
+  Pin,
+  PinOff,
+  X,
+} from 'lucide-react';
+import type { PackProject, WeaponProject } from '../../types/weapon';
+import type { CameraPreset } from '../../stage/types';
+import type { FlightRoleMode } from '../../stage/sim/projectileSim';
+import type { RecordTabId } from '../../data/recordTabs';
+import { supportsRibbonTrail, supportsExplosionEffect, RibbonTrailCard, ExplosionEffectCard, CustomSoundsCard } from '../EffectsCards';
+import { supportsEmitter } from '../../data/emitter';
+import { supportsTerrainStamp } from '../../data/terrainStamp';
+import { WeaponSettings } from '../WeaponSettings';
+import { WeaponOptionsPanel } from '../WeaponOptionsPanel';
+import { HoldPreview, type FlightSlotRole } from '../HoldPreview';
+import { RecordEditor } from '../RecordEditor';
+import { FireSequenceCard } from '../FireSequenceCard';
+import { EmitterCard } from '../EmitterCard';
+import { TerrainStampCard } from '../TerrainStampCard';
+import { LuaPreviewModal } from '../LuaPreviewModal';
+import { CarriedLuaPanel } from '../CarriedLuaPanel';
+import { BundleDependencies } from '../BundleDependencies';
+import {
+  iconForWorkbenchWindow,
+  type WorkbenchPanelDef,
+  type WorkbenchWindowId,
+} from './workbenchPanels';
+
+export interface FloatingWindowState {
+  id: WorkbenchWindowId;
+  x: number;
+  y: number;
+  z: number;
+  width?: number;
+  height?: number;
+  collapsed?: boolean;
+  pinned?: boolean;
+}
+
+interface WorkbenchWindowManagerProps {
+  windows: FloatingWindowState[];
+  panels: WorkbenchPanelDef[];
+  pack: PackProject;
+  project: WeaponProject;
+  activeIndex: number;
+  previewRole?: FlightRoleMode;
+  onChangePreviewRole?: (role: FlightRoleMode) => void;
+  onSelectWeapon: (index: number) => void;
+  onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
+  onFocusWindow: (id: WorkbenchWindowId) => void;
+  onCloseWindow: (id: WorkbenchWindowId) => void;
+  onToggleCollapse: (id: WorkbenchWindowId) => void;
+  onTogglePin: (id: WorkbenchWindowId) => void;
+  onMoveWindow: (id: WorkbenchWindowId, x: number, y: number) => void;
+  onResizeWindow: (
+    id: WorkbenchWindowId,
+    patch: { width?: number; height?: number; x?: number },
+  ) => void;
+  onOpenWindow: (id: WorkbenchWindowId) => void;
+  onFocusStage: (preset: CameraPreset) => void;
+}
+
+const EffectsWindowContent: React.FC<{
+  project: WeaponProject;
+  onChange: (patch: Partial<WeaponProject>) => void;
+  onFocusStage: (preset: CameraPreset) => void;
+}> = ({ project, onChange, onFocusStage }) => {
+  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp'; label: string; active: boolean }[] = [];
+  if (supportsRibbonTrail(project)) {
+    tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
+  }
+  if (supportsExplosionEffect(project)) {
+    tabs.push({ id: 'explosion', label: 'Explosion FX', active: !!project.explosionEffect?.enabled });
+  }
+  if (supportsEmitter(project)) {
+    tabs.push({ id: 'emitter', label: 'Emitter', active: !!project.emitter?.enabled });
+  }
+  if (supportsTerrainStamp(project)) {
+    tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
+  }
+  const [sub, setSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp'>(
+    tabs[0]?.id ?? 'trail',
+  );
+  const cur = tabs.some((t) => t.id === sub) ? sub : tabs[0]?.id;
+
+  if (tabs.length === 0) {
+    return (
+      <p className="p-2 text-xs text-stone-500 dark:text-stone-400">
+        No library effects apply to this fire type. Enable Lua Airstrike Takeover with a Missile payload to attach trails, explosions, emitters, and stamps.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSub(t.id)}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              cur === t.id
+                ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+            }`}
+          >
+            {t.label}
+            {t.active && <span className="ml-1 text-amber-500">· on</span>}
+          </button>
+        ))}
+      </div>
+      {cur === 'trail' && (
+        <RibbonTrailCard
+          project={project}
+          onChange={onChange}
+          hidePreview
+          onFocusStage={() => onFocusStage('stage')}
+        />
+      )}
+      {cur === 'explosion' && (
+        <ExplosionEffectCard
+          project={project}
+          onChange={onChange}
+          hidePreview
+          onFocusStage={() => onFocusStage('targets')}
+        />
+      )}
+      {cur === 'emitter' && (
+        <EmitterCard
+          project={project}
+          onChange={onChange}
+          hidePreview
+          onFocusStage={() => onFocusStage('stage')}
+        />
+      )}
+      {cur === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
+    </div>
+  );
+};
+
+const CodeWindowContent: React.FC<{
+  pack: PackProject;
+  project: WeaponProject;
+  activeIndex: number;
+  onSelectWeapon: (idx: number) => void;
+  onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
+}> = ({ pack, project, activeIndex, onSelectWeapon, onUpdateWeapon }) => {
+  const [sub, setSub] = useState<'files' | 'callbacks' | 'carried' | 'deps'>('files');
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-stone-200 bg-stone-100/90 p-1 dark:border-stone-700 dark:bg-stone-950/70">
+        {(
+          [
+            { id: 'files', label: 'Lua / TOML / Profile' },
+            { id: 'callbacks', label: 'Custom Hooks' },
+            { id: 'carried', label: 'Carried Lua' },
+            { id: 'deps', label: 'Dependencies' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSub(t.id)}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              sub === t.id
+                ? 'bg-white text-forge-700 shadow-xs dark:bg-stone-800 dark:text-forge-300'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {sub === 'files' && (
+        <div className="h-[460px]">
+          <LuaPreviewModal
+            project={project}
+            pack={pack}
+            activeWeaponIndex={activeIndex}
+            onSelectWeapon={onSelectWeapon}
+            inline
+          />
+        </div>
+      )}
+      {sub === 'callbacks' && (
+        <RecordEditor
+          project={project}
+          onChange={onUpdateWeapon}
+          activeSubTab="callbacks"
+          onSelectSubTab={() => {}}
+          hideToolbar
+          hidePreview
+        />
+      )}
+      {sub === 'carried' && <CarriedLuaPanel project={project} onChange={onUpdateWeapon} />}
+      {sub === 'deps' && <BundleDependencies project={project} onChange={onUpdateWeapon} />}
+    </div>
+  );
+};
+
+export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
+  windows,
+  panels,
+  pack,
+  project,
+  activeIndex,
+  previewRole = 'auto',
+  onChangePreviewRole,
+  onSelectWeapon,
+  onUpdateWeapon,
+  onFocusWindow,
+  onCloseWindow,
+  onToggleCollapse,
+  onTogglePin,
+  onMoveWindow,
+  onResizeWindow,
+  onOpenWindow,
+  onFocusStage,
+}) => {
+  const dragRef = useRef<{
+    id: WorkbenchWindowId;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const resizeRef = useRef<{
+    id: WorkbenchWindowId;
+    edge: 'right' | 'left' | 'bottom' | 'corner';
+    startX: number;
+    startY: number;
+    origX: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
+
+  const renderBody = (id: WorkbenchWindowId) => {
+    if (id === 'loadout') {
+      return (
+        <div className="space-y-3 wb-compact">
+          <WeaponSettings
+            project={project}
+            bundleId={pack.id}
+            lockIdNamespace={pack.weapons.length > 1}
+            onChange={onUpdateWeapon}
+          />
+          <WeaponOptionsPanel project={project} onChange={onUpdateWeapon} />
+        </div>
+      );
+    }
+    if (id === 'hold') {
+      return <HoldPreview project={project} onChange={onUpdateWeapon} hidePreview section="hold" />;
+    }
+    if (id === 'flight') {
+      return (
+        <HoldPreview
+          project={project}
+          onChange={onUpdateWeapon}
+          hidePreview
+          section="flight"
+          activeFlightRole={previewRole === 'auto' ? 'primary' : previewRole}
+          onActiveFlightRoleChange={(role: FlightSlotRole) => onChangePreviewRole?.(role)}
+        />
+      );
+    }
+    if (id === 'fire_sequence') {
+      return <FireSequenceCard project={project} onChange={onUpdateWeapon} compact />;
+    }
+    if (id === 'effects') {
+      return (
+        <EffectsWindowContent
+          project={project}
+          onChange={onUpdateWeapon}
+          onFocusStage={onFocusStage}
+        />
+      );
+    }
+    if (id === 'audio') {
+      return <CustomSoundsCard project={project} onChange={onUpdateWeapon} />;
+    }
+    if (id === 'code') {
+      return (
+        <CodeWindowContent
+          pack={pack}
+          project={project}
+          activeIndex={activeIndex}
+          onSelectWeapon={onSelectWeapon}
+          onUpdateWeapon={onUpdateWeapon}
+        />
+      );
+    }
+    return (
+      <RecordEditor
+        project={project}
+        onChange={onUpdateWeapon}
+        activeSubTab={id as RecordTabId}
+        onSelectSubTab={(tab) => onOpenWindow(tab)}
+        onOpenHoldBuilder={() => onOpenWindow('hold')}
+        hideToolbar
+        hidePreview
+        onFocusStage={(preset) => onFocusStage(preset ?? 'stage')}
+      />
+    );
+  };
+
+  const floating = windows.filter((w) => !w.pinned);
+  const pinned = windows.filter((w) => w.pinned);
+
+  return (
+    <>
+      {/* Floating Draggable Workbench Windows */}
+      {floating.map((win) => {
+        const meta = panels.find((p) => p.id === win.id);
+        const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
+        const defaultW = meta?.defaultSize === 'wide' ? 640 : 420;
+        const wPx = win.width ?? defaultW;
+        const isWide = wPx >= 500;
+
+        const startResize = (
+          edge: 'right' | 'left' | 'bottom' | 'corner',
+          e: React.PointerEvent<HTMLElement>,
+        ) => {
+          e.stopPropagation();
+          onFocusWindow(win.id);
+          const winEl = e.currentTarget.closest('[data-workbench-window]') as HTMLElement | null;
+          const rect = winEl?.getBoundingClientRect();
+          resizeRef.current = {
+            id: win.id,
+            edge,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: win.x,
+            origW: rect ? rect.width : wPx,
+            origH: rect ? rect.height : 420,
+          };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        };
+
+        const moveResize = (e: React.PointerEvent<HTMLElement>) => {
+          const r = resizeRef.current;
+          if (!r || r.id !== win.id) return;
+          const dx = e.clientX - r.startX;
+          const dy = e.clientY - r.startY;
+          if (r.edge === 'right') {
+            onResizeWindow(win.id, { width: r.origW + dx });
+          } else if (r.edge === 'left') {
+            const nextW = Math.max(340, r.origW - dx);
+            const nextX = r.origX + (r.origW - nextW);
+            onResizeWindow(win.id, { width: nextW, x: nextX });
+          } else if (r.edge === 'bottom') {
+            onResizeWindow(win.id, { height: r.origH + dy });
+          } else {
+            onResizeWindow(win.id, { width: r.origW + dx, height: r.origH + dy });
+          }
+        };
+
+        const endResize = () => {
+          resizeRef.current = null;
+        };
+
+        return (
+          <div
+            key={win.id}
+            style={{
+              left: win.x,
+              top: win.y,
+              zIndex: win.z,
+              width: `min(${wPx}px, calc(100% - 24px))`,
+              height: win.collapsed ? undefined : win.height ? `${win.height}px` : undefined,
+              maxHeight: win.collapsed ? undefined : `calc(100% - ${Math.round(win.y) + 100}px)`,
+            }}
+            onPointerDown={() => onFocusWindow(win.id)}
+            className="absolute flex flex-col overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
+            data-workbench-window={win.id}
+          >
+            <div
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest('button')) return;
+                onFocusWindow(win.id);
+                dragRef.current = {
+                  id: win.id,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origX: win.x,
+                  origY: win.y,
+                };
+                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                const d = dragRef.current;
+                if (!d || d.id !== win.id) return;
+                onMoveWindow(
+                  win.id,
+                  d.origX + (e.clientX - d.startX),
+                  d.origY + (e.clientY - d.startY),
+                );
+              }}
+              onPointerUp={() => {
+                dragRef.current = null;
+              }}
+              className="flex cursor-grab items-center justify-between gap-2 border-b px-3 py-2 active:cursor-grabbing"
+              style={{
+                backgroundColor: 'var(--wb-panel-header)',
+                borderColor: 'var(--wb-border)',
+              }}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" aria-hidden="true" />
+                <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
+                  {meta?.label ?? win.id}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onResizeWindow(win.id, { width: isWide ? 420 : 640, height: undefined })
+                  }
+                  title={isWide ? 'Compact width' : 'Expand width'}
+                  aria-label={isWide ? 'Compact window width' : 'Expand window width'}
+                  className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
+                >
+                  {isWide ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(win.id)}
+                  title="Pin window to right side dock"
+                  aria-label="Pin window to right side dock"
+                  className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-forge-600 dark:hover:bg-stone-800 dark:hover:text-forge-300 cursor-pointer"
+                >
+                  <Pin className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleCollapse(win.id)}
+                  title={win.collapsed ? 'Expand window' : 'Roll up window'}
+                  aria-label={win.collapsed ? 'Expand window' : 'Roll up window'}
+                  className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
+                >
+                  {win.collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCloseWindow(win.id)}
+                  title="Close window"
+                  aria-label="Close window"
+                  className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {!win.collapsed && (
+              <>
+                <div
+                  className="min-h-0 flex-1 overflow-y-auto p-3.5 wb-compact wb-win-body"
+                  style={{ backgroundColor: 'var(--wb-panel)' }}
+                >
+                  {renderBody(win.id)}
+                </div>
+
+                {/* Edge & Corner Resize Handles */}
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize left edge"
+                  onPointerDown={(e) => startResize('left', e)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  className="absolute bottom-3 left-0 top-9 z-10 w-1.5 cursor-ew-resize hover:bg-forge-400/25"
+                />
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize right edge"
+                  onPointerDown={(e) => startResize('right', e)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  className="absolute bottom-3 right-0 top-9 z-10 w-1.5 cursor-ew-resize hover:bg-forge-400/25"
+                />
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize bottom edge"
+                  onPointerDown={(e) => startResize('bottom', e)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  className="absolute bottom-0 left-2 right-4 z-10 h-1.5 cursor-ns-resize hover:bg-forge-400/25"
+                />
+                <div
+                  role="separator"
+                  aria-label="Resize window corner"
+                  title="Drag to resize window"
+                  onPointerDown={(e) => startResize('corner', e)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  className="absolute bottom-0 right-0 z-20 flex h-4 w-4 cursor-nwse-resize items-end justify-end p-0.5 text-stone-400/70 hover:text-forge-400"
+                >
+                  <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M10 3L3 10M10 7L7 10" strokeLinecap="round" />
+                  </svg>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Pinned Side Dock Stack (inside right edge of viewport) */}
+      {pinned.length > 0 && (
+        <div
+          className="absolute bottom-14 right-2.5 top-12 z-25 flex w-[min(520px,46vw)] flex-col gap-2 overflow-y-auto pr-0.5 pointer-events-none"
+        >
+          {pinned.map((win) => {
+            const meta = panels.find((p) => p.id === win.id);
+            const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
+            return (
+              <div
+                key={win.id}
+                className="pointer-events-auto flex flex-col overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
+                style={{
+                  backgroundColor: 'var(--wb-panel)',
+                  borderColor: 'var(--wb-border)',
+                }}
+              >
+                <div
+                  className="flex items-center justify-between gap-2 border-b px-3 py-2"
+                  style={{
+                    backgroundColor: 'var(--wb-panel-header)',
+                    borderColor: 'var(--wb-border)',
+                  }}
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" />
+                    <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
+                      {meta?.label ?? win.id}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onTogglePin(win.id)}
+                      title="Unpin back to floating window"
+                      className="rounded p-1 text-forge-600 hover:bg-stone-200/70 dark:text-forge-300 dark:hover:bg-stone-800 cursor-pointer"
+                    >
+                      <PinOff className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCloseWindow(win.id)}
+                      title="Close window"
+                      className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="max-h-[420px] overflow-y-auto p-3.5 wb-compact wb-win-body">
+                  {renderBody(win.id)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+};

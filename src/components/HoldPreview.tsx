@@ -62,6 +62,7 @@ import { stockSpriteName } from '../data/stockSprites';
 import { assetUrl } from '../utils/assetUrl';
 import { recordField } from '../utils/recordField';
 import { defaultArtFor } from '../utils/defaultArt';
+import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import { hexToRgb, mergeFlightTrailConfig, rgbToHex } from '../data/flightTrail';
 import { buildRotationSheet } from '../utils/rotateSheet';
 import {
@@ -114,9 +115,15 @@ import {
   Crosshair,
 } from 'lucide-react';
 
+export type FlightSlotRole = 'primary' | 'homing' | 'clusters' | 'homing_bit' | 'roam' | 'dig';
+
 interface HoldPreviewProps {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
+  hidePreview?: boolean;
+  section?: 'all' | 'hold' | 'flight';
+  activeFlightRole?: FlightSlotRole;
+  onActiveFlightRoleChange?: (role: FlightSlotRole) => void;
 }
 
 interface PreviewTrailPool {
@@ -465,7 +472,14 @@ const HoldDial: React.FC<{
 
 const AIM_ZOOM_MAX = 4;
 
-export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) => {
+export const HoldPreview: React.FC<HoldPreviewProps> = ({
+  project,
+  onChange,
+  hidePreview = false,
+  section = 'all',
+  activeFlightRole: controlledFlightRole,
+  onActiveFlightRoleChange,
+}) => {
   // ---------------------------------------------------------------------------
   // 1. WORM HOLD REFS & STATE
   // ---------------------------------------------------------------------------
@@ -915,8 +929,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
   const digBitEnabled = project.burst === 'clusters' && bitActionOf(project) === 'dig';
   const digEnabled = digMainEnabled || digBitEnabled;
 
-  type FlightSlotRole = 'primary' | 'homing' | 'clusters' | 'homing_bit' | 'roam' | 'dig';
-  const [activeFlightRole, setActiveFlightRole] = useState<FlightSlotRole>('primary');
+  const [internalFlightRole, setInternalFlightRole] = useState<FlightSlotRole>('primary');
+  const activeFlightRole = controlledFlightRole ?? internalFlightRole;
+  const setActiveFlightRole = (next: FlightSlotRole) => {
+    setInternalFlightRole(next);
+    onActiveFlightRoleChange?.(next);
+  };
   const [trailModalOpen, setTrailModalOpen] = useState(false);
   const [copiedSbLua, setCopiedSbLua] = useState(false);
 
@@ -2335,21 +2353,26 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
           : roleLoadedImg || roleImgRef.current;
 
       if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
-        // PX sheets are vertical strips of frames.
-        const frameHeight = activeImg.naturalHeight / numFrames;
-        const frameWidth = activeImg.naturalWidth;
-        const sy = frame * frameHeight;
+        const strip = resolvePreviewSpriteStrip(
+          activeImg.naturalWidth,
+          activeImg.naturalHeight,
+          numFrames,
+          { columns: 1 },
+        );
+        const safeFrame = Math.min(Math.max(1, strip.frames) - 1, Math.max(0, frame));
+        const sx = strip.orientation === 'horizontal' ? safeFrame * strip.cellW : 0;
+        const sy = strip.orientation === 'vertical' ? safeFrame * strip.cellH : 0;
 
         ctx.drawImage(
           activeImg,
-          0,
+          sx,
           sy,
-          frameWidth,
-          frameHeight,
-          -frameWidth / 2,
-          -frameHeight / 2,
-          frameWidth,
-          frameHeight
+          strip.cellW,
+          strip.cellH,
+          -strip.cellW / 2,
+          -strip.cellH / 2,
+          strip.cellW,
+          strip.cellH
         );
       } else if (
         (activeFlightRole === 'primary' ||
@@ -3046,7 +3069,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
       {/* ======================================================================= */}
       {/* 1. WORM HOLD & AIM POSTURE SECTION                                       */}
       {/* ======================================================================= */}
-      {(() => {
+      {section !== 'flight' && (() => {
         const wormEnabled = !!project.wormSprites?.enabled;
         const activeLayerLabel =
           hold.enabled && wormEnabled
@@ -3234,7 +3257,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
           id={`hold-tab-${aimTab}`}
           aria-labelledby={`hold-tab-${aimTab}-button`}
         >
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr_1.9fr] gap-4 items-start">
+        <div className={hidePreview ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-[1fr_1.4fr_1.9fr] gap-4 items-start'}>
           {/* LEFT COLUMN: this role's hand (order-3 on mobile, order-1 on lg) */}
           <div className="order-3 lg:order-1 flex flex-col gap-4">
             {/* Draw Hand and Hand Type. The hand is one art, so the type is
@@ -3850,6 +3873,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
             )}
           </div>
           {/* CENTER COLUMN: Canvas + Posture + Flip (order-1 on mobile, order-2 on lg) */}
+          {!hidePreview && (
           <div className="order-1 lg:order-2 flex flex-col items-center gap-3 w-full">
             {/* 600x600 Pixel-Perfect Canvas Viewport */}
             <div className="relative w-full max-w-[600px] aspect-square border-2 border-stone-800 rounded-xl overflow-hidden shadow-lg bg-stone-950">
@@ -4022,6 +4046,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
               </div>
             )}
           </div>
+          )}
 
           {/* RIGHT COLUMN: this role's art and placement (order-2 on mobile,
               order-3 on lg) */}
@@ -5410,7 +5435,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
       {/* ======================================================================= */}
       {/* 2. MISSILE / PROJECTILE FLIGHT SPRITE BUILDER (wfws_sprite_builder.lua) */}
       {/* ======================================================================= */}
-      {(() => {
+      {section !== 'hold' && (() => {
         const hotbarSlots: {
           id: FlightSlotRole;
           slotNum: number;
@@ -5721,27 +5746,40 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
         return (
           <div className="overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900 transition-colors">
             {/* Header + 6-Icon Hotbar */}
-            <div className="border-b border-stone-200/80 bg-stone-50/70 px-5 py-3.5 dark:border-stone-800 dark:bg-stone-950/50 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div
+              className={`border-b border-stone-200/80 bg-stone-50/70 dark:border-stone-800 dark:bg-stone-950/50 flex flex-col ${
+                hidePreview ? 'gap-2.5 px-3.5 py-3' : 'xl:flex-row xl:items-center justify-between gap-4 px-5 py-3.5'
+              }`}
+            >
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  title="Switch projectile roles using the hotbar to configure sprite sheets, rotation modes, trajectories, and sb.flight parameters."
+                >
                   <Rocket className="w-4 h-4 text-forge-500 shrink-0" />
                   <h2 className="font-heading text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">
-                    Missile &amp; Projectile Flight Sprite Builder
+                    {hidePreview ? 'Flight Sprite Builder' : 'Missile & Projectile Flight Sprite Builder'}
                   </h2>
                   <span className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
                     · {activeSlotMeta.badge}
                   </span>
                 </div>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                  Switch projectile roles using the hotbar to configure sprite sheets, rotation modes, trajectories, and <code className="font-mono text-stone-600 dark:text-stone-300">sb.flight</code> parameters.
-                </p>
+                {!hidePreview && (
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                    Switch projectile roles using the hotbar to configure sprite sheets, rotation modes, trajectories, and <code className="font-mono text-stone-600 dark:text-stone-300">sb.flight</code> parameters.
+                  </p>
+                )}
               </div>
 
               {/* 6-Slot Pixel Icon Hotbar */}
               <div
                 role="tablist"
                 aria-label="Projectile flight roles"
-                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-200/90 bg-stone-100/80 p-1.5 dark:border-stone-800 dark:bg-stone-900/90 shrink-0 self-start xl:self-auto"
+                className={
+                  hidePreview
+                    ? 'wb-keep-grid grid grid-cols-6 gap-1 rounded-xl border border-stone-200/90 bg-stone-100/80 p-1 dark:border-stone-800 dark:bg-stone-900/90 w-full'
+                    : 'flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-200/90 bg-stone-100/80 p-1.5 dark:border-stone-800 dark:bg-stone-900/90 shrink-0 self-start xl:self-auto'
+                }
               >
                 {hotbarSlots.map((slot) => {
                   const isActive = activeFlightRole === slot.id;
@@ -5758,7 +5796,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
                           ? `Slot ${slot.slotNum}: ${slot.badge}`
                           : `${slot.badge}, ${slot.disabledHint}`
                       }
-                      className={`relative w-14 h-14 rounded-lg border-2 transition-all overflow-hidden group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500 ${
+                      className={`relative ${
+                        hidePreview ? 'h-12 w-full' : 'w-14 h-14'
+                      } rounded-lg border-2 transition-all overflow-hidden group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500 ${
                         !slot.enabled
                           ? 'opacity-35 grayscale cursor-not-allowed border-stone-200 dark:border-stone-800 bg-stone-200/60 dark:bg-stone-900/60'
                           : isActive
@@ -5767,7 +5807,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
                       }`}
                     >
                       <span
-                        className={`absolute top-1 left-1 font-mono font-semibold text-[9px] tabular-nums leading-none px-1 py-0.5 rounded border z-10 ${
+                        className={`absolute top-0.5 left-0.5 font-mono font-semibold text-[9px] tabular-nums leading-none px-1 py-0.5 rounded border z-10 ${
                           !slot.enabled
                             ? 'bg-stone-200 dark:bg-stone-800 text-stone-400 border-stone-300 dark:border-stone-700'
                             : isActive
@@ -5786,7 +5826,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
                         style={{ imageRendering: 'pixelated' }}
                       />
                       <span
-                        className={`absolute bottom-0.5 right-0.5 text-[9px] font-semibold font-mono leading-none px-1 py-0.5 rounded ${
+                        className={`absolute bottom-0.5 right-0.5 text-[8px] font-semibold font-mono leading-none px-1 py-0.5 rounded ${
                           !slot.enabled
                             ? 'bg-stone-200/90 dark:bg-stone-800/90 text-stone-500'
                             : 'bg-white/90 dark:bg-stone-900/90 text-stone-800 dark:text-stone-100'
@@ -5800,27 +5840,32 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
               </div>
             </div>
 
-            <div className="p-5">
+            <div className={hidePreview ? 'p-3.5' : 'p-5'}>
             {/* Active Role Strip */}
-            <div className="mb-4 px-3.5 py-2.5 rounded-lg border border-stone-200/80 bg-stone-50/80 dark:border-stone-800 dark:bg-stone-950/40 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div
+              className={`${hidePreview ? 'mb-3 px-3 py-2' : 'mb-4 px-3.5 py-2.5'} rounded-lg border border-stone-200/80 bg-stone-50/80 dark:border-stone-800 dark:bg-stone-950/40 text-xs flex flex-wrap items-center justify-between gap-2`}
+              title={activeSlotMeta.desc}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={activeSlotMeta.icon}
                   alt=""
-                  className="w-7 h-7 object-contain shrink-0"
+                  className={`${hidePreview ? 'w-6 h-6' : 'w-7 h-7'} object-contain shrink-0`}
                   style={{ imageRendering: 'pixelated' }}
                 />
                 <div className="min-w-0">
                   <div className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
                     {activeSlotMeta.title}
                   </div>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
-                    {activeSlotMeta.desc}
-                  </p>
+                  {!hidePreview && (
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                      {activeSlotMeta.desc}
+                    </p>
+                  )}
                 </div>
               </div>
               <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0">
-                Slot {activeSlotMeta.slotNum} / {hotbarSlots.length}
+                Slot {activeSlotMeta.slotNum}/{hotbarSlots.length}
               </span>
             </div>
 
@@ -6022,7 +6067,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
             </div>
 
             {/* 3-Column Workbench Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.35fr_1.85fr] gap-4 items-start">
+            <div className={hidePreview ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-[1fr_1.35fr_1.85fr] gap-4 items-start'}>
               {/* LEFT COLUMN: Modifiers, Role Scale, Global Size, Angle Offset */}
               <div className="order-3 lg:order-1 flex flex-col gap-3.5">
                 <div className="grid grid-cols-2 gap-2.5">
@@ -6288,6 +6333,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
               </div>
 
               {/* CENTER COLUMN: Interactive 50 Hz Pixel Viewport & Trajectory */}
+              {!hidePreview && (
               <div className="order-1 lg:order-2 flex flex-col items-center gap-3 w-full">
                 <div className="relative w-full max-w-[360px] aspect-[300/260] border-2 border-stone-800 rounded-xl overflow-hidden shadow-lg bg-stone-950">
                   <canvas
@@ -6477,6 +6523,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
                   </div>
                 </div>
               </div>
+              )}
 
               {/* RIGHT COLUMN: Role Config, Anim Mode Grid, Sheet Animation & Lua Call */}
               <div className="order-2 lg:order-3 flex flex-col gap-3.5">
@@ -7134,27 +7181,28 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({ project, onChange }) =
               trail={trailInherits ? { ...trailConfig, enabled: false } : trailConfig}
               onChange={updateActiveTrail}
             />
-            <MuzzleFlashModal
-              open={muzzleModalOpen}
-              onClose={() => setMuzzleModalOpen(false)}
-              project={project}
-              onChange={(next) => onChange({ muzzleFlash: next.muzzleFlash })}
-              sheetPath={muzzleFlashSheetPath(project)}
-              aimIdx={aimAngleIndex}
-              facingRight={facingRight}
-              aimImg={aimImgRef.current}
-              weaponImg={weaponLoadedImg || weaponImgRef.current}
-              defaultHoldImg={defaultHoldLoaded}
-              flashImg={flashLoadedImg || flashImgRef.current}
-              bufferImg={bufferLoadedImg || bufferImgRef.current}
-              extraHandImg={extraHandLoadedImg || extraHandImgRef.current}
-              handMidImg={handMidImgRef.current}
-              handLowerImg={handLowerImgRef.current}
-              handUpperImg={handUpperImgRef.current}
-            />
           </div>
         );
       })()}
+
+      <MuzzleFlashModal
+        open={muzzleModalOpen}
+        onClose={() => setMuzzleModalOpen(false)}
+        project={project}
+        onChange={(next) => onChange({ muzzleFlash: next.muzzleFlash })}
+        sheetPath={muzzleFlashSheetPath(project)}
+        aimIdx={aimAngleIndex}
+        facingRight={facingRight}
+        aimImg={aimImgRef.current}
+        weaponImg={weaponLoadedImg || weaponImgRef.current}
+        defaultHoldImg={defaultHoldLoaded}
+        flashImg={flashLoadedImg || flashImgRef.current}
+        bufferImg={bufferLoadedImg || bufferImgRef.current}
+        extraHandImg={extraHandLoadedImg || extraHandImgRef.current}
+        handMidImg={handMidImgRef.current}
+        handLowerImg={handLowerImgRef.current}
+        handUpperImg={handUpperImgRef.current}
+      />
     </div>
   );
 };

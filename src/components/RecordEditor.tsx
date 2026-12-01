@@ -181,6 +181,9 @@ interface RecordEditorProps {
   activeSubTab: RecordTabId;
   onSelectSubTab: (tab: RecordTabId) => void;
   onOpenHoldBuilder?: () => void;
+  hideToolbar?: boolean;
+  hidePreview?: boolean;
+  onFocusStage?: (preset?: 'stage' | 'worm' | 'targets' | 'sky' | 'pixel') => void;
 }
 
 export function buildTooltip(desc?: string, code?: string): string | undefined {
@@ -363,6 +366,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
   activeSubTab,
   onSelectSubTab,
   onOpenHoldBuilder,
+  hideToolbar = false,
+  hidePreview = false,
+  onFocusStage,
 }) => {
   const [clusterView, setClusterView] = useState<'physics' | 'targets' | 'action'>('physics');
 
@@ -842,9 +848,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
   return (
     <section
       aria-label="Weapon Mechanics Workbench"
-      className="overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900"
+      className={
+        hideToolbar
+          ? 'overflow-hidden bg-transparent'
+          : 'overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900'
+      }
     >
       {/* Unified Armory Workbench Toolbar */}
+      {!hideToolbar && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-50/70 px-3 dark:border-stone-800 dark:bg-stone-950/50">
         <div
           className="flex flex-wrap items-center gap-1"
@@ -929,37 +940,95 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {/* Compact Dropped Weapon Mode Switcher when hosted without outer toolbar */}
+      {hideToolbar && project.fireType === 'drop' && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-stone-200/80 bg-stone-50/70 px-3 py-1.5 dark:border-stone-800 dark:bg-stone-950/40">
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+            Dropped Mode
+          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900">
+            <button
+              type="button"
+              onClick={() => updateBody({ fuse: false, fuse_time_ms: 0 })}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                !body.fuse
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/35 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+              }`}
+            >
+              <CircleDot className={`h-3 w-3 ${!body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
+              <span>Proximity Mine</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateBody({
+                  fuse: true,
+                  fuse_time_ms: body.fuse_time_ms > 0 ? body.fuse_time_ms : 5000,
+                })
+              }
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                body.fuse
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/35 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+              }`}
+            >
+              <Clock className={`h-3 w-3 ${body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
+              <span>Timed Dynamite</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* PANEL 0: Airstrike Takeover (cursor air strikes) */}
       {normalizedTab === 'airstrike' && (
-        <div className="p-4 sm:p-5">
-          <AirstrikeCard project={project} onChange={onChange} />
+        <div className={hideToolbar ? '' : 'p-4 sm:p-5'}>
+          <AirstrikeCard
+            project={project}
+            onChange={onChange}
+            hidePreview={hidePreview}
+            onFocusStage={onFocusStage ? () => onFocusStage('sky') : undefined}
+          />
         </div>
       )}
 
       {/* PANEL 0B: Beam / Ray / Cone Weapon */}
       {normalizedTab === 'beam' && (
-        <div className="p-4 sm:p-5">
+        <div className={hideToolbar ? '' : 'p-4 sm:p-5'}>
           <BeamCard
             project={project}
             onChange={onChange}
             onOpenHoldBuilder={onOpenHoldBuilder}
             onOpenTab={onSelectSubTab}
+            hidePreview={hidePreview}
+            onFocusStage={onFocusStage ? () => onFocusStage('stage') : undefined}
           />
         </div>
       )}
 
       {/* PANEL 0C: Pre-Buffer Beam */}
       {normalizedTab === 'beam_prebuffer' && (
-        <div className="p-4 sm:p-5">
-          <BeamPreBufferCard project={project} onChange={onChange} />
+        <div className={hideToolbar ? '' : 'p-4 sm:p-5'}>
+          <BeamPreBufferCard
+            project={project}
+            onChange={onChange}
+            hidePreview={hidePreview}
+            onFocusStage={onFocusStage ? () => onFocusStage('worm') : undefined}
+          />
         </div>
       )}
 
       {/* PANEL 0D: Beam Impact Explosion Spawner */}
       {normalizedTab === 'beam_explosion' && (
-        <div className="p-4 sm:p-5">
-          <ExplosionEffectCard project={project} onChange={onChange} />
+        <div className={hideToolbar ? '' : 'p-4 sm:p-5'}>
+          <ExplosionEffectCard
+            project={project}
+            onChange={onChange}
+            hidePreview={hidePreview}
+            onFocusStage={onFocusStage ? () => onFocusStage('targets') : undefined}
+          />
         </div>
       )}
 

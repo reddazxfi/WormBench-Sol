@@ -1,6 +1,7 @@
 import type { ClipPose } from '../data/aimClip';
 import type { HoldConfig } from '../types/weapon';
 import { assetUrl } from './assetUrl';
+import { resolvePreviewSpriteStrip } from './sheetFrames';
 
 export const WORM_AIM_SRC = assetUrl('assets/worm/aim.png');
 export const HAND_MID_SRC = assetUrl('assets/worm/hand_rad.png');
@@ -140,25 +141,31 @@ export function drawHoldOverlay(
     if (holdOffsetX || holdOffsetY) offCtx.translate(holdOffsetX, holdOffsetY);
 
     if (weaponImg && weaponImg.complete && weaponImg.naturalWidth > 0) {
-      const cells = Math.max(1, Math.round(hold.sheetFrames ?? hold.frames ?? 1));
+      const strip = resolvePreviewSpriteStrip(
+        weaponImg.naturalWidth,
+        weaponImg.naturalHeight,
+        hold.sheetFrames ?? hold.frames,
+        { columns: 1 },
+      );
+      const cells = Math.max(1, strip.frames);
       const totalFrames = Math.max(1, hold.frames || 1);
-      const frameHeight = weaponImg.naturalHeight / cells;
-      const frameWidth = weaponImg.naturalWidth;
       const shownFrame =
         pose?.frame !== undefined
           ? Math.min(totalFrames - 1, Math.max(0, Math.round(pose.frame)))
           : currentFrame;
-      const sy = (Math.min(shownFrame, cells - 1) % cells) * frameHeight;
+      const cellIdx = Math.min(shownFrame, cells - 1) % cells;
+      const sx = strip.orientation === 'horizontal' ? cellIdx * strip.cellW : 0;
+      const sy = strip.orientation === 'vertical' ? cellIdx * strip.cellH : 0;
       offCtx.drawImage(
         weaponImg,
-        0,
+        sx,
         sy,
-        frameWidth,
-        frameHeight,
-        -frameWidth / 2,
-        -frameHeight / 2,
-        frameWidth,
-        frameHeight,
+        strip.cellW,
+        strip.cellH,
+        -strip.cellW / 2,
+        -strip.cellH / 2,
+        strip.cellW,
+        strip.cellH,
       );
     } else if (
       defaultHoldImg &&
@@ -195,10 +202,16 @@ export function drawHoldOverlay(
 
   // Buffering wind-up strip
   if (isBuffer && bufferImg && bufferImg.complete && bufferImg.naturalWidth > 0) {
-    const frames = Math.max(1, bufferStripFrames);
-    const cellH = bufferImg.naturalHeight / frames;
-    const cellW = bufferImg.naturalWidth;
+    const strip = resolvePreviewSpriteStrip(
+      bufferImg.naturalWidth,
+      bufferImg.naturalHeight,
+      bufferStripFrames,
+      { columns: 1 },
+    );
+    const frames = Math.max(1, strip.frames);
     const bufFrame = frames > 1 ? bufferPreviewFrame % frames : 0;
+    const sx = strip.orientation === 'horizontal' ? bufFrame * strip.cellW : 0;
+    const sy = strip.orientation === 'vertical' ? bufFrame * strip.cellH : 0;
     offCtx.save();
     offCtx.imageSmoothingEnabled = false;
     offCtx.translate(roleWeapX, roleWeapY);
@@ -209,24 +222,30 @@ export function drawHoldOverlay(
     if (bufOffX || bufOffY) offCtx.translate(bufOffX, bufOffY);
     offCtx.drawImage(
       bufferImg,
-      0,
-      bufFrame * cellH,
-      cellW,
-      cellH,
-      -cellW / 2,
-      -cellH / 2,
-      cellW,
-      cellH,
+      sx,
+      sy,
+      strip.cellW,
+      strip.cellH,
+      -strip.cellW / 2,
+      -strip.cellH / 2,
+      strip.cellW,
+      strip.cellH,
     );
     offCtx.restore();
   }
 
   // Firing flash strip
   if (isFiring && flashImg && flashImg.complete && flashImg.naturalWidth > 0) {
-    const frames = Math.max(1, fireStripFrames);
-    const cellH = flashImg.naturalHeight / frames;
-    const cellW = flashImg.naturalWidth;
+    const strip = resolvePreviewSpriteStrip(
+      flashImg.naturalWidth,
+      flashImg.naturalHeight,
+      fireStripFrames,
+      { columns: 1 },
+    );
+    const frames = Math.max(1, strip.frames);
     const flashFrame = frames > 1 ? firePreviewFrame % frames : 0;
+    const sx = strip.orientation === 'horizontal' ? flashFrame * strip.cellW : 0;
+    const sy = strip.orientation === 'vertical' ? flashFrame * strip.cellH : 0;
     offCtx.save();
     offCtx.imageSmoothingEnabled = false;
     offCtx.translate(roleWeapX, roleWeapY);
@@ -237,14 +256,14 @@ export function drawHoldOverlay(
     if (fireOffX || fireOffY) offCtx.translate(fireOffX, fireOffY);
     offCtx.drawImage(
       flashImg,
-      0,
-      flashFrame * cellH,
-      cellW,
-      cellH,
-      -cellW / 2,
-      -cellH / 2,
-      cellW,
-      cellH,
+      sx,
+      sy,
+      strip.cellW,
+      strip.cellH,
+      -strip.cellW / 2,
+      -strip.cellH / 2,
+      strip.cellW,
+      strip.cellH,
     );
     offCtx.restore();
   }

@@ -134,6 +134,7 @@ import {
 } from './luaTable';
 import { bytesOf } from './loadFiles';
 import type { ModFile, ModWeapon } from './scan';
+import { resolveEngineSpriteStrip } from '../sheetFrames';
 
 export interface BundleFeatures {
   /** Fields to merge over the imported record. */
@@ -232,6 +233,21 @@ interface LoadedAsset {
   height?: number;
   /** Frames joined from a folder of PNGs, when the art was a folder. */
   frames?: number;
+}
+
+/**
+ * Matches WormForgeNew when `[sprites."..."] frames` is omitted: a vertical
+ * square-cell strip (`h > w && h % w === 0`) slices into `h / w` frames.
+ * Horizontal `columns` strips stay `frames = 1` here so re-exporting never
+ * emits `frames = N`, which WormForgeNew would slice vertically (`slice_rows`).
+ */
+function inferVerticalFrames(
+  asset: { width?: number; height?: number } | undefined,
+  path: string | undefined,
+): number | undefined {
+  if (!asset?.width || !asset?.height || (path && /\.gif$/i.test(path))) return undefined;
+  const layout = resolveEngineSpriteStrip(asset.width, asset.height, { columns: 1 });
+  return layout.orientation === 'vertical' && layout.frames > 1 ? layout.frames : undefined;
 }
 
 const MIME: Record<string, string> = {
@@ -529,7 +545,13 @@ async function readFlightTrail(
   const decl = spriteDecl(weapon, sheetPath);
   const frames = Math.max(
     1,
-    Math.round(num(value.frames) ?? numFrom(decl?.frames) ?? loaded?.frames ?? 1),
+    Math.round(
+      num(value.frames) ??
+        numFrom(decl?.frames) ??
+        loaded?.frames ??
+        inferVerticalFrames(loaded, sheetPath) ??
+        1,
+    ),
   );
   const cellW = Math.round(num(value.cell_w) ?? loaded?.width ?? 16);
   const cellH = Math.round(num(value.cell_h) ?? (loaded?.height ?? 16 * frames) / frames);
@@ -1066,7 +1088,7 @@ export async function readBundleFeatures(args: {
       moduleText,
       asset?.frames,
       numFrom(spriteDecl(weapon, sheetPath)?.fps),
-      numFrom(spriteDecl(weapon, sheetPath)?.frames),
+      numFrom(spriteDecl(weapon, sheetPath)?.frames) ?? inferVerticalFrames(asset, sheetPath),
     );
     // The firing-state sprite has two emission shapes: the old `hold.flash`
     // overlay (out/side/scale pre-resolved against the gun), the FAMAS-style
@@ -1561,7 +1583,12 @@ export async function readBundleFeatures(args: {
         const decl = spriteDecl(weapon, sheetPath);
         const frames = Math.max(
           1,
-          Math.round(numFrom(decl?.frames) ?? loaded.frames ?? 1),
+          Math.round(
+            numFrom(decl?.frames) ??
+              loaded.frames ??
+              inferVerticalFrames(loaded, sheetPath) ??
+              1,
+          ),
         );
         asset = {
           file: loaded.file,
@@ -2897,7 +2924,11 @@ export async function readBundleFeatures(args: {
       file: loaded.file,
       fileName: path.split('/').pop(),
       previewUrl: loaded.preview,
-      frames: numFrom(decl?.frames) ?? loaded.frames ?? 1,
+      frames:
+        numFrom(decl?.frames) ??
+        loaded.frames ??
+        inferVerticalFrames(loaded, path) ??
+        1,
       fps: numFrom(decl?.fps) ?? 15,
       play:
         decl?.play === 'once' || decl?.play === 'pingpong' || decl?.play === 'loop'
@@ -3187,9 +3218,11 @@ export async function readBundleFeatures(args: {
     const planeT = isTable(t.plane) ? t.plane : undefined;
     if (planeT) {
       const spr = str(planeT.sprite);
+      let planeSheetAsset: AirstrikeSheetAsset | undefined;
       if (spr) {
         const custom = await loadAirSheet(spr);
         if (custom) {
+          planeSheetAsset = custom;
           air.plane.spriteMode = 'custom';
           air.plane.sheet = custom;
         } else {
@@ -3197,7 +3230,16 @@ export async function readBundleFeatures(args: {
           air.plane.stockSprite = spr;
         }
       }
-      if (num(planeT.frames) !== undefined) air.plane.frames = Math.max(1, Math.round(num(planeT.frames)!));
+      if (num(planeT.frames) !== undefined) {
+        air.plane.frames = Math.max(1, Math.round(num(planeT.frames)!));
+      } else if (planeSheetAsset && spr) {
+        const inferredPlaneFrames =
+          numFrom(spriteDecl(weapon, spr)?.frames) ??
+          inferVerticalFrames(planeSheetAsset, spr);
+        if (inferredPlaneFrames) {
+          air.plane.frames = Math.max(1, Math.round(inferredPlaneFrames));
+        }
+      }
       if (num(planeT.fps) !== undefined) air.plane.fps = num(planeT.fps)!;
       const pl = str(planeT.play);
       if (pl === 'loop' || pl === 'once' || pl === 'pingpong') air.plane.play = pl as AirstrikePlayMode;

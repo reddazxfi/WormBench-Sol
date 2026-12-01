@@ -1,0 +1,1941 @@
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { BeamArtStyle, BeamSpriteRole, WeaponProject } from '../types/weapon';
+import {
+  BEAM_ART_STYLE_URLS,
+  WORM_HURT_URL,
+  WORM_IDLE_URL,
+} from '../data/beamAssets';
+import { DEFAULT_AIRSTRIKE, cloneAirstrikeConfig } from '../data/airstrike';
+import { DEFAULT_EMITTER } from '../data/emitter';
+import { mergeFireSequenceConfig, supportsFireSequence } from '../data/fireSequence';
+import { DEFAULT_FLIGHT_TRAIL } from '../data/flightTrail';
+import { DEFAULT_MUZZLE_FLASH } from '../data/muzzleFlash';
+import { DEFAULT_EXPLOSION_EFFECT } from '../data/explosionPresets';
+import {
+  DEFAULT_DIG_ROLE_ART,
+  DEFAULT_ROAM_ROLE_ART,
+  DEFAULT_ROLE_ART,
+  bitActionOf,
+} from '../data/spriteBuilder';
+import {
+  HAND_LOWER_SRC,
+  HAND_MID_SRC,
+  HAND_UPPER_SRC,
+  type HoldPoseRole,
+  WORM_AIM_SRC,
+} from '../utils/drawHoldLayer';
+import { defaultArtFor } from '../utils/defaultArt';
+import {
+  MUZZLE_FX_SHEETS,
+  MUZZLE_SPARK_URLS,
+  computeMuzzlePoint,
+  createMuzzleLiveState,
+  drawMuzzleBursts,
+  drawMuzzleParticles,
+  spawnMuzzleBurst,
+  spawnMuzzleParticles,
+  stepMuzzleLiveState,
+  type MuzzleLiveState,
+} from '../utils/muzzlePreview';
+import {
+  createPxEmitterSim,
+  stepPxEmitterSim,
+  type PxEmitterSim,
+} from '../utils/previewRenderers/pxEmitterEngine';
+import {
+  CAMERA_PRESET_TARGETS,
+  GROUND_Y,
+  SHOOTER_POS,
+  TARGET_WORMS,
+  WORLD_H,
+  WORLD_W,
+  type CameraPreset,
+  type PosePreviewMode,
+  type StageHandle,
+  type StageStatus,
+  type StageTheme,
+} from './types';
+import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
+import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
+import { renderUnifiedBeam, type BeamAssetSheets } from './render/beamRenderer';
+import { renderUnifiedAirstrike } from './render/airstrikeRenderer';
+import {
+  renderEmitterState,
+  renderExplosionBurst,
+  renderFlightParticles,
+  renderRibbonTrail,
+  renderTerrainStampAt,
+  toPxExplosionSheets,
+  type FxAssetImages,
+} from './render/fxRenderer';
+import {
+  renderAimClampArc,
+  renderBeamHurtGuide,
+  renderCalibrationGrid,
+  renderMeleeScanGuide,
+  renderProjectileGuide,
+} from './render/overlayRenderer';
+import { buildBeamSimPlan } from './sim/beamSim';
+import { simulateProjectilesPlan, type FlightRoleMode } from './sim/projectileSim';
+import { evaluateMeleeSnapshot } from './sim/meleeSim';
+import { buildUnifiedAirstrikePlan } from './sim/airstrikeSim';
+import { buildArmageddonMeteors, buildFlameStream, buildHitscanRays } from './sim/specialSim';
+import { drawFlightSprite, drawPackArtProjectile, evaluateFlightSpritePose, evaluateRecordAnimation } from './render/flightSpriteRenderer';
+import { recordField } from '../utils/recordField';
+import { ARMAGEDDON_SUBTYPE } from '../data/recordSchema';
+
+export interface UnifiedStageCanvasProps {
+  project: WeaponProject;
+  theme: StageTheme;
+  cameraPreset: CameraPreset;
+  cameraZoom: number;
+  onCameraZoomChange: (zoom: number) => void;
+  cameraPan: { x: number; y: number };
+  onCameraPanChange: (pan: { x: number; y: number }) => void;
+  posePreview: PosePreviewMode;
+  previewRole?: FlightRoleMode;
+  aimDeg: number;
+  onAimChange: (deg: number) => void;
+  facing: 1 | -1;
+  autoLoop: boolean;
+  playing: boolean;
+  fireNonce: number;
+  showGrid: boolean;
+  showGuides: boolean;
+  showWall: boolean;
+  scrubFrame?: number | null;
+  onStatusChange?: (status: StageStatus) => void;
+  onDropThemeFiles?: (files: File[]) => void;
+  className?: string;
+}
+
+function loadImg(src: string | undefined, onReady: () => void): HTMLImageElement | null {
+  if (!src) return null;
+  const img = new Image();
+  img.onload = onReady;
+  img.onerror = onReady;
+  img.src = src;
+  if (img.complete && img.naturalWidth > 0) queueMicrotask(onReady);
+  return img;
+}
+
+export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProps>(
+  (
+    {
+      project,
+      theme,
+      cameraPreset,
+      cameraZoom,
+      onCameraZoomChange,
+      cameraPan,
+      onCameraPanChange,
+      posePreview,
+      previewRole = 'auto',
+      aimDeg,
+      onAimChange,
+      facing,
+      autoLoop,
+      playing,
+      fireNonce,
+      showGrid,
+      showGuides,
+      showWall,
+      scrubFrame = null,
+      onStatusChange,
+      onDropThemeFiles,
+      className = '',
+    },
+    ref,
+  ) => {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const offRef = useRef<HTMLCanvasElement | null>(null);
+    const tintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+
+    // Smooth camera interpolation state
+    const camRef = useRef({
+      cx: CAMERA_PRESET_TARGETS[cameraPreset].cx + cameraPan.x,
+      cy: CAMERA_PRESET_TARGETS[cameraPreset].cy + cameraPan.y,
+      zoom: cameraZoom,
+    });
+    const targetCamRef = useRef({ ...camRef.current });
+    const [camSnapshot, setCamSnapshot] = useState(() => ({ ...camRef.current }));
+
+    useEffect(() => {
+      const base = CAMERA_PRESET_TARGETS[cameraPreset];
+      targetCamRef.current = {
+        cx: base.cx + cameraPan.x,
+        cy: base.cy + cameraPan.y,
+        zoom: Math.max(0.55, Math.min(4.0, cameraZoom)),
+      };
+    }, [cameraPreset, cameraZoom, cameraPan.x, cameraPan.y]);
+
+    const [cursorTarget, setCursorTarget] = useState({ x: 634, y: 340 });
+    const [shotTick, setShotTick] = useState(0);
+    const [ambientTick, setAmbientTick] = useState(0);
+    const [assetEpoch, setAssetEpoch] = useState(0);
+    const [dragHover, setDragHover] = useState(false);
+    const lastFireNonceRef = useRef(fireNonce);
+
+    const pointerModeRef = useRef<'none' | 'aim' | 'pan' | 'cursor'>('none');
+    const panStartRef = useRef({ clientX: 0, clientY: 0, origPanX: 0, origPanY: 0 });
+
+    // Static & dynamic image assets
+    const beamSheetsRef = useRef<BeamAssetSheets>({});
+    const starImgRef = useRef<HTMLImageElement | null>(null);
+    const cloudImgRef = useRef<HTMLImageElement | null>(null);
+    const blobImgRef = useRef<HTMLImageElement | null>(null);
+    const sparkImgsRef = useRef<HTMLImageElement[]>([]);
+
+    const wormAimRef = useRef<HTMLImageElement | null>(null);
+    const wormIdleRef = useRef<HTMLImageElement | null>(null);
+    const wormHurtRef = useRef<HTMLImageElement | null>(null);
+    const handMidRef = useRef<HTMLImageElement | null>(null);
+    const handLowerRef = useRef<HTMLImageElement | null>(null);
+    const handUpperRef = useRef<HTMLImageElement | null>(null);
+    const defaultHoldRef = useRef<HTMLImageElement | null>(null);
+
+    const holdImgRef = useRef<HTMLImageElement | null>(null);
+    const bufferImgRef = useRef<HTMLImageElement | null>(null);
+    const flashImgRef = useRef<HTMLImageElement | null>(null);
+    const extraHandRef = useRef<HTMLImageElement | null>(null);
+    const wormPoseAimRef = useRef<HTMLImageElement | null>(null);
+    const wormPoseThrowRef = useRef<HTMLImageElement | null>(null);
+    const wormPoseFireRef = useRef<HTMLImageElement | null>(null);
+    const missileImgRef = useRef<HTMLImageElement | null>(null);
+    const bitImgRef = useRef<HTMLImageElement | null>(null);
+    const homingImgRef = useRef<HTMLImageElement | null>(null);
+    const homingBitImgRef = useRef<HTMLImageElement | null>(null);
+    const roamImgRef = useRef<HTMLImageElement | null>(null);
+    const sheepARef = useRef<HTMLImageElement | null>(null);
+    const sheepBRef = useRef<HTMLImageElement | null>(null);
+    const packMissileImgRef = useRef<HTMLImageElement | null>(null);
+    const packClusterImgRef = useRef<HTMLImageElement | null>(null);
+    const packClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
+    const planeImgRef = useRef<HTMLImageElement | null>(null);
+    const stampImgRef = useRef<HTMLImageElement | null>(null);
+    const muzzleSheetRef = useRef<HTMLImageElement | null>(null);
+    const flightTrailSheetRef = useRef<HTMLImageElement | null>(null);
+    const bitTrailSheetRef = useRef<HTMLImageElement | null>(null);
+    const homingTrailSheetRef = useRef<HTMLImageElement | null>(null);
+    const homingBitTrailSheetRef = useRef<HTMLImageElement | null>(null);
+    const roamTrailSheetRef = useRef<HTMLImageElement | null>(null);
+    const digTrailSheetRef = useRef<HTMLImageElement | null>(null);
+
+    useEffect(() => {
+      const bump = () => setAssetEpoch((n) => n + 1);
+      wormAimRef.current = loadImg(WORM_AIM_SRC, bump);
+      wormIdleRef.current = loadImg(WORM_IDLE_URL, bump);
+      wormHurtRef.current = loadImg(WORM_HURT_URL, bump);
+      handMidRef.current = loadImg(HAND_MID_SRC, bump);
+      handLowerRef.current = loadImg(HAND_LOWER_SRC, bump);
+      handUpperRef.current = loadImg(HAND_UPPER_SRC, bump);
+      starImgRef.current = loadImg(MUZZLE_FX_SHEETS.star, bump);
+      cloudImgRef.current = loadImg(MUZZLE_FX_SHEETS.cloud, bump);
+      blobImgRef.current = loadImg(MUZZLE_FX_SHEETS.orb, bump);
+      sparkImgsRef.current = MUZZLE_SPARK_URLS.map((u: string) => loadImg(u, bump)).filter(
+        (x: HTMLImageElement | null): x is HTMLImageElement => x !== null,
+      );
+
+      for (const style of Object.keys(BEAM_ART_STYLE_URLS) as BeamArtStyle[]) {
+        const urls = BEAM_ART_STYLE_URLS[style];
+        const bucket: Partial<Record<BeamSpriteRole, HTMLImageElement>> = {};
+        for (const role of Object.keys(urls) as BeamSpriteRole[]) {
+          const img = loadImg(urls[role], bump);
+          if (img) bucket[role] = img;
+        }
+        beamSheetsRef.current[style] = bucket;
+      }
+    }, []);
+
+    const defaultArt = useMemo(() => defaultArtFor(project), [project]);
+    useEffect(() => {
+      const bump = () => setAssetEpoch((n) => n + 1);
+      defaultHoldRef.current = loadImg(defaultArt.url, bump);
+    }, [defaultArt.url]);
+
+    useEffect(() => {
+      const bump = () => setAssetEpoch((n) => n + 1);
+      holdImgRef.current = loadImg(project.hold?.sheetPreview, bump);
+      bufferImgRef.current = loadImg(project.hold?.bufferPreview, bump);
+      flashImgRef.current = loadImg(project.hold?.flashPreview, bump);
+      extraHandRef.current = loadImg(project.hold?.extraHand?.preview, bump);
+      wormPoseAimRef.current = loadImg(project.wormSprites?.poses?.weaponlnk?.preview, bump);
+      wormPoseThrowRef.current = loadImg(project.wormSprites?.poses?.wthrow?.preview, bump);
+      wormPoseFireRef.current = loadImg(project.wormSprites?.poses?.weaponfire?.preview, bump);
+      missileImgRef.current = loadImg(project.missileSprite?.sheetPreview, bump);
+      bitImgRef.current = loadImg(project.bitFlight?.sheetPreview, bump);
+      homingImgRef.current = loadImg(project.behaviorArt?.homing?.sheetPreview, bump);
+      homingBitImgRef.current = loadImg(project.behaviorArt?.homing_bit?.sheetPreview, bump);
+      roamImgRef.current = loadImg(project.behaviorArt?.roam?.sheetPreview, bump);
+      sheepARef.current = loadImg(project.roamSheets?.flight1?.preview, bump);
+      sheepBRef.current = loadImg(project.roamSheets?.flight2?.preview, bump);
+      packMissileImgRef.current = loadImg(project.packArt?.strike_sprite?.previewUrl, bump);
+      packClusterImgRef.current = loadImg(project.packArt?.cluster_sprite?.previewUrl, bump);
+      packClusterHomingImgRef.current = loadImg(project.packArt?.cluster_homing_sprite?.previewUrl, bump);
+      planeImgRef.current = loadImg(project.airstrike?.plane?.sheet?.previewUrl, bump);
+      stampImgRef.current = loadImg(project.terrainStamp?.sheet?.previewUrl, bump);
+      muzzleSheetRef.current = loadImg(project.muzzleFlash?.sheetPreview, bump);
+      flightTrailSheetRef.current = loadImg(project.missileSprite?.trail?.sheetPreview, bump);
+      bitTrailSheetRef.current = loadImg(project.bitFlight?.trail?.sheetPreview, bump);
+      homingTrailSheetRef.current = loadImg(project.behaviorArt?.homing?.trail?.sheetPreview, bump);
+      homingBitTrailSheetRef.current = loadImg(project.behaviorArt?.homing_bit?.trail?.sheetPreview, bump);
+      roamTrailSheetRef.current = loadImg(project.behaviorArt?.roam?.trail?.sheetPreview, bump);
+      digTrailSheetRef.current = loadImg(project.behaviorArt?.dig?.trail?.sheetPreview, bump);
+    }, [project]);
+
+    const fireType = project.fireType;
+    const isBeam = fireType === 'beam';
+    const isMelee = fireType === 'melee';
+    const isAirstrike = fireType === 'cursor' && !project.teleport;
+    const isTeleport = fireType === 'cursor' && !!project.teleport;
+    const isHitscan = fireType === 'hitscan';
+    const isDrop = fireType === 'drop';
+    const isFlame = fireType === 'spray';
+    const isArmageddon = fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE;
+
+    const seqCfg = useMemo(
+      () =>
+        project.fireSequence?.enabled && supportsFireSequence(project)
+          ? mergeFireSequenceConfig(project.fireSequence)
+          : null,
+      [project],
+    );
+
+    const beamPlan = useMemo(
+      () => (isBeam ? buildBeamSimPlan(project, aimDeg, facing, showWall) : null),
+      [isBeam, project, aimDeg, facing, showWall],
+    );
+
+    const projPlan = useMemo(
+      () =>
+        !isBeam && !isMelee && !isAirstrike && !isTeleport && !isDrop && !isFlame && !isArmageddon
+          ? simulateProjectilesPlan(aimDeg, facing, project, showWall, previewRole)
+          : null,
+      [
+        isBeam,
+        isMelee,
+        isAirstrike,
+        isTeleport,
+        isDrop,
+        isFlame,
+        isArmageddon,
+        aimDeg,
+        facing,
+        project,
+        showWall,
+        previewRole,
+      ],
+    );
+
+    const airPlan = useMemo(
+      () => (isAirstrike ? buildUnifiedAirstrikePlan(project, cursorTarget.x, cursorTarget.y, showWall) : null),
+      [isAirstrike, project, cursorTarget.x, cursorTarget.y, showWall],
+    );
+
+    const hitscanRays = useMemo(
+      () => (isHitscan ? buildHitscanRays(project, aimDeg, facing, showWall) : []),
+      [isHitscan, project, aimDeg, facing, showWall],
+    );
+
+    const flamePuffs = useMemo(
+      () => (isFlame ? buildFlameStream(aimDeg, facing) : []),
+      [isFlame, aimDeg, facing],
+    );
+
+    const meteors = useMemo(
+      () => (isArmageddon ? buildArmageddonMeteors() : []),
+      [isArmageddon],
+    );
+
+    const cycleFrames = useMemo(() => {
+      if (beamPlan) return beamPlan.totalFrames;
+      if (airPlan) return airPlan.endFrame;
+      if (isMelee) return Math.max(48, (project.aimClip?.ticks || 24) + 28);
+      if (isHitscan) return 76;
+      if (isFlame) return 80;
+      if (isArmageddon) return 120;
+      if (isDrop) return project.body?.fuse ? 96 : 84;
+      if (isTeleport) return 60;
+      return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
+    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isDrop, isTeleport, projPlan, project.aimClip?.ticks, project.body?.fuse]);
+
+    useEffect(() => {
+      if (fireNonce !== lastFireNonceRef.current) {
+        lastFireNonceRef.current = fireNonce;
+        setShotTick(0);
+      }
+    }, [fireNonce]);
+
+    useEffect(() => {
+      if (scrubFrame !== null && scrubFrame >= 0) {
+        setShotTick(Math.min(cycleFrames - 1, scrubFrame));
+      }
+    }, [scrubFrame, cycleFrames]);
+
+    useEffect(() => {
+      if (autoLoop && shotTick < 0) {
+        setShotTick(0);
+      }
+    }, [autoLoop, shotTick]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        focusPreset: () => {},
+        replayShot: () => setShotTick(0),
+        stepFrame: (delta: number) =>
+          setShotTick((t) => Math.max(0, Math.min(cycleFrames - 1, (t < 0 ? 0 : t) + delta))),
+      }),
+      [cycleFrames],
+    );
+
+    // 50 Hz lockstep simulation ticker
+    useEffect(() => {
+      if (!playing) return;
+      const id = window.setInterval(() => {
+        setAmbientTick((a) => a + 1);
+        setShotTick((t) => {
+          if (t < 0) return autoLoop ? 0 : -1;
+          const next = t + 1;
+          if (next >= cycleFrames) {
+            return autoLoop ? 0 : -1;
+          }
+          return next;
+        });
+      }, 20);
+      return () => window.clearInterval(id);
+    }, [playing, autoLoop, cycleFrames]);
+
+    // Smooth 60 fps camera lerp loop
+    useEffect(() => {
+      let raf = 0;
+      const step = () => {
+        const c = camRef.current;
+        const t = targetCamRef.current;
+        const dx = t.cx - c.cx;
+        const dy = t.cy - c.cy;
+        const dz = t.zoom - c.zoom;
+        if (Math.abs(dx) > 0.08 || Math.abs(dy) > 0.08 || Math.abs(dz) > 0.001) {
+          c.cx += dx * 0.18;
+          c.cy += dy * 0.18;
+          c.zoom += dz * 0.18;
+          setCamSnapshot({ cx: c.cx, cy: c.cy, zoom: c.zoom });
+        }
+        raf = window.requestAnimationFrame(step);
+      };
+      raf = window.requestAnimationFrame(step);
+      return () => window.cancelAnimationFrame(raf);
+    }, []);
+
+    // Report stage status to HUD
+    useEffect(() => {
+      if (!onStatusChange) return;
+      let label = 'Ready';
+      if (posePreview !== 'auto') {
+        label =
+          posePreview === 'buffer'
+            ? 'Inspecting Buffer Pose'
+            : posePreview === 'firing'
+              ? 'Inspecting Firing Pose'
+              : 'Inspecting Aim Pose';
+      } else if (shotTick >= 0) {
+        if (beamPlan) {
+          const bf = shotTick - 6;
+          label = bf < 0 ? 'Aiming' : bf < beamPlan.firstWaitFrames ? 'Pre-Buffer Charge' : 'Beam Active';
+        } else if (airPlan) {
+          label = 'Air Strike Flyover';
+        } else if (isMelee) {
+          label = 'Melee Swing';
+        } else if (isTeleport) {
+          label = 'Teleport Target';
+        } else if (isFlame) {
+          label = 'Flame Stream';
+        } else if (isArmageddon) {
+          label = 'Armageddon Shower';
+        } else if (isDrop) {
+          label = project.body?.fuse ? 'Timed Fuse' : 'Proximity Mine';
+        } else if (projPlan) {
+          const ff = shotTick - 6;
+          if (ff < 0) label = 'Aiming';
+          else if (seqCfg && ff < projPlan.firstWaitFrames) label = 'Wind-Up Buffer';
+          else if (seqCfg && projPlan.dispatchFrames.length > 1) {
+            const fired = projPlan.dispatchFrames.filter((df) => ff >= df).length;
+            label =
+              fired < projPlan.dispatchFrames.length
+                ? `Sequence ${fired}/${projPlan.dispatchFrames.length}`
+                : 'Impact & FX';
+          } else {
+            label = ff < projPlan.guide.impactIdx ? 'In Flight' : 'Impact & FX';
+          }
+        }
+      }
+      onStatusChange({
+        label,
+        frame: Math.max(0, shotTick),
+        total: cycleFrames,
+        firing: shotTick >= 0,
+      });
+    }, [
+      posePreview,
+      previewRole,
+      shotTick,
+      beamPlan,
+      airPlan,
+      isMelee,
+      isTeleport,
+      isFlame,
+      isArmageddon,
+      isDrop,
+      projPlan,
+      seqCfg,
+      cycleFrames,
+      project.body?.fuse,
+      onStatusChange,
+    ]);
+
+    const clientToWorld = (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return { wx: SHOOTER_POS.x + 120, wy: SHOOTER_POS.y };
+      const rect = canvas.getBoundingClientRect();
+      const scaleFit = Math.min(rect.width / WORLD_W, rect.height / WORLD_H);
+      const drawW = WORLD_W * scaleFit;
+      const drawH = WORLD_H * scaleFit;
+      const offX = rect.left + (rect.width - drawW) / 2;
+      const offY = rect.top + (rect.height - drawH) / 2;
+      const sx = (clientX - offX) / scaleFit;
+      const sy = (clientY - offY) / scaleFit;
+      const cam = camRef.current;
+      return {
+        wx: (sx - WORLD_W / 2) / cam.zoom + cam.cx,
+        wy: (sy - WORLD_H / 2) / cam.zoom + cam.cy,
+      };
+    };
+
+    const updateAimOrCursorFromPointer = (clientX: number, clientY: number) => {
+      const { wx, wy } = clientToWorld(clientX, clientY);
+      if (isAirstrike || isTeleport) {
+        setCursorTarget({
+          x: Math.max(120, Math.min(WORLD_W - 120, Math.round(wx))),
+          y: Math.max(120, Math.min(GROUND_Y, Math.round(wy))),
+        });
+        return;
+      }
+      const dx = Math.max(8, (wx - SHOOTER_POS.x) * facing);
+      const dy = SHOOTER_POS.y - wy;
+      const deg = Math.round(Math.max(-60, Math.min(72, (Math.atan2(dy, dx) * 180) / Math.PI)));
+      onAimChange(deg);
+    };
+
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      const onWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        const next = Math.max(0.55, Math.min(4.0, Number((targetCamRef.current.zoom * factor).toFixed(2))));
+        onCameraZoomChange(next);
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, [onCameraZoomChange]);
+
+    // =========================================================================
+    // UNIFIED 50 Hz RENDER PASS
+    // =========================================================================
+    useEffect(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      if (!offRef.current) {
+        offRef.current = document.createElement('canvas');
+      }
+
+      const fxAssets: FxAssetImages = {
+        beam: beamSheetsRef.current,
+        star: starImgRef.current,
+        cloud: cloudImgRef.current,
+        blob: blobImgRef.current,
+        sparks: sparkImgsRef.current,
+        muzzleSheet: muzzleSheetRef.current,
+        flightTrailSheet: flightTrailSheetRef.current,
+        stampSheet: stampImgRef.current,
+      };
+
+      const actorImages = {
+        wormAim: wormAimRef.current,
+        wormIdle: wormIdleRef.current,
+        wormHurt: wormHurtRef.current,
+        handMid: handMidRef.current,
+        handLower: handLowerRef.current,
+        handUpper: handUpperRef.current,
+        defaultHold: defaultHoldRef.current,
+        hold: holdImgRef.current,
+        buffer: bufferImgRef.current,
+        flash: flashImgRef.current,
+        extraHand: extraHandRef.current,
+        wormPoseAim: wormPoseAimRef.current,
+        wormPoseThrow: wormPoseThrowRef.current,
+        wormPoseFire: wormPoseFireRef.current,
+      };
+
+      // Precompute craters for active impacts in this frame
+      const craters: CraterHole[] = [];
+      const ff = shotTick >= 0 ? shotTick - 6 : -99;
+      const blastRadius = Math.max(20, Math.min(120, (Number(project.body.damage) || 45) * 1.15));
+
+      if (beamPlan && shotTick >= 0) {
+        const { beam, dispatchFrames, beamLife, primaryRay } = beamPlan;
+        const cutShape = beam.cutShape ?? 'circle';
+        if (primaryRay.hitTerrain && (cutShape !== 'circle' || beam.cutRadius > 0)) {
+          for (const df of dispatchFrames) {
+            const age = ff - df;
+            if (age >= beam.growFrames && age < beamLife + 28) {
+              craters.push({
+                x: primaryRay.impactX,
+                y: primaryRay.impactY,
+                radius: Math.max(10, beam.cutRadius || 22),
+                shape: cutShape,
+                dx: primaryRay.dx,
+                dy: primaryRay.dy,
+              });
+            }
+          }
+        }
+      } else if (projPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+        for (const r of projPlan.rounds) {
+          const lf = ff - r.dispatchFrame;
+          // Carve digging tunnel segments while burrowing underground
+          for (let dIdx = 0; dIdx <= Math.min(lf, r.impactIdx); dIdx += 3) {
+            const pt = r.traj[dIdx];
+            if (pt?.digging) {
+              craters.push({ x: pt.x, y: pt.y, radius: 14 });
+            }
+          }
+          if (lf >= r.impactIdx && lf < r.impactIdx + 50) {
+            const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+            craters.push({ x: imp.x, y: imp.y, radius: blastRadius * 0.56 });
+          }
+          if (r.clusterBits) {
+            for (const b of r.clusterBits) {
+              const blf = ff - b.dispatchFrame;
+              if (blf >= b.impactIdx && blf < b.impactIdx + 36) {
+                const bImp = b.traj[b.impactIdx] ?? b.traj[b.traj.length - 1];
+                craters.push({ x: bImp.x, y: bImp.y, radius: Math.max(14, blastRadius * 0.32) });
+              }
+            }
+          }
+        }
+      } else if (airPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+        for (const r of airPlan.bombRounds) {
+          const lf = shotTick - r.dispatchFrame;
+          if (lf >= r.impactIdx && lf < r.impactIdx + 44) {
+            const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+            craters.push({ x: imp.x, y: imp.y, radius: blastRadius * 0.5 });
+          }
+        }
+      }
+
+      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+      // 1. Backdrop + terrain + craters + water
+      renderStageBackdrop(ctx, theme, {
+        showWall,
+        ambientTick,
+        craters,
+        cam: camSnapshot,
+      });
+
+      // Begin WORLD CAMERA TRANSFORM for actors, guides, projectiles, FX
+      const cam = camSnapshot;
+      ctx.save();
+      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.cx, -cam.cy);
+
+      if (showGrid) {
+        renderCalibrationGrid(ctx, theme.gridColor, cam.zoom);
+      }
+      if (showGuides) {
+        renderAimClampArc(ctx, project, facing, cam.zoom);
+      }
+
+      // Compute target states and shooter pose role
+      const targetStates = new Map<number, TargetWormVisualState>();
+      for (const w of TARGET_WORMS) {
+        targetStates.set(w.id, { hurting: false, hurtAge: 0 });
+      }
+
+      let shooterRole: HoldPoseRole = 'aim';
+      let shooterRoleFrame = ambientTick;
+      let swingPoseOverride = undefined;
+      let muzzleDispatchAbs: number[] = [];
+
+      const emitterCfg = { ...DEFAULT_EMITTER, ...(project.emitter ?? {}) };
+      const muzzleCfg = { ...DEFAULT_MUZZLE_FLASH, ...(project.muzzleFlash ?? {}) };
+      const expCfg = { ...DEFAULT_EXPLOSION_EFFECT, ...(project.explosionEffect ?? {}) };
+      const expActive = !!expCfg.enabled;
+      const pxSheets = toPxExplosionSheets(fxAssets);
+
+      // ---------------------------------------------------------------------
+      // ARCHETYPE A: BEAM
+      // ---------------------------------------------------------------------
+      if (beamPlan) {
+        const bf = shotTick >= 0 ? shotTick - 6 : -99;
+        const isBuffering = bf >= 0 && bf < beamPlan.firstWaitFrames;
+        let lastFire = -1;
+        for (const df of beamPlan.dispatchFrames) {
+          if (bf >= df) lastFire = df;
+        }
+        const isFiring = lastFire >= 0 && bf - lastFire < Math.max(6, beamPlan.beam.growFrames + 6);
+        const autoRole: HoldPoseRole = isBuffering ? 'buffer' : isFiring ? 'firing' : 'aim';
+        shooterRole = posePreview === 'auto' ? autoRole : posePreview;
+        shooterRoleFrame =
+          posePreview !== 'auto'
+            ? ambientTick
+            : Math.max(0, isBuffering ? bf : bf - Math.max(0, lastFire));
+        muzzleDispatchAbs = beamPlan.dispatchFrames.map((df) => 6 + df);
+
+        const anyBeamActive =
+          shotTick >= 0 &&
+          beamPlan.dispatchFrames.some(
+            (df) => bf >= df && bf - df < beamPlan.beam.growFrames + beamPlan.beam.holdFrames,
+          );
+        for (const id of beamPlan.hitTargetIds) {
+          if (anyBeamActive) {
+            targetStates.set(id, {
+              hurting: true,
+              hurtAge: Math.max(0, lastFire >= 0 ? (bf - lastFire) % 14 : 0),
+              damageText: `-${beamPlan.beam.damageMin}`,
+              poisonDose: expActive ? expCfg.poisonPower : 0,
+              tazed: expActive && expCfg.damageType === 'electric',
+            });
+          }
+        }
+
+        if (showGuides) renderBeamHurtGuide(ctx, beamPlan, facing, cam.zoom);
+
+        for (const w of TARGET_WORMS) {
+          renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+        }
+
+        renderShooterWorm(ctx, offRef.current, project, {
+          aimDeg,
+          facing,
+          role: shooterRole,
+          roleFrame: shooterRoleFrame,
+          ambientTick,
+          images: actorImages,
+        });
+
+        renderUnifiedBeam(ctx, project, beamPlan, {
+          shotTick,
+          ambientTick,
+          aimDeg,
+          facing,
+          showWall,
+          inspectBufferPose: posePreview === 'buffer',
+          sheets: beamSheetsRef.current,
+          pxSheets,
+          tintCache: tintCacheRef.current,
+        });
+      }
+      // ---------------------------------------------------------------------
+      // ARCHETYPE B: MELEE
+      // ---------------------------------------------------------------------
+      else if (isMelee) {
+        const swingFrame = shotTick >= 0 ? Math.max(0, shotTick - 4) : 0;
+        const snap = evaluateMeleeSnapshot(project, aimDeg, facing, swingFrame);
+        shooterRole = posePreview === 'auto' ? (shotTick >= 0 && swingFrame < snap.totalFrames ? 'firing' : 'aim') : posePreview;
+        shooterRoleFrame = swingFrame;
+        swingPoseOverride = shotTick >= 0 || posePreview === 'firing' ? snap.swingPose : null;
+        muzzleDispatchAbs = [4];
+
+        if (snap.knockbackAge >= 0 && snap.knockbackAge < 26) {
+          const t = snap.knockbackAge / 26;
+          const kx = facing * snap.knockbackPush * 3.2 * t;
+          const ky = -Math.sin(t * Math.PI) * snap.knockbackLift * 3.2;
+          const hitStrike = snap.strikes[0];
+          for (const id of hitStrike?.hitTargetIds ?? []) {
+            targetStates.set(id, {
+              hurting: true,
+              hurtAge: snap.knockbackAge,
+              offsetX: kx,
+              offsetY: ky,
+              damageText: `-${hitStrike?.damage ?? 30}`,
+              poisonDose: hitStrike?.poison ?? 0,
+              tazed: hitStrike?.taze ?? false,
+            });
+          }
+        }
+
+        if (showGuides) renderMeleeScanGuide(ctx, snap, cam.zoom);
+
+        for (const w of TARGET_WORMS) {
+          renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+        }
+
+        renderShooterWorm(ctx, offRef.current, project, {
+          aimDeg,
+          facing,
+          role: shooterRole,
+          roleFrame: shooterRoleFrame,
+          ambientTick,
+          swingPoseOverride,
+          images: actorImages,
+        });
+      }
+      // ---------------------------------------------------------------------
+      // ARCHETYPE C: AIRSTRIKE
+      // ---------------------------------------------------------------------
+      else if (airPlan) {
+        const air = project.airstrike?.enabled
+          ? project.airstrike
+          : cloneAirstrikeConfig(DEFAULT_AIRSTRIKE);
+
+        if (shotTick >= 0) {
+          for (const r of airPlan.bombRounds) {
+            const lf = shotTick - r.dispatchFrame;
+            if (lf >= r.impactIdx && lf < r.impactIdx + 24) {
+              const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+              for (const w of TARGET_WORMS) {
+                if (Math.hypot(w.x - imp.x, w.y - imp.y) <= blastRadius + 24) {
+                  targetStates.set(w.id, {
+                    hurting: true,
+                    hurtAge: lf - r.impactIdx,
+                    damageText: `-${Math.round(Number(project.body.damage) || 45)}`,
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        for (const w of TARGET_WORMS) {
+          renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+        }
+
+        renderShooterWorm(ctx, offRef.current, project, {
+          aimDeg,
+          facing,
+          role: posePreview === 'auto' ? 'aim' : posePreview,
+          roleFrame: ambientTick,
+          ambientTick,
+          images: actorImages,
+        });
+
+        renderUnifiedAirstrike(ctx, airPlan, air, {
+          shotTick,
+          planeImg: planeImgRef.current,
+          cursorX: cursorTarget.x,
+          cursorY: cursorTarget.y,
+          showGuides,
+          pxSheets,
+          tintCache: tintCacheRef.current,
+        });
+
+        // Plane-anchored Emitter (`anchor === 'plane'`)
+        if (emitterCfg.enabled && emitterCfg.anchor === 'plane' && shotTick >= 0) {
+          const steps = Math.min(airPlan.sim.frames.length - 1, shotTick);
+          const f0 = airPlan.sim.frames[0];
+          if (f0) {
+            const pSim = createPxEmitterSim(
+              emitterCfg,
+              f0.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
+              f0.y + (emitterCfg.posY ?? 0),
+              airPlan.sim.dir > 0 ? 0 : 180,
+              3031,
+            );
+            for (let t = 1; t <= steps; t += 1) {
+              const ft = airPlan.sim.frames[t];
+              const fPrev = airPlan.sim.frames[t - 1];
+              stepPxEmitterSim(
+                pSim,
+                emitterCfg,
+                ft.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
+                ft.y + (emitterCfg.posY ?? 0),
+                ft.hasPlane && fPrev.hasPlane ? ft.x - fPrev.x : 0,
+                ft.hasPlane && fPrev.hasPlane ? ft.y - fPrev.y : 0,
+                airPlan.sim.dir > 0 ? 0 : 180,
+                true,
+                ft.hasPlane && ft.fadeAlpha > 2,
+                3031,
+              );
+            }
+            renderEmitterState(ctx, pSim, emitterCfg, fxAssets, tintCacheRef.current);
+          }
+        }
+
+        // Bombs + Chutes + Trails + Round Emitters + Stamps + Explosions
+        if (shotTick >= 0) {
+          for (let rIdx = 0; rIdx < airPlan.bombRounds.length; rIdx += 1) {
+            const r = airPlan.bombRounds[rIdx];
+            const lf = shotTick - r.dispatchFrame;
+            if (lf < 0) continue;
+            const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+            if (project.terrainStamp?.enabled && lf >= r.impactIdx) {
+              renderTerrainStampAt(
+                ctx,
+                imp.x,
+                imp.y,
+                imp.vx,
+                imp.vy,
+                project.terrainStamp,
+                stampImgRef.current,
+                showGuides,
+                cam.zoom,
+              );
+            }
+            if (project.ribbonTrail?.enabled) {
+              renderRibbonTrail(
+                ctx,
+                r.traj,
+                lf,
+                r.impactIdx,
+                project.ribbonTrail,
+                fxAssets,
+                tintCacheRef.current,
+              );
+            }
+            if (project.missileSprite?.trail?.enabled) {
+              renderFlightParticles(
+                ctx,
+                r.traj,
+                lf,
+                r.impactIdx,
+                { ...DEFAULT_FLIGHT_TRAIL, ...project.missileSprite.trail },
+                fxAssets,
+              );
+            }
+            if (
+              emitterCfg.enabled &&
+              (emitterCfg.anchor === 'round' || (emitterCfg.anchor === 'plane' && emitterCfg.carry))
+            ) {
+              const p0 = r.traj[0];
+              if (p0) {
+                const rSim = createPxEmitterSim(
+                  emitterCfg,
+                  p0.x,
+                  p0.y,
+                  (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
+                  4100 + rIdx * 97,
+                );
+                for (let t = 1; t <= lf; t += 1) {
+                  const pt = r.traj[Math.min(r.traj.length - 1, t)];
+                  stepPxEmitterSim(
+                    rSim,
+                    emitterCfg,
+                    pt.x,
+                    pt.y,
+                    pt.vx,
+                    pt.vy,
+                    (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
+                    true,
+                    t <= r.impactIdx,
+                    4100 + rIdx * 97,
+                  );
+                }
+                renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
+              }
+            }
+            if (lf <= r.impactIdx) {
+              const cur = r.traj[Math.min(r.traj.length - 1, lf)];
+              if (r.chute) {
+                ctx.save();
+                ctx.translate(cur.x, cur.y);
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(0, -9, 6, Math.PI, 0);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-5, -9);
+                ctx.lineTo(0, -2);
+                ctx.moveTo(5, -9);
+                ctx.lineTo(0, -2);
+                ctx.stroke();
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(-3.5, -3.5, 7, 7);
+                ctx.restore();
+              } else if (project.missileSprite?.enabled) {
+                const pose = evaluateFlightSpritePose(r.traj, lf, project.missileSprite, project.missileSprite);
+                const img = missileImgRef.current ?? defaultHoldRef.current;
+                if (img && img.complete && img.naturalWidth > 0) {
+                  drawFlightSprite(ctx, img, pose, cur.x, cur.y);
+                }
+              } else {
+                const mImg = packMissileImgRef.current;
+                const primaryAnim = Number(recordField(project, 'missile.animation', 0));
+                if (mImg && mImg.complete && mImg.naturalWidth > 0) {
+                  drawPackArtProjectile(ctx, mImg, {
+                    x: cur.x,
+                    y: cur.y,
+                    vx: cur.vx,
+                    vy: cur.vy,
+                    tick: lf,
+                    traj: r.traj,
+                    asset: project.packArt?.strike_sprite,
+                    recordAnimation: primaryAnim,
+                    columns: 8,
+                  });
+                } else {
+                  const recRot = evaluateRecordAnimation(r.traj, lf, primaryAnim).rot - Math.PI / 2;
+                  ctx.save();
+                  ctx.translate(cur.x, cur.y);
+                  ctx.rotate(recRot);
+                  ctx.fillStyle = '#f8fafc';
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, 7, 4, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#fbbf24';
+                  ctx.fillRect(-8, -2, 3.5, 4);
+                  ctx.restore();
+                }
+              }
+            } else {
+              const bAge = lf - r.impactIdx;
+              if (expActive) {
+                renderExplosionBurst(
+                  ctx,
+                  imp.x,
+                  imp.y,
+                  bAge,
+                  expCfg,
+                  fxAssets,
+                  tintCacheRef.current,
+                  1337 + rIdx * 7919,
+                );
+              } else if (bAge < 28) {
+                const p = bAge / 28;
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = Math.max(0, 1 - p);
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(imp.x, imp.y, 10 + p * 34, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            }
+          }
+        }
+      }
+      // ---------------------------------------------------------------------
+      // ARCHETYPE D: TELEPORT / DROP / FLAME / ARMAGEDDON / HITSCAN / PROJECTILE
+      // ---------------------------------------------------------------------
+      else {
+        if (isTeleport) {
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: posePreview === 'auto' ? 'aim' : posePreview,
+            roleFrame: ambientTick,
+            ambientTick,
+            images: actorImages,
+          });
+          // Ghost destination reticle
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6 / cam.zoom;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(cursorTarget.x, cursorTarget.y, 18, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.fill();
+          ctx.restore();
+        } else if (isDrop) {
+          const mx = SHOOTER_POS.x + facing * 18;
+          const my = GROUND_Y - 5;
+          const isDyn = !!project.body?.fuse;
+          const triggerAt = isDyn ? 55 : 42;
+          const blastAge = shotTick >= triggerAt ? shotTick - triggerAt : -1;
+
+          if (blastAge >= 0 && blastAge < 28) {
+            targetStates.set(1, {
+              hurting: true,
+              hurtAge: blastAge,
+              damageText: `-${Math.round(Number(project.body?.damage) || (isDyn ? 75 : 45))}`,
+              poisonDose: expActive ? expCfg.poisonPower : 0,
+            });
+          }
+
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: posePreview === 'auto' ? 'aim' : posePreview,
+            roleFrame: ambientTick,
+            ambientTick,
+            images: actorImages,
+          });
+
+          if (blastAge < 0) {
+            if (emitterCfg.enabled && emitterCfg.anchor === 'round') {
+              const mSim = createPxEmitterSim(emitterCfg, mx, my, facing > 0 ? 0 : 180, 5113);
+              const steps = Math.max(0, shotTick);
+              for (let t = 1; t <= steps; t += 1) {
+                stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, facing > 0 ? 0 : 180, false, true, 5113);
+              }
+              renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
+            }
+            ctx.save();
+            ctx.fillStyle = isDyn ? '#ef4444' : '#94a3b8';
+            ctx.beginPath();
+            ctx.arc(mx, my, isDyn ? 6 : 7, 0, Math.PI * 2);
+            ctx.fill();
+            if (!isDyn) {
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+              ctx.setLineDash([3, 3]);
+              ctx.beginPath();
+              ctx.arc(mx, my, Math.max(20, project.body?.proximity || 40), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (expActive) {
+            renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
+          } else if (blastAge < 28) {
+            const p = blastAge / 28;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = Math.max(0, 1 - p);
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.arc(mx, my, 12 + p * 44, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (isFlame) {
+          if (shotTick >= 10) {
+            targetStates.set(1, {
+              hurting: true,
+              hurtAge: (shotTick - 10) % 14,
+              damageText: `-${Math.round(Number(project.body?.damage ?? 6))}`,
+            });
+          }
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: posePreview === 'auto' ? (shotTick >= 0 && shotTick < 44 ? 'firing' : 'aim') : posePreview,
+            roleFrame: shotTick,
+            ambientTick,
+            images: actorImages,
+          });
+          if (shotTick >= 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const pf of flamePuffs) {
+              const age = shotTick - pf.spawnFrame;
+              if (age < 0 || age > 28) continue;
+              const u = age / 28;
+              const px = pf.x0 + pf.vx * age;
+              const py = pf.y0 + pf.vy * age + 0.12 * age * age;
+              ctx.globalAlpha = Math.max(0, 1 - u);
+              ctx.fillStyle = u < 0.35 ? '#fde047' : u < 0.7 ? '#fb923c' : '#ef4444';
+              ctx.beginPath();
+              ctx.arc(px, py, 5 + u * 8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        } else if (isArmageddon) {
+          for (const w of TARGET_WORMS) {
+            const hit = shotTick >= 40 && shotTick <= 70;
+            if (hit) {
+              targetStates.set(w.id, {
+                hurting: true,
+                hurtAge: (shotTick - 40) % 14,
+                damageText: `-${Math.round(Number(project.body.damage) || 45)}`,
+              });
+            }
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: posePreview === 'auto' ? 'aim' : posePreview,
+            roleFrame: ambientTick,
+            ambientTick,
+            images: actorImages,
+          });
+          if (shotTick >= 0) {
+            for (const m of meteors) {
+              const age = shotTick - m.spawnFrame;
+              if (age < 0) continue;
+              const mx = m.x0 + m.vx * age;
+              const my = m.y0 + m.vy * age;
+              if (my < m.impactY) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.strokeStyle = '#fb923c';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(mx - m.vx * 3, my - m.vy * 3);
+                ctx.lineTo(mx, my);
+                ctx.stroke();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(mx, my, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              } else {
+                const bAge = Math.round((my - m.impactY) / m.vy);
+                if (bAge >= 0 && bAge < 28) {
+                  renderExplosionBurst(
+                    ctx,
+                    mx,
+                    m.impactY,
+                    bAge,
+                    expCfg,
+                    fxAssets,
+                    tintCacheRef.current,
+                  );
+                }
+              }
+            }
+          }
+        } else if (isHitscan && !seqCfg) {
+          if (shotTick >= 0) {
+            for (const ray of hitscanRays) {
+              const age = ff - ray.dispatchFrame;
+              if (age >= 0 && age < 14 && ray.hitWormId) {
+                targetStates.set(ray.hitWormId, {
+                  hurting: true,
+                  hurtAge: age,
+                  damageText: `-${Math.round(Number(project.recordOverrides?.['gun.damage'] ?? 15))}`,
+                });
+              }
+            }
+          }
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+          const lastGun = hitscanRays.reduce(
+            (acc, r) => (ff >= r.dispatchFrame ? Math.max(acc, r.dispatchFrame) : acc),
+            -1,
+          );
+          const gunAge = lastGun >= 0 ? ff - lastGun : -1;
+          muzzleDispatchAbs = hitscanRays.map((r) => 6 + r.dispatchFrame);
+          shooterRole =
+            posePreview === 'auto'
+              ? gunAge >= 0 && gunAge < 6
+                ? 'firing'
+                : 'aim'
+              : posePreview;
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: shooterRole,
+            roleFrame: Math.max(0, gunAge),
+            ambientTick,
+            images: actorImages,
+          });
+          if (shotTick >= 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const ray of hitscanRays) {
+              const age = ff - ray.dispatchFrame;
+              if (age < 0 || age > 8) continue;
+              ctx.globalAlpha = Math.max(0, 1 - age / 8);
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(ray.x0, ray.y0);
+              ctx.lineTo(ray.x1, ray.y1);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        } else if (projPlan) {
+          // Projectile / Fire Sequential / Stamp
+          const { guide, rounds, firstWaitFrames, dispatchFrames } = projPlan;
+          const stampEnabled = !!project.terrainStamp?.enabled;
+          const stampPierce = stampEnabled && !!project.terrainStamp?.impact?.enabled;
+
+          if (showGuides) {
+            renderProjectileGuide(ctx, guide.traj, guide.impactIdx, blastRadius, stampEnabled, cam.zoom);
+          }
+
+          // Terrain stamps for landed rounds
+          if (shotTick >= 0 && stampEnabled) {
+            for (const r of rounds) {
+              const lf = ff - r.dispatchFrame;
+              if (lf < r.impactIdx) continue;
+              if (!stampPierce || r.impactSurface !== 'worm') {
+                const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+                renderTerrainStampAt(
+                  ctx,
+                  imp.x,
+                  imp.y,
+                  imp.vx,
+                  imp.vy,
+                  project.terrainStamp!,
+                  stampImgRef.current,
+                  showGuides,
+                  cam.zoom,
+                );
+              }
+            }
+          }
+
+          // Target worm hits
+          if (shotTick >= 0) {
+            for (const w of TARGET_WORMS) {
+              let bestAge = -1;
+              let dmgText: string | undefined;
+              for (const r of rounds) {
+                const lf = ff - r.dispatchFrame;
+                if (lf < r.impactIdx) continue;
+                const age = lf - r.impactIdx;
+                if (age >= 24) continue;
+                const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+                if (stampPierce) {
+                  const pr = Math.max(16, Number(project.terrainStamp?.impact?.radius) || 24);
+                  if (r.hitWormId === w.id || Math.hypot(w.x - imp.x, w.y - imp.y) <= pr + 12) {
+                    if (bestAge < 0 || age < bestAge) {
+                      bestAge = age;
+                      dmgText = `-${Math.round(Number(project.terrainStamp?.impact?.damage) || 20)}`;
+                    }
+                  }
+                } else if (Math.hypot(w.x - imp.x, w.y - imp.y) <= blastRadius + 30) {
+                  if (bestAge < 0 || age < bestAge) {
+                    bestAge = age;
+                    dmgText = `-${Math.round(Number(project.body.damage) || 45)}`;
+                  }
+                }
+              }
+              if (bestAge >= 0) {
+                targetStates.set(w.id, {
+                  hurting: true,
+                  hurtAge: bestAge,
+                  damageText: dmgText,
+                  poisonDose: stampPierce
+                    ? project.terrainStamp?.impact?.poisonPower
+                    : expActive
+                      ? expCfg.poisonPower
+                      : 0,
+                  tazed:
+                    (stampPierce && project.terrainStamp?.impact?.kind === 'taze') ||
+                    (expActive && expCfg.damageType === 'electric'),
+                });
+              }
+            }
+          }
+
+          for (const w of TARGET_WORMS) {
+            renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
+          }
+
+          const isSeqBuf = shotTick >= 0 && seqCfg !== null && ff >= 0 && ff < firstWaitFrames;
+          let lastShotDf = -1;
+          for (const df of dispatchFrames) {
+            if (ff >= df) lastShotDf = df;
+          }
+          const isSeqFire = shotTick >= 0 && lastShotDf >= 0 && ff - lastShotDf < 8;
+          const autoRole: HoldPoseRole = isSeqBuf ? 'buffer' : isSeqFire ? 'firing' : 'aim';
+          shooterRole = posePreview === 'auto' ? autoRole : posePreview;
+          shooterRoleFrame =
+            posePreview !== 'auto'
+              ? ambientTick
+              : Math.max(0, isSeqBuf ? ff : ff - Math.max(0, lastShotDf));
+          muzzleDispatchAbs = dispatchFrames.map((df) => 6 + df);
+
+          renderShooterWorm(ctx, offRef.current, project, {
+            aimDeg,
+            facing,
+            role: shooterRole,
+            roleFrame: shooterRoleFrame,
+            ambientTick,
+            images: actorImages,
+          });
+
+          // Active projectiles + Trails + Round Emitters + Explosions
+          if (shotTick >= 0) {
+            for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
+              const r = rounds[rIdx];
+              const lf = ff - r.dispatchFrame;
+              if (lf < 0) continue;
+              const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
+
+              if (project.ribbonTrail?.enabled) {
+                renderRibbonTrail(
+                  ctx,
+                  r.traj,
+                  lf,
+                  r.impactIdx,
+                  project.ribbonTrail,
+                  fxAssets,
+                  tintCacheRef.current,
+                );
+              }
+              const msCfg = project.missileSprite;
+              const behaviorArt = project.behaviorArt ?? {};
+              const homingRole = behaviorArt.homing ?? DEFAULT_ROLE_ART;
+              const roamRole = behaviorArt.roam ?? { ...DEFAULT_ROAM_ROLE_ART, mode: 'inherit' as const };
+              const digRole = behaviorArt.dig ?? DEFAULT_DIG_ROLE_ART;
+              const bitFlight = project.bitFlight ?? DEFAULT_ROLE_ART;
+              const homingBitRole = behaviorArt.homing_bit ?? DEFAULT_ROLE_ART;
+
+              const isRoamStage = project.action === 'roam' || previewRole === 'roam';
+              const curSample = r.traj[Math.min(r.traj.length - 1, lf)];
+              const activePrimaryTrail =
+                isRoamStage && roamRole.mode === 'builder' && roamRole.trail?.enabled
+                  ? { cfg: roamRole.trail, sheet: roamTrailSheetRef.current }
+                  : curSample?.digging && digRole.mode !== 'native' && digRole.trail?.enabled
+                    ? { cfg: digRole.trail, sheet: digTrailSheetRef.current }
+                    : curSample?.homingActive && homingRole.mode === 'builder' && homingRole.trail?.enabled
+                      ? { cfg: homingRole.trail, sheet: homingTrailSheetRef.current }
+                      : msCfg?.enabled && msCfg.trail?.enabled
+                        ? { cfg: msCfg.trail, sheet: flightTrailSheetRef.current }
+                        : null;
+
+              if (activePrimaryTrail) {
+                renderFlightParticles(
+                  ctx,
+                  r.traj,
+                  lf,
+                  r.impactIdx,
+                  { ...DEFAULT_FLIGHT_TRAIL, ...activePrimaryTrail.cfg },
+                  { ...fxAssets, flightTrailSheet: activePrimaryTrail.sheet },
+                );
+              }
+
+              if (
+                emitterCfg.enabled &&
+                (emitterCfg.anchor === 'round' || (emitterCfg.anchor === 'muzzle' && emitterCfg.carry)) &&
+                lf <= r.impactIdx + Math.max(4, (emitterCfg.trail.max || 12) * 2 + 12)
+              ) {
+                const p0 = r.traj[0];
+                if (p0) {
+                  const rSim = createPxEmitterSim(
+                    emitterCfg,
+                    p0.x,
+                    p0.y,
+                    (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
+                    2117 + rIdx * 97,
+                  );
+                  for (let t = 1; t <= lf; t += 1) {
+                    const pt = r.traj[Math.min(r.traj.length - 1, t)];
+                    stepPxEmitterSim(
+                      rSim,
+                      emitterCfg,
+                      pt.x,
+                      pt.y,
+                      pt.vx,
+                      pt.vy,
+                      (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
+                      true,
+                      t <= r.impactIdx,
+                      2117 + rIdx * 97,
+                    );
+                  }
+                  renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
+                }
+              }
+
+              if (lf <= r.impactIdx) {
+                const cur = r.traj[Math.min(r.traj.length - 1, lf)];
+                const baseGlobal = {
+                  size: msCfg?.size ?? 1,
+                  angle: msCfg?.angle ?? 0,
+                  offsetX: msCfg?.offsetX ?? 0,
+                  offsetY: msCfg?.offsetY ?? 0,
+                  roamTilt: msCfg?.roamTilt,
+                };
+
+                const builderActive = !!msCfg?.enabled;
+                const drawWithRole = (
+                  roleCfg: Parameters<typeof evaluateFlightSpritePose>[2],
+                  roleImg: HTMLImageElement | null,
+                  isDig = false,
+                ) => {
+                  const pose = evaluateFlightSpritePose(r.traj, lf, roleCfg, baseGlobal, isDig);
+                  const img = roleImg && roleImg.complete && roleImg.naturalWidth > 0
+                    ? roleImg
+                    : defaultHoldRef.current;
+                  if (img && img.complete && img.naturalWidth > 0) {
+                    drawFlightSprite(ctx, img, pose, cur.x, cur.y);
+                  }
+                };
+
+                if (isRoamStage) {
+                  const useSheepAB = !cur.grounded && (sheepARef.current || sheepBRef.current);
+                  if (useSheepAB) {
+                    const sheepImg = Math.floor(lf / 4) % 2 === 0
+                      ? (sheepARef.current ?? sheepBRef.current)
+                      : (sheepBRef.current ?? sheepARef.current);
+                    drawWithRole(
+                      { anim: 'roam', frames: 32, animSpeed: 1, spinRate: 1, scale: roamRole.scale || 1, mirror: roamRole.mirror !== false },
+                      sheepImg ?? null,
+                    );
+                  } else if (roamRole.mode === 'builder') {
+                    drawWithRole(roamRole, roamImgRef.current ?? missileImgRef.current);
+                  } else {
+                    drawWithRole(
+                      { ...(msCfg ?? DEFAULT_ROAM_ROLE_ART), anim: 'roam' },
+                      missileImgRef.current,
+                    );
+                  }
+                } else if (cur.digging && digRole.mode !== 'native') {
+                  drawWithRole(
+                    {
+                      ...digRole,
+                      frames:
+                        digRole.frames > 1
+                          ? digRole.frames
+                          : (msCfg?.frames ?? 1),
+                    },
+                    missileImgRef.current ?? packMissileImgRef.current,
+                    true,
+                  );
+                } else if (cur.homingActive && homingRole.mode === 'builder') {
+                  drawWithRole(homingRole, homingImgRef.current ?? missileImgRef.current);
+                } else if (builderActive && msCfg) {
+                  drawWithRole(msCfg, missileImgRef.current);
+                } else if (packMissileImgRef.current && packMissileImgRef.current.complete && packMissileImgRef.current.naturalWidth > 0) {
+                  const primaryAnim = Number(recordField(project, 'missile.animation', 0));
+                  const primaryHomingAnim = Number(recordField(project, 'missile.homing.animation', primaryAnim));
+                  drawPackArtProjectile(ctx, packMissileImgRef.current, {
+                    x: cur.x,
+                    y: cur.y,
+                    vx: cur.vx,
+                    vy: cur.vy,
+                    tick: lf,
+                    traj: r.traj,
+                    asset: project.packArt?.strike_sprite,
+                    recordAnimation: cur.homingActive ? primaryHomingAnim : primaryAnim,
+                    columns: 8,
+                  });
+                } else {
+                  const primaryAnim = Number(recordField(project, 'missile.animation', 0));
+                  const primaryHomingAnim = Number(recordField(project, 'missile.homing.animation', primaryAnim));
+                  const recRot =
+                    evaluateRecordAnimation(
+                      r.traj,
+                      lf,
+                      cur.homingActive ? primaryHomingAnim : primaryAnim,
+                    ).rot -
+                    Math.PI / 2;
+                  ctx.save();
+                  ctx.translate(cur.x, cur.y);
+                  ctx.rotate(recRot);
+                  ctx.fillStyle = '#f8fafc';
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, 7, 4, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = stampEnabled
+                    ? '#38bdf8'
+                    : project.action === 'homing'
+                      ? '#38bdf8'
+                      : '#fbbf24';
+                  ctx.fillRect(-9, -2.5, 4, 5);
+                  ctx.restore();
+                }
+              } else {
+                const blastAge = lf - r.impactIdx;
+                if (stampPierce) {
+                  if (blastAge < 22) {
+                    const p = blastAge / 22;
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.globalAlpha = Math.max(0, 1 - p);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2.2 * (1 - p * 0.5);
+                    ctx.beginPath();
+                    ctx.arc(imp.x, imp.y, 6 + p * 26, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                  }
+                } else if (expActive) {
+                  renderExplosionBurst(
+                    ctx,
+                    imp.x,
+                    imp.y,
+                    blastAge,
+                    expCfg,
+                    fxAssets,
+                    tintCacheRef.current,
+                    1337 + rIdx * 7919,
+                  );
+                } else if (blastAge < 32) {
+                  const p = blastAge / 32;
+                  const ringR = blastRadius * (0.3 + p * 0.85);
+                  ctx.save();
+                  ctx.globalCompositeOperation = 'lighter';
+                  ctx.globalAlpha = Math.max(0, 1 - p);
+                  const g = ctx.createRadialGradient(imp.x, imp.y, 4, imp.x, imp.y, ringR);
+                  g.addColorStop(0, '#ffffff');
+                  g.addColorStop(0.45, '#f59e0b');
+                  g.addColorStop(1, 'rgba(0,0,0,0)');
+                  ctx.fillStyle = g;
+                  ctx.beginPath();
+                  ctx.arc(imp.x, imp.y, ringR, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                }
+
+                // Cluster Bits & Homing Bits (`r.clusterBits`)
+                if (r.clusterBits && r.clusterBits.length > 0) {
+                  for (let bIdx = 0; bIdx < r.clusterBits.length; bIdx += 1) {
+                    const bit = r.clusterBits[bIdx];
+                    const blf = ff - bit.dispatchFrame;
+                    if (blf < 0) continue;
+                    const bImp = bit.traj[bit.impactIdx] ?? bit.traj[bit.traj.length - 1];
+                    const bitCur = bit.traj[Math.min(bit.traj.length - 1, blf)];
+
+                    const bitTrailCfg =
+                      bitCur?.homingActive && homingBitRole.mode === 'builder' && homingBitRole.trail?.enabled
+                        ? { cfg: homingBitRole.trail, sheet: homingBitTrailSheetRef.current }
+                        : bitFlight.mode === 'builder' && bitFlight.trail?.enabled
+                          ? { cfg: bitFlight.trail, sheet: bitTrailSheetRef.current }
+                          : null;
+                    if (bitTrailCfg) {
+                      renderFlightParticles(
+                        ctx,
+                        bit.traj,
+                        blf,
+                        bit.impactIdx,
+                        { ...DEFAULT_FLIGHT_TRAIL, ...bitTrailCfg.cfg },
+                        { ...fxAssets, flightTrailSheet: bitTrailCfg.sheet },
+                      );
+                    }
+                    if (project.ribbonTrail?.enabled) {
+                      renderRibbonTrail(
+                        ctx,
+                        bit.traj,
+                        blf,
+                        bit.impactIdx,
+                        {
+                          ...project.ribbonTrail,
+                          coreWidth: Math.max(2, project.ribbonTrail.coreWidth * 0.7),
+                          glowWidth: Math.max(0, project.ribbonTrail.glowWidth * 0.7),
+                        },
+                        fxAssets,
+                        tintCacheRef.current,
+                      );
+                    }
+
+                    if (blf <= bit.impactIdx) {
+                      const baseGlobal = {
+                        size: msCfg?.size ?? 1,
+                        angle: msCfg?.angle ?? 0,
+                        offsetX: msCfg?.offsetX ?? 0,
+                        offsetY: msCfg?.offsetY ?? 0,
+                        roamTilt: msCfg?.roamTilt,
+                      };
+                      const drawBitWithRole = (
+                        rCfg: Parameters<typeof evaluateFlightSpritePose>[2],
+                        img: HTMLImageElement | null,
+                      ) => {
+                        const pose = evaluateFlightSpritePose(bit.traj, blf, rCfg, baseGlobal);
+                        const finalImg = img && img.complete && img.naturalWidth > 0
+                          ? img
+                          : defaultHoldRef.current;
+                        if (finalImg && finalImg.complete && finalImg.naturalWidth > 0) {
+                          drawFlightSprite(ctx, finalImg, pose, bitCur.x, bitCur.y);
+                        }
+                      };
+                      if (bitCur?.homingActive && homingBitRole.mode === 'builder') {
+                        drawBitWithRole(homingBitRole, homingBitImgRef.current ?? bitImgRef.current ?? missileImgRef.current);
+                      } else if (bitFlight.mode === 'builder') {
+                        drawBitWithRole(bitFlight, bitImgRef.current);
+                      } else if (bitFlight.mode === 'inherit' && msCfg?.enabled) {
+                        drawBitWithRole(msCfg, missileImgRef.current);
+                      } else if (bitCur?.homingActive && packClusterHomingImgRef.current?.complete && packClusterHomingImgRef.current.naturalWidth > 0) {
+                        const bitAnim = Number(
+                          project.body?.clustlet?.animation ??
+                            project.donorBaseline?.body?.clustlet?.animation ??
+                            0,
+                        );
+                        const bitHomingAnim = Number(
+                          project.body?.clustlet?.homing_animation ??
+                            project.donorBaseline?.body?.clustlet?.homing_animation ??
+                            bitAnim,
+                        );
+                        drawPackArtProjectile(ctx, packClusterHomingImgRef.current, {
+                          x: bitCur.x,
+                          y: bitCur.y,
+                          vx: bitCur.vx,
+                          vy: bitCur.vy,
+                          tick: blf,
+                          traj: bit.traj,
+                          asset: project.packArt?.cluster_homing_sprite,
+                          recordAnimation: bitHomingAnim,
+                          columns: 1,
+                        });
+                      } else if (packClusterImgRef.current?.complete && packClusterImgRef.current.naturalWidth > 0) {
+                        const bitAnim = Number(
+                          project.body?.clustlet?.animation ??
+                            project.donorBaseline?.body?.clustlet?.animation ??
+                            0,
+                        );
+                        drawPackArtProjectile(ctx, packClusterImgRef.current, {
+                          x: bitCur.x,
+                          y: bitCur.y,
+                          vx: bitCur.vx,
+                          vy: bitCur.vy,
+                          tick: blf,
+                          traj: bit.traj,
+                          asset: project.packArt?.cluster_sprite,
+                          recordAnimation: bitAnim,
+                          columns: 8,
+                        });
+                      } else {
+                        const bitAnim = Number(
+                          project.body?.clustlet?.animation ??
+                            project.donorBaseline?.body?.clustlet?.animation ??
+                            0,
+                        );
+                        const bitHomingAnim = Number(
+                          project.body?.clustlet?.homing_animation ??
+                            project.donorBaseline?.body?.clustlet?.homing_animation ??
+                            bitAnim,
+                        );
+                        const recRot =
+                          evaluateRecordAnimation(
+                            bit.traj,
+                            blf,
+                            bitCur?.homingActive ? bitHomingAnim : bitAnim,
+                          ).rot -
+                          Math.PI / 2;
+                        ctx.save();
+                        ctx.translate(bitCur.x, bitCur.y);
+                        ctx.rotate(recRot);
+                        ctx.fillStyle = bitCur?.homingActive ? '#38bdf8' : '#fde047';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#0c0a09';
+                        ctx.fillRect(0.8, -1, 2.8, 2);
+                        ctx.restore();
+                      }
+                    } else {
+                      const bAge = blf - bit.impactIdx;
+                      if (expActive) {
+                        renderExplosionBurst(
+                          ctx,
+                          bImp.x,
+                          bImp.y,
+                          bAge,
+                          { ...expCfg, radius: Math.max(12, Math.round(expCfg.radius * 0.55)) },
+                          fxAssets,
+                          tintCacheRef.current,
+                          2700 + rIdx * 131 + bIdx * 41,
+                        );
+                      } else if (bAge < 20) {
+                        const p = bAge / 20;
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'lighter';
+                        ctx.globalAlpha = Math.max(0, 1 - p);
+                        ctx.fillStyle = bitCur?.homingActive ? '#38bdf8' : '#fbbf24';
+                        ctx.beginPath();
+                        ctx.arc(bImp.x, bImp.y, 4 + p * 18, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                      }
+                    }
+                  }
+                } else if (blastAge < 30 && project.burst === 'fire') {
+                  ctx.save();
+                  for (let f = 0; f < 8; f += 1) {
+                    const spread = (f / 7 - 0.5) * 1.9;
+                    const fx = imp.x + spread * blastAge * 2.5;
+                    const fy = Math.min(
+                      GROUND_Y - 2,
+                      imp.y - Math.abs(Math.cos(spread)) * blastAge * 1.8 + 0.12 * blastAge * blastAge,
+                    );
+                    ctx.fillStyle = f % 2 === 0 ? '#fb923c' : '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                  ctx.restore();
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Muzzle Emitter (`px_effects` exact 50 Hz sim anchored at muzzle)
+      if (
+        emitterCfg.enabled &&
+        emitterCfg.anchor === 'muzzle' &&
+        !emitterCfg.projectileExclusive
+      ) {
+        const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
+        const mp = computeMuzzlePoint(
+          aimT,
+          facing === 1,
+          emitterCfg.offsetX || 18,
+          emitterCfg.offsetY || 0,
+          0,
+        );
+        const mx = SHOOTER_POS.x + mp.x + (emitterCfg.posX ?? 0) * facing;
+        const my = SHOOTER_POS.y + mp.y + (emitterCfg.posY ?? 0);
+        const phaseTick = ambientTick % 90;
+        const mSim = createPxEmitterSim(emitterCfg, mx, my, mp.dirDeg, 1337);
+        for (let t = 1; t <= phaseTick; t += 1) {
+          stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, mp.dirDeg, false, true, 1337);
+        }
+        renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
+      }
+
+      // Real Muzzle Flash overlay (`src/utils/muzzlePreview.ts`)
+      if (muzzleCfg.enabled && shotTick >= 0 && muzzleDispatchAbs.length > 0) {
+        const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
+        const mp = computeMuzzlePoint(aimT, facing === 1, muzzleCfg.forward, muzzleCfg.side, muzzleCfg.lift);
+        const ox = SHOOTER_POS.x + mp.x;
+        const oy = SHOOTER_POS.y + mp.y;
+        const mState: MuzzleLiveState = createMuzzleLiveState();
+        const dispatchSet = new Set(muzzleDispatchAbs);
+        const maxT = Math.min(240, shotTick);
+        for (let t = 0; t <= maxT; t += 1) {
+          if (dispatchSet.has(t)) {
+            if (muzzleCfg.mode === 'explosion') {
+              spawnMuzzleBurst(mState, muzzleCfg.burst, 0, 0);
+            } else {
+              spawnMuzzleParticles(mState, muzzleCfg, 0, 0, mp.dirDeg, facing);
+            }
+          }
+          if (t < maxT) {
+            stepMuzzleLiveState(mState, muzzleCfg);
+          }
+        }
+        const muzzleBurstSheets: Record<string, HTMLImageElement> = {};
+        if (beamSheetsRef.current.classic?.core) muzzleBurstSheets.beam = beamSheetsRef.current.classic.core;
+        if (beamSheetsRef.current.classic?.glow) muzzleBurstSheets.glow = beamSheetsRef.current.classic.glow;
+        if (starImgRef.current) muzzleBurstSheets.star = starImgRef.current;
+        if (cloudImgRef.current) muzzleBurstSheets.cloud = cloudImgRef.current;
+        if (blobImgRef.current) muzzleBurstSheets.orb = blobImgRef.current;
+
+        drawMuzzleParticles(
+          ctx,
+          mState,
+          muzzleCfg,
+          muzzleSheetRef.current,
+          sparkImgsRef.current,
+          tintCacheRef.current,
+          ox,
+          oy,
+        );
+        drawMuzzleBursts(ctx, mState, muzzleBurstSheets, tintCacheRef.current, ox, oy);
+      }
+
+      ctx.restore();
+    }, [
+      project,
+      theme,
+      aimDeg,
+      facing,
+      showGrid,
+      showGuides,
+      showWall,
+      posePreview,
+      previewRole,
+      shotTick,
+      ambientTick,
+      assetEpoch,
+      camSnapshot,
+      beamPlan,
+      projPlan,
+      airPlan,
+      hitscanRays,
+      flamePuffs,
+      meteors,
+      isMelee,
+      isHitscan,
+      isDrop,
+      isFlame,
+      isArmageddon,
+      isTeleport,
+      seqCfg,
+      cursorTarget,
+    ]);
+
+    return (
+      <div
+        ref={containerRef}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragOver={(e) => {
+          if (onDropThemeFiles && e.dataTransfer?.types?.includes('Files')) {
+            e.preventDefault();
+            setDragHover(true);
+          }
+        }}
+        onDragLeave={() => setDragHover(false)}
+        onDrop={(e) => {
+          setDragHover(false);
+          if (!onDropThemeFiles || !e.dataTransfer?.files?.length) return;
+          e.preventDefault();
+          onDropThemeFiles(Array.from(e.dataTransfer.files));
+        }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button, input, select')) return;
+          const isPan = e.button === 1 || e.button === 2 || e.shiftKey;
+          if (isPan) {
+            pointerModeRef.current = 'pan';
+            panStartRef.current = {
+              clientX: e.clientX,
+              clientY: e.clientY,
+              origPanX: cameraPan.x,
+              origPanY: cameraPan.y,
+            };
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            return;
+          }
+          pointerModeRef.current = isAirstrike || isTeleport ? 'cursor' : 'aim';
+          updateAimOrCursorFromPointer(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (pointerModeRef.current === 'pan') {
+            const z = Math.max(0.5, camRef.current.zoom);
+            const dx = (e.clientX - panStartRef.current.clientX) / z;
+            const dy = (e.clientY - panStartRef.current.clientY) / z;
+            onCameraPanChange({
+              x: Math.max(-480, Math.min(480, panStartRef.current.origPanX - dx)),
+              y: Math.max(-280, Math.min(280, panStartRef.current.origPanY - dy)),
+            });
+            return;
+          }
+          if (pointerModeRef.current === 'aim' || pointerModeRef.current === 'cursor') {
+            updateAimOrCursorFromPointer(e.clientX, e.clientY);
+          }
+        }}
+        onPointerUp={() => {
+          pointerModeRef.current = 'none';
+        }}
+        onPointerLeave={() => {
+          pointerModeRef.current = 'none';
+        }}
+        className={`relative select-none overflow-hidden bg-stone-950 ${className}`}
+      >
+        <canvas
+          ref={canvasRef}
+          width={WORLD_W}
+          height={WORLD_H}
+          className="block h-full w-full cursor-crosshair object-contain"
+        />
+
+        {dragHover && (
+          <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-amber-400 bg-stone-950/70 backdrop-blur-xs">
+            <div className="rounded-xl bg-stone-900/95 px-5 py-3 text-center text-xs font-semibold text-amber-300 shadow-xl">
+              Drop WA level.dir, theme folder, or PNG map to hot-swap stage backdrop
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  },
+);
+UnifiedStageCanvas.displayName = 'UnifiedStageCanvas';

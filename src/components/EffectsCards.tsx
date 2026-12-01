@@ -98,6 +98,8 @@ export function supportsIntervalSound(project: WeaponProject): boolean {
 interface CardProps {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
+  hidePreview?: boolean;
+  onFocusStage?: () => void;
 }
 
 const inputClass =
@@ -113,7 +115,7 @@ function updateRibbon(
   onChange({ ribbonTrail: { ...(project.ribbonTrail ?? RIBBON_DEFAULT), ...patch } });
 }
 
-export function RibbonTrailCard({ project, onChange }: CardProps) {
+export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocusStage }: CardProps) {
   if (!supportsRibbonTrail(project)) return null;
   const ribbon = project.ribbonTrail ?? RIBBON_DEFAULT;
   const update = (patch: Partial<RibbonTrailConfig>) => updateRibbon(project, onChange, patch);
@@ -150,7 +152,7 @@ export function RibbonTrailCard({ project, onChange }: CardProps) {
         }
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className={hidePreview ? 'space-y-4' : 'grid grid-cols-1 xl:grid-cols-2 gap-5 items-start'}>
         {/* Controls Column */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -455,7 +457,20 @@ export function RibbonTrailCard({ project, onChange }: CardProps) {
         </div>
 
         {/* Live Action Canvas Column */}
-        <RibbonTrailPreview config={ribbon} />
+        {!hidePreview ? (
+          <RibbonTrailPreview config={ribbon} />
+        ) : onFocusStage ? (
+          <div>
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Preview Ribbon Trail in Stage</span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -503,7 +518,7 @@ function BurstNumField({
   );
 }
 
-export function ExplosionEffectCard({ project, onChange }: CardProps) {
+export function ExplosionEffectCard({ project, onChange, hidePreview = false, onFocusStage }: CardProps) {
   if (!supportsExplosionEffect(project)) return null;
   const isBeam = project.fireType === 'beam';
   const fx: ExplosionEffectConfig = project.explosionEffect ?? DEFAULT_EXPLOSION_EFFECT;
@@ -558,7 +573,7 @@ export function ExplosionEffectCard({ project, onChange }: CardProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className={hidePreview ? 'space-y-4' : 'grid grid-cols-1 xl:grid-cols-2 gap-5 items-start'}>
         <div className="space-y-4">
           {/* Blast Integration Mode */}
           <div>
@@ -1133,7 +1148,18 @@ export function ExplosionEffectCard({ project, onChange }: CardProps) {
 
         {/* Right column: Live 50 Hz Preview + Hit, Poison & Fire controls directly beneath */}
         <div className="space-y-4">
-          <ExplosionPreview config={fx} />
+          {!hidePreview ? (
+            <ExplosionPreview config={fx} />
+          ) : onFocusStage ? (
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Preview Explosion in Stage</span>
+            </button>
+          ) : null}
 
           {/* Damage and crater are the replacement blast's own numbers, so they
               only apply when it owns the blast. The damage type is a property of

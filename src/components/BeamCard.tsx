@@ -63,6 +63,8 @@ interface BeamCardProps {
   onChange: (updated: Partial<WeaponProject>) => void;
   onOpenHoldBuilder?: () => void;
   onOpenTab?: (tab: RecordTabId) => void;
+  hidePreview?: boolean;
+  onFocusStage?: () => void;
 }
 
 const selectClass =
@@ -205,6 +207,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
   onChange,
   onOpenHoldBuilder,
   onOpenTab,
+  hidePreview = false,
+  onFocusStage,
 }) => {
   const [showAdvancedVisuals, setShowAdvancedVisuals] = useState(false);
 
@@ -325,16 +329,22 @@ export const BeamCard: React.FC<BeamCardProps> = ({
           (eliminating blank space underneath the preview and keeping alignment + audio beside the stage).
         - Narrow (< lg): Core combat controls -> Preview -> Visuals & Timing -> Muzzle & Audio.
       */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:items-start lg:gap-5">
+      <div
+        className={
+          hidePreview
+            ? 'flex flex-col gap-4'
+            : 'flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:items-start lg:gap-5'
+        }
+      >
         {/* LEFT COLUMN */}
-        <div className="order-1 space-y-4 lg:col-start-1">
+        <div className={hidePreview ? 'space-y-4' : 'order-1 space-y-4 lg:col-start-1'}>
           {/* 1. Quick Archetype Presets */}
           <div className={cardBox}>
             <SubSectionTitle
               title="Beam Archetypes"
               desc="Starting points for instant laser corridors, expanding cones, Tesla forks, advancing cannons, and sniper rails."
             />
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            <div className={hidePreview ? 'grid grid-cols-2 sm:grid-cols-3 gap-1.5' : 'grid grid-cols-2 sm:grid-cols-5 gap-1.5'}>
               {BEAM_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
@@ -348,11 +358,11 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: preset.patch.color || '#5ad7ff' }}
                     />
-                    <span className="truncate text-[11px] font-semibold text-stone-900 dark:text-stone-100">
+                    <span className="text-[11px] font-semibold leading-tight text-stone-900 dark:text-stone-100">
                       {preset.name}
                     </span>
                   </div>
-                  <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
+                  <div className="mt-0.5 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
                     {preset.tagline}
                   </div>
                 </button>
@@ -981,7 +991,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       }`}
                     >
                       <div className="text-xs font-semibold leading-tight">{style.label}</div>
-                      <div className="mt-0.5 text-[10px] leading-snug text-stone-500 dark:text-stone-400 line-clamp-2">
+                      <div className="mt-0.5 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
                         {style.desc}
                       </div>
                     </button>
@@ -1426,11 +1436,19 @@ export const BeamCard: React.FC<BeamCardProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Live 50 Hz Preview + Muzzle Alignment, Firing Pose & Audio directly underneath */}
-        <div className="order-2 space-y-4 lg:col-start-2 lg:sticky lg:top-4">
-          <BeamPreview
-            project={project}
-            beam={beam}
-          />
+        <div className={hidePreview ? 'space-y-4' : 'order-2 space-y-4 lg:col-start-2 lg:sticky lg:top-4'}>
+          {!hidePreview ? (
+            <BeamPreview project={project} beam={beam} />
+          ) : onFocusStage ? (
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Focus Beam in Unified Stage</span>
+            </button>
+          ) : null}
 
           {/* Muzzle Alignment & Firing Pose (directly below the preview!) */}
           <div className={cardBox}>

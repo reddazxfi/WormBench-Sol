@@ -1,0 +1,87 @@
+import type { HoldPoseRole } from '../utils/drawHoldLayer';
+
+export type CameraPreset = 'stage' | 'worm' | 'targets' | 'sky' | 'pixel';
+export type PosePreviewMode = 'auto' | HoldPoseRole;
+
+export interface StageStatus {
+  label: string;
+  frame: number;
+  total: number;
+  firing: boolean;
+}
+
+export interface StageHandle {
+  focusPreset: (preset: CameraPreset) => void;
+  replayShot: () => void;
+  stepFrame: (delta: number) => void;
+}
+
+export interface StagePropAsset {
+  name: string;
+  canvas: HTMLCanvasElement;
+}
+
+export interface StageTheme {
+  id: string;
+  name: string;
+  source: 'builtin' | 'community' | 'user-wa-dir' | 'user-map-png';
+  attribution?: string;
+  skyTop?: string;
+  skyMid?: string;
+  skyBottom?: string;
+  skyCanvas?: HTMLCanvasElement;
+  isNight?: boolean;
+  terrainColor?: string;
+  terrainCrustColor?: string;
+  soilColor?: string;
+  terrainTile?: HTMLCanvasElement;
+  soilTile?: HTMLCanvasElement;
+  grassStrip?: HTMLCanvasElement;
+  bridgeLeft?: HTMLCanvasElement;
+  bridgeMid?: HTMLCanvasElement;
+  bridgeRight?: HTMLCanvasElement;
+  props?: StagePropAsset[];
+  mapCanvas?: HTMLCanvasElement;
+  waterColor: string;
+  gridColor: string;
+}
+
+export const WORLD_W = 1280;
+export const WORLD_H = 640;
+
+// Unified scenario layout in 1280 x 640 world units
+export const GROUND_Y = 436;
+export const WATER_Y = 584;
+export const WALL_X = 1040;
+export const WALL_TOP_Y = 188;
+export const LEDGE = { x: 560, y: 364, w: 148, h: 20 };
+
+export const SHOOTER_POS = { x: 248, y: GROUND_Y - 14 };
+
+export interface StageTargetWorm {
+  id: number;
+  x: number;
+  y: number;
+  elevated: boolean;
+  label: string;
+}
+
+// Target #1 sits within melee scan range (~58 px ahead of shooter)
+// Target #2 sits on the elevated bridge/ledge
+// Target #3 sits downrange on the main island
+export const TARGET_WORMS: StageTargetWorm[] = [
+  { id: 1, x: 306, y: GROUND_Y - 14, elevated: false, label: 'Close' },
+  { id: 2, x: 634, y: LEDGE.y - 14, elevated: true, label: 'Ledge' },
+  { id: 3, x: 842, y: GROUND_Y - 14, elevated: false, label: 'Far' },
+];
+
+export const CAMERA_PRESET_TARGETS: Record<
+  CameraPreset,
+  { cx: number; cy: number; zoom: number }
+> = {
+  stage: { cx: 610, cy: 332, zoom: 1.0 },
+  worm: { cx: SHOOTER_POS.x + 36, cy: SHOOTER_POS.y - 16, zoom: 2.55 },
+  targets: { cx: 650, cy: 374, zoom: 1.48 },
+  sky: { cx: 610, cy: 256, zoom: 0.94 },
+  pixel: { cx: SHOOTER_POS.x + 120, cy: SHOOTER_POS.y - 24, zoom: 1.0 },
+};

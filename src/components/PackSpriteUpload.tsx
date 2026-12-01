@@ -3,6 +3,8 @@ import { HelpCircle, Image as ImageIcon, Loader2, RotateCw, Trash2, Upload } fro
 import { PackArtAsset, PackArtSlot, WeaponProject } from '../types/weapon';
 import { packArtPath } from '../utils/luaGenerator';
 import { buildRotationSheet } from '../utils/rotateSheet';
+import { imagePixelSize } from '../utils/imagePixelSize';
+import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
@@ -63,6 +65,9 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
   const [rotating, setRotating] = useState(false);
   const [rotateError, setRotateError] = useState<string | null>(null);
 
+  const activeFileRef = useRef<File | undefined>(asset?.file);
+  activeFileRef.current = asset?.file;
+
   const updateAsset = (patch: Partial<PackArtAsset>) => {
     const next = { ...(asset || DEFAULT_ASSET), ...patch };
     onChange({ packArt: { ...(project.packArt || {}), [slot]: next } });
@@ -70,19 +75,41 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
 
   const applyFile = (file: File, framesHint?: number) => {
     if (asset?.previewUrl) URL.revokeObjectURL(asset.previewUrl);
-    // A GIF carries its own frame timing, so it cannot be sliced by `frames`.
-    updateAsset({
+    const previewUrl = URL.createObjectURL(file);
+    const isGifFile = /\.gif$/i.test(file.name);
+    const initialAsset: PackArtAsset = {
+      ...(asset || DEFAULT_ASSET),
       file,
       fileName: file.name,
-      previewUrl: URL.createObjectURL(file),
+      previewUrl,
       // Kept for the rotation sheet, which is built from the single frame.
       sourceFile: file,
       sourceName: file.name,
       rotationFrames: undefined,
       frames: framesHint && framesHint > 0 ? framesHint : 1,
-    });
+    };
+    activeFileRef.current = file;
+    // A GIF carries its own frame timing, so it cannot be sliced by `frames`.
+    onChange({ packArt: { ...(project.packArt || {}), [slot]: initialAsset } });
     setRotateError(null);
     onUpload?.();
+
+    if (!framesHint && !isGifFile) {
+      void imagePixelSize(previewUrl)
+        .then(({ width, height }) => {
+          if (activeFileRef.current !== file) return;
+          const inferred = resolveEngineSpriteStrip(width, height, { columns: 1 });
+          if (inferred.orientation === 'vertical' && inferred.frames > 1) {
+            onChange({
+              packArt: {
+                ...(project.packArt || {}),
+                [slot]: { ...initialAsset, frames: inferred.frames },
+              },
+            });
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -179,7 +206,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
         <SheetFrameWarning preview={asset.previewUrl} frames={asset.frames} />
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="w-10 h-10 rounded border border-stone-300 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 flex items-center justify-center overflow-hidden shrink-0">
           {asset?.previewUrl ? (
             <img
@@ -204,7 +231,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="px-3 py-1.5 text-xs font-medium bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-300 dark:border-stone-700 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer"
+          className="px-2.5 py-1.5 text-xs font-medium bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-300 dark:border-stone-700 rounded-md transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
           <span>{asset ? 'Change PNG' : 'Upload PNG'}</span>
@@ -215,17 +242,17 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
           onPick={(file, framesHint) => applyFile(file, framesHint)}
         />
 
-        <div className="text-[11px] text-stone-500 dark:text-stone-400 min-w-0">
+        <div className="basis-full text-[11px] leading-snug text-stone-500 dark:text-stone-400 min-w-0 truncate">
           {asset?.fileName && path ? (
-            <>
+            <span title={`${path}${asset.file ? ` (${(asset.file.size / 1024).toFixed(1)} KB)` : ''}`}>
               <span className="font-mono text-forge-600 dark:text-forge-400 font-medium">
                 {path}
               </span>
               {asset.file && (
                 <span className="text-stone-400"> ({(asset.file.size / 1024).toFixed(1)} KB)</span>
               )}
-            </>
-            ) : (
+            </span>
+          ) : (
             <span>Upload a PNG or GIF to replace stock art.</span>
           )}
         </div>
@@ -260,7 +287,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
             <NumberInput
               id={frameId}
               min={1}
-              max={64}
+              max={256}
               value={asset.frames}
               disabled={isGif}
               onChange={(e) => updateAsset({ frames: Math.max(1, Number(e.target.value) || 1) })}

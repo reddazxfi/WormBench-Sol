@@ -1,18 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Copy, FolderDown, Layers, Sliders, X } from 'lucide-react';
 import { PackProject, WeaponProject } from './types/weapon';
-import { Sidebar, MobileBar } from './components/Sidebar';
 import { TooltipTap } from './components/TooltipTap';
-import { WeaponSettings } from './components/WeaponSettings';
-import { RecordEditor } from './components/RecordEditor';
-import { HoldPreview } from './components/HoldPreview';
-import { EffectsWorkspace } from './components/EffectsWorkspace';
 import { WepImportModal } from './components/WepImportModal';
 import { ModBrowserModal } from './components/ModBrowserModal';
 import { PxlLibraryModal } from './components/PxlLibraryModal';
 import { PxlPickerModal } from './components/PxlPickerModal';
-import { LuaPreviewModal } from './components/LuaPreviewModal';
-import { BundleDependencies } from './components/BundleDependencies';
-import { CarriedLuaPanel } from './components/CarriedLuaPanel';
 import {
   PxlLibraryContext,
   type PxlActiveScope,
@@ -21,7 +14,6 @@ import {
 import type { PxlLibrary } from './types/pxl';
 import { parsePxlLibrary } from './utils/pxl/loadPxl';
 import { exportPackZip, saveExportBlob } from './utils/modExporter';
-import { assetUrl } from './utils/assetUrl';
 import { DEFAULT_ID_NAMESPACE } from './utils/weaponId';
 import { generateLuaCode, sanitizeModFolder } from './utils/luaGenerator';
 import {
@@ -32,8 +24,6 @@ import {
   syncPackToSoleWeapon,
   withWeapon,
 } from './utils/pack';
-import { PackRail, WeaponSwitcher } from './components/PackRail';
-import { PackSettingsCard } from './components/PackSettingsCard';
 import { checkLua } from './utils/luaCheck';
 import { rebaseToDonor } from './utils/donorRebase';
 import { DEFAULT_EXPLOSION_EFFECT } from './data/explosionPresets';
@@ -46,9 +36,41 @@ import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from './data/de
 import { DEFAULT_CUSTOM_SOUNDS } from './data/soundPresets';
 import { DEFAULT_TERRAIN_STAMP } from './data/terrainStamp';
 import { DEFAULT_ROLE_ART } from './data/spriteBuilder';
-import { fireSequenceMissileActive } from './data/fireSequence';
-import { bitActionOf, visibleRecordTabs, type RecordTabId } from './data/recordTabs';
-import { CheckCircle2, Copy, FolderDown, X } from 'lucide-react';
+import { UnifiedStageCanvas } from './stage/UnifiedStageCanvas';
+import type { FlightRoleMode } from './stage/sim/projectileSim';
+import {
+  CAMERA_PRESET_TARGETS,
+  type CameraPreset,
+  type PosePreviewMode,
+  type StageHandle,
+  type StageStatus,
+  type StageTheme,
+} from './stage/types';
+import {
+  BUILTIN_STAGE_THEMES,
+  SOL_COSMOS_THEME,
+  deleteUserStageTheme,
+  importLocalWaIcons,
+  importStageThemeFiles,
+  loadSavedUserStageThemes,
+  loadSavedWaIcons,
+  probeCommunityLowpolyTheme,
+  setSavedActiveThemeId,
+} from './utils/waAssets/themeStore';
+import {
+  buildWorkbenchPanels,
+  type WorkbenchWindowId,
+} from './components/workbench/workbenchPanels';
+import { WorkbenchTopBar } from './components/workbench/WorkbenchTopBar';
+import { WorkbenchLeftRail } from './components/workbench/WorkbenchLeftRail';
+import { WorkbenchRightSidebar } from './components/workbench/WorkbenchRightSidebar';
+import { WorkbenchBottomBar } from './components/workbench/WorkbenchBottomBar';
+import { WorkbenchStageHud } from './components/workbench/WorkbenchStageHud';
+import {
+  WorkbenchWindowManager,
+  type FloatingWindowState,
+} from './components/workbench/WorkbenchWindowManager';
+import { StageThemeModal } from './components/workbench/StageThemeModal';
 
 /**
  * A fresh project is WA's own Grenade.
@@ -62,21 +84,16 @@ import { CheckCircle2, Copy, FolderDown, X } from 'lucide-react';
 const INITIAL_PROJECT: WeaponProject = {
   ...(stockDonor('grenade') as Partial<WeaponProject>),
   donorBaseline: stockDonorBaseline('grenade'),
-  // `parseWepBinary` always fills these for a missile; the cast above keeps
-  // TypeScript from narrowing them to `undefined`.
   body: { ...DEFAULT_BODY, ...(stockDonor('grenade')?.body ?? {}) },
   action: stockDonor('grenade')?.action ?? 'bounce',
   burst: stockDonor('grenade')?.burst ?? 'nothing',
   recordOverrides: { ...(stockDonor('grenade')?.recordOverrides ?? {}) },
   fireType: 'power',
-  // The donor's own subtype: the Grenade's throw. It is the worm fire
-  // animation + sound, and the Fire Subtype control edits it.
   specialSubtype: stockDonor('grenade')?.specialSubtype ?? 0,
   teleport: false,
-  // The default value, not a rule: both id fields edit the whole id.
   id: `${DEFAULT_ID_NAMESPACE}.grenade`,
   name: 'Grenade',
-  description: "The stock Grenade record, ready to be changed.",
+  description: 'The stock Grenade record, ready to be changed.',
   version: '0.1.0',
   author: 'WormBench Author',
   slot: 'grenade',
@@ -151,7 +168,6 @@ const INITIAL_PROJECT: WeaponProject = {
     handRad: 10,
     handRadLower: 0,
     handRadUpper: 0,
-    // Off by default: a weapon that never swings does not need an aim limit.
     aimClamp: { enabled: false, up: 60, down: 60 },
   },
   packArt: {},
@@ -161,16 +177,6 @@ const INITIAL_PROJECT: WeaponProject = {
   useWepFile: false,
 };
 
-/**
- * The bundle is one `PackProject` and one active index; every panel still takes
- * the active weapon, so nothing below this file knows how many weapons there are.
- *
- * **A bundle of one is that weapon.** `syncPackToSoleWeapon` keeps the pack's id,
- * name, author and version equal to the weapon's while it is alone, which is what
- * keeps a single-weapon export identical to what it was before packs existed. From
- * the second weapon on the bundle has its own identity, edited in the Bundle
- * Settings card, and `mod.toml` carries one `[[components]]` block per weapon.
- */
 export default function App() {
   const [pack, setPack] = useState<PackProject>(() => ({
     id: INITIAL_PROJECT.id,
@@ -181,24 +187,19 @@ export default function App() {
   }));
   const [activeIndex, setActiveIndex] = useState(0);
   const project = pack.weapons[activeIndex] ?? pack.weapons[0];
-  const [activeTab, setActiveTab] = useState<'editor' | 'hold' | 'effects' | 'code'>('editor');
-  const [activeSubTab, setActiveSubTab] = useState<RecordTabId>('missile');
+
+  // Modals & PXL library state
   const [isWepModalOpen, setIsWepModalOpen] = useState(false);
   const [isModBrowserOpen, setIsModBrowserOpen] = useState(false);
   const [isPxlModalOpen, setIsPxlModalOpen] = useState(false);
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [pxlLibraries, setPxlLibraries] = useState<PxlLibrary[]>([]);
   const [activePxlScope, setActivePxlScope] = useState<PxlActiveScope | undefined>(undefined);
   const [pickerRequest, setPickerRequest] = useState<PxlPickerRequest | null>(null);
-  // The mod browser either replaces the active weapon (the old behaviour, and
-  // what "import this weapon" means) or appends one to the bundle, which is how a
-  // pack is built out of weapons that already exist.
   const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
+
+  // Notifications & export status
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  /**
-   * What a whole-bundle import says the export will refuse. A pack of 89 weapons
-   * cannot put that in a toast, and the per-weapon notes behind the count are
-   * where an author finds the reason, so it stays on screen until dismissed.
-   */
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [justExported, setJustExported] = useState(false);
@@ -213,8 +214,7 @@ export default function App() {
   const exportBadgeTimerRef = useRef<number | null>(null);
   const exportNoticeTimerRef = useRef<number | null>(null);
 
-  // Light is the default: it reads like the game's own 1998 UI and keeps the
-  // pixel-art previews on a neutral, uncoloured backdrop.
+  // Light mode default
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('wf_theme_v2');
@@ -237,52 +237,291 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Keyboard navigation hotkeys (1: Record, 2: Hold, 3: Effects, 4: Code)
+  // Unified Stage Camera, Simulation & Level Theme State
+  const stageRef = useRef<StageHandle>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('stage');
+  const [cameraZoom, setCameraZoom] = useState<number>(CAMERA_PRESET_TARGETS.stage.zoom);
+  const [cameraPan, setCameraPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [posePreview, setPosePreview] = useState<PosePreviewMode>('auto');
+  const [previewFlightRole, setPreviewFlightRole] = useState<FlightRoleMode>('auto');
+  const [aimDeg, setAimDeg] = useState(18);
+  const [facing, setFacing] = useState<1 | -1>(1);
+  const [autoLoop, setAutoLoop] = useState(true);
+  const [playing, setPlaying] = useState(true);
+  const [fireNonce, setFireNonce] = useState(0);
+  const [scrubFrame, setScrubFrame] = useState<number | null>(null);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showGuides, setShowGuides] = useState(true);
+  const [showWall, setShowWall] = useState(true);
+  const [stageStatus, setStageStatus] = useState<StageStatus>({
+    label: 'Ready',
+    frame: 0,
+    total: 96,
+    firing: false,
+  });
+
+  // Stage Themes + Preview-Only WA Weapon Icons
+  const [stageThemes, setStageThemes] = useState<StageTheme[]>(BUILTIN_STAGE_THEMES);
+  const [activeThemeId, setActiveThemeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('wf_active_stage_theme') || SOL_COSMOS_THEME.id;
+    } catch {
+      return SOL_COSMOS_THEME.id;
+    }
+  });
+  const [waIconMap, setWaIconMap] = useState<Record<string, string>>({});
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl/Cmd/Alt + digit is the browser's (tab switching), and a
-      // contenteditable is a text field like the three tags are.
+    let cancelled = false;
+    (async () => {
+      const [userThemes, communityLowpoly, icons] = await Promise.all([
+        loadSavedUserStageThemes(),
+        probeCommunityLowpolyTheme(),
+        loadSavedWaIcons(),
+      ]);
+      if (cancelled) return;
+      const merged = [
+        ...BUILTIN_STAGE_THEMES,
+        ...(communityLowpoly ? [communityLowpoly] : []),
+        ...userThemes,
+      ];
+      setStageThemes(merged);
+      setWaIconMap(icons);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeTheme = useMemo(
+    () => stageThemes.find((t) => t.id === activeThemeId) ?? SOL_COSMOS_THEME,
+    [stageThemes, activeThemeId],
+  );
+
+  const selectStageTheme = (id: string) => {
+    setActiveThemeId(id);
+    setSavedActiveThemeId(id);
+  };
+
+  // Workbench Chrome & Floating Window State
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [leftExpanded, setLeftExpanded] = useState(false);
+  const [rightOpen, setRightOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 1180,
+  );
+  const [mobileDrawer, setMobileDrawer] = useState<'tools' | 'bundle'>('tools');
+
+  const zCounterRef = useRef(20);
+  const [windows, setWindows] = useState<FloatingWindowState[]>([]);
+
+  const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
+  const openWindowIds = useMemo(() => windows.map((w) => w.id), [windows]);
+
+  // Prune windows that no longer apply when fireType changes
+  useEffect(() => {
+    const valid = new Set(panels.map((p) => p.id));
+    setWindows((prev) => prev.filter((w) => valid.has(w.id)));
+  }, [panels]);
+
+  // Auto-frame Sky corridor when switching to Air Strike
+  const prevFireTypeRef = useRef(project.fireType);
+  useEffect(() => {
+    if (prevFireTypeRef.current !== project.fireType) {
+      prevFireTypeRef.current = project.fireType;
+      if (project.fireType === 'cursor' && !project.teleport) {
+        selectCameraPreset('sky');
+      } else if (project.fireType === 'melee') {
+        selectCameraPreset('worm');
+      } else {
+        selectCameraPreset('stage');
+      }
+    }
+  }, [project.fireType, project.teleport]);
+
+  const selectCameraPreset = (preset: CameraPreset) => {
+    setCameraPreset(preset);
+    setCameraZoom(CAMERA_PRESET_TARGETS[preset].zoom);
+    setCameraPan({ x: 0, y: 0 });
+  };
+
+  const adjustZoom = (delta: number) => {
+    setCameraZoom((z) => Math.max(0.55, Math.min(4.0, Number((z + delta).toFixed(2)))));
+  };
+
+  const triggerFire = () => {
+    setScrubFrame(null);
+    setPosePreview('auto');
+    setPlaying(true);
+    setFireNonce((n) => n + 1);
+  };
+
+  const clampWindowPos = (x: number, y: number, wPx = 420) => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const maxX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 12) : 640;
+    const maxY = rect ? Math.max(12, rect.height - 150) : 420;
+    return {
+      x: Math.max(12, Math.min(maxX, x)),
+      y: Math.max(12, Math.min(maxY, y)),
+    };
+  };
+
+  const defaultSpawnPos = (id: WorkbenchWindowId, count: number) => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const meta = panels.find((p) => p.id === id);
+    const wPx = meta?.defaultSize === 'wide' ? 640 : 420;
+    const baseX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 16) : 420;
+    return clampWindowPos(baseX - (count % 3) * 20, 32 + (count % 4) * 20, wPx);
+  };
+
+  const openOrFocusWindow = (id: WorkbenchWindowId) => {
+    zCounterRef.current += 1;
+    const meta = panels.find((p) => p.id === id);
+    if (meta?.cameraPreset) {
+      selectCameraPreset(meta.cameraPreset);
+    }
+    setWindows((prev) => {
+      const existing = prev.find((w) => w.id === id);
+      if (existing) {
+        return prev.map((w) =>
+          w.id === id ? { ...w, collapsed: false, z: zCounterRef.current } : w,
+        );
+      }
+      const pos = defaultSpawnPos(id, prev.length);
+      return [...prev, { id, x: pos.x, y: pos.y, z: zCounterRef.current, collapsed: false }];
+    });
+  };
+
+  const toggleWindow = (id: WorkbenchWindowId) => {
+    setWindows((prev) => {
+      const exists = prev.find((w) => w.id === id);
+      if (exists) return prev.filter((w) => w.id !== id);
+      zCounterRef.current += 1;
+      const meta = panels.find((p) => p.id === id);
+      if (meta?.cameraPreset) {
+        selectCameraPreset(meta.cameraPreset);
+      }
+      const pos = defaultSpawnPos(id, prev.length);
+      return [...prev, { id, x: pos.x, y: pos.y, z: zCounterRef.current, collapsed: false }];
+    });
+  };
+
+  const focusWindow = (id: WorkbenchWindowId) => {
+    zCounterRef.current += 1;
+    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, z: zCounterRef.current } : w)));
+  };
+
+  const closeWindow = (id: WorkbenchWindowId) => {
+    setWindows((prev) => prev.filter((w) => w.id !== id));
+    if (id === 'flight') setPreviewFlightRole('auto');
+  };
+
+  const toggleCollapseWindow = (id: WorkbenchWindowId) => {
+    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, collapsed: !w.collapsed } : w)));
+  };
+
+  const togglePinWindow = (id: WorkbenchWindowId) => {
+    setWindows((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, pinned: !w.pinned, collapsed: false } : w)),
+    );
+  };
+
+  const moveWindow = (id: WorkbenchWindowId, x: number, y: number) => {
+    setWindows((prev) =>
+      prev.map((w) => {
+        if (w.id !== id) return w;
+        const meta = panels.find((p) => p.id === id);
+        const wPx = w.width ?? (meta?.defaultSize === 'wide' ? 640 : 420);
+        const pos = clampWindowPos(x, y, wPx);
+        return { ...w, x: pos.x, y: pos.y };
+      }),
+    );
+  };
+
+  const resizeWindow = (
+    id: WorkbenchWindowId,
+    patch: { width?: number; height?: number; x?: number },
+  ) => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    setWindows((prev) =>
+      prev.map((w) => {
+        if (w.id !== id) return w;
+        const meta = panels.find((p) => p.id === id);
+        const curW = w.width ?? (meta?.defaultSize === 'wide' ? 640 : 420);
+        const maxW = rect ? Math.max(360, rect.width - 24) : 1100;
+        const nextW =
+          patch.width !== undefined
+            ? Math.max(340, Math.min(maxW, Math.round(patch.width)))
+            : curW;
+        const maxH = rect ? Math.max(240, rect.height - Math.round(w.y) - 96) : 640;
+        const nextH =
+          'height' in patch
+            ? patch.height !== undefined
+              ? Math.max(220, Math.min(maxH, Math.round(patch.height)))
+              : undefined
+            : w.height;
+        const pos = clampWindowPos(patch.x !== undefined ? patch.x : w.x, w.y, nextW);
+        return { ...w, width: nextW, height: nextH, x: pos.x, y: pos.y };
+      }),
+    );
+  };
+
+  const cascadeWindows = () => {
+    setWindows((prev) =>
+      prev.map((w, idx) => {
+        const pos = defaultSpawnPos(w.id, idx);
+        return { ...w, x: pos.x, y: pos.y, z: 20 + idx, collapsed: false, pinned: false };
+      }),
+    );
+  };
+
+  // Lua check status for Left Rail badge & Right Sidebar telemetry
+  const luaFindings = useMemo(() => checkLua(generateLuaCode(project)), [project]);
+  const luaErrorCount = useMemo(
+    () => luaFindings.filter((f) => f.severity === 'error').length,
+    [luaFindings],
+  );
+  const luaWarningCount = useMemo(
+    () => luaFindings.filter((f) => f.severity !== 'error').length,
+    [luaFindings],
+  );
+
+  // Workbench keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
-
-      if (e.key === '1') setActiveTab('editor');
-      else if (e.key === '2') setActiveTab('hold');
-      else if (e.key === '3') setActiveTab('effects');
-      else if (e.key === '4') setActiveTab('code');
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        triggerFire();
+      } else if (e.key.toLowerCase() === 'p') {
+        setPlaying((p) => !p);
+      } else if (e.key === 'Escape') {
+        if (isThemeModalOpen) setIsThemeModalOpen(false);
+        else if (windows.length > 0) {
+          const top = [...windows].sort((a, b) => b.z - a.z)[0];
+          if (top) closeWindow(top.id);
+        }
+      } else if (/^[1-6]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        const targetPanel = panels[idx];
+        if (targetPanel) toggleWindow(targetPanel.id);
+      }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  const fireSeqMissile = fireSequenceMissileActive(project);
-
-  useEffect(() => {
-    const allowed = visibleRecordTabs(
-      project.burst,
-      bitActionOf(project.body.clustlet),
-      project.fireType,
-      project.teleport,
-      project.body.fuse,
-      fireSeqMissile,
-      project.specialSubtype
-    );
-    if (!allowed.some((tab) => tab.id === activeSubTab)) {
-      setActiveSubTab(allowed[0]?.id ?? 'missile');
-    }
-  }, [
-    project.burst,
-    project.body.clustlet.bit_action,
-    project.body.clustlet.homing,
-    project.body.clustlet.contact,
-    project.fireType,
-    project.teleport,
-    project.body.fuse,
-    fireSeqMissile,
-    project.specialSubtype,
-    activeSubTab,
-  ]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isThemeModalOpen, windows, panels]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -293,8 +532,6 @@ export default function App() {
   const updateProject = (patch: Partial<WeaponProject>) => {
     setPack((prev) => {
       const current = prev.weapons[activeIndex] ?? prev.weapons[0];
-      // A donor change re-bases the record: the panels must show the donor the
-      // claim actually copies, and the generator diffs against that donor.
       const donor =
         patch.based_on !== undefined && patch.based_on !== current.based_on
           ? patch.based_on
@@ -305,7 +542,6 @@ export default function App() {
     });
   };
 
-  /** Bundle-level edits: identity, `replaces`, the profile name. */
   const updatePack = (patch: Partial<PackProject>) => {
     setPack((prev) => syncPackToSoleWeapon({ ...prev, ...patch }));
   };
@@ -316,8 +552,6 @@ export default function App() {
   };
 
   const addBlankWeapon = () => {
-    // A fresh weapon starts from the default donor, exactly as the app does, and
-    // never inherits the open weapon's record, art or builder settings.
     const result = addWeaponToPack(pack, {
       ...INITIAL_PROJECT,
       id: '',
@@ -346,22 +580,6 @@ export default function App() {
     setPack(result.pack);
     setActiveIndex(result.index);
   };
-
-  const rail = (
-    <PackRail
-      pack={pack}
-      activeIndex={activeIndex}
-      onSelect={selectWeapon}
-      onAddWeapon={addBlankWeapon}
-      onImportWeapon={() => {
-        setImportMode('append');
-        setIsModBrowserOpen(true);
-      }}
-      onDuplicate={duplicateWeapon}
-      onRemove={removeWeapon}
-      onMove={moveWeapon}
-    />
-  );
 
   const buildImportedWeapon = (
     prev: WeaponProject,
@@ -435,16 +653,8 @@ export default function App() {
       modIcon?: { file: File; preview?: string };
     },
   ) => {
-    // A bundle import is a new weapon (`replaceProject`): it starts from the
-    // default project, so the open weapon's record, art and builder settings
-    // cannot leak into it. A `.wep` import still merges into what is open.
     const replace = !!parsed.replaceProject;
-    // The bundle's own icon comes with the bundle, not with the weapon: a pack
-    // has one, so it is applied to the pack the import replaces. Adding a weapon
-    // to an existing bundle leaves that bundle's icon alone.
     const importedIcon = replace && importMode === 'replace' ? parsed.modIcon : undefined;
-    // "Add to this bundle": the imported weapon joins the pack instead of
-    // replacing the open one, with a free id and its art moved to its own folder.
     if (replace && importMode === 'append') {
       const incoming = buildImportedWeapon(INITIAL_PROJECT, parsed);
       const result = addWeaponToPack(pack, incoming);
@@ -467,15 +677,10 @@ export default function App() {
     showToast(
       parsed.useWepFile && parsed.wepFile
         ? `Imported ${parsed.wepFileName || parsed.wepFile.name}; the bundle will use that .wep record.`
-        : `Imported ${parsed.name || 'weapon'} record into project.`
+        : `Imported ${parsed.name || 'weapon'} record into project.`,
     );
   };
 
-  /**
-   * A whole bundle read as a pack (P5 of `reqs/pack_export_plan.md`): every weapon
-   * it holds replaces the open bundle, with the ids the source declares (or a
-   * namespaced id when the source is another author's).
-   */
   const handleImportPack = (imported: PackProject, warnings: string[] = []) => {
     setPack(imported);
     setActiveIndex(0);
@@ -592,13 +797,6 @@ export default function App() {
   const handleExportZip = async () => {
     setIsExporting(true);
     try {
-      // A bundle import fills the custom Lua box with a callback body the editor
-      // did not write, and that body can read a name nothing declares (a vortex's
-      // `start_vortex`): the file then fails the moment the hook runs. The export
-      // is not blocked, because the author may know better, but the toast says so
-      // instead of letting it be discovered in game.
-      // Per weapon, because with a pack of eighty-nine the bare line numbers say
-      // nothing about which weapon's carried code will fail.
       const unresolved = pack.weapons
         .map((weapon) => ({
           label: weapon.name || weapon.id,
@@ -629,7 +827,7 @@ export default function App() {
           : 'mod.toml & profile';
       const warning =
         unresolved.length > 0
-          ? `Carried code in ${named}${namedMore} reads names nothing declares: those hooks fail at load (Bundle & Export).`
+          ? `Carried code in ${named}${namedMore} reads names nothing declares: those hooks fail at load (Lua & Bundle Export).`
           : undefined;
       setCopiedExportPath(false);
       setJustExported(true);
@@ -640,8 +838,6 @@ export default function App() {
       exportNoticeTimerRef.current = window.setTimeout(() => setExportNotice(null), 10000);
     } catch (err: any) {
       const message = err?.message || String(err);
-      // A `validateBundle` refusal already reads as a sentence and names the
-      // weapon, the line and the rule, so it is shown as it is.
       alert(/^this bundle would not load/.test(message) ? message : `Export failed: ${message}`);
     } finally {
       setIsExporting(false);
@@ -653,24 +849,19 @@ export default function App() {
     showToast(`Copied ${project.id} to clipboard.`);
   };
 
-  const pageMeta = {
-    editor: {
-      title: 'Weapon Record',
-      description: 'Identity, donor slot, physics, payload and collisions',
-    },
-    hold: {
-      title: 'Hold & Sprites',
-      description: 'Worm aiming posture and 50 Hz flight sprite animation',
-    },
-    effects: {
-      title: 'Lua Libraries',
-      description: 'Ribbon trail, explosion burst, emitter, WAV audio and terrain stamp',
-    },
-    code: {
-      title: 'Bundle & Export',
-      description: 'Generated Lua, mod.toml manifest and profile preview',
-    },
-  }[activeTab];
+  const handleImportStageThemeFiles = async (files: File[]) => {
+    const added = await importStageThemeFiles(files);
+    if (added.length === 0) {
+      showToast('No WA level.dir or PNG map found in dropped files.');
+      return;
+    }
+    setStageThemes((prev) => {
+      const ids = new Set(added.map((t) => t.id));
+      return [...prev.filter((t) => !ids.has(t.id)), ...added];
+    });
+    selectStageTheme(added[0].id);
+    showToast(`Loaded stage backdrop "${added[0].name}".`);
+  };
 
   return (
     <PxlLibraryContext.Provider
@@ -681,402 +872,451 @@ export default function App() {
         openLibraryModal: () => setIsPxlModalOpen(true),
       }}
     >
-    <div className="min-h-screen bg-stone-100/75 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-forge-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      <div
+        className="flex h-screen w-screen flex-col overflow-hidden text-stone-900 dark:text-stone-100"
+        style={{ backgroundColor: 'var(--wb-bg)' }}
       >
-        Skip to content
-      </a>
-
-      <Sidebar
-        project={project}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        activeSubTab={activeSubTab}
-        setActiveSubTab={setActiveSubTab}
-        onImportWep={() => setIsWepModalOpen(true)}
-        onBrowseMods={() => setIsModBrowserOpen(true)}
-        onBrowsePxl={() => setIsPxlModalOpen(true)}
-        pxlLibraryCount={pxlLibraries.length}
-        onExportZip={handleExportZip}
-        isExporting={isExporting}
-        justExported={justExported}
-        isDark={isDark}
-        setIsDark={setIsDark}
-        onCopyId={copyId}
-        rail={rail}
-      />
-
-      <div className="flex min-h-screen flex-col lg:pl-68">
-        <MobileBar
+        <WorkbenchTopBar
           project={project}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          activeSubTab={activeSubTab}
-          setActiveSubTab={setActiveSubTab}
-          onImportWep={() => setIsWepModalOpen(true)}
-          onBrowseMods={() => setIsModBrowserOpen(true)}
-          onBrowsePxl={() => setIsPxlModalOpen(true)}
-          pxlLibraryCount={pxlLibraries.length}
-          onExportZip={handleExportZip}
-          isExporting={isExporting}
-          justExported={justExported}
+          waIconMap={waIconMap}
+          panels={panels}
+          openWindowIds={openWindowIds}
+          onOpenWindow={openOrFocusWindow}
+          cameraPreset={cameraPreset}
+          onSelectCameraPreset={selectCameraPreset}
+          cameraZoom={cameraZoom}
+          onAdjustZoom={adjustZoom}
+          onResetCamera={() => selectCameraPreset('stage')}
+          showGrid={showGrid}
+          onToggleGrid={() => setShowGrid((v) => !v)}
+          showGuides={showGuides}
+          onToggleGuides={() => setShowGuides((v) => !v)}
+          showWall={showWall}
+          onToggleWall={() => setShowWall((v) => !v)}
+          onFire={triggerFire}
           isDark={isDark}
-          setIsDark={setIsDark}
-          weaponSwitcher={
-            <WeaponSwitcher
-              pack={pack}
-              activeIndex={activeIndex}
-              onSelect={selectWeapon}
-              onAdd={addBlankWeapon}
-            />
-          }
+          onToggleDark={() => setIsDark((d) => !d)}
+          leftOpen={leftOpen}
+          onToggleLeft={() => setLeftOpen((v) => !v)}
+          rightOpen={rightOpen}
+          onToggleRight={() => setRightOpen((v) => !v)}
+          searchInputRef={searchInputRef}
         />
 
-        <main
-          id="main"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6"
-        >
-          {importWarnings.length > 0 && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-100"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-semibold">
-                  {importWarnings.length} thing{importWarnings.length === 1 ? '' : 's'} in this bundle
-                  would stop the export. Each line names the weapon and the reason; the export
-                  refuses them by weapon and rule until they are fixed.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setImportWarnings([])}
-                  aria-label="Dismiss import blockers"
-                  className="shrink-0 rounded-md px-1.5 text-sm leading-5 text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-              <ul className="mt-2 space-y-1 font-mono text-[11px] leading-relaxed">
-                {importWarnings.slice(0, 8).map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-              {importWarnings.length > 8 && (
-                <p className="mt-1 text-[11px] font-semibold">
-                  and {importWarnings.length - 8} more
-                </p>
-              )}
-            </div>
-          )}
-
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 pb-3.5 dark:border-stone-800">
+        {importWarnings.length > 0 && (
+          <div
+            role="alert"
+            className="z-30 flex items-start justify-between gap-3 border-b border-rose-300 bg-rose-50 px-4 py-2 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/70 dark:text-rose-100"
+          >
             <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h1 className="font-heading text-xl font-bold tracking-tight text-stone-900 dark:text-stone-50">
-                  {pageMeta.title}
-                </h1>
-                <span className="text-stone-300 dark:text-stone-700" aria-hidden="true">
-                  /
-                </span>
-                <span className="truncate text-sm font-medium text-stone-700 dark:text-stone-300">
-                  {project.name || project.id}
-                </span>
-                <span className="hidden font-mono text-[11px] text-stone-400 sm:inline dark:text-stone-500">
-                  {project.id}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
-                {pageMeta.description}
-              </p>
-            </div>
-            {pack.weapons.length > 1 && (
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
-                  Weapon {activeIndex + 1} / {pack.weapons.length}
-                </span>
-                <select
-                  aria-label="Switch active weapon in bundle"
-                  value={activeIndex}
-                  onChange={(event) => selectWeapon(Number(event.target.value))}
-                  className="max-w-52 truncate rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-forge-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-                >
-                  {pack.weapons.map((weapon, index) => (
-                    <option key={`${weapon.id}-${index}`} value={index}>
-                      {`${index + 1}. ${weapon.name || weapon.id}`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </header>
-
-          {activeTab === 'editor' && (
-            <div className="space-y-4">
-              {/* Always mounted: the bundle icon is a bundle-level field even
-                  for a pack of one, which is the same card the mod loader shows
-                  when it has none (initials). */}
-              <PackSettingsCard
-                pack={pack}
-                onChange={updatePack}
-                onRemoveWeapon={pack.weapons.length > 1 ? () => removeWeapon(activeIndex) : undefined}
-              />
-              <WeaponSettings
-                project={project}
-                bundleId={pack.id}
-                lockIdNamespace={pack.weapons.length > 1}
-                onChange={updateProject}
-              />
-              <RecordEditor
-                project={project}
-                onChange={updateProject}
-                activeSubTab={activeSubTab}
-                onSelectSubTab={setActiveSubTab}
-                onOpenHoldBuilder={() => setActiveTab('hold')}
-              />
-            </div>
-          )}
-
-          {activeTab === 'hold' && (
-            <div className="space-y-6">
-              <HoldPreview project={project} onChange={updateProject} />
-            </div>
-          )}
-
-          {activeTab === 'effects' && (
-            <EffectsWorkspace project={project} onChange={updateProject} />
-          )}
-
-          {activeTab === 'code' && (
-            <div className="space-y-6">
-              <CarriedLuaPanel project={project} onChange={updateProject} />
-              <BundleDependencies project={project} onChange={updateProject} />
-              <div className="h-[750px]">
-                <LuaPreviewModal
-                  project={project}
-                  pack={pack}
-                  activeWeaponIndex={activeIndex}
-                  onSelectWeapon={selectWeapon}
-                  inline
-                />
-              </div>
-            </div>
-          )}
-        </main>
-
-        <footer className="border-t border-stone-200/80 bg-white/60 py-4 dark:border-stone-800 dark:bg-stone-900/40">
-          <div className="mx-auto w-full max-w-6xl space-y-2 px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400">
-              <span className="inline-flex items-center gap-2">
-                <img
-                  src={assetUrl('assets/wormbench-sol-mark.png')}
-                  alt=""
-                  width={20}
-                  height={20}
-                  className="h-5 w-5 shrink-0 object-contain"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-                <span>
-                  WormBench Sol Weapon Studio{' '}
-                  <span className="text-stone-400 dark:text-stone-500">
-                    (for WormBench by{' '}
-                    <a
-                      href="https://github.com/EdLud"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline decoration-stone-300 underline-offset-2 hover:text-stone-700 dark:decoration-stone-700 dark:hover:text-stone-200"
-                    >
-                      Eule
-                    </a>
-                    )
-                  </span>
-                </span>
+              <span className="font-semibold">
+                {importWarnings.length} export blocker{importWarnings.length === 1 ? '' : 's'}:
+              </span>{' '}
+              <span className="font-mono text-[11px]">
+                {importWarnings.slice(0, 3).join(' · ')}
+                {importWarnings.length > 3 ? ` (+${importWarnings.length - 3} more)` : ''}
               </span>
-              <span className="font-mono">
-                WormBench/Mods/{sanitizeModFolder(pack.id)}/
-                {pack.weapons.length > 1 ? ` · ${pack.weapons.length} weapons` : ''}
-              </span>
-            </div>
-
-            {/* Legal note. The stock art this editor shows is Team17's, and the
-                tools it drives are unofficial, so both facts are stated where a
-                reader of the page will actually see them. */}
-            <details className="text-[11px] leading-relaxed text-stone-400 dark:text-stone-500">
-              <summary className="cursor-pointer font-semibold text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200">
-                Unofficial fan tool, credits and disclaimer
-              </summary>
-              <div className="mt-2 max-w-4xl space-y-1.5">
-                <p>
-                  <strong className="font-semibold text-stone-500 dark:text-stone-400">
-                    Credits:
-                  </strong>{' '}
-                  WormBench modding engine by{' '}
-                  <a
-                    href="https://github.com/EdLud"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline decoration-stone-300 underline-offset-2 hover:text-stone-700 dark:decoration-stone-700 dark:hover:text-stone-200"
-                  >
-                    Eule
-                  </a>
-                  ; Sprite Builder by{' '}
-                  <strong className="font-semibold text-stone-500 dark:text-stone-400">
-                    PyroMan
-                  </strong>
-                  ; Terrain Stamp idea (Project X) by{' '}
-                  <strong className="font-semibold text-stone-500 dark:text-stone-400">Zed</strong>
-                  . All other studio features, previews, SDK extensions and ideas by the project
-                  author.
-                </p>
-                <p>
-                  Worms Armageddon and its artwork belong to Team17. The stock art this page
-                  displays is Team17&apos;s, borrowed only to preview a mod: the sprite-builder tab
-                  icons (Main, Home, Bits, HomeBit, Sheep, Dig), the frozen worm preview, and the
-                  terrain preview backdrop. The fallback sprite that fills an untouched export is
-                  hand-drawn for this project instead, not taken from the game. WormBench itself is
-                  created by Eule as a separate community project, and this editor is a separate fan
-                  tool again.
-                </p>
-                <p>
-                  This is unofficial and unaffiliated: not made by, endorsed by, sponsored by or
-                  supported by Team17. A bundle carries the art you upload, plus this project's
-                  hand-drawn fallback sprite when you leave it as it is. The editor never copies
-                  game art into your mod, and nothing is uploaded anywhere.
-                </p>
-                <p>
-                  Weapons, bundles and any other content you build here are yours, and you are
-                  responsible for them and for how you use them. The page is provided as is, with no
-                  warranty: check an export in game before you rely on it.
-                </p>
-              </div>
-            </details>
-          </div>
-        </footer>
-      </div>
-
-      {isModBrowserOpen && (
-        <ModBrowserModal
-          onClose={() => {
-            setIsModBrowserOpen(false);
-            setImportMode('replace');
-          }}
-          showToast={showToast}
-          onImport={handleApplyWepImport}
-          onImportPack={handleImportPack}
-          appendToPack={importMode === 'append'}
-        />
-      )}
-
-      {isPxlModalOpen && (
-        <PxlLibraryModal
-          libraries={pxlLibraries}
-          onAddFiles={addPxlFiles}
-          onRemoveLibrary={removePxlLibrary}
-          onOpenWeapon={handleOpenPxlWeapon}
-          onAddWeaponToBundle={handleAddPxlWeaponToBundle}
-          onAddAllWeapons={handleAddAllPxlWeapons}
-          onClose={() => setIsPxlModalOpen(false)}
-        />
-      )}
-
-      {pickerRequest && (
-        <PxlPickerModal
-          request={pickerRequest}
-          libraries={pxlLibraries}
-          activeScope={activePxlScope}
-          onAddFiles={async (list) => {
-            const res = await addPxlFiles(Array.from(list));
-            if (res.errors.length > 0) showToast(res.errors[0]);
-          }}
-          onClose={() => setPickerRequest(null)}
-        />
-      )}
-
-      <WepImportModal
-        isOpen={isWepModalOpen}
-        onClose={() => setIsWepModalOpen(false)}
-        onApply={handleApplyWepImport}
-      />
-
-      {/* Tap-to-read tooltips: most field explanations are `title` attributes,
-          which a phone can never hover, so one global listener turns a tap on
-          any of them into the same bubble. */}
-      <TooltipTap />
-
-      {exportNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 w-full max-w-md rounded-xl border border-stone-700/80 bg-stone-900 p-3.5 text-xs text-white shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-200 dark:border-stone-300/80 dark:bg-stone-100 dark:text-stone-900"
-        >
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400 dark:text-emerald-600" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="font-semibold">
-                Exported <span className="font-mono">{exportNotice.fileName}</span>
-              </div>
-              <div className="text-[11px] text-stone-300 dark:text-stone-600">
-                Includes {exportNotice.contents}.
-              </div>
-              {exportNotice.path ? (
-                <div className="rounded-lg border border-stone-700/80 bg-stone-950/80 p-2 dark:border-stone-300 dark:bg-white">
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                    <span className="inline-flex items-center gap-1">
-                      <FolderDown className="h-3 w-3" aria-hidden="true" />
-                      <span>Downloaded to</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(exportNotice.path!);
-                        setCopiedExportPath(true);
-                        window.setTimeout(() => setCopiedExportPath(false), 1500);
-                      }}
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-sky-300 hover:bg-stone-800 dark:text-sky-700 dark:hover:bg-stone-100 cursor-pointer"
-                    >
-                      <Copy className="h-3 w-3" aria-hidden="true" />
-                      <span>{copiedExportPath ? 'Copied' : 'Copy path'}</span>
-                    </button>
-                  </div>
-                  <code className="block break-all select-all font-mono text-[11px] text-stone-100 dark:text-stone-900">
-                    {exportNotice.path}
-                  </code>
-                </div>
-              ) : (
-                <div className="text-[11px] text-stone-300 dark:text-stone-600">
-                  Saved to your browser&apos;s Downloads folder.
-                </div>
-              )}
-              {exportNotice.warning && (
-                <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 dark:text-amber-800">
-                  {exportNotice.warning}
-                </div>
-              )}
             </div>
             <button
               type="button"
-              onClick={() => setExportNotice(null)}
-              aria-label="Dismiss export notice"
-              className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-white dark:text-stone-500 dark:hover:bg-stone-200 dark:hover:text-stone-900 cursor-pointer"
+              onClick={() => setImportWarnings([])}
+              aria-label="Dismiss import blockers"
+              className="shrink-0 rounded px-1.5 text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900 cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              ✕
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {toastMessage && !exportNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-200 dark:bg-stone-100 dark:text-stone-900"
-        >
-          <CheckCircle2 className="h-4 w-4 text-forge-400 dark:text-forge-600" aria-hidden="true" />
-          <span>{toastMessage}</span>
+        {/* Main Workbench Row */}
+        <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+          {leftOpen && (
+            <WorkbenchLeftRail
+              panels={panels}
+              openIds={openWindowIds}
+              expanded={leftExpanded}
+              onToggleExpanded={() => setLeftExpanded((v) => !v)}
+              onToggleWindow={toggleWindow}
+              luaErrorCount={luaErrorCount}
+              luaWarningCount={luaWarningCount}
+            />
+          )}
+
+          {/* Center Unified 50 Hz Viewport */}
+          <main
+            ref={viewportRef}
+            className="relative h-[46vh] lg:h-auto min-h-0 min-w-0 flex-1 overflow-hidden"
+          >
+            <UnifiedStageCanvas
+              ref={stageRef}
+              project={project}
+              theme={activeTheme}
+              cameraPreset={cameraPreset}
+              cameraZoom={cameraZoom}
+              onCameraZoomChange={setCameraZoom}
+              cameraPan={cameraPan}
+              onCameraPanChange={setCameraPan}
+              posePreview={posePreview}
+              previewRole={previewFlightRole}
+              aimDeg={aimDeg}
+              onAimChange={setAimDeg}
+              facing={facing}
+              autoLoop={autoLoop}
+              playing={playing}
+              fireNonce={fireNonce}
+              scrubFrame={scrubFrame}
+              showGrid={showGrid}
+              showGuides={showGuides}
+              showWall={showWall}
+              onStatusChange={setStageStatus}
+              onDropThemeFiles={handleImportStageThemeFiles}
+              className="h-full w-full"
+            />
+
+            {/* Top-Right Subtle Readout Pill */}
+            <div
+              className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm backdrop-blur-md tabular-nums dark:text-stone-200"
+              style={{
+                backgroundColor: 'var(--wb-hud)',
+                borderColor: 'var(--wb-border)',
+              }}
+            >
+              <span className="font-semibold">{stageStatus.label}</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span>Aim {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
+              <span className="hidden text-stone-400 md:inline" aria-hidden="true">·</span>
+              <span className="hidden text-stone-500 dark:text-stone-400 md:inline">
+                {activeTheme.name}
+              </span>
+              <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
+              <span className="hidden text-stone-400 xl:inline">
+                Wheel: Zoom · Shift/Right-Drag: Pan
+              </span>
+            </div>
+
+            <WorkbenchWindowManager
+              windows={windows}
+              panels={panels}
+              pack={pack}
+              project={project}
+              activeIndex={activeIndex}
+              previewRole={previewFlightRole}
+              onChangePreviewRole={setPreviewFlightRole}
+              onSelectWeapon={selectWeapon}
+              onUpdateWeapon={updateProject}
+              onFocusWindow={focusWindow}
+              onCloseWindow={closeWindow}
+              onToggleCollapse={toggleCollapseWindow}
+              onTogglePin={togglePinWindow}
+              onMoveWindow={moveWindow}
+              onResizeWindow={resizeWindow}
+              onOpenWindow={openOrFocusWindow}
+              onFocusStage={selectCameraPreset}
+            />
+
+            <WorkbenchStageHud
+              playing={playing}
+              onTogglePlay={() => {
+                setScrubFrame(null);
+                setPlaying((p) => !p);
+              }}
+              onStepFrame={() => {
+                setPlaying(false);
+                stageRef.current?.stepFrame(1);
+              }}
+              autoLoop={autoLoop}
+              onToggleLoop={() => setAutoLoop((v) => !v)}
+              onReplay={triggerFire}
+              stageStatus={stageStatus}
+              onScrubFrame={(frame) => {
+                setPlaying(false);
+                setScrubFrame(frame);
+              }}
+              posePreview={posePreview}
+              onChangePose={(p) => {
+                setPosePreview(p);
+                if (p !== 'auto') selectCameraPreset('worm');
+              }}
+              showRolePicker={project.fireType === 'power' || project.fireType === 'cursor'}
+              previewRole={previewFlightRole}
+              onChangePreviewRole={(r) => {
+                setPreviewFlightRole(r);
+                triggerFire();
+              }}
+              aimDeg={aimDeg}
+              onChangeAim={setAimDeg}
+              facing={facing}
+              onToggleFacing={() => setFacing((f) => (f === 1 ? -1 : 1))}
+              activeTheme={activeTheme}
+              themes={stageThemes}
+              onSelectTheme={selectStageTheme}
+              onOpenThemeModal={() => setIsThemeModalOpen(true)}
+              openWindowCount={windows.length}
+              onCascadeWindows={cascadeWindows}
+              onHideAllWindows={() => setWindows([])}
+            />
+          </main>
+
+          {/* Desktop Right Bundle Sidebar */}
+          {rightOpen && (
+            <div className="hidden lg:flex">
+              <WorkbenchRightSidebar
+                pack={pack}
+                project={project}
+                activeIndex={activeIndex}
+                waIconMap={waIconMap}
+                luaErrorCount={luaErrorCount}
+                luaWarningCount={luaWarningCount}
+                onUpdatePack={updatePack}
+                onUpdateWeapon={updateProject}
+                onSelectWeapon={selectWeapon}
+                onAddWeapon={addBlankWeapon}
+                onImportWeapon={() => {
+                  setImportMode('append');
+                  setIsModBrowserOpen(true);
+                }}
+                onDuplicateWeapon={duplicateWeapon}
+                onRemoveWeapon={removeWeapon}
+                onMoveWeapon={moveWeapon}
+                onCopyId={copyId}
+                onOpenWindow={openOrFocusWindow}
+              />
+            </div>
+          )}
+
+          {/* Mobile / Narrow Screen Tools & Bundle Drawer */}
+          <div className="flex min-h-0 flex-1 flex-col border-t lg:hidden" style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-chrome)' }}>
+            <div className="grid grid-cols-2 border-b text-xs font-semibold" style={{ borderColor: 'var(--wb-border)' }}>
+              <button
+                type="button"
+                onClick={() => setMobileDrawer('tools')}
+                className={`flex items-center justify-center gap-1.5 py-2 cursor-pointer ${
+                  mobileDrawer === 'tools'
+                    ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
+                    : 'text-stone-500 dark:text-stone-400'
+                }`}
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                <span>Weapon Tools</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileDrawer('bundle')}
+                className={`flex items-center justify-center gap-1.5 py-2 cursor-pointer ${
+                  mobileDrawer === 'bundle'
+                    ? 'border-b-2 border-forge-500 text-forge-700 dark:text-forge-300'
+                    : 'text-stone-500 dark:text-stone-400'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Bundle ({pack.weapons.length})</span>
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+              {mobileDrawer === 'tools' ? (
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {panels.map((p) => {
+                    const Icon = p.icon;
+                    const active = openWindowIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleWindow(p.id)}
+                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold cursor-pointer ${
+                          active
+                            ? 'border-forge-500 bg-forge-500/15 text-forge-700 dark:text-forge-300'
+                            : 'border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <WorkbenchRightSidebar
+                  pack={pack}
+                  project={project}
+                  activeIndex={activeIndex}
+                  waIconMap={waIconMap}
+                  luaErrorCount={luaErrorCount}
+                  luaWarningCount={luaWarningCount}
+                  onUpdatePack={updatePack}
+                  onUpdateWeapon={updateProject}
+                  onSelectWeapon={selectWeapon}
+                  onAddWeapon={addBlankWeapon}
+                  onImportWeapon={() => {
+                    setImportMode('append');
+                    setIsModBrowserOpen(true);
+                  }}
+                  onDuplicateWeapon={duplicateWeapon}
+                  onRemoveWeapon={removeWeapon}
+                  onMoveWeapon={moveWeapon}
+                  onCopyId={copyId}
+                  onOpenWindow={openOrFocusWindow}
+                />
+              )}
+            </div>
+          </div>
         </div>
-      )}
-    </div>
+
+        <WorkbenchBottomBar
+          pack={pack}
+          pxlLibraryCount={pxlLibraries.length}
+          isExporting={isExporting}
+          justExported={justExported}
+          onImportWep={() => setIsWepModalOpen(true)}
+          onBrowsePxl={() => setIsPxlModalOpen(true)}
+          onBrowseMods={() => setIsModBrowserOpen(true)}
+          onExportZip={handleExportZip}
+        />
+
+        {/* Modals */}
+        <StageThemeModal
+          open={isThemeModalOpen}
+          onClose={() => setIsThemeModalOpen(false)}
+          themes={stageThemes}
+          activeThemeId={activeTheme.id}
+          onSelectTheme={selectStageTheme}
+          onImportFiles={handleImportStageThemeFiles}
+          onAddTheme={(theme) => {
+            setStageThemes((prev) => [...prev.filter((t) => t.id !== theme.id), theme]);
+            selectStageTheme(theme.id);
+          }}
+          onDeleteTheme={async (id) => {
+            await deleteUserStageTheme(id);
+            setStageThemes((prev) => prev.filter((t) => t.id !== id));
+            if (activeThemeId === id) selectStageTheme(SOL_COSMOS_THEME.id);
+          }}
+          onLoadWaIcons={async (files) => {
+            const loaded = await importLocalWaIcons(files);
+            setWaIconMap((prev) => ({ ...prev, ...loaded }));
+            showToast(`Loaded ${Object.keys(loaded).length} local preview icon(s).`);
+          }}
+          waIconCount={Object.keys(waIconMap).length}
+        />
+
+        {isModBrowserOpen && (
+          <ModBrowserModal
+            onClose={() => {
+              setIsModBrowserOpen(false);
+              setImportMode('replace');
+            }}
+            showToast={showToast}
+            onImport={handleApplyWepImport}
+            onImportPack={handleImportPack}
+            appendToPack={importMode === 'append'}
+          />
+        )}
+
+        {isPxlModalOpen && (
+          <PxlLibraryModal
+            libraries={pxlLibraries}
+            onAddFiles={addPxlFiles}
+            onRemoveLibrary={removePxlLibrary}
+            onOpenWeapon={handleOpenPxlWeapon}
+            onAddWeaponToBundle={handleAddPxlWeaponToBundle}
+            onAddAllWeapons={handleAddAllPxlWeapons}
+            onClose={() => setIsPxlModalOpen(false)}
+          />
+        )}
+
+        {pickerRequest && (
+          <PxlPickerModal
+            request={pickerRequest}
+            libraries={pxlLibraries}
+            activeScope={activePxlScope}
+            onAddFiles={async (list) => {
+              const res = await addPxlFiles(Array.from(list));
+              if (res.errors.length > 0) showToast(res.errors[0]);
+            }}
+            onClose={() => setPickerRequest(null)}
+          />
+        )}
+
+        <WepImportModal
+          isOpen={isWepModalOpen}
+          onClose={() => setIsWepModalOpen(false)}
+          onApply={handleApplyWepImport}
+        />
+
+        <TooltipTap />
+
+        {exportNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-12 right-4 z-50 w-full max-w-md rounded-xl border border-stone-700/80 bg-stone-900 p-3.5 text-xs text-white shadow-2xl dark:border-stone-300/80 dark:bg-stone-100 dark:text-stone-900"
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forge-400 dark:text-forge-600" aria-hidden="true" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="font-semibold">
+                  Exported <span className="font-mono">{exportNotice.fileName}</span>
+                </div>
+                <div className="text-[11px] text-stone-300 dark:text-stone-600">
+                  Includes {exportNotice.contents}.
+                </div>
+                {exportNotice.path ? (
+                  <div className="rounded-lg border border-stone-700/80 bg-stone-950/80 p-2 dark:border-stone-300 dark:bg-white">
+                    <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
+                      <span className="inline-flex items-center gap-1">
+                        <FolderDown className="h-3 w-3" aria-hidden="true" />
+                        <span>Downloaded to</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(exportNotice.path!);
+                          setCopiedExportPath(true);
+                          window.setTimeout(() => setCopiedExportPath(false), 1500);
+                        }}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-sky-300 hover:bg-stone-800 dark:text-sky-700 dark:hover:bg-stone-100 cursor-pointer"
+                      >
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>{copiedExportPath ? 'Copied' : 'Copy path'}</span>
+                      </button>
+                    </div>
+                    <code className="block break-all select-all font-mono text-[11px] text-stone-100 dark:text-stone-900">
+                      {exportNotice.path}
+                    </code>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-stone-300 dark:text-stone-600">
+                    Saved to your browser&apos;s Downloads folder.
+                  </div>
+                )}
+                {exportNotice.warning && (
+                  <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 dark:text-amber-800">
+                    {exportNotice.warning}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setExportNotice(null)}
+                aria-label="Dismiss export notice"
+                className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-white dark:text-stone-500 dark:hover:bg-stone-200 dark:hover:text-stone-900 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {toastMessage && !exportNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-12 right-4 z-50 flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-stone-100 dark:text-stone-900"
+          >
+            <CheckCircle2 className="h-4 w-4 text-forge-400 dark:text-forge-600" aria-hidden="true" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+      </div>
     </PxlLibraryContext.Provider>
   );
 }

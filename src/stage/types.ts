@@ -94,7 +94,7 @@ export const WALL_X = 1040;
 export const WALL_TOP_Y = 188;
 export const LEDGE = { x: 560, y: 364, w: 148, h: 20 };
 
-export const SHOOTER_POS = { x: 248, y: GROUND_Y - 14 };
+export const SHOOTER_POS = { x: 248, y: GROUND_Y - 13 };
 
 export interface StageTargetWorm {
   id: number;
@@ -108,9 +108,9 @@ export interface StageTargetWorm {
 // Target #2 sits on the elevated bridge/ledge
 // Target #3 sits downrange on the main island
 export const TARGET_WORMS: StageTargetWorm[] = [
-  { id: 1, x: 306, y: GROUND_Y - 14, elevated: false, label: 'Close' },
-  { id: 2, x: 634, y: LEDGE.y - 14, elevated: true, label: 'Ledge' },
-  { id: 3, x: 842, y: GROUND_Y - 14, elevated: false, label: 'Far' },
+  { id: 1, x: 306, y: GROUND_Y - 13, elevated: false, label: 'Close' },
+  { id: 2, x: 634, y: LEDGE.y - 13, elevated: true, label: 'Ledge' },
+  { id: 3, x: 842, y: GROUND_Y - 13, elevated: false, label: 'Far' },
 ];
 
 export const CAMERA_PRESET_TARGETS: Record<

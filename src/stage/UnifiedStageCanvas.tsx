@@ -150,9 +150,18 @@ export interface UnifiedStageCanvasProps {
   className?: string;
 }
 
+const STAGE_IMG_CACHE = new Map<string, HTMLImageElement>();
+
 function loadImg(src: string | undefined, onReady: () => void): HTMLImageElement | null {
   if (!src) return null;
+  const cached = STAGE_IMG_CACHE.get(src);
+  if (cached) {
+    if (cached.complete && cached.naturalWidth > 0) queueMicrotask(onReady);
+    else cached.addEventListener('load', onReady, { once: true });
+    return cached;
+  }
   const img = new Image();
+  STAGE_IMG_CACHE.set(src, img);
   img.onload = onReady;
   img.onerror = onReady;
   img.src = src;
@@ -303,10 +312,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const packClusterImgRef = useRef<HTMLImageElement | null>(null);
     const packClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockMainImgRef = useRef<HTMLImageElement | null>(null);
+    const stockMainHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockSheepARef = useRef<HTMLImageElement | null>(null);
     const stockSheepBRef = useRef<HTMLImageElement | null>(null);
+    const stockDigImgRef = useRef<HTMLImageElement | null>(null);
+    const stockMeteorImgRef = useRef<HTMLImageElement | null>(null);
     const planeImgRef = useRef<HTMLImageElement | null>(null);
     const packPlaneImgRef = useRef<HTMLImageElement | null>(null);
     const stockPlaneImgRef = useRef<HTMLImageElement | null>(null);
@@ -374,8 +386,16 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       packMissileImgRef.current = loadImg(project.packArt?.strike_sprite?.previewUrl, bump);
       packClusterImgRef.current = loadImg(project.packArt?.cluster_sprite?.previewUrl, bump);
       packClusterHomingImgRef.current = loadImg(project.packArt?.cluster_homing_sprite?.previewUrl, bump);
+      const mainSpriteRaw =
+        project.fireType === 'arrow' && project.recordOverrides?.['missile.sprite'] === undefined
+          ? 'arrow'
+          : recordField(project, 'missile.sprite', project.body.sprite);
       stockMainImgRef.current = loadImg(
-        stockSpritePreviewFor(recordField(project, 'missile.sprite', project.body.sprite))?.url,
+        stockSpritePreviewFor(mainSpriteRaw)?.url,
+        bump,
+      );
+      stockMainHomingImgRef.current = loadImg(
+        stockSpritePreviewFor(recordField(project, 'missile.homing.sprite', ''))?.url,
         bump,
       );
       stockClusterImgRef.current = loadImg(
@@ -383,7 +403,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         bump,
       );
       stockClusterHomingImgRef.current = loadImg(
-        stockSpritePreviewFor(project.body.clustlet.homing_sprite ?? 0)?.url,
+        stockSpritePreviewFor(
+          recordField(project, 'clusters.bit.homing.sprite', project.body.clustlet.homing_sprite ?? 0),
+        )?.url,
         bump,
       );
       stockSheepARef.current = loadImg(
@@ -392,6 +414,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       );
       stockSheepBRef.current = loadImg(
         stockSpritePreviewFor(project.roamConfig?.flight_2)?.url,
+        bump,
+      );
+      stockDigImgRef.current = loadImg(
+        stockSpritePreviewFor(project.digConfig?.dive_sprite)?.url,
+        bump,
+      );
+      stockMeteorImgRef.current = loadImg(
+        stockSpritePreviewFor(recordField(project, 'armageddon.meteor.sprite', 'meteor'))?.url,
         bump,
       );
       planeImgRef.current = loadImg(
@@ -1137,6 +1167,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               } else {
                 const mImg = packMissileImgRef.current;
                 const primaryAnim = Number(recordField(project, 'missile.animation', 0));
+                const stockBody = stockSpritePreviewFor(
+                  recordField(project, 'missile.sprite', project.body.sprite),
+                );
+                const stockBodyImg = stockMainImgRef.current;
                 if (mImg && mImg.complete && mImg.naturalWidth > 0) {
                   drawPackArtProjectile(ctx, mImg, {
                     x: cur.x,
@@ -1148,6 +1182,24 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     asset: project.packArt?.strike_sprite,
                     recordAnimation: primaryAnim,
                     columns: 8,
+                  });
+                } else if (
+                  stockBody &&
+                  stockBodyImg &&
+                  stockBodyImg.complete &&
+                  stockBodyImg.naturalWidth > 0
+                ) {
+                  drawPackArtProjectile(ctx, stockBodyImg, {
+                    x: cur.x,
+                    y: cur.y,
+                    vx: cur.vx,
+                    vy: cur.vy,
+                    tick: lf,
+                    traj: r.traj,
+                    frames: stockBody.frames,
+                    fps: stockBody.fps,
+                    recordAnimation: primaryAnim,
+                    columns: 1,
                   });
                 } else {
                   const recRot = evaluateRecordAnimation(r.traj, lf, primaryAnim).rot - Math.PI / 2;
@@ -1255,19 +1307,37 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               }
               renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
-            ctx.save();
-            ctx.fillStyle = isDyn ? '#ef4444' : '#94a3b8';
-            ctx.beginPath();
-            ctx.arc(mx, my, isDyn ? 6 : 7, 0, Math.PI * 2);
-            ctx.fill();
+            const stockDrop = stockSpritePreviewFor(
+              recordField(project, 'missile.sprite', project.body.sprite),
+            );
+            const stockDropImg = stockMainImgRef.current;
+            if (stockDrop && stockDropImg && stockDropImg.complete && stockDropImg.naturalWidth > 0) {
+              drawNativeStrip(ctx, stockDropImg, {
+                x: mx,
+                y: my,
+                tick: shotTick,
+                frames: stockDrop.frames,
+                fps: stockDrop.fps,
+                animate: isDyn && stockDrop.frames > 1,
+                facing,
+              });
+            } else {
+              ctx.save();
+              ctx.fillStyle = isDyn ? '#ef4444' : '#94a3b8';
+              ctx.beginPath();
+              ctx.arc(mx, my, isDyn ? 6 : 7, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
             if (!isDyn) {
+              ctx.save();
               ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
               ctx.setLineDash([3, 3]);
               ctx.beginPath();
               ctx.arc(mx, my, Math.max(20, project.body?.proximity || 40), 0, Math.PI * 2);
               ctx.stroke();
+              ctx.restore();
             }
-            ctx.restore();
           } else if (expActive) {
             renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
           } else if (blastAge < 28) {
@@ -1338,25 +1408,50 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             images: actorImages,
           });
           if (shotTick >= 0) {
+            const stockMeteor = stockSpritePreviewFor(
+              recordField(project, 'armageddon.meteor.sprite', 'meteor'),
+            );
+            const stockMeteorImg = stockMeteorImgRef.current;
+            const meteorAnim = Number(recordField(project, 'armageddon.meteor.animation', 1));
             for (const m of meteors) {
               const age = shotTick - m.spawnFrame;
               if (age < 0) continue;
               const mx = m.x0 + m.vx * age;
               const my = m.y0 + m.vy * age;
               if (my < m.impactY) {
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.strokeStyle = '#fb923c';
-                ctx.lineWidth = 4;
-                ctx.beginPath();
-                ctx.moveTo(mx - m.vx * 3, my - m.vy * 3);
-                ctx.lineTo(mx, my);
-                ctx.stroke();
-                ctx.fillStyle = '#fde047';
-                ctx.beginPath();
-                ctx.arc(mx, my, 6, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
+                if (
+                  stockMeteor &&
+                  stockMeteorImg &&
+                  stockMeteorImg.complete &&
+                  stockMeteorImg.naturalWidth > 0
+                ) {
+                  drawPackArtProjectile(ctx, stockMeteorImg, {
+                    x: mx,
+                    y: my,
+                    vx: m.vx,
+                    vy: m.vy,
+                    tick: age,
+                    traj: [{ vx: m.vx, vy: m.vy }],
+                    frames: stockMeteor.frames,
+                    fps: stockMeteor.fps,
+                    recordAnimation: meteorAnim,
+                    columns: 1,
+                  });
+                } else {
+                  ctx.save();
+                  ctx.globalCompositeOperation = 'lighter';
+                  ctx.strokeStyle = '#fb923c';
+                  ctx.lineWidth = 4;
+                  ctx.beginPath();
+                  ctx.moveTo(mx - m.vx * 3, my - m.vy * 3);
+                  ctx.lineTo(mx, my);
+                  ctx.stroke();
+                  ctx.fillStyle = '#fde047';
+                  ctx.beginPath();
+                  ctx.arc(mx, my, 6, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                }
               } else {
                 const bAge = Math.round((my - m.impactY) / m.vy);
                 if (bAge >= 0 && bAge < 28) {
@@ -1655,6 +1750,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
                 if (isRoamStage) {
                   const flightSheet = project.roamSheets?.flight1;
+                  const stockFlightMeta =
+                    stockSpritePreviewFor(project.roamConfig?.flight_1) ??
+                    stockSpritePreviewFor(project.roamConfig?.flight_2);
                   const sheepA = sheepARef.current ?? stockSheepARef.current;
                   const sheepB = sheepBRef.current ?? stockSheepBRef.current;
                   const sheepImg = !cur.grounded && (sheepA || sheepB)
@@ -1669,6 +1767,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                   const nativeRole = roamRole.mode !== 'builder' && !(roamRole.mode === 'inherit' && builderActive);
                   const bodyAsset = project.packArt?.strike_sprite;
                   const bodyFrames = Math.max(1, Math.round(bodyAsset?.frames ?? 1));
+                  const stockRoamBody = stockSpritePreviewFor(
+                    recordField(project, 'missile.sprite', project.body.sprite),
+                  );
                   if (nativeRole && sheepImg) {
                     drawNativeStrip(ctx, sheepImg, {
                       x: cur.x,
@@ -1676,7 +1777,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                       vx: cur.vx,
                       vy: cur.vy,
                       tick: lf,
-                      frames: flightSheet?.frames,
+                      frames: flightSheet?.frames ?? stockFlightMeta?.frames,
                       directional: true,
                     });
                   } else if (roamRole.mode === 'builder') {
@@ -1732,6 +1833,36 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         animate: false,
                       });
                     }
+                  } else if (
+                    stockRoamBody &&
+                    stockMainImgRef.current &&
+                    stockMainImgRef.current.complete &&
+                    stockMainImgRef.current.naturalWidth > 0
+                  ) {
+                    if (stockRoamBody.frames >= 32) {
+                      drawPackArtProjectile(ctx, stockMainImgRef.current, {
+                        x: cur.x,
+                        y: cur.y,
+                        vx: cur.vx,
+                        vy: cur.vy,
+                        tick: lf,
+                        traj: r.traj,
+                        frames: stockRoamBody.frames,
+                        fps: stockRoamBody.fps,
+                        recordAnimation: Number(recordField(project, 'missile.animation', 0)),
+                        columns: 1,
+                      });
+                    } else {
+                      drawNativeStrip(ctx, stockMainImgRef.current, {
+                        x: cur.x,
+                        y: cur.y,
+                        tick: lf,
+                        frames: stockRoamBody.frames,
+                        fps: stockRoamBody.fps,
+                        animate: stockRoamBody.frames > 1,
+                        facing: cur.vx < 0 ? -1 : 1,
+                      });
+                    }
                   } else if (sheepA || sheepB) {
                     const fallbackSheet = sheepA ?? sheepB;
                     if (fallbackSheet) {
@@ -1739,7 +1870,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         x: cur.x,
                         y: cur.y,
                         tick: lf,
-                        frames: flightSheet?.frames,
+                        frames: flightSheet?.frames ?? stockFlightMeta?.frames,
                         animate: false,
                       });
                     }
@@ -1760,6 +1891,28 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     digImgRef.current,
                     true,
                   );
+                } else if (cur.digging && digRole.mode === 'native') {
+                  const stockDig = stockSpritePreviewFor(project.digConfig?.dive_sprite);
+                  const stockDigImg =
+                    stockDigImgRef.current?.complete && stockDigImgRef.current.naturalWidth > 0
+                      ? stockDigImgRef.current
+                      : stockMainImgRef.current;
+                  if (stockDig && stockDigImg && stockDigImg.complete && stockDigImg.naturalWidth > 0) {
+                    drawPackArtProjectile(ctx, stockDigImg, {
+                      x: cur.x,
+                      y: cur.y,
+                      vx: cur.vx,
+                      vy: cur.vy,
+                      tick: lf,
+                      traj: r.traj,
+                      frames: stockDig.frames,
+                      fps: stockDig.fps,
+                      recordAnimation: 2,
+                      columns: 1,
+                    });
+                  } else {
+                    drawWithRole(DEFAULT_DIG_ROLE_ART, null, true);
+                  }
                 } else if (cur.homingActive && homingRole.mode === 'builder') {
                   drawWithRole(homingRole, homingImgRef.current);
                 } else if (
@@ -1784,30 +1937,45 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     columns: 8,
                   });
                 } else {
-                  const stockBody = stockSpritePreviewFor(
-                    recordField(project, 'missile.sprite', project.body.sprite),
-                  );
-                  const stockBodyImg = stockMainImgRef.current;
+                  const primaryAnim =
+                    project.fireType === 'arrow' &&
+                    project.recordOverrides?.['missile.animation'] === undefined
+                      ? 2
+                      : Number(recordField(project, 'missile.animation', 0));
+                  const primaryHomingAnim = Number(recordField(project, 'missile.homing.animation', primaryAnim));
+                  const mainSpriteRaw =
+                    project.fireType === 'arrow' &&
+                    project.recordOverrides?.['missile.sprite'] === undefined
+                      ? 'arrow'
+                      : recordField(project, 'missile.sprite', project.body.sprite);
+                  const stockHomingBody = cur.homingActive
+                    ? stockSpritePreviewFor(recordField(project, 'missile.homing.sprite', ''))
+                    : null;
+                  const stockBody =
+                    stockHomingBody ?? stockSpritePreviewFor(mainSpriteRaw);
+                  const stockBodyImg =
+                    stockHomingBody && stockMainHomingImgRef.current
+                      ? stockMainHomingImgRef.current
+                      : stockMainImgRef.current;
                   if (
                     stockBody &&
                     stockBodyImg &&
                     stockBodyImg.complete &&
                     stockBodyImg.naturalWidth > 0
                   ) {
-                    drawNativeStrip(ctx, stockBodyImg, {
+                    drawPackArtProjectile(ctx, stockBodyImg, {
                       x: cur.x,
                       y: cur.y,
                       vx: cur.vx,
                       vy: cur.vy,
                       tick: lf,
+                      traj: r.traj,
                       frames: stockBody.frames,
                       fps: stockBody.fps,
-                      directional: stockBody.frames >= 8,
-                      animate: stockBody.frames > 1 && stockBody.frames < 8,
+                      recordAnimation: cur.homingActive ? primaryHomingAnim : primaryAnim,
+                      columns: 1,
                     });
                   } else {
-                    const primaryAnim = Number(recordField(project, 'missile.animation', 0));
-                    const primaryHomingAnim = Number(recordField(project, 'missile.homing.animation', primaryAnim));
                     const recRot =
                       evaluateRecordAnimation(
                         r.traj,
@@ -1967,14 +2135,22 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         drawBitWithRole(msCfg, missileImgRef.current);
                       } else {
                         const bitAnim = Number(
-                          project.body?.clustlet?.animation ??
-                            project.donorBaseline?.body?.clustlet?.animation ??
-                            0,
+                          recordField(
+                            project,
+                            'clusters.bit.animation',
+                            project.body?.clustlet?.animation ??
+                              project.donorBaseline?.body?.clustlet?.animation ??
+                              0,
+                          ),
                         );
                         const bitHomingAnim = Number(
-                          project.body?.clustlet?.homing_animation ??
-                            project.donorBaseline?.body?.clustlet?.homing_animation ??
-                            bitAnim,
+                          recordField(
+                            project,
+                            'clusters.bit.homing.animation',
+                            project.body?.clustlet?.homing_animation ??
+                              project.donorBaseline?.body?.clustlet?.homing_animation ??
+                              bitAnim,
+                          ),
                         );
                         // A homing bit follows its own animation number even
                         // when only the normal cluster PNG was uploaded; the
@@ -1987,6 +2163,25 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         const bitAsset = homingBitActive
                           ? (project.packArt?.cluster_homing_sprite ?? project.packArt?.cluster_sprite)
                           : project.packArt?.cluster_sprite;
+                        const homingBitSpriteRaw = recordField(
+                          project,
+                          'clusters.bit.homing.sprite',
+                          project.body.clustlet.homing_sprite ?? 0,
+                        );
+                        const normalBitSpriteRaw = recordField(
+                          project,
+                          'clusters.bit.sprite',
+                          project.body.clustlet.sprite,
+                        );
+                        const stockHomingBit =
+                          homingBitActive && homingBitSpriteRaw
+                            ? stockSpritePreviewFor(homingBitSpriteRaw)
+                            : null;
+                        const stockBit = stockHomingBit ?? stockSpritePreviewFor(normalBitSpriteRaw);
+                        const stockBitImg =
+                          stockHomingBit && stockClusterHomingImgRef.current
+                            ? stockClusterHomingImgRef.current
+                            : stockClusterImgRef.current;
                         if (bitImage?.complete && bitImage.naturalWidth > 0) {
                           drawPackArtProjectile(ctx, bitImage, {
                             x: bitCur.x,
@@ -2000,51 +2195,31 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                             columns: 1,
                           });
                         } else if (
-                          (() => {
-                            const stockBit = stockSpritePreviewFor(
-                              homingBitActive
-                                ? (project.body.clustlet.homing_sprite ??
-                                    project.body.clustlet.sprite)
-                                : project.body.clustlet.sprite,
-                            );
-                            const stockBitImg = homingBitActive
-                              ? (stockClusterHomingImgRef.current ?? stockClusterImgRef.current)
-                              : stockClusterImgRef.current;
-                            if (!stockBit || !stockBitImg) return false;
-                            if (!stockBitImg.complete || stockBitImg.naturalWidth <= 0) return false;
-                            drawNativeStrip(ctx, stockBitImg, {
-                              x: bitCur.x,
-                              y: bitCur.y,
-                              vx: bitCur.vx,
-                              vy: bitCur.vy,
-                              tick: blf,
-                              frames: stockBit.frames,
-                              fps: stockBit.fps,
-                              directional: stockBit.frames >= 8,
-                              animate: stockBit.frames > 1 && stockBit.frames < 8,
-                            });
-                            return true;
-                          })()
+                          stockBit &&
+                          stockBitImg &&
+                          stockBitImg.complete &&
+                          stockBitImg.naturalWidth > 0
                         ) {
-                          // Stock clustlet art was drawn above.
+                          drawPackArtProjectile(ctx, stockBitImg, {
+                            x: bitCur.x,
+                            y: bitCur.y,
+                            vx: bitCur.vx,
+                            vy: bitCur.vy,
+                            tick: blf,
+                            traj: bit.traj,
+                            frames: stockBit.frames,
+                            fps: stockBit.fps,
+                            recordAnimation: homingBitActive ? bitHomingAnim : bitAnim,
+                            columns: 1,
+                          });
                         } else {
-                        const bitAnim = Number(
-                          project.body?.clustlet?.animation ??
-                            project.donorBaseline?.body?.clustlet?.animation ??
-                            0,
-                        );
-                        const bitHomingAnim = Number(
-                          project.body?.clustlet?.homing_animation ??
-                            project.donorBaseline?.body?.clustlet?.homing_animation ??
-                            bitAnim,
-                        );
-                        const recRot =
-                          evaluateRecordAnimation(
-                            bit.traj,
-                            blf,
-                            bitCur?.homingActive ? bitHomingAnim : bitAnim,
-                          ).rot -
-                          Math.PI / 2;
+                          const recRot =
+                            evaluateRecordAnimation(
+                              bit.traj,
+                              blf,
+                              homingBitActive ? bitHomingAnim : bitAnim,
+                            ).rot -
+                            Math.PI / 2;
                         ctx.save();
                         ctx.translate(bitCur.x, bitCur.y);
                         ctx.rotate(recRot);

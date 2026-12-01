@@ -157,7 +157,7 @@ export function renderShooterWorm(
     });
   }
 
-  const actorScale = 1.4;
+  const actorScale = 1.0;
   ctx.save();
   ctx.translate(SHOOTER_POS.x, SHOOTER_POS.y);
   ctx.scale(facing, 1);
@@ -216,10 +216,10 @@ export function renderTargetWorm(
       sy,
       strip.cellW,
       strip.cellH,
-      -strip.cellW * 0.68,
-      -strip.cellH * 0.68,
-      strip.cellW * 1.36,
-      strip.cellH * 1.36,
+      -strip.cellW / 2,
+      -strip.cellH / 2,
+      strip.cellW,
+      strip.cellH,
     );
     ctx.restore();
   }
@@ -233,7 +233,7 @@ export function renderTargetWorm(
     ctx.beginPath();
     for (let i = 0; i <= 8; i += 1) {
       const a = (i / 8) * Math.PI * 2 + ambientTick * 0.4;
-      const r = 14 + (i % 2 === 0 ? 5 : -3);
+      const r = 12 + (i % 2 === 0 ? 5 : -3);
       const px = wx + Math.cos(a) * r;
       const py = wy + Math.sin(a) * r;
       if (i === 0) ctx.moveTo(px, py);
@@ -256,11 +256,11 @@ export function renderTargetWorm(
     ctx.strokeStyle = state.poisonDose ? 'rgba(168, 85, 247, 0.7)' : 'rgba(251, 113, 133, 0.7)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(wx - textW / 2, wy - 48, textW, 18, 4);
+    ctx.roundRect(wx - textW / 2, wy - 36, textW, 18, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = state.poisonDose ? '#d8b4fe' : '#fda4af';
-    ctx.fillText(label, wx, wy - 35);
+    ctx.fillText(label, wx, wy - 23);
     ctx.restore();
   }
 }

@@ -143,7 +143,7 @@ const STOCK_MISSILE_SPRITES = [
   { id: 'sheep', name: 'Sheep' },
   { id: 'dynamite', name: 'Dynamite Stick' },
   { id: 'mine', name: 'Proximity Mine' },
-  { id: 'petrol_bomb', name: 'Petrol Bomb' },
+  { id: 'petrolbm', name: 'Petrol Bomb' },
   { id: 'holy_grenade', name: 'Holy Hand Grenade' },
   { id: 'arrow', name: 'Bow Arrow' },
 ];
@@ -2500,10 +2500,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       <StockSpriteThumb
                         value={
                           project.recordOverrides['missile.sprite'] ??
-                          (project.missileSprite?.hideStock
+                          (project.missileSprite?.enabled && project.missileSprite?.hideStock
                             ? 0
-                            : (project.missileSprite?.stockSprite ??
-                              field('missile.sprite', 'bazooka')))
+                            : field('missile.sprite', project.body.sprite))
                         }
                       />
                     </div>

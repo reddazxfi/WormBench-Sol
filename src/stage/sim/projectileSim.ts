@@ -223,7 +223,14 @@ function simulateIllustrativeArc(
 
   for (let i = 0; i < 96; i += 1) {
     if (isRoam) {
-      const roamGrounded = !!project.roamConfig?.grounded;
+      const hasFlightTakeoff =
+        !project.roamConfig?.grounded &&
+        (Number(project.roamConfig?.flight_1 || 0) > 0 ||
+          Number(project.roamConfig?.flight_2 || 0) > 0 ||
+          !!project.roamSheets?.flight1?.preview ||
+          !!project.roamSheets?.flight2?.preview ||
+          project.behaviorArt?.roam?.mode === 'builder');
+      const roamGrounded = !hasFlightTakeoff;
       if (roamGrounded) {
         const hopping = i % 24 >= 14 && i % 24 <= 22;
         if (i % 24 === 14) vy = -Math.max(4.5, (project.roamConfig?.jump_speed || 6) * 0.78);

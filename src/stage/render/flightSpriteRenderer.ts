@@ -171,6 +171,66 @@ export function drawFlightSprite(
   ctx.restore();
 }
 
+const TAU = Math.PI * 2;
+
+/**
+ * Advances a record-driven rotation angle by one 50 Hz tick using WA's native
+ * animation mode (`0..6`):
+ * `0` horizontal speed, `1` continuous spin, `2` face flight direction,
+ * `3` speed-tracked rotation, `4..6` slow/medium/fast fixed spin.
+ */
+export function stepRecordAnimationRot(
+  rot: number,
+  vx: number,
+  vy: number,
+  recordAnimation: number,
+  fps = 15,
+): number {
+  const mode = Number.isFinite(recordAnimation) ? Math.round(recordAnimation) : 0;
+  const safeFps = Math.max(1, fps);
+  const dir = vx > 0 ? 1 : vx < 0 ? -1 : 0;
+  if (mode === 0) return rot + vx * 0.06;
+  if (mode === 2) return Math.atan2(vy, vx) + Math.PI / 2;
+  if (mode === 3) return rot + 0.5 * (vx * 0.15 + Math.abs(vy) * 0.01 * dir);
+  if (mode === 4) return rot + 0.5 * 0.5 * (dir || 1);
+  if (mode === 5) return rot + 0.8 * 0.5 * (dir || 1);
+  if (mode === 6) return rot + 1.35 * 0.5 * (dir || 1);
+  return rot + 0.22 * (safeFps / 15) * (dir || 1);
+}
+
+/**
+ * Resolves the strip frame index for a record-driven projectile given its
+ * accumulated `rot`, 50 Hz `tick`, and `recordAnimation` mode (`0..6`).
+ */
+export function recordAnimationFrameIdx(
+  rot: number,
+  tick: number,
+  recordAnimation: number,
+  frames: number,
+  fps = 15,
+  play: 'loop' | 'once' | 'pingpong' = 'loop',
+): number {
+  const count = Math.max(1, Math.round(frames));
+  if (count <= 1) return 0;
+  const mode = Number.isFinite(recordAnimation) ? Math.round(recordAnimation) : 0;
+  const safeFps = Math.max(1, fps);
+  if ((mode === 1 || mode < 0 || mode > 6) && (play === 'once' || play === 'pingpong' || count < 16)) {
+    const raw = Math.max(0, Math.floor((Math.max(0, tick) * safeFps) / 50));
+    if (play === 'once') return Math.min(count - 1, raw);
+    if (play === 'pingpong' && count >= 3) {
+      const span = 2 * count - 2;
+      const m = raw % span;
+      return m >= count ? span - m : m;
+    }
+    return raw % count;
+  }
+  const norm = ((rot % TAU) + TAU) % TAU;
+  if (mode === 2) {
+    return Math.round((norm / TAU) * count) % count;
+  }
+  return Math.floor((norm / TAU) * count) % count;
+}
+
 /**
  * Evaluates WA's native record animation modes (`0..6`: `missile.animation`,
  * `missile.homing.animation`, `clusters.bit.animation`,
@@ -186,53 +246,15 @@ export function evaluateRecordAnimation(
   const fps = Math.max(1, opts?.fps ?? 15);
   const play = opts?.play ?? 'loop';
   const mode = Number.isFinite(recordAnimation) ? Math.round(recordAnimation) : 0;
-  const TAU = Math.PI * 2;
   const limit = Math.max(0, Math.min(traj.length - 1, Math.round(tick)));
 
   let rot = 0;
   for (let i = 0; i <= limit; i += 1) {
     const pt = traj[i];
-    const vx = pt?.vx ?? 1;
-    const vy = pt?.vy ?? 0;
-    const dir = vx > 0 ? 1 : vx < 0 ? -1 : 0;
-
-    if (mode === 0) {
-      rot += vx * 0.06;
-    } else if (mode === 2) {
-      rot = Math.atan2(vy, vx) + Math.PI / 2;
-    } else if (mode === 3) {
-      rot += 0.5 * (vx * 0.15 + Math.abs(vy) * 0.01 * dir);
-    } else if (mode === 4) {
-      rot += 0.5 * 0.5 * (dir || 1);
-    } else if (mode === 5) {
-      rot += 0.8 * 0.5 * (dir || 1);
-    } else if (mode === 6) {
-      rot += 1.35 * 0.5 * (dir || 1);
-    } else {
-      // Mode 1 (Continuous spin) and unknown fallback values spin steadily.
-      rot += 0.22 * (fps / 15) * (dir || 1);
-    }
+    rot = stepRecordAnimationRot(rot, pt?.vx ?? 1, pt?.vy ?? 0, mode, fps);
   }
 
-  let frameIdx = 0;
-  if (frames > 1) {
-    if ((mode === 1 || (mode < 0 || mode > 6)) && (play === 'once' || play === 'pingpong' || frames < 16)) {
-      const raw = Math.max(0, Math.floor((Math.max(0, tick) * fps) / 50));
-      if (play === 'once') {
-        frameIdx = Math.min(frames - 1, raw);
-      } else if (play === 'pingpong' && frames >= 3) {
-        const span = 2 * frames - 2;
-        const m = raw % span;
-        frameIdx = m >= frames ? span - m : m;
-      } else {
-        frameIdx = raw % frames;
-      }
-    } else {
-      const norm = ((rot % TAU) + TAU) % TAU;
-      frameIdx = Math.floor((norm / TAU) * frames) % frames;
-    }
-  }
-
+  const frameIdx = recordAnimationFrameIdx(rot, tick, mode, frames, fps, play);
   return { rot, frameIdx };
 }
 
@@ -269,6 +291,7 @@ export function drawNativeStrip(
     play?: 'loop' | 'once' | 'pingpong';
     directional?: boolean;
     animate?: boolean;
+    facing?: 1 | -1;
     scale?: number;
     alpha?: number;
   },
@@ -301,7 +324,8 @@ export function drawNativeStrip(
   if (opts.alpha !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha));
   ctx.translate(opts.x, opts.y);
   const scale = opts.scale ?? 1;
-  if (scale !== 1) ctx.scale(scale, scale);
+  const facing = opts.facing ?? 1;
+  if (facing !== 1 || scale !== 1) ctx.scale(facing * scale, scale);
   ctx.drawImage(
     img,
     sx,
@@ -332,6 +356,8 @@ export function drawPackArtProjectile(
     tick: number;
     traj?: FlightTrajectorySample[];
     asset?: PackArtAsset;
+    frames?: number;
+    fps?: number;
     recordAnimation?: number;
     columns?: number;
   },
@@ -339,10 +365,15 @@ export function drawPackArtProjectile(
   if (!img.complete || img.naturalWidth <= 0) return;
   const fileName = opts.asset?.fileName || opts.asset?.file?.name || '';
   const isGif = /\.gif$/i.test(fileName);
-  const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, opts.asset?.frames, {
-    columns: opts.columns ?? 1,
-    isGif,
-  });
+  const strip = resolvePreviewSpriteStrip(
+    img.naturalWidth,
+    img.naturalHeight,
+    opts.frames ?? opts.asset?.frames,
+    {
+      columns: opts.columns ?? 1,
+      isGif,
+    },
+  );
   const traj = opts.traj && opts.traj.length > 0 ? opts.traj : [{ vx: opts.vx, vy: opts.vy }];
   const { rot, frameIdx } = evaluateRecordAnimation(
     traj,
@@ -350,7 +381,7 @@ export function drawPackArtProjectile(
     opts.recordAnimation ?? 0,
     {
       frames: strip.frames,
-      fps: opts.asset?.fps ?? 15,
+      fps: opts.fps ?? opts.asset?.fps ?? 15,
       play: opts.asset?.play ?? 'loop',
     },
   );

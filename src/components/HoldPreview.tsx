@@ -64,7 +64,11 @@ import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { defaultArtFor } from '../utils/defaultArt';
 import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
-import { nativeDirectionFrame } from '../stage/render/flightSpriteRenderer';
+import {
+  nativeDirectionFrame,
+  recordAnimationFrameIdx,
+  stepRecordAnimationRot,
+} from '../stage/render/flightSpriteRenderer';
 import { hexToRgb, mergeFlightTrailConfig, rgbToHex } from '../data/flightTrail';
 import { buildRotationSheet } from '../utils/rotateSheet';
 import {
@@ -119,15 +123,13 @@ import {
 
 export type FlightSlotRole = 'primary' | 'homing' | 'clusters' | 'homing_bit' | 'roam' | 'dig';
 
-/** Record animation 2/3 pick a strip cell from the heading; HoldPreview has no
- *  strip art for native roles, so the procedural pose only has to point the
- *  same way. Forcing rotation was the old default and it hid the heading. */
+/** Maps WA record animation modes (`0..6`) to fallback procedural flight animations. */
 function recordAnimToMissileAnim(raw: unknown): MissileAnimType {
   switch (Number(raw)) {
-    case 0: return 'none';
+    case 0: return 'rotation';
     case 1: return 'rotation';
-    case 2:
-    case 3: return 'track';
+    case 2: return 'track';
+    case 3: return 'rotation';
     case 4: return 'slow';
     case 5: return 'medium';
     case 6: return 'fast';
@@ -1155,6 +1157,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     rotation: number;
     arcT: number;
     frame: number;
+    tick: number;
     drumTime: number;
     /** The last side the roaming walk faced; kept through a straight drop. */
     roamLeft: boolean;
@@ -1163,6 +1166,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     rotation: 0,
     arcT: 0,
     frame: 0,
+    tick: 0,
     drumTime: 0,
     roamLeft: false,
   });
@@ -1193,13 +1197,18 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
     if (activeFlightRole === 'homing_bit') {
       if (homingBitRole.mode !== 'native') return null;
-      return stockSpritePreviewFor(project.body.clustlet.homing_sprite ?? 0);
+      return stockSpritePreviewFor(
+        recordField(project, 'clusters.bit.homing.sprite', project.body.clustlet.homing_sprite ?? 0),
+      );
     }
     if (activeFlightRole === 'roam') {
       if (roamRoleMode === 'builder' || project.roamSheets?.flight1?.preview) return null;
       const flight1 = project.roamConfig.flight_1 ?? 0;
       const flight2 = project.roamConfig.flight_2 ?? 0;
-      return stockSpritePreviewFor(flight1 !== 0 ? flight1 : flight2);
+      if (flight1 !== 0 || flight2 !== 0) {
+        return stockSpritePreviewFor(flight1 !== 0 ? flight1 : flight2);
+      }
+      return stockSpritePreviewFor(recordField(project, 'missile.sprite', project.body.sprite));
     }
     if (activeFlightRole === 'dig') {
       if (digRoleMode !== 'native') return null;
@@ -1208,7 +1217,37 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return null;
   })();
   const [stockRoleLoadedImg, setStockRoleLoadedImg] = useState<HTMLImageElement | null>(null);
-  const nativeStockDirectional = !!nativeStockPreview && nativeStockPreview.frames >= 8;
+  const nativeStockRecordAnim = (() => {
+    const primaryAnim = Number(recordField(project, 'missile.animation', 0));
+    if (activeFlightRole === 'primary') return primaryAnim;
+    if (activeFlightRole === 'homing') {
+      return Number(recordField(project, 'missile.homing.animation', primaryAnim));
+    }
+    const bitAnim = Number(
+      recordField(
+        project,
+        'clusters.bit.animation',
+        project.body?.clustlet?.animation ?? project.donorBaseline?.body?.clustlet?.animation ?? 0,
+      ),
+    );
+    if (activeFlightRole === 'clusters') return bitAnim;
+    if (activeFlightRole === 'homing_bit') {
+      return Number(
+        recordField(
+          project,
+          'clusters.bit.homing.animation',
+          project.body?.clustlet?.homing_animation ??
+            project.donorBaseline?.body?.clustlet?.homing_animation ??
+            bitAnim,
+        ),
+      );
+    }
+    if (activeFlightRole === 'roam') {
+      return nativeStockPreview && nativeStockPreview.frames < 32 ? 1 : 2;
+    }
+    return 2;
+  })();
+  const nativeStockStrip = !!nativeStockPreview && nativeStockPreview.frames > 1;
   const [trailLoadedImg, setTrailLoadedImg] = useState<HTMLImageElement | null>(null);
   const trailPoolRef = useRef<PreviewTrailPool>({
     n: 0,
@@ -1714,19 +1753,20 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Derive active preview role settings for the 50 Hz simulation canvas
   const activeRolePreviewCfg = (() => {
+    const nativeFallbackAnim = recordAnimToMissileAnim(nativeStockRecordAnim);
     if (activeFlightRole === 'clusters') {
       if (bitFlight.mode === 'builder') return bitFlight;
       if (bitFlight.mode === 'inherit') return missile;
       if (nativeStockPreview) {
         return {
           ...bitFlight,
-          anim: 'none' as MissileAnimType,
+          anim: nativeStockPreview.frames > 1 ? ('none' as MissileAnimType) : nativeFallbackAnim,
           frames: nativeStockPreview.frames,
         };
       }
       return {
         ...bitFlight,
-        anim: recordAnimToMissileAnim(project.body?.clustlet?.animation),
+        anim: nativeFallbackAnim,
         frames: 1,
       };
     }
@@ -1736,11 +1776,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       if (nativeStockPreview) {
         return {
           ...homingRole,
-          anim: 'none' as MissileAnimType,
+          anim: nativeStockPreview.frames > 1 ? ('none' as MissileAnimType) : nativeFallbackAnim,
           frames: nativeStockPreview.frames,
         };
       }
-      return { ...homingRole, anim: 'track' as MissileAnimType, frames: 1 };
+      return { ...homingRole, anim: nativeFallbackAnim, frames: 1 };
     }
     if (activeFlightRole === 'homing_bit') {
       if (homingBitRole.mode === 'builder') return homingBitRole;
@@ -1750,11 +1790,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       if (nativeStockPreview) {
         return {
           ...homingBitRole,
-          anim: 'none' as MissileAnimType,
+          anim: nativeStockPreview.frames > 1 ? ('none' as MissileAnimType) : nativeFallbackAnim,
           frames: nativeStockPreview.frames,
         };
       }
-      return { ...homingBitRole, anim: 'track' as MissileAnimType, frames: 1 };
+      return { ...homingBitRole, anim: nativeFallbackAnim, frames: 1 };
     }
     if (activeFlightRole === 'roam') {
       // Own sheet: the role's own art and animation. Round's sheet: the primary
@@ -1799,8 +1839,15 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     if (nativeStockPreview) {
       return {
         ...missile,
-        anim: 'none' as MissileAnimType,
+        anim: nativeStockPreview.frames > 1 ? ('none' as MissileAnimType) : nativeFallbackAnim,
         frames: nativeStockPreview.frames,
+      };
+    }
+    if (!builderOn) {
+      return {
+        ...missile,
+        anim: nativeFallbackAnim,
+        frames: 1,
       };
     }
     return missile;
@@ -1909,6 +1956,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     let roamLeft = animStateRef.current.roamLeft;
     let phase = animStateRef.current.phase || 0;
     let frame = animStateRef.current.frame || 0;
+    let stockTick = animStateRef.current.tick || 0;
     let started = false;
     let lastFrameDisplay = -1;
 
@@ -2202,94 +2250,109 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         vy = baseVy;
       }
 
-      // Rotation calculation. In static preview mode, smoothly rotate without
-      // freezing at 90/270 degrees or strobing at 3000 deg/s.
-      if (anim === 'roam') {
-        // `M.roam_angle`: on the ground (Walk mode) the art holds `rest` and
-        // leans at most `up`/`down` from it while the animal steps; in the air
-        // it tracks the velocity exactly like `track`. Everything here is the
-        // right-facing pose; the left side is a true mirror at draw time (the
-        // sheet's `facing = -1` plus a negated drawn angle, as the builder
-        // does). A bare mirror without the negation is a top-to-bottom flip
-        // once the walking pose lies flat.
-        const tilt = {
-          up: Math.abs(missile.roamTilt?.up ?? DEFAULT_ROAM_TILT.up),
-          down: Math.abs(missile.roamTilt?.down ?? DEFAULT_ROAM_TILT.down),
-          rest: missile.roamTilt?.rest ?? DEFAULT_ROAM_TILT.rest,
-        };
-        const restRad = (tilt.rest * Math.PI) / 180;
-        const up = (tilt.up * Math.PI) / 180;
-        const down = (tilt.down * Math.PI) / 180;
-        const speed = Math.hypot(vx, vy);
-        const grounded = flightMode === 'walk';
-        // Keep the side through a straight drop, as `roam_side` does in the
-        // builder, instead of snapping back to the right. The builder only
-        // mirrors when the role's Mirror toggle is on, so match that too.
-        const roamMirrorOn = activeRolePreviewCfg.mirror !== false;
-        if (roamMirrorOn) {
-          if (vx < 0) roamLeft = true;
-          else if (vx > 0) roamLeft = false;
-        }
-        const hx = roamMirrorOn ? Math.abs(vx) : vx;
-        if (!grounded) {
-          if (speed >= 0.05) rot = Math.atan2(vy, hx) + Math.PI / 2;
-        } else if (speed < 0.05) {
-          rot = restRad;
-        } else {
-          const want = Math.atan2(vy, hx) + Math.PI / 2;
-          let delta = want - restRad;
-          delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-          rot = restRad + Math.min(down, Math.max(-up, delta));
-        }
-      } else if (anim === 'track') {
-        rot = Math.atan2(vy, vx) + Math.PI / 2;
-      } else if (flightMode === 'static') {
-        const dir = baseVx < 0 ? -1 : 1;
-        if (anim === 'rotation') {
-          rot += dir * spinMult * 0.08 * Math.max(0.3, flightSpeed / 14);
-        } else if (anim === 'slow' || anim === 'medium' || anim === 'fast') {
-          rot += dir * (ANIM_SPEED_TABLE[anim] || 0.5) * spinMult * 0.1;
-        } else {
+      stockTick += 1;
+
+      if (nativeStockStrip && numFrames > 1) {
+        if (flightMode === 'walk' && activeFlightRole === 'roam') {
+          frame = 0;
           rot = 0;
+        } else {
+          const stockFps = nativeStockPreview?.fps ?? 15;
+          rot = stepRecordAnimationRot(rot, vx, vy, nativeStockRecordAnim, stockFps);
+          frame = recordAnimationFrameIdx(
+            rot,
+            stockTick,
+            nativeStockRecordAnim,
+            numFrames,
+            stockFps,
+          );
         }
       } else {
-        const signVx = vx > 0 ? 1 : vx < 0 ? -1 : 0;
-        const effSignVx = signVx || (activeFlightRole === 'dig' ? 1 : 0);
-        const effVx = activeFlightRole === 'dig' && vx === 0 && vy !== 0 ? 0.001 : vx;
-        if (anim === 'rotation') {
-          rot += spinMult * 0.5 * (effVx * 0.15 + Math.abs(vy) * 0.01 * effSignVx);
-        } else if (anim === 'slow' || anim === 'medium' || anim === 'fast') {
-          rot += (ANIM_SPEED_TABLE[anim] || 0.5) * spinMult * 0.5 * effSignVx;
+        // Rotation calculation. In static preview mode, smoothly rotate without
+        // freezing at 90/270 degrees or strobing at 3000 deg/s.
+        if (anim === 'roam') {
+          // `M.roam_angle`: on the ground (Walk mode) the art holds `rest` and
+          // leans at most `up`/`down` from it while the animal steps; in the air
+          // it tracks the velocity exactly like `track`. Everything here is the
+          // right-facing pose; the left side is a true mirror at draw time (the
+          // sheet's `facing = -1` plus a negated drawn angle, as the builder
+          // does). A bare mirror without the negation is a top-to-bottom flip
+          // once the walking pose lies flat.
+          const tilt = {
+            up: Math.abs(missile.roamTilt?.up ?? DEFAULT_ROAM_TILT.up),
+            down: Math.abs(missile.roamTilt?.down ?? DEFAULT_ROAM_TILT.down),
+            rest: missile.roamTilt?.rest ?? DEFAULT_ROAM_TILT.rest,
+          };
+          const restRad = (tilt.rest * Math.PI) / 180;
+          const up = (tilt.up * Math.PI) / 180;
+          const down = (tilt.down * Math.PI) / 180;
+          const speed = Math.hypot(vx, vy);
+          const grounded = flightMode === 'walk';
+          // Keep the side through a straight drop, as `roam_side` does in the
+          // builder, instead of snapping back to the right. The builder only
+          // mirrors when the role's Mirror toggle is on, so match that too.
+          const roamMirrorOn = activeRolePreviewCfg.mirror !== false;
+          if (roamMirrorOn) {
+            if (vx < 0) roamLeft = true;
+            else if (vx > 0) roamLeft = false;
+          }
+          const hx = roamMirrorOn ? Math.abs(vx) : vx;
+          if (!grounded) {
+            if (speed >= 0.05) rot = Math.atan2(vy, hx) + Math.PI / 2;
+          } else if (speed < 0.05) {
+            rot = restRad;
+          } else {
+            const want = Math.atan2(vy, hx) + Math.PI / 2;
+            let delta = want - restRad;
+            delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+            rot = restRad + Math.min(down, Math.max(-up, delta));
+          }
+        } else if (anim === 'track') {
+          rot = Math.atan2(vy, vx) + Math.PI / 2;
+        } else if (flightMode === 'static') {
+          const dir = baseVx < 0 ? -1 : 1;
+          if (anim === 'rotation') {
+            rot += dir * spinMult * 0.08 * Math.max(0.3, flightSpeed / 14);
+          } else if (anim === 'slow' || anim === 'medium' || anim === 'fast') {
+            rot += dir * (ANIM_SPEED_TABLE[anim] || 0.5) * spinMult * 0.1;
+          } else {
+            rot = 0;
+          }
         } else {
+          const signVx = vx > 0 ? 1 : vx < 0 ? -1 : 0;
+          const effSignVx = signVx || (activeFlightRole === 'dig' ? 1 : 0);
+          const effVx = activeFlightRole === 'dig' && vx === 0 && vy !== 0 ? 0.001 : vx;
+          if (anim === 'rotation') {
+            rot += spinMult * 0.5 * (effVx * 0.15 + Math.abs(vy) * 0.01 * effSignVx);
+          } else if (anim === 'slow' || anim === 'medium' || anim === 'fast') {
+            rot += (ANIM_SPEED_TABLE[anim] || 0.5) * spinMult * 0.5 * effSignVx;
+          } else {
+            rot = 0;
+          }
+        }
+
+        // `cyclical_frame`: phase += anim_speed * 30 / 1000, wraps at 0.99.
+        // PingPong plays 0..n-1 and back over a `2n-2` span, so one pass takes the
+        // same time as one loop and the endpoints are not held twice.
+        if (numFrames > 1) {
+          phase += userAnimSpeed * 30 / 1000;
+          if (phase > 0.99) phase = 0;
+          if (activeRolePreviewCfg.pingpong) {
+            const span = 2 * numFrames - 2;
+            const i = Math.floor(phase * span) % span;
+            frame = i < numFrames ? i : span - i;
+          } else {
+            frame = Math.floor(phase * numFrames) % numFrames;
+          }
+        } else {
+          phase = 0;
+          frame = 0;
+        }
+
+        if (nativeRoamDirection && numFrames > 1) {
+          frame = flightMode === 'walk' ? 0 : nativeDirectionFrame(vx, vy, numFrames);
           rot = 0;
         }
-      }
-
-      // `cyclical_frame`: phase += anim_speed * 30 / 1000, wraps at 0.99.
-      // PingPong plays 0..n-1 and back over a `2n-2` span, so one pass takes the
-      // same time as one loop and the endpoints are not held twice.
-      if (numFrames > 1) {
-        phase += userAnimSpeed * 30 / 1000;
-        if (phase > 0.99) phase = 0;
-        if (activeRolePreviewCfg.pingpong) {
-          const span = 2 * numFrames - 2;
-          const i = Math.floor(phase * span) % span;
-          frame = i < numFrames ? i : span - i;
-        } else {
-          frame = Math.floor(phase * numFrames) % numFrames;
-        }
-      } else {
-        phase = 0;
-        frame = 0;
-      }
-
-      if (nativeStockDirectional && numFrames > 1) {
-        frame = flightMode === 'walk' ? 0 : nativeDirectionFrame(vx, vy, numFrames);
-        rot = 0;
-      }
-      if (nativeRoamDirection && numFrames > 1) {
-        frame = flightMode === 'walk' ? 0 : nativeDirectionFrame(vx, vy, numFrames);
-        rot = 0;
       }
 
       // Trail emission uses the builder's post-draw anchor: the art offset
@@ -2297,17 +2360,17 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // world heading. A mirrored roam pose negates both at draw time.
       const mirrorOn = activeRolePreviewCfg.mirror !== false;
       const roamMirror = anim === 'roam' && mirrorOn && roamLeft;
-      const facing = nativeRoamDirection || nativeStockDirectional
+      const facing = nativeRoamDirection || nativeStockStrip
         ? 1
         : anim === 'roam'
           ? (roamMirror ? -1 : 1)
           : mirrorOn && vx < 0
             ? -1
             : 1;
-      const angleOffset = nativeRoamDirection || nativeStockDirectional
+      const angleOffset = nativeRoamDirection || nativeStockStrip
         ? 0
         : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
-      const drawRot = roamMirror ? -rot : rot;
+      const drawRot = nativeStockStrip || nativeRoamDirection ? 0 : roamMirror ? -rot : rot;
       const drawn = drawRot + angleOffset;
       const previewScale = (activeRolePreviewCfg.scale || 1.0) * (missile.size ?? 1);
       let artOx = (missile.offsetX ?? 0) * previewScale;
@@ -2322,6 +2385,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       animStateRef.current.rotation = rot;
       animStateRef.current.phase = phase;
       animStateRef.current.frame = frame;
+      animStateRef.current.tick = stockTick;
       animStateRef.current.roamLeft = roamLeft;
       animStateRef.current.drumTime = (animStateRef.current.drumTime + STEP) % 1.0;
     };
@@ -2372,7 +2436,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // lies flat. This is exactly the builder's `roam_side` pose.
       const roamAnim = anim === 'roam';
       const roamMirror = roamAnim && mirror && roamLeft;
-      const facing = nativeStockDirectional
+      const facing = nativeStockStrip || nativeRoamDirection
         ? 1
         : roamAnim
           ? (roamMirror ? -1 : 1)
@@ -2381,10 +2445,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             : 1;
       // `angle` is added to the drawn rotation, negated on a mirrored sheet (or
       // on a left-mirrored roam pose), as the builder does it.
-      const angleOffset = nativeStockDirectional
+      const angleOffset = nativeStockStrip || nativeRoamDirection
         ? 0
         : (((missile.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
-      const drawRot = roamMirror ? -rot : rot;
+      const drawRot = nativeStockStrip || nativeRoamDirection ? 0 : roamMirror ? -rot : rot;
 
       // DRAW CANVAS
       ctx.clearRect(0, 0, width, height);
@@ -2572,9 +2636,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     builderOn,
     roamRoleMode,
     nativeRoamDirection,
-    nativeStockDirectional,
+    nativeStockStrip,
+    nativeStockRecordAnim,
     nativeStockPreview?.file,
     nativeStockPreview?.frames,
+    nativeStockPreview?.fps,
     roamRole.sheetPreview,
     roamRole.anim,
     roamRole.frames,

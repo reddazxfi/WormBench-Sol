@@ -1018,7 +1018,11 @@ function customExplodeBody(
     if (
       stripOwnedBurst &&
       (/^local explode_role = sb\.role /.test(trimmed) ||
-        /^if explode_role (?:==|~=) "bit" then return end$/.test(trimmed))
+        /^if explode_role (?:==|~=) "bit" then return end$/.test(trimmed) ||
+        /^if ev\.missile then BIT_BOOM_DONE\[ev\.missile\] = true end$/.test(trimmed) ||
+        /^BIT_BOOM_MAIN = \{/.test(trimmed) ||
+        /^if not \(ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\) then return end$/.test(trimmed) ||
+        /^trigger_explosion_fx\(/.test(trimmed))
     ) {
       continue;
     }
@@ -2221,8 +2225,16 @@ export async function readBundleFeatures(args: {
   // table, but an overlay arms WA's own blast instead (`set_message_electric_
   // missile`) and carries no kind, so the arm itself is the other half of the
   // signal. Either way the module is required only for an electric burst.
+  const triggerFxMatch = /\blocal\s+function\s+trigger_explosion_fx\s*\([^)]*\)/.exec(
+    maskLuaCode(moduleText),
+  );
+  const triggerFxText = triggerFxMatch
+    ? extractBalancedLuaBody(moduleText, triggerFxMatch)
+    : '';
   const onExplodeText = extractOnExplodeHookBody(moduleText);
-  const fxContextText = [onExplodeText, beamOnImpactText].filter(Boolean).join('\n');
+  const fxContextText = [onExplodeText, triggerFxText, beamOnImpactText]
+    .filter(Boolean)
+    .join('\n');
   const armedElectric =
     /zap\.set_message_electric(?:_missile)?\(/.test(fxContextText) &&
     moduleText.includes('wf-lib/electric/damage');
@@ -2281,7 +2293,8 @@ export async function readBundleFeatures(args: {
       // part the author did not pick.
       target: moduleText.includes('if explode_role == "bit" then return end')
         ? 'main'
-        : moduleText.includes('if explode_role ~= "bit" then return end')
+        : moduleText.includes('if explode_role ~= "bit" then return end') ||
+            moduleText.includes('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end')
           ? 'bit'
           : 'all',
     };

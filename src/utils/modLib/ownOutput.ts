@@ -34,6 +34,7 @@ import type { LuaRegistration, SplitModule } from './splitModule';
 
 export type OwnFeature =
   | 'ribbon-trail'
+  | 'bit-explosion'
   | 'interval-sound'
   | 'launch-sound'
   | 'fuse-sampler'
@@ -81,6 +82,21 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
     if (!declares(split, 'local TRAIL = {')) return null;
     if (!declares(split, 'wf-lib/effects/trail')) return null;
     return 'missile_frame calling trail.add with the TRAIL table';
+  },
+  'bit-explosion': (registration, split) => {
+    if (!declares(split, 'local BIT_BOOM_LIVE = {}')) return null;
+    if (registration.event === 'missile_frame' && registration.handler.includes('BIT_BOOM_LIVE')) {
+      return 'missile_frame tracking cluster bits for explosion burst';
+    }
+    if (
+      registration.event === 'worm_message' &&
+      registration.options?.includes('FRAME_FINISH') &&
+      registration.handler.includes('BIT_BOOM_LIVE') &&
+      registration.handler.includes('trigger_explosion_fx(')
+    ) {
+      return 'worm_message on FRAME_FINISH firing cluster-bit explosion burst';
+    }
+    return null;
   },
   emitter: (registration, split) => {
     if (!declares(split, 'local function emitter_for(')) return null;
@@ -130,6 +146,7 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
 
 const PANELS: Record<OwnFeature, string> = {
   'ribbon-trail': 'ribbon trail',
+  'bit-explosion': 'explosion burst',
   'interval-sound': 'interval sound',
   'launch-sound': 'launch sound',
   'fuse-sampler': 'fuse sampler',

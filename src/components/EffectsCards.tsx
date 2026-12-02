@@ -619,8 +619,8 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             <div>
               <TooltipLabel
                 label="Applies To"
-                code="sb.role (wfws.sdk)"
-                desc="Which explosions run this hook. The flight builder tells the round from its cluster bits. One claim on_explode carries the burst, the custom explosion WAV, any custom on_explode Lua in the snippet and the Terrain Stamp, so all of them follow this choice. Needs the flight builder: with it off nothing can tell the parts apart and the hook runs for every round."
+                code="sb.role / FRAME_FINISH"
+                desc="Which explosions get this burst: the main round, its cluster bits, or every part. Cluster-bit bursts work both with and without the flight builder, tracking each spawned bit until detonation."
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(

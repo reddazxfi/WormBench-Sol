@@ -908,6 +908,12 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       const muzzleCfg = { ...DEFAULT_MUZZLE_FLASH, ...(project.muzzleFlash ?? {}) };
       const expCfg = { ...DEFAULT_EXPLOSION_EFFECT, ...(project.explosionEffect ?? {}) };
       const expActive = !!expCfg.enabled;
+      const expTarget = expCfg.target ?? 'all';
+      const expOnMain = expActive && expTarget !== 'bit';
+      const expOnBits = expActive && expTarget !== 'main';
+      const ribbonTarget = project.ribbonTrail?.target ?? 'main';
+      const ribbonOnMain = !!project.ribbonTrail?.enabled && ribbonTarget !== 'bit';
+      const ribbonOnBits = !!project.ribbonTrail?.enabled && ribbonTarget !== 'main';
       const pxSheets = toPxExplosionSheets(fxAssets);
 
       // ---------------------------------------------------------------------
@@ -1141,7 +1147,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                 cam.zoom,
               );
             }
-            if (project.ribbonTrail?.enabled) {
+            if (ribbonOnMain && project.ribbonTrail) {
               renderRibbonTrail(
                 ctx,
                 r.traj,
@@ -1271,7 +1277,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               }
             } else {
               const bAge = lf - r.impactIdx;
-              if (expActive) {
+              if (expOnMain) {
                 renderExplosionBurst(
                   ctx,
                   imp.x,
@@ -1703,12 +1709,12 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                   damageText: dmgText,
                   poisonDose: stampPierce
                     ? project.terrainStamp?.impact?.poisonPower
-                    : expActive
+                    : expOnMain
                       ? expCfg.poisonPower
                       : 0,
                   tazed:
                     (stampPierce && project.terrainStamp?.impact?.kind === 'taze') ||
-                    (expActive && expCfg.damageType === 'electric'),
+                    (expOnMain && expCfg.damageType === 'electric'),
                 });
               }
             }
@@ -1759,7 +1765,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               if (lf < 0) continue;
               const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
 
-              if (project.ribbonTrail?.enabled) {
+              if (ribbonOnMain && project.ribbonTrail) {
                 renderRibbonTrail(
                   ctx,
                   r.traj,
@@ -2160,7 +2166,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     ctx.stroke();
                     ctx.restore();
                   }
-                } else if (expActive) {
+                } else if (expOnMain) {
                   renderExplosionBurst(
                     ctx,
                     imp.x,
@@ -2237,7 +2243,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         );
                       }
                     }
-                    if (project.ribbonTrail?.enabled) {
+                    if (ribbonOnBits && project.ribbonTrail) {
                       renderRibbonTrail(
                         ctx,
                         bit.traj,
@@ -2415,13 +2421,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     }
                   } else {
                       const bAge = blf - bit.impactIdx;
-                      if (expActive) {
+                      if (expOnBits) {
                         renderExplosionBurst(
                           ctx,
                           bImp.x,
                           bImp.y,
                           bAge,
-                          { ...expCfg, radius: Math.max(12, Math.round(expCfg.radius * 0.55)) },
+                          expCfg,
                           fxAssets,
                           tintCacheRef.current,
                           2700 + rIdx * 131 + bIdx * 41,

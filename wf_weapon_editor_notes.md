@@ -3026,6 +3026,22 @@ and the sheet's window defaults to the same one-cycle number the generator uses
 (`ceil(frames * 50 / fps)`), shown in the **Show For** dial so the number on
 screen is the number in game.
 
+## Stock thrown weapons aim on `wthrgrn`, not `wthrow`
+
+A stock Grenade's held pose is not `wthrow`. WA picks the held sheet from the
+record sprite (`Weapon__hold_sheet`): `grenade` uses `wthrgrn`, `banana`
+`wthrban`, `cluster` `wthrcls`, `petrolbm` `wthrpbm`, and `hgrenade` `wthrhgr`.
+`wthrow` is WA's own throw animation, played forward only once the worm leaves
+the aiming states. The stage used `wthrow` for both roles, so every throw cell
+looked like a firing frame and a stock Grenade never held its grenade.
+
+`stockWormPoses.ts` now resolves the held sheet from `body.sprite` for firing
+subtype 2 and plays `wthrow` forward from cell 0 for the three-frame stock
+throw window. Aim returns to `wthrgrn` (grenade visible in hand) as soon as
+that window ends. Directional gun fire strips still use the aim cell, so a
+handgun's flash faces the crosshair. Custom `sb.hold` art keeps its own
+`fire.ticks` window and is unchanged.
+
 ## One layout for both hold roles
 
 The Aim and Firing tabs were the same editor with a different set of knobs, but
@@ -5450,3 +5466,11 @@ A Worm Strike keeps only the native flyover editable. `RecordEditor.tsx` detects
 - **Switched registry, codegen & paths to `wf.sdk`**: Moved `wf-lib/effects/*` and `wf-lib/px_hold_art` into `SDK_MODULE_EXPORTS['wf.sdk']` (and removed `effects.sdk` from `SDK_MODULE_EXPORTS` / `px.fire_seq`), changed `claimEffectsStyle` (`beam_soft`/`beam_plasma`) in `luaGenerator.ts` to `"wf-lib/px/sprites/px_effects/..."`, switched all 8 effects dependency entries in `autoDependenciesForProject` to `'wf.sdk'`, and normalized any stale `extraDependencies: ['effects.sdk']` in `weaponManifestPart`.
 - **`wfws.sdk` bumped to 1.2.1**: Updated `ORB_FALLBACKS[2]` in `spec/lua_sdk/wfws_sdk/lib/wfws_firing.lua` to `"wf-lib/px/sprites/px_effects/glow.png"`, bumped `spec/lua_sdk/wfws_sdk/mod.toml` to `1.2.1`, and synced sprite constants in `spec/lua_sdk/effects_sdk/libs/{px_effects,trail}.lua` for harnesses/previews.
 - **Legacy migration**: `muzzleArtByPath` accepts both `wf-lib/px/...` and legacy `wf-lib/effects/...` paths, `importFeatures.ts` strips legacy `effects.sdk` from `extraDependencies`, and `carryClosure.ts` (`rewriteEffectsSpritePaths`) rewrites carried string literals inside Lua without touching comments.
+
+
+### Editor exports never bundle `wf-lib/`
+
+- Browser exports used to add `wf-lib/wfws_sdk/` while desktop EXE exports omitted it, so the same project produced different ZIP layouts. Both now write only the pack folder.
+- `emitPack` in `src/utils/modExporter.ts` always calls `emitPackFiles(pack, {})`; removed the `bundleSdks` option, `shouldBundleSdks()`, `LIBRARIES`, and the `spec/` byte fetch. Deleted `src/data/wfwsSdk.ts`, which was the only remaining `?raw` import of the SDK.
+- The emitter still accepts optional `PackLibraries` so fixture tools can exercise legacy library round trips, but the app never supplies any. Normal exports therefore cannot overwrite or fork the SDKs installed under `Mods/wf-lib/`.
+- `mod.toml` still declares `wfws.sdk` and `wf.sdk`; WormBench resolves both from the installed library bundles. `tools/check_pack_roundtrip.ts` now asserts a normal export contains no `wf-lib/` path and exactly one bundle.

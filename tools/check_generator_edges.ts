@@ -40,6 +40,9 @@ import { DEFAULT_TERRAIN_STAMP } from '../src/data/terrainStamp';
 import { DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MUZZLE_FLASH } from '../src/data/muzzleFlash';
 import { scanLua } from '../src/utils/modLib/luaTable';
+import { splitModule } from '../src/utils/modLib/splitModule';
+import { ownOutputOf } from '../src/utils/modLib/ownOutput';
+import { checkLua } from '../src/utils/luaCheck';
 import { parseWepBinary } from '../src/utils/wepParser';
 import { DEFAULT_IMPORT_HOLD, readBundleFeatures } from '../src/utils/modLib/importFeatures';
 import { weaponBundlePart } from '../src/utils/packExporter';
@@ -3322,6 +3325,181 @@ local afterHook = 42`;
       preservedModifiedValue.thrown === false &&
       preservedModifiedValue.putAway === true &&
       preservedModifiedValue.keepWhileFiring === false,
+  );
+}
+
+// Cluster-bit explosionEffect emission & round-trip (with and without flight builder)
+{
+  const dummyPng = new File([new Uint8Array([137, 80, 78, 71])], 'm.png', { type: 'image/png' });
+  const clusterDonor = stockDonor('cluster_bomb') as Partial<WeaponProject>;
+  const clusterBase = (patch: Partial<WeaponProject>): WeaponProject =>
+    makeProject({
+      ...(clusterDonor as WeaponProject),
+      id: 'wfws.cluster.fx',
+      name: 'Cluster FX',
+      slot: 'cluster_bomb',
+      based_on: 'stock.cluster_bomb',
+      donorBaseline: stockDonorBaseline('cluster_bomb'),
+      burst: 'clusters',
+      body: {
+        ...DEFAULT_BODY,
+        ...(clusterDonor.body ?? {}),
+        cluster: true,
+      },
+      recordOverrides: { ...(clusterDonor.recordOverrides ?? {}) },
+      ...patch,
+    });
+
+  const roundTripClusterFx = async (luaText: string) => {
+    const scan = scanLua(luaText);
+    const split = splitModule(luaText);
+    const own = ownOutputOf(split);
+    const parsed = await readBundleFeatures({
+      weapon: {
+        bundleId: 'x',
+        bundleName: 'x',
+        bundleDir: '',
+        dependencies: [],
+        spriteDecls: {},
+        componentId: 'x',
+        name: 'x',
+        modulePath: '',
+        source: scan.calls['wa.weapons.replace'],
+      },
+      files: [],
+      moduleText: luaText,
+      mappedPackArt: {},
+      digging: false,
+    });
+    const luaErrors = checkLua(luaText, { mode: 'module' }).filter((f) => f.severity === 'error');
+    const customExplode = parsed.carriedHooks.find((h) => h.key === 'on_explode');
+    return { parsed, own, luaErrors, customExplode };
+  };
+
+  // 1. mode='effect', target='bit', builder ON with bits='inherit'
+  const bitEffectBuilderProj = clusterBase({
+    missileSprite: {
+      enabled: true,
+      mode: 'custom',
+      stockSprite: '',
+      sheet: '',
+      anim: 'rotation',
+      frames: 1,
+      fps: 15,
+      animSpeed: 1,
+      spinRate: 0,
+      scale: 1,
+      mirror: true,
+      z: 5,
+      hideStock: true,
+      animate: false,
+      spin: false,
+      sheetFile: dummyPng,
+    },
+    bitFlight: { ...DEFAULT_ROLE_ART, mode: 'inherit' },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'effect',
+      target: 'bit',
+    },
+  });
+  const bitEffectBuilderLua = generateLuaCode(bitEffectBuilderProj);
+  const bitEffectBuilderRt = await roundTripClusterFx(bitEffectBuilderLua);
+  check(
+    'cluster explosionEffect mode=effect target=bit (builder ON) emits trigger_explosion_fx, sb.role bit watcher, 0 errors, and round-trips cleanly',
+    bitEffectBuilderLua.includes('local function trigger_explosion_fx(x, y, owner)') &&
+      bitEffectBuilderLua.includes('local BIT_BOOM_LIVE = {}') &&
+      bitEffectBuilderLua.includes('local BIT_BOOM_IDS = {}') &&
+      bitEffectBuilderLua.includes('local role = sb.role and sb.role(m.id)') &&
+      bitEffectBuilderLua.includes('wa.msg.FRAME_FINISH') &&
+      bitEffectBuilderRt.luaErrors.length === 0 &&
+      bitEffectBuilderRt.parsed.project.explosionEffect?.target === 'bit' &&
+      !bitEffectBuilderRt.customExplode &&
+      bitEffectBuilderRt.own.foreign.length === 0,
+    JSON.stringify({
+      errors: bitEffectBuilderRt.luaErrors,
+      target: bitEffectBuilderRt.parsed.project.explosionEffect?.target,
+      customExplode: bitEffectBuilderRt.customExplode,
+      foreign: bitEffectBuilderRt.own.foreign,
+    }),
+  );
+
+  // 2. mode='blast', target='bit', builder OFF
+  const bitBlastNoBuilderProj = clusterBase({
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      damage: 45,
+      target: 'bit',
+    },
+  });
+  const bitBlastNoBuilderLua = generateLuaCode(bitBlastNoBuilderProj);
+  const bitBlastNoBuilderRt = await roundTripClusterFx(bitBlastNoBuilderLua);
+  const mainExplosionSilenced = /missile\s*=\s*\{[^}]*explosion\s*=\s*\{\s*power\s*=\s*0/s.test(
+    bitBlastNoBuilderLua,
+  );
+  const bitExplosionSilenced =
+    /bit\s*=\s*\{[\s\S]*explosion\s*=\s*\{\s*power\s*=\s*0,\s*push_pct\s*=\s*0,/.test(
+      bitBlastNoBuilderLua,
+    );
+  check(
+    'cluster explosionEffect mode=blast target=bit (builder OFF) silences only clusters.bit.explosion, uses BIT_BOOM_MAIN fallback, and round-trips cleanly',
+    !mainExplosionSilenced &&
+      bitExplosionSilenced &&
+      bitBlastNoBuilderLua.includes('local BIT_BOOM_MAIN') &&
+      bitBlastNoBuilderLua.includes('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end') &&
+      bitBlastNoBuilderRt.luaErrors.length === 0 &&
+      bitBlastNoBuilderRt.parsed.project.explosionEffect?.target === 'bit' &&
+      bitBlastNoBuilderRt.parsed.project.explosionEffect?.mode === 'blast' &&
+      !bitBlastNoBuilderRt.customExplode &&
+      bitBlastNoBuilderRt.own.foreign.length === 0,
+    JSON.stringify({
+      mainExplosionSilenced,
+      bitExplosionSilenced,
+      errors: bitBlastNoBuilderRt.luaErrors,
+      target: bitBlastNoBuilderRt.parsed.project.explosionEffect?.target,
+      foreign: bitBlastNoBuilderRt.own.foreign,
+    }),
+  );
+
+  // 3. mode='blast', target='all'
+  const allBlastProj = clusterBase({
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      damage: 55,
+      target: 'all',
+    },
+  });
+  const allBlastLua = generateLuaCode(allBlastProj);
+  const allBlastRt = await roundTripClusterFx(allBlastLua);
+  const allMainSilenced = /missile\s*=\s*\{\s*explosion\s*=\s*\{\s*power\s*=\s*0,\s*push_pct\s*=\s*0,/.test(
+    allBlastLua,
+  );
+  const allBitSilenced = /bit\s*=\s*\{[\s\S]*explosion\s*=\s*\{\s*power\s*=\s*0,\s*push_pct\s*=\s*0,/.test(
+    allBlastLua,
+  );
+  check(
+    'cluster explosionEffect mode=blast target=all silences both missile and clusters.bit explosions and round-trips cleanly',
+    allMainSilenced &&
+      allBitSilenced &&
+      allBlastLua.includes('local function trigger_explosion_fx(x, y, owner)') &&
+      allBlastLua.includes('trigger_explosion_fx(ev.x, ev.y, ev.worm)') &&
+      allBlastRt.luaErrors.length === 0 &&
+      allBlastRt.parsed.project.explosionEffect?.target === 'all' &&
+      allBlastRt.parsed.project.explosionEffect?.mode === 'blast' &&
+      !allBlastRt.customExplode &&
+      allBlastRt.own.foreign.length === 0,
+    JSON.stringify({
+      allMainSilenced,
+      allBitSilenced,
+      errors: allBlastRt.luaErrors,
+      target: allBlastRt.parsed.project.explosionEffect?.target,
+      foreign: allBlastRt.own.foreign,
+    }),
   );
 }
 

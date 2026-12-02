@@ -79,6 +79,7 @@ import { DEFAULT_FIRE_SEQUENCE, mergeFireSequenceConfig } from '../src/data/fire
 import { DEFAULT_TERRAIN_STAMP, STAMP_FRAMES } from '../src/data/terrainStamp';
 import { DEFAULT_EMITTER, DEFAULT_EMITTER_RING, DEFAULT_EMITTER_TRAIL } from '../src/data/emitter';
 import { DEFAULT_AIM_CLIP } from '../src/data/aimClip';
+import { BULLDOZER_PUSH, DEFAULT_CONTACT_AURA } from '../src/data/contactAura';
 import { activeFlightTrails, DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MELEE } from '../src/data/melee';
 import {
@@ -589,6 +590,8 @@ function makeOp(partial: {
   beam?: Partial<NonNullable<WeaponProject['beam']>>;
   /** Muzzle flash FX config (`wf-lib/wfws_trail`). */
   muzzleFlash?: WeaponProject['muzzleFlash'];
+  /** Bulldozer-style proximity hit and knockback aura (`wf-lib/wfws_scripts`). */
+  contactAura?: Partial<NonNullable<WeaponProject['contactAura']>>;
   /** Electrify nearby mines instead of detonating them on electric hits/blasts. */
   electricTazeMines?: boolean;
 }): WeaponProject {
@@ -672,6 +675,7 @@ function makeOp(partial: {
       : { ...DEFAULT_FIRE_SEQUENCE },
     ...(partial.beam ? { beam: { ...DEFAULT_BEAM, ...partial.beam } } : {}),
     ...(partial.muzzleFlash ? { muzzleFlash: partial.muzzleFlash } : {}),
+    ...(partial.contactAura ? { contactAura: { ...DEFAULT_CONTACT_AURA, ...partial.contactAura } } : {}),
     airstrike: partial.airstrike,
     extraDependencies: [],
     hold: {
@@ -4083,6 +4087,43 @@ const TESTS: TestCase[] = [
     watch:
       'Particles fire 30x per volley instead of 10x (`particle.trigger` inside per-pellet `BEAM.on_discharge` instead of `SEQ.on_shot`), or `fx.SPARK` sprite missing.',
   },
+  {
+    project: makeOp({
+      id: 'wftest.83_contact_aura',
+      name: 'WF 83 Contact Aura',
+      slot: 'grenade',
+      fireType: 'power',
+      body: {
+        damage: 25,
+        fuse: true,
+        fuse_time_ms: 3000,
+        bounce_pct: 60,
+      },
+      contactAura: {
+        enabled: true,
+        target: 'main',
+        radius: 14,
+        damage: 2,
+        push: BULLDOZER_PUSH,
+        lift: 1,
+        interval: 1,
+        hitCooldown: 2,
+        kind: 'prod',
+        worms: true,
+        mines: true,
+        crates: true,
+        oil: true,
+        actors: true,
+        spareShooter: true,
+      },
+    }),
+    intent:
+      'Bulldozer-style Contact Aura (`wf-lib/wfws_scripts` `scripts.contact_aura`) attached to the main round without digging terrain.',
+    expect:
+      'Throwing the bouncing grenade past enemy worms, mines, crates, oil drums, or magnets/turrets repeatedly deals 2 HP damage and shoves them away every 2 ticks with Bulldozer knockback + slight upward lift, while sparing the firing worm.',
+    watch:
+      'No proximity hits or shoves in flight (`wfws_scripts.lua` missing or not wired), terrain carved alongside hits, or the throwing worm hitting itself.',
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -4459,6 +4500,7 @@ for (const rel of [
   'lib/wfws_airstrike.lua',
   'lib/wfws_firing.lua',
   'lib/wfws_trail.lua',
+  'lib/wfws_scripts.lua',
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',

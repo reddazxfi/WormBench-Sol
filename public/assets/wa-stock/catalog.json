@@ -1,0 +1,6092 @@
+{
+  "source": "Worms Armageddon Gfx.dir",
+  "layout": "vertical strip, frame 0 at top, no padding",
+  "sprites": {
+    "wwmn2lk": {
+      "id": 355,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukebk": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdc": {
+      "id": 31,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshotgu": {
+      "id": 544,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "letter2": {
+      "id": 73,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "cursorr": {
+      "id": 32,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfly2": {
+      "id": 150,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshpbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsknbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbghead": {
+      "id": 203,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskipgou": {
+      "id": 264,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfistu": {
+      "id": 207,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbmbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "crshairp": {
+      "id": 6,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshotpd": {
+      "id": 548,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfly3": {
+      "id": 151,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wselectd": {
+      "id": 268,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvpu": {
+      "id": 258,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wscrtchd": {
+      "id": 228,
+      "frames": 54,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "targetw": {
+      "id": 94,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrgrnd": {
+      "id": 578,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmgnbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpncbak": {
+      "id": 284,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wparbaku": {
+      "id": 290,
+      "frames": 6,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wuzid": {
+      "id": 566,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvyd": {
+      "id": 256,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxebakd": {
+      "id": 408,
+      "frames": 18,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wbowbakd": {
+      "id": null,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmbakd": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkambmr": {
+      "id": 375,
+      "frames": 20,
+      "fps": 15,
+      "width": 60,
+      "height": 60
+    },
+    "wcowbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3bak": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wairbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndbaku": {
+      "id": null,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wbanbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "crshairr": {
+      "id": 2,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcanbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazbaku": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukelkd": {
+      "id": 312,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "meteor": {
+      "id": 66,
+      "frames": 10,
+      "fps": 10,
+      "width": 50,
+      "height": 50
+    },
+    "wvaslnkd": {
+      "id": 339,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicebak": {
+      "id": null,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "whgnbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclsbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrlbaku": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk1u": {
+      "id": 296,
+      "frames": 22,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wolook": {
+      "id": 215,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzibakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpnclnk": {
+      "id": 280,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "drill": {
+      "id": 67,
+      "frames": 5,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdg": {
+      "id": 28,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsurbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutlbaku": {
+      "id": null,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzif": {
+      "id": 567,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wwmn2bku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdlnku": {
+      "id": 363,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshplnku": {
+      "id": 344,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "airjetg": {
+      "id": 87,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsknlnku": {
+      "id": 350,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmnbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpncup": {
+      "id": 512,
+      "frames": 3,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbmlnkd": {
+      "id": 324,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrhgr": {
+      "id": 588,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "sally": {
+      "id": 163,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpeek": {
+      "id": 209,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3lnk": {
+      "id": 445,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvru": {
+      "id": 246,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelnk": {
+      "id": 469,
+      "frames": 18,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclslnk": {
+      "id": 316,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprod": {
+      "id": 365,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk2u": {
+      "id": 299,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "circl100": {
+      "id": 603,
+      "frames": 4,
+      "fps": 10,
+      "width": 200,
+      "height": 200
+    },
+    "wmgnlnku": {
+      "id": 504,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynlnku": {
+      "id": 335,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmunchu": {
+      "id": 236,
+      "frames": 98,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "wminlnku": {
+      "id": 389,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "flame1": {
+      "id": 84,
+      "frames": 32,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrowu": {
+      "id": 592,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvglnk": {
+      "id": 457,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminiu": {
+      "id": 571,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcowlnkd": {
+      "id": 342,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wlazyu": {
+      "id": 239,
+      "frames": 33,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz": {
+      "id": 525,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "spanglep": {
+      "id": 12,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk2": {
+      "id": 472,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "waxelnkd": {
+      "id": 399,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "skunk1": {
+      "id": 173,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowlnkd": {
+      "id": 496,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmlnkd": {
+      "id": 441,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxeswn": {
+      "id": 403,
+      "frames": 4,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "canon": {
+      "id": null,
+      "frames": 125,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "grenade": {
+      "id": 50,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "flame2": {
+      "id": 85,
+      "frames": 32,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cursory": {
+      "id": 35,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcanlnku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbanlnku": {
+      "id": 320,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazlnku": {
+      "id": 437,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrllnku": {
+      "id": 359,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrlnku": {
+      "id": 326,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetfly1": {
+      "id": 167,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz2d": {
+      "id": 533,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wairlnku": {
+      "id": 413,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndlnku": {
+      "id": 410,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl1": {
+      "id": 378,
+      "frames": 24,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowlku": {
+      "id": 305,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce1u": {
+      "id": 198,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk3": {
+      "id": 475,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "wbsblnku": {
+      "id": 431,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgnlnku": {
+      "id": 501,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "elipse25": {
+      "id": 604,
+      "frames": 20,
+      "fps": 10,
+      "width": 74,
+      "height": 74
+    },
+    "skunk2": {
+      "id": 174,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmnlnku": {
+      "id": 347,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "moledive": {
+      "id": 158,
+      "frames": 17,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "markerb": {
+      "id": 39,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wuzilnkd": {
+      "id": 490,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatbk2d": {
+      "id": 487,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvylnkd": {
+      "id": 462,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetfly2": {
+      "id": 168,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "spangler": {
+      "id": 8,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl2": {
+      "id": 381,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxelk2d": {
+      "id": 402,
+      "frames": 23,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "elipse50": {
+      "id": 605,
+      "frames": 20,
+      "fps": 10,
+      "width": 150,
+      "height": 150
+    },
+    "cluster": {
+      "id": 53,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wjetfly3": {
+      "id": 169,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrow": {
+      "id": 46,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "markerc": {
+      "id": 43,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvplnku": {
+      "id": 464,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsurlnku": {
+      "id": 449,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutllnku": {
+      "id": 329,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrthd": {
+      "id": 181,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "phone": {
+      "id": 70,
+      "frames": 20,
+      "fps": 10,
+      "width": 70,
+      "height": 70
+    },
+    "wsurndr": {
+      "id": 242,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrhcld": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz3d": {
+      "id": 536,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "waxebk2u": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wbataim": {
+      "id": 537,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wdie": {
+      "id": 506,
+      "frames": 60,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "vase": {
+      "id": 74,
+      "frames": 1,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce2u": {
+      "id": 201,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowbk2u": {
+      "id": 498,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflydn": {
+      "id": 509,
+      "frames": 2,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminifd": {
+      "id": 575,
+      "frames": 32,
+      "fps": 10,
+      "width": 90,
+      "height": 90
+    },
+    "wjetfly4": {
+      "id": 170,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbak": {
+      "id": null,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsknbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "crshairy": {
+      "id": 5,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wtwangu": {
+      "id": 293,
+      "frames": 49,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "blob": {
+      "id": 619,
+      "frames": 16,
+      "fps": 10,
+      "width": 64,
+      "height": 64
+    },
+    "replay": {
+      "id": 594,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "fireball": {
+      "id": 83,
+      "frames": 20,
+      "fps": 10,
+      "width": 72,
+      "height": 72
+    },
+    "wmgnbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrtlkd": {
+      "id": 303,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbanbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol1": {
+      "id": 124,
+      "frames": 20,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wairbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndbak": {
+      "id": null,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wteltlkd": {
+      "id": 423,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrpbmd": {
+      "id": 587,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrlbak": {
+      "id": null,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtached": {
+      "id": 234,
+      "frames": 60,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk1": {
+      "id": 295,
+      "frames": 22,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "donor": {
+      "id": 102,
+      "frames": 21,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsknlnk": {
+      "id": 349,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wslideu": {
+      "id": 514,
+      "frames": 3,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdlnk": {
+      "id": 362,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "exhaust": {
+      "id": 130,
+      "frames": 30,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "uzicase": {
+      "id": 115,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsurbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutlbak": {
+      "id": null,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol2": {
+      "id": 125,
+      "frames": 20,
+      "fps": 10,
+      "width": 50,
+      "height": 50
+    },
+    "wroll": {
+      "id": 148,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wiceglnt": {
+      "id": 480,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "airjeto": {
+      "id": 88,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "dynamite": {
+      "id": 78,
+      "frames": 129,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "shothit": {
+      "id": 116,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmgnlnk": {
+      "id": 503,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynlnk": {
+      "id": 334,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmunch": {
+      "id": 235,
+      "frames": 98,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk2": {
+      "id": 298,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "markerg": {
+      "id": 40,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrow": {
+      "id": 591,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wscareyd": {
+      "id": 220,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdp": {
+      "id": 30,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmini": {
+      "id": 570,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wlazy": {
+      "id": 238,
+      "frames": 33,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "petrol3": {
+      "id": 126,
+      "frames": 20,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "wbanlnk": {
+      "id": 319,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsblnk": {
+      "id": 430,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth1u": {
+      "id": 186,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wairlnk": {
+      "id": 412,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndlnk": {
+      "id": 409,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wdrllnk": {
+      "id": 358,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrlnk": {
+      "id": 325,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowwu": {
+      "id": 141,
+      "frames": 15,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "banana": {
+      "id": 51,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wteldsvu": {
+      "id": 425,
+      "frames": 48,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol4": {
+      "id": 127,
+      "frames": 20,
+      "fps": 10,
+      "width": 30,
+      "height": 30
+    },
+    "wsvplnk": {
+      "id": 463,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsurlnk": {
+      "id": 448,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutllnk": {
+      "id": 328,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbaimd": {
+      "id": 521,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowbk2": {
+      "id": 497,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowbkd": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmolbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdr": {
+      "id": 26,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wtelbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wselbakd": {
+      "id": null,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol5": {
+      "id": 128,
+      "frames": 20,
+      "fps": 10,
+      "width": 20,
+      "height": 20
+    },
+    "spangley": {
+      "id": 11,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrbakd": {
+      "id": 429,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskpbakd": {
+      "id": null,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mineon": {
+      "id": 45,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth2u": {
+      "id": 189,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wslide": {
+      "id": 513,
+      "frames": 3,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "spsheep1": {
+      "id": 154,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "magichit": {
+      "id": null,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wvasbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol6": {
+      "id": 129,
+      "frames": 20,
+      "fps": 10,
+      "width": 10,
+      "height": 10
+    },
+    "wblowad": {
+      "id": 145,
+      "frames": 13,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbloww": {
+      "id": 140,
+      "frames": 15,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "wbz2bakd": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "spsheep2": {
+      "id": 155,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wwalkd": {
+      "id": 139,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "elipse75": {
+      "id": 606,
+      "frames": 10,
+      "fps": 10,
+      "width": 224,
+      "height": 224
+    },
+    "wgrnbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "oildrum1": {
+      "id": 110,
+      "frames": 20,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wpbmbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "hgrenade": {
+      "id": 56,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshotpu": {
+      "id": 547,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbatbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wselectu": {
+      "id": 267,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wscrtchu": {
+      "id": 227,
+      "frames": 54,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whatbakd": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclnbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whclbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "ropecuff": {
+      "id": 69,
+      "frames": 128,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrgrnu": {
+      "id": 577,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wjapbakd": {
+      "id": 387,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbmbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "oildrum2": {
+      "id": 111,
+      "frames": 20,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wthrgrn": {
+      "id": 576,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmollnkd": {
+      "id": 354,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuziu": {
+      "id": 565,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wtellnkd": {
+      "id": 420,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvyu": {
+      "id": 255,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsellnkd": {
+      "id": 396,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrclsd": {
+      "id": 581,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowbaku": {
+      "id": null,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmbaku": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxebak": {
+      "id": 406,
+      "frames": 18,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "waxebaku": {
+      "id": 407,
+      "frames": 18,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wbowfd": {
+      "id": 557,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcowbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcowbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "oildrum3": {
+      "id": 112,
+      "frames": 20,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "cowjump": {
+      "id": 165,
+      "frames": 11,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukelk": {
+      "id": 310,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "smkdrk20": {
+      "id": 613,
+      "frames": 28,
+      "fps": 10,
+      "width": 20,
+      "height": 20
+    },
+    "wuzibak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvbd": {
+      "id": 250,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wvaslnku": {
+      "id": 338,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukelku": {
+      "id": 311,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "netbreak": {
+      "id": 595,
+      "frames": 3,
+      "fps": 25,
+      "width": 80,
+      "height": 48
+    },
+    "wpbmlnk": {
+      "id": 322,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflylnk": {
+      "id": 278,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "oildrum4": {
+      "id": 113,
+      "frames": 20,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wgrnlnkd": {
+      "id": 315,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzibaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "exbiff": {
+      "id": 597,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatrope": {
+      "id": 147,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrband": {
+      "id": 584,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "lshpwlk": {
+      "id": 152,
+      "frames": 8,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcowlnk": {
+      "id": 340,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxelnk": {
+      "id": 397,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wbz2lnkd": {
+      "id": 444,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "markerp": {
+      "id": 42,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wjetlnkd": {
+      "id": 333,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "hcluster": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbatlnkd": {
+      "id": 484,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbmlnku": {
+      "id": 323,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waccused": {
+      "id": 231,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdy": {
+      "id": 29,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvcd": {
+      "id": 262,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblink1d": {
+      "id": 193,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "smkdrk30": {
+      "id": 614,
+      "frames": 28,
+      "fps": 10,
+      "width": 30,
+      "height": 30
+    },
+    "wuzilnk": {
+      "id": 488,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatbk2": {
+      "id": 485,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvylnk": {
+      "id": 460,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandfd": {
+      "id": 563,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wclnlnkd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whcllnkd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxelk2": {
+      "id": 400,
+      "frames": 23,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "whatlnkd": {
+      "id": 309,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowdnb": {
+      "id": 21,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcowlnku": {
+      "id": 341,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrth": {
+      "id": 179,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mbbomb": {
+      "id": 71,
+      "frames": 10,
+      "fps": 10,
+      "width": 100,
+      "height": 100
+    },
+    "hexhaust": {
+      "id": 131,
+      "frames": 28,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "sbanana": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 30,
+      "height": 30
+    },
+    "wbowlnku": {
+      "id": 495,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmlnku": {
+      "id": 440,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "pigeonr0": {
+      "id": 175,
+      "frames": 4,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskplnkd": {
+      "id": 393,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvblnkd": {
+      "id": 456,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxelnku": {
+      "id": 398,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "markerr": {
+      "id": 38,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "arrowdnc": {
+      "id": 25,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvrlnkd": {
+      "id": 453,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrtlk": {
+      "id": 301,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "woman": {
+      "id": 162,
+      "frames": 27,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wteltlk": {
+      "id": 421,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrpbm": {
+      "id": 585,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz2u": {
+      "id": 532,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wblink2d": {
+      "id": 196,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "smkdrk40": {
+      "id": 615,
+      "frames": 28,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "pigeonr1": {
+      "id": 176,
+      "frames": 4,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandgd": {
+      "id": 560,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbswnd": {
+      "id": 524,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wexhaust": {
+      "id": 132,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzilnku": {
+      "id": 489,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatbk2u": {
+      "id": 486,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvylnku": {
+      "id": 461,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "pigeonr2": {
+      "id": 177,
+      "frames": 4,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbaim": {
+      "id": 519,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "waxelk2u": {
+      "id": 401,
+      "frames": 23,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wblowbk": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mexhaust": {
+      "id": 135,
+      "frames": 30,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "sheepfal": {
+      "id": 61,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wselbak": {
+      "id": null,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrthu": {
+      "id": 180,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrbak": {
+      "id": 427,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskpbak": {
+      "id": null,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmd": {
+      "id": 530,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowd": {
+      "id": 518,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "qexhaust": {
+      "id": 133,
+      "frames": 25,
+      "fps": 25,
+      "width": 80,
+      "height": 80
+    },
+    "wthrhclu": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz3u": {
+      "id": 535,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "pigeonr3": {
+      "id": 178,
+      "frames": 4,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "canoff": {
+      "id": null,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wminifu": {
+      "id": 574,
+      "frames": 32,
+      "fps": 10,
+      "width": 90,
+      "height": 90
+    },
+    "wwmn2lkd": {
+      "id": 357,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukebkd": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wiceblnk": {
+      "id": 479,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "aquashp1": {
+      "id": 156,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wclnbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whclbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjapbak": {
+      "id": 385,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "hairmsl": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsellnk": {
+      "id": 394,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowdng": {
+      "id": 22,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbgheadd": {
+      "id": 205,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowf": {
+      "id": 555,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wpbrtlku": {
+      "id": 302,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvb": {
+      "id": 248,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wteltlku": {
+      "id": 422,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "aquashp2": {
+      "id": 157,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrpbmu": {
+      "id": 586,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wtacheu": {
+      "id": 233,
+      "frames": 60,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrban": {
+      "id": 582,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "petrolbm": {
+      "id": 55,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvc": {
+      "id": 260,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblink1": {
+      "id": 191,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waccuse": {
+      "id": 229,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandf": {
+      "id": 561,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wclnlnk": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whcllnk": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "kamismk": {
+      "id": 80,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "donkey": {
+      "id": 82,
+      "frames": 1,
+      "fps": 10,
+      "width": 158,
+      "height": 246
+    },
+    "wskplnk": {
+      "id": 391,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wscareyu": {
+      "id": 219,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvblnk": {
+      "id": 454,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblink2": {
+      "id": 194,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvrlnk": {
+      "id": 451,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvgd": {
+      "id": 253,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandg": {
+      "id": 558,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wkami1": {
+      "id": 221,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcoughd": {
+      "id": 184,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "markery": {
+      "id": 41,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "circle25": {
+      "id": 600,
+      "frames": 8,
+      "fps": 10,
+      "width": 50,
+      "height": 50
+    },
+    "wpncbakd": {
+      "id": 286,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshgbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "missile": {
+      "id": 48,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wflm": {
+      "id": 528,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbaimu": {
+      "id": 520,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbow": {
+      "id": 516,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wblowbku": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkami2": {
+      "id": 222,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetflmb": {
+      "id": 171,
+      "frames": 6,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "circle50": {
+      "id": 601,
+      "frames": 8,
+      "fps": 10,
+      "width": 100,
+      "height": 100
+    },
+    "wtelbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmolbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wselbaku": {
+      "id": null,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrbaku": {
+      "id": 428,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskpbaku": {
+      "id": null,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkambmrd": {
+      "id": 377,
+      "frames": 20,
+      "fps": 15,
+      "width": 60,
+      "height": 60
+    },
+    "wkami3": {
+      "id": 223,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkamjmp": {
+      "id": 374,
+      "frames": 11,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3bakd": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "vasebit1": {
+      "id": 75,
+      "frames": 32,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "wsvg": {
+      "id": 251,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkami4": {
+      "id": 224,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowau": {
+      "id": 144,
+      "frames": 13,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wcough": {
+      "id": 182,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbungee": {
+      "id": 146,
+      "frames": 19,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wparalnk": {
+      "id": 287,
+      "frames": 17,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wjetflmd": {
+      "id": 172,
+      "frames": 6,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbz2baku": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwalku": {
+      "id": 138,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshgbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "vasebit2": {
+      "id": 76,
+      "frames": 32,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "wclsbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicebakd": {
+      "id": null,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "wkami5": {
+      "id": 225,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wolookd": {
+      "id": 217,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wgrnbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpnclnkd": {
+      "id": 282,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "vasebit3": {
+      "id": 77,
+      "frames": 32,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "wbatbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whatbaku": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshglnkd": {
+      "id": 493,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclnbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whclbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "firehit": {
+      "id": 79,
+      "frames": 9,
+      "fps": 10,
+      "width": 50,
+      "height": 50
+    },
+    "wjapbaku": {
+      "id": 386,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzifd": {
+      "id": 569,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshglnk": {
+      "id": 491,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "tamborin": {
+      "id": 57,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmollnku": {
+      "id": 353,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrclsu": {
+      "id": 580,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsellnku": {
+      "id": 395,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtellnku": {
+      "id": 419,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowfu": {
+      "id": 556,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "postbox": {
+      "id": 89,
+      "frames": 2,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "arrowdnp": {
+      "id": 24,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbk2": {
+      "id": 368,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wulook": {
+      "id": 212,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cowwalk": {
+      "id": 164,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbk2d": {
+      "id": 370,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wulookd": {
+      "id": 214,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrhgrd": {
+      "id": 590,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvbu": {
+      "id": 249,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpeekd": {
+      "id": 211,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkamlnk": {
+      "id": 371,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3lnkd": {
+      "id": 447,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wgrnlnku": {
+      "id": 314,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "hclustlt": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowp": {
+      "id": 552,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvclnk": {
+      "id": 466,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelnkd": {
+      "id": 471,
+      "frames": 18,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbbk2": {
+      "id": 433,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "exfoom": {
+      "id": 596,
+      "frames": 20,
+      "fps": 25,
+      "width": 100,
+      "height": 100
+    },
+    "wthrbanu": {
+      "id": 583,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbatfrd": {
+      "id": 540,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wclslnkd": {
+      "id": 318,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkamlnkd": {
+      "id": 373,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz2lnku": {
+      "id": 443,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "arrowdnr": {
+      "id": 20,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wprodd": {
+      "id": 367,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetlnku": {
+      "id": 332,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatlnku": {
+      "id": 483,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waccuseu": {
+      "id": 230,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvcu": {
+      "id": 261,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblink1u": {
+      "id": 192,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvglnkd": {
+      "id": 459,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandfu": {
+      "id": 562,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wclnlnku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whcllnku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whatlnku": {
+      "id": 308,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowpd": {
+      "id": 554,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvclnkd": {
+      "id": 468,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrill": {
+      "id": 361,
+      "frames": 4,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mcrate0": {
+      "id": 108,
+      "frames": 61,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazd": {
+      "id": 527,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "targetsv": {
+      "id": 93,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatfrdd": {
+      "id": 542,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbbk2d": {
+      "id": 435,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk2d": {
+      "id": 474,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "ucrate0": {
+      "id": 109,
+      "frames": 64,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxeswnd": {
+      "id": 405,
+      "frames": 4,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wskplnku": {
+      "id": 392,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcrate0": {
+      "id": 107,
+      "frames": 61,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wland1": {
+      "id": 272,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvblnku": {
+      "id": 455,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshotf": {
+      "id": 549,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvrlnku": {
+      "id": 452,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mcrate1": {
+      "id": 97,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "circle75": {
+      "id": 602,
+      "frames": 4,
+      "fps": 10,
+      "width": 150,
+      "height": 150
+    },
+    "wblink2u": {
+      "id": 195,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "ucrate1": {
+      "id": 98,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whandgu": {
+      "id": 559,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wairtlk": {
+      "id": 415,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "tcloud": {
+      "id": 136,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcrate1": {
+      "id": 96,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbswnu": {
+      "id": 523,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wland2": {
+      "id": 275,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "clonewlk": {
+      "id": null,
+      "frames": 8,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshpbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshotg": {
+      "id": 543,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "mcrate2": {
+      "id": 100,
+      "frames": 20,
+      "fps": 25,
+      "width": 74,
+      "height": 74
+    },
+    "wjump": {
+      "id": 269,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "grave1": {
+      "id": 14,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wskipgo": {
+      "id": 263,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfist": {
+      "id": 206,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl1d": {
+      "id": 380,
+      "frames": 24,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvp": {
+      "id": 257,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk3d": {
+      "id": 477,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "ucrate2": {
+      "id": 101,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcrate2": {
+      "id": 99,
+      "frames": 20,
+      "fps": 25,
+      "width": 74,
+      "height": 74
+    },
+    "wpnctop": {
+      "id": 283,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wparbak": {
+      "id": 289,
+      "frames": 6,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "grave2": {
+      "id": 15,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmu": {
+      "id": 529,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowu": {
+      "id": 517,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wwinner": {
+      "id": 241,
+      "frames": 14,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "fallout": {
+      "id": 106,
+      "frames": 32,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcanbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazbak": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "shotcase": {
+      "id": 117,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "whgnbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "gassgrn": {
+      "id": 608,
+      "frames": 24,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wwmn2bk": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbackflp": {
+      "id": 279,
+      "frames": 22,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "grave3": {
+      "id": 16,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshplnk": {
+      "id": 343,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mineoff": {
+      "id": 47,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wwmnbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfalldn": {
+      "id": 511,
+      "frames": 2,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl2d": {
+      "id": 383,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvr": {
+      "id": 245,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmn2lku": {
+      "id": 356,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wnukebku": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wland1d": {
+      "id": 274,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminlnk": {
+      "id": 388,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "bullet": {
+      "id": 49,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "grave4": {
+      "id": 17,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshotfd": {
+      "id": 551,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbgheadu": {
+      "id": 204,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazlnk": {
+      "id": 436,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcanlnk": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflyup": {
+      "id": 508,
+      "frames": 2,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowlk": {
+      "id": 304,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce1": {
+      "id": 197,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgnlnk": {
+      "id": 500,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mcratev": {
+      "id": 104,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "sheepbrn": {
+      "id": 64,
+      "frames": 32,
+      "fps": 10,
+      "width": 90,
+      "height": 90
+    },
+    "arrowdny": {
+      "id": 23,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsurndrd": {
+      "id": 244,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cdrom": {
+      "id": 1,
+      "frames": 25,
+      "fps": 10,
+      "width": 160,
+      "height": 160
+    },
+    "wwmnlnk": {
+      "id": 346,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "grave5": {
+      "id": 18,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbataimd": {
+      "id": 539,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "ucratev": {
+      "id": 105,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wormhit1": {
+      "id": 118,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "elips100": {
+      "id": 607,
+      "frames": 10,
+      "fps": 10,
+      "width": 300,
+      "height": 300
+    },
+    "wairtlkd": {
+      "id": 417,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxebk2": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wland2d": {
+      "id": 277,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce2": {
+      "id": 200,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcratev": {
+      "id": 103,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjumpd": {
+      "id": 271,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtwang": {
+      "id": 292,
+      "frames": 49,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbakd": {
+      "id": null,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "basehit": {
+      "id": 81,
+      "frames": 9,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "grave6": {
+      "id": 19,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshotgd": {
+      "id": 545,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "cloudl": {
+      "id": 618,
+      "frames": 20,
+      "fps": 10,
+      "width": 160,
+      "height": 160
+    },
+    "smklt25": {
+      "id": 609,
+      "frames": 28,
+      "fps": 10,
+      "width": 44,
+      "height": 44
+    },
+    "airmisl": {
+      "id": 60,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshpbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvgu": {
+      "id": 252,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsknbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wormhit2": {
+      "id": 119,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wskipgod": {
+      "id": 265,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfistd": {
+      "id": 208,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcoughu": {
+      "id": 183,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cursorb": {
+      "id": 33,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wpncbaku": {
+      "id": 285,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "targetwv": {
+      "id": 95,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cloudm": {
+      "id": 617,
+      "frames": 20,
+      "fps": 10,
+      "width": 128,
+      "height": 128
+    },
+    "wshgbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "smklt50": {
+      "id": 610,
+      "frames": 28,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvpd": {
+      "id": 259,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth1": {
+      "id": 185,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "ropetip": {
+      "id": 68,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wteldsv": {
+      "id": 424,
+      "frames": 48,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmgnbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wminbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wparbakd": {
+      "id": 291,
+      "frames": 6,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "expow": {
+      "id": 599,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cursorc": {
+      "id": 37,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wkambmru": {
+      "id": 376,
+      "frames": 20,
+      "fps": 15,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth2": {
+      "id": 188,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wairbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndbakd": {
+      "id": null,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3baku": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wvasbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbanbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcanbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbazbakd": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgnbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrlbakd": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk1d": {
+      "id": 297,
+      "frames": 22,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshotp": {
+      "id": 546,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wselect": {
+      "id": 266,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "molewalk": {
+      "id": 166,
+      "frames": 8,
+      "fps": 25,
+      "width": 40,
+      "height": 40
+    },
+    "wscrtch": {
+      "id": 226,
+      "frames": 54,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "crshairb": {
+      "id": 3,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "sheepwlk": {
+      "id": 153,
+      "frames": 8,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsurbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutlbakd": {
+      "id": null,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmn2bkd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "skdsmoke": {
+      "id": 507,
+      "frames": 64,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicebaku": {
+      "id": null,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "wprdlnkd": {
+      "id": 364,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshplnkd": {
+      "id": 345,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzi": {
+      "id": 564,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsknlnkd": {
+      "id": 351,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclsbaku": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvy": {
+      "id": 254,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "mortar": {
+      "id": 52,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowbak": {
+      "id": null,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmbak": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmnbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpnclnku": {
+      "id": 281,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wolooku": {
+      "id": 216,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "crshairc": {
+      "id": 7,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wvaslnk": {
+      "id": 337,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wfall": {
+      "id": 510,
+      "frames": 2,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wshglnku": {
+      "id": 492,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsvrd": {
+      "id": 247,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsldlk2d": {
+      "id": 300,
+      "frames": 36,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wuzifu": {
+      "id": 568,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wmgnlnkd": {
+      "id": 505,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdynlnkd": {
+      "id": 336,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmunchd": {
+      "id": 237,
+      "frames": 98,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "wminlnkd": {
+      "id": 390,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cursorg": {
+      "id": 34,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wthrowd": {
+      "id": 593,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wminid": {
+      "id": 572,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wlazyd": {
+      "id": 240,
+      "frames": 33,
+      "fps": 40,
+      "width": 60,
+      "height": 60
+    },
+    "wbowlnk": {
+      "id": 494,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wflmlnk": {
+      "id": 439,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz2": {
+      "id": 531,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbanlnkd": {
+      "id": 321,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "clouds": {
+      "id": 616,
+      "frames": 20,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbk2u": {
+      "id": 369,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wcanlnkd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wulooku": {
+      "id": 213,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wdrllnkd": {
+      "id": 360,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgrlnkd": {
+      "id": 327,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wpeeku": {
+      "id": 210,
+      "frames": 17,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "moledig1": {
+      "id": 159,
+      "frames": 17,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "wbazlnkd": {
+      "id": 438,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wairlnkd": {
+      "id": 414,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbndlnkd": {
+      "id": 411,
+      "frames": 26,
+      "fps": 50,
+      "width": 60,
+      "height": 60
+    },
+    "wthrhgru": {
+      "id": 589,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbsblnkd": {
+      "id": 432,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowlkd": {
+      "id": 306,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce1d": {
+      "id": 199,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whgnlnkd": {
+      "id": 502,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwmnlnkd": {
+      "id": 348,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol-1": {
+      "id": null,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbz3lnku": {
+      "id": 446,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrhcl": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbaz3": {
+      "id": 534,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wminif": {
+      "id": 573,
+      "frames": 32,
+      "fps": 10,
+      "width": 90,
+      "height": 90
+    },
+    "moledig2": {
+      "id": 160,
+      "frames": 17,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "wicelnku": {
+      "id": 470,
+      "frames": 18,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wclslnku": {
+      "id": 317,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wkamlnku": {
+      "id": 372,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "smklt100": {
+      "id": 612,
+      "frames": 28,
+      "fps": 10,
+      "width": 134,
+      "height": 134
+    },
+    "cpttruck": {
+      "id": 91,
+      "frames": 4,
+      "fps": 25,
+      "width": 100,
+      "height": 100
+    },
+    "hmissil1": {
+      "id": 58,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "bible": {
+      "id": null,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvplnkd": {
+      "id": 465,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsurlnkd": {
+      "id": 450,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprodu": {
+      "id": 366,
+      "frames": 5,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wutllnkd": {
+      "id": 330,
+      "frames": 8,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol-2": {
+      "id": null,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "crshairg": {
+      "id": 4,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvglnku": {
+      "id": 458,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtache": {
+      "id": 232,
+      "frames": 60,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "moledig3": {
+      "id": 161,
+      "frames": 17,
+      "fps": 10,
+      "width": 40,
+      "height": 40
+    },
+    "waxebk2d": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "spangleb": {
+      "id": 9,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbowbk2d": {
+      "id": 499,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wglnce2d": {
+      "id": 202,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbowpu": {
+      "id": 553,
+      "frames": 16,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wsvclnku": {
+      "id": 467,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "hmissil2": {
+      "id": 59,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wscarey": {
+      "id": 218,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol-3": {
+      "id": null,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbazu": {
+      "id": 526,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbatfrdu": {
+      "id": 541,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wtwangd": {
+      "id": 294,
+      "frames": 49,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "waxeswnu": {
+      "id": 404,
+      "frames": 4,
+      "fps": 25,
+      "width": 104,
+      "height": 104
+    },
+    "wbsbbk2u": {
+      "id": 434,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk2u": {
+      "id": 473,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "spanglec": {
+      "id": 13,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "smklt75": {
+      "id": 611,
+      "frames": 28,
+      "fps": 10,
+      "width": 90,
+      "height": 90
+    },
+    "wicelook": {
+      "id": 478,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "shptruck": {
+      "id": 90,
+      "frames": 4,
+      "fps": 25,
+      "width": 100,
+      "height": 100
+    },
+    "wmolbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtelbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "petrol-4": {
+      "id": null,
+      "frames": 64,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "debris": {
+      "id": 622,
+      "frames": 32,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowa": {
+      "id": 143,
+      "frames": 13,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbz2bak": {
+      "id": null,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wwalk": {
+      "id": 137,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wparacht": {
+      "id": 288,
+      "frames": 17,
+      "fps": 25,
+      "width": 90,
+      "height": 90
+    },
+    "wslided": {
+      "id": 515,
+      "frames": 3,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "sheeplau": {
+      "id": 65,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wgrnbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbatbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wicelk3u": {
+      "id": 476,
+      "frames": 20,
+      "fps": 35,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl1u": {
+      "id": 379,
+      "frames": 24,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whatbak": {
+      "id": null,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetbak": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wmollnk": {
+      "id": 352,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wtellnk": {
+      "id": 418,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wthrcls": {
+      "id": 579,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wicestnd": {
+      "id": 481,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth1d": {
+      "id": 187,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wblowwd": {
+      "id": 142,
+      "frames": 15,
+      "fps": 10,
+      "width": 80,
+      "height": 80
+    },
+    "wgrnlnk": {
+      "id": 313,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjetlnk": {
+      "id": 331,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbz2lnk": {
+      "id": 442,
+      "frames": 7,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wteldsvd": {
+      "id": 426,
+      "frames": 48,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "targets": {
+      "id": 92,
+      "frames": 20,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "expoot": {
+      "id": 598,
+      "frames": 18,
+      "fps": 25,
+      "width": 70,
+      "height": 70
+    },
+    "wbatlnk": {
+      "id": 482,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "feather": {
+      "id": 134,
+      "frames": 74,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "spangleg": {
+      "id": 10,
+      "frames": 31,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfirbl2u": {
+      "id": 382,
+      "frames": 12,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "cmarker": {
+      "id": 44,
+      "frames": 64,
+      "fps": 10,
+      "width": 30,
+      "height": 30
+    },
+    "wland1u": {
+      "id": 273,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "whatlnk": {
+      "id": 307,
+      "frames": 15,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "uzihit": {
+      "id": 114,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wshotfu": {
+      "id": 550,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "cursorp": {
+      "id": 36,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "carpet1": {
+      "id": 62,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbrth2d": {
+      "id": 190,
+      "frames": 13,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wbsbswn": {
+      "id": 522,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfirair": {
+      "id": 384,
+      "frames": 11,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wsurndru": {
+      "id": 243,
+      "frames": 16,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "clustlet": {
+      "id": 54,
+      "frames": 6,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "arrowsdb": {
+      "id": 27,
+      "frames": 30,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "letter1": {
+      "id": 72,
+      "frames": 15,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wbataimu": {
+      "id": 538,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wfly1": {
+      "id": 149,
+      "frames": 32,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wvasbakd": {
+      "id": null,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "carpet2": {
+      "id": 63,
+      "frames": 10,
+      "fps": 10,
+      "width": 60,
+      "height": 60
+    },
+    "wairtlku": {
+      "id": 416,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "airjetb": {
+      "id": 86,
+      "frames": 1,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wland2u": {
+      "id": 276,
+      "frames": 9,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wprdbaku": {
+      "id": null,
+      "frames": 6,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    },
+    "wjumpu": {
+      "id": 270,
+      "frames": 10,
+      "fps": 25,
+      "width": 60,
+      "height": 60
+    }
+  },
+  "byId": {
+    "1": "cdrom",
+    "2": "crshairr",
+    "3": "crshairb",
+    "4": "crshairg",
+    "5": "crshairy",
+    "6": "crshairp",
+    "7": "crshairc",
+    "8": "spangler",
+    "9": "spangleb",
+    "10": "spangleg",
+    "11": "spangley",
+    "12": "spanglep",
+    "13": "spanglec",
+    "14": "grave1",
+    "15": "grave2",
+    "16": "grave3",
+    "17": "grave4",
+    "18": "grave5",
+    "19": "grave6",
+    "20": "arrowdnr",
+    "21": "arrowdnb",
+    "22": "arrowdng",
+    "23": "arrowdny",
+    "24": "arrowdnp",
+    "25": "arrowdnc",
+    "26": "arrowsdr",
+    "27": "arrowsdb",
+    "28": "arrowsdg",
+    "29": "arrowsdy",
+    "30": "arrowsdp",
+    "31": "arrowsdc",
+    "32": "cursorr",
+    "33": "cursorb",
+    "34": "cursorg",
+    "35": "cursory",
+    "36": "cursorp",
+    "37": "cursorc",
+    "38": "markerr",
+    "39": "markerb",
+    "40": "markerg",
+    "41": "markery",
+    "42": "markerp",
+    "43": "markerc",
+    "44": "cmarker",
+    "45": "mineon",
+    "46": "arrow",
+    "47": "mineoff",
+    "48": "missile",
+    "49": "bullet",
+    "50": "grenade",
+    "51": "banana",
+    "52": "mortar",
+    "53": "cluster",
+    "54": "clustlet",
+    "55": "petrolbm",
+    "56": "hgrenade",
+    "57": "tamborin",
+    "58": "hmissil1",
+    "59": "hmissil2",
+    "60": "airmisl",
+    "61": "sheepfal",
+    "62": "carpet1",
+    "63": "carpet2",
+    "64": "sheepbrn",
+    "65": "sheeplau",
+    "66": "meteor",
+    "67": "drill",
+    "68": "ropetip",
+    "69": "ropecuff",
+    "70": "phone",
+    "71": "mbbomb",
+    "72": "letter1",
+    "73": "letter2",
+    "74": "vase",
+    "75": "vasebit1",
+    "76": "vasebit2",
+    "77": "vasebit3",
+    "78": "dynamite",
+    "79": "firehit",
+    "80": "kamismk",
+    "81": "basehit",
+    "82": "donkey",
+    "83": "fireball",
+    "84": "flame1",
+    "85": "flame2",
+    "86": "airjetb",
+    "87": "airjetg",
+    "88": "airjeto",
+    "89": "postbox",
+    "90": "shptruck",
+    "91": "cpttruck",
+    "92": "targets",
+    "93": "targetsv",
+    "94": "targetw",
+    "95": "targetwv",
+    "96": "wcrate1",
+    "97": "mcrate1",
+    "98": "ucrate1",
+    "99": "wcrate2",
+    "100": "mcrate2",
+    "101": "ucrate2",
+    "102": "donor",
+    "103": "wcratev",
+    "104": "mcratev",
+    "105": "ucratev",
+    "106": "fallout",
+    "107": "wcrate0",
+    "108": "mcrate0",
+    "109": "ucrate0",
+    "110": "oildrum1",
+    "111": "oildrum2",
+    "112": "oildrum3",
+    "113": "oildrum4",
+    "114": "uzihit",
+    "115": "uzicase",
+    "116": "shothit",
+    "117": "shotcase",
+    "118": "wormhit1",
+    "119": "wormhit2",
+    "120": "petrol_1",
+    "121": "petrol_2",
+    "122": "petrol_3",
+    "123": "petrol_4",
+    "124": "petrol1",
+    "125": "petrol2",
+    "126": "petrol3",
+    "127": "petrol4",
+    "128": "petrol5",
+    "129": "petrol6",
+    "130": "exhaust",
+    "131": "hexhaust",
+    "132": "wexhaust",
+    "133": "qexhaust",
+    "134": "feather",
+    "135": "mexhaust",
+    "136": "tcloud",
+    "137": "wwalk",
+    "138": "wwalku",
+    "139": "wwalkd",
+    "140": "wbloww",
+    "141": "wblowwu",
+    "142": "wblowwd",
+    "143": "wblowa",
+    "144": "wblowau",
+    "145": "wblowad",
+    "146": "wbungee",
+    "147": "wbatrope",
+    "148": "wroll",
+    "149": "wfly1",
+    "150": "wfly2",
+    "151": "wfly3",
+    "152": "lshpwlk",
+    "153": "sheepwlk",
+    "154": "spsheep1",
+    "155": "spsheep2",
+    "156": "aquashp1",
+    "157": "aquashp2",
+    "158": "moledive",
+    "159": "moledig1",
+    "160": "moledig2",
+    "161": "moledig3",
+    "162": "woman",
+    "163": "sally",
+    "164": "cowwalk",
+    "165": "cowjump",
+    "166": "molewalk",
+    "167": "wjetfly1",
+    "168": "wjetfly2",
+    "169": "wjetfly3",
+    "170": "wjetfly4",
+    "171": "wjetflmb",
+    "172": "wjetflmd",
+    "173": "skunk1",
+    "174": "skunk2",
+    "175": "pigeonr0",
+    "176": "pigeonr1",
+    "177": "pigeonr2",
+    "178": "pigeonr3",
+    "179": "wpbrth",
+    "180": "wpbrthu",
+    "181": "wpbrthd",
+    "182": "wcough",
+    "183": "wcoughu",
+    "184": "wcoughd",
+    "185": "wbrth1",
+    "186": "wbrth1u",
+    "187": "wbrth1d",
+    "188": "wbrth2",
+    "189": "wbrth2u",
+    "190": "wbrth2d",
+    "191": "wblink1",
+    "192": "wblink1u",
+    "193": "wblink1d",
+    "194": "wblink2",
+    "195": "wblink2u",
+    "196": "wblink2d",
+    "197": "wglnce1",
+    "198": "wglnce1u",
+    "199": "wglnce1d",
+    "200": "wglnce2",
+    "201": "wglnce2u",
+    "202": "wglnce2d",
+    "203": "wbghead",
+    "204": "wbgheadu",
+    "205": "wbgheadd",
+    "206": "wfist",
+    "207": "wfistu",
+    "208": "wfistd",
+    "209": "wpeek",
+    "210": "wpeeku",
+    "211": "wpeekd",
+    "212": "wulook",
+    "213": "wulooku",
+    "214": "wulookd",
+    "215": "wolook",
+    "216": "wolooku",
+    "217": "wolookd",
+    "218": "wscarey",
+    "219": "wscareyu",
+    "220": "wscareyd",
+    "221": "wkami1",
+    "222": "wkami2",
+    "223": "wkami3",
+    "224": "wkami4",
+    "225": "wkami5",
+    "226": "wscrtch",
+    "227": "wscrtchu",
+    "228": "wscrtchd",
+    "229": "waccuse",
+    "230": "waccuseu",
+    "231": "waccused",
+    "232": "wtache",
+    "233": "wtacheu",
+    "234": "wtached",
+    "235": "wmunch",
+    "236": "wmunchu",
+    "237": "wmunchd",
+    "238": "wlazy",
+    "239": "wlazyu",
+    "240": "wlazyd",
+    "241": "wwinner",
+    "242": "wsurndr",
+    "243": "wsurndru",
+    "244": "wsurndrd",
+    "245": "wsvr",
+    "246": "wsvru",
+    "247": "wsvrd",
+    "248": "wsvb",
+    "249": "wsvbu",
+    "250": "wsvbd",
+    "251": "wsvg",
+    "252": "wsvgu",
+    "253": "wsvgd",
+    "254": "wsvy",
+    "255": "wsvyu",
+    "256": "wsvyd",
+    "257": "wsvp",
+    "258": "wsvpu",
+    "259": "wsvpd",
+    "260": "wsvc",
+    "261": "wsvcu",
+    "262": "wsvcd",
+    "263": "wskipgo",
+    "264": "wskipgou",
+    "265": "wskipgod",
+    "266": "wselect",
+    "267": "wselectu",
+    "268": "wselectd",
+    "269": "wjump",
+    "270": "wjumpu",
+    "271": "wjumpd",
+    "272": "wland1",
+    "273": "wland1u",
+    "274": "wland1d",
+    "275": "wland2",
+    "276": "wland2u",
+    "277": "wland2d",
+    "278": "wflylnk",
+    "279": "wbackflp",
+    "280": "wpnclnk",
+    "281": "wpnclnku",
+    "282": "wpnclnkd",
+    "283": "wpnctop",
+    "284": "wpncbak",
+    "285": "wpncbaku",
+    "286": "wpncbakd",
+    "287": "wparalnk",
+    "288": "wparacht",
+    "289": "wparbak",
+    "290": "wparbaku",
+    "291": "wparbakd",
+    "292": "wtwang",
+    "293": "wtwangu",
+    "294": "wtwangd",
+    "295": "wsldlk1",
+    "296": "wsldlk1u",
+    "297": "wsldlk1d",
+    "298": "wsldlk2",
+    "299": "wsldlk2u",
+    "300": "wsldlk2d",
+    "301": "wpbrtlk",
+    "302": "wpbrtlku",
+    "303": "wpbrtlkd",
+    "304": "wblowlk",
+    "305": "wblowlku",
+    "306": "wblowlkd",
+    "307": "whatlnk",
+    "308": "whatlnku",
+    "309": "whatlnkd",
+    "310": "wnukelk",
+    "311": "wnukelku",
+    "312": "wnukelkd",
+    "313": "wgrnlnk",
+    "314": "wgrnlnku",
+    "315": "wgrnlnkd",
+    "316": "wclslnk",
+    "317": "wclslnku",
+    "318": "wclslnkd",
+    "319": "wbanlnk",
+    "320": "wbanlnku",
+    "321": "wbanlnkd",
+    "322": "wpbmlnk",
+    "323": "wpbmlnku",
+    "324": "wpbmlnkd",
+    "325": "whgrlnk",
+    "326": "whgrlnku",
+    "327": "whgrlnkd",
+    "328": "wutllnk",
+    "329": "wutllnku",
+    "330": "wutllnkd",
+    "331": "wjetlnk",
+    "332": "wjetlnku",
+    "333": "wjetlnkd",
+    "334": "wdynlnk",
+    "335": "wdynlnku",
+    "336": "wdynlnkd",
+    "337": "wvaslnk",
+    "338": "wvaslnku",
+    "339": "wvaslnkd",
+    "340": "wcowlnk",
+    "341": "wcowlnku",
+    "342": "wcowlnkd",
+    "343": "wshplnk",
+    "344": "wshplnku",
+    "345": "wshplnkd",
+    "346": "wwmnlnk",
+    "347": "wwmnlnku",
+    "348": "wwmnlnkd",
+    "349": "wsknlnk",
+    "350": "wsknlnku",
+    "351": "wsknlnkd",
+    "352": "wmollnk",
+    "353": "wmollnku",
+    "354": "wmollnkd",
+    "355": "wwmn2lk",
+    "356": "wwmn2lku",
+    "357": "wwmn2lkd",
+    "358": "wdrllnk",
+    "359": "wdrllnku",
+    "360": "wdrllnkd",
+    "361": "wdrill",
+    "362": "wprdlnk",
+    "363": "wprdlnku",
+    "364": "wprdlnkd",
+    "365": "wprod",
+    "366": "wprodu",
+    "367": "wprodd",
+    "368": "wprdbk2",
+    "369": "wprdbk2u",
+    "370": "wprdbk2d",
+    "371": "wkamlnk",
+    "372": "wkamlnku",
+    "373": "wkamlnkd",
+    "374": "wkamjmp",
+    "375": "wkambmr",
+    "376": "wkambmru",
+    "377": "wkambmrd",
+    "378": "wfirbl1",
+    "379": "wfirbl1u",
+    "380": "wfirbl1d",
+    "381": "wfirbl2",
+    "382": "wfirbl2u",
+    "383": "wfirbl2d",
+    "384": "wfirair",
+    "385": "wjapbak",
+    "386": "wjapbaku",
+    "387": "wjapbakd",
+    "388": "wminlnk",
+    "389": "wminlnku",
+    "390": "wminlnkd",
+    "391": "wskplnk",
+    "392": "wskplnku",
+    "393": "wskplnkd",
+    "394": "wsellnk",
+    "395": "wsellnku",
+    "396": "wsellnkd",
+    "397": "waxelnk",
+    "398": "waxelnku",
+    "399": "waxelnkd",
+    "400": "waxelk2",
+    "401": "waxelk2u",
+    "402": "waxelk2d",
+    "403": "waxeswn",
+    "404": "waxeswnu",
+    "405": "waxeswnd",
+    "406": "waxebak",
+    "407": "waxebaku",
+    "408": "waxebakd",
+    "409": "wbndlnk",
+    "410": "wbndlnku",
+    "411": "wbndlnkd",
+    "412": "wairlnk",
+    "413": "wairlnku",
+    "414": "wairlnkd",
+    "415": "wairtlk",
+    "416": "wairtlku",
+    "417": "wairtlkd",
+    "418": "wtellnk",
+    "419": "wtellnku",
+    "420": "wtellnkd",
+    "421": "wteltlk",
+    "422": "wteltlku",
+    "423": "wteltlkd",
+    "424": "wteldsv",
+    "425": "wteldsvu",
+    "426": "wteldsvd",
+    "427": "wthrbak",
+    "428": "wthrbaku",
+    "429": "wthrbakd",
+    "430": "wbsblnk",
+    "431": "wbsblnku",
+    "432": "wbsblnkd",
+    "433": "wbsbbk2",
+    "434": "wbsbbk2u",
+    "435": "wbsbbk2d",
+    "436": "wbazlnk",
+    "437": "wbazlnku",
+    "438": "wbazlnkd",
+    "439": "wflmlnk",
+    "440": "wflmlnku",
+    "441": "wflmlnkd",
+    "442": "wbz2lnk",
+    "443": "wbz2lnku",
+    "444": "wbz2lnkd",
+    "445": "wbz3lnk",
+    "446": "wbz3lnku",
+    "447": "wbz3lnkd",
+    "448": "wsurlnk",
+    "449": "wsurlnku",
+    "450": "wsurlnkd",
+    "451": "wsvrlnk",
+    "452": "wsvrlnku",
+    "453": "wsvrlnkd",
+    "454": "wsvblnk",
+    "455": "wsvblnku",
+    "456": "wsvblnkd",
+    "457": "wsvglnk",
+    "458": "wsvglnku",
+    "459": "wsvglnkd",
+    "460": "wsvylnk",
+    "461": "wsvylnku",
+    "462": "wsvylnkd",
+    "463": "wsvplnk",
+    "464": "wsvplnku",
+    "465": "wsvplnkd",
+    "466": "wsvclnk",
+    "467": "wsvclnku",
+    "468": "wsvclnkd",
+    "469": "wicelnk",
+    "470": "wicelnku",
+    "471": "wicelnkd",
+    "472": "wicelk2",
+    "473": "wicelk2u",
+    "474": "wicelk2d",
+    "475": "wicelk3",
+    "476": "wicelk3u",
+    "477": "wicelk3d",
+    "478": "wicelook",
+    "479": "wiceblnk",
+    "480": "wiceglnt",
+    "481": "wicestnd",
+    "482": "wbatlnk",
+    "483": "wbatlnku",
+    "484": "wbatlnkd",
+    "485": "wbatbk2",
+    "486": "wbatbk2u",
+    "487": "wbatbk2d",
+    "488": "wuzilnk",
+    "489": "wuzilnku",
+    "490": "wuzilnkd",
+    "491": "wshglnk",
+    "492": "wshglnku",
+    "493": "wshglnkd",
+    "494": "wbowlnk",
+    "495": "wbowlnku",
+    "496": "wbowlnkd",
+    "497": "wbowbk2",
+    "498": "wbowbk2u",
+    "499": "wbowbk2d",
+    "500": "whgnlnk",
+    "501": "whgnlnku",
+    "502": "whgnlnkd",
+    "503": "wmgnlnk",
+    "504": "wmgnlnku",
+    "505": "wmgnlnkd",
+    "506": "wdie",
+    "507": "skdsmoke",
+    "508": "wflyup",
+    "509": "wflydn",
+    "510": "wfall",
+    "511": "wfalldn",
+    "512": "wpncup",
+    "513": "wslide",
+    "514": "wslideu",
+    "515": "wslided",
+    "516": "wbow",
+    "517": "wbowu",
+    "518": "wbowd",
+    "519": "wbsbaim",
+    "520": "wbsbaimu",
+    "521": "wbsbaimd",
+    "522": "wbsbswn",
+    "523": "wbsbswnu",
+    "524": "wbsbswnd",
+    "525": "wbaz",
+    "526": "wbazu",
+    "527": "wbazd",
+    "528": "wflm",
+    "529": "wflmu",
+    "530": "wflmd",
+    "531": "wbaz2",
+    "532": "wbaz2u",
+    "533": "wbaz2d",
+    "534": "wbaz3",
+    "535": "wbaz3u",
+    "536": "wbaz3d",
+    "537": "wbataim",
+    "538": "wbataimu",
+    "539": "wbataimd",
+    "540": "wbatfrd",
+    "541": "wbatfrdu",
+    "542": "wbatfrdd",
+    "543": "wshotg",
+    "544": "wshotgu",
+    "545": "wshotgd",
+    "546": "wshotp",
+    "547": "wshotpu",
+    "548": "wshotpd",
+    "549": "wshotf",
+    "550": "wshotfu",
+    "551": "wshotfd",
+    "552": "wbowp",
+    "553": "wbowpu",
+    "554": "wbowpd",
+    "555": "wbowf",
+    "556": "wbowfu",
+    "557": "wbowfd",
+    "558": "whandg",
+    "559": "whandgu",
+    "560": "whandgd",
+    "561": "whandf",
+    "562": "whandfu",
+    "563": "whandfd",
+    "564": "wuzi",
+    "565": "wuziu",
+    "566": "wuzid",
+    "567": "wuzif",
+    "568": "wuzifu",
+    "569": "wuzifd",
+    "570": "wmini",
+    "571": "wminiu",
+    "572": "wminid",
+    "573": "wminif",
+    "574": "wminifu",
+    "575": "wminifd",
+    "576": "wthrgrn",
+    "577": "wthrgrnu",
+    "578": "wthrgrnd",
+    "579": "wthrcls",
+    "580": "wthrclsu",
+    "581": "wthrclsd",
+    "582": "wthrban",
+    "583": "wthrbanu",
+    "584": "wthrband",
+    "585": "wthrpbm",
+    "586": "wthrpbmu",
+    "587": "wthrpbmd",
+    "588": "wthrhgr",
+    "589": "wthrhgru",
+    "590": "wthrhgrd",
+    "591": "wthrow",
+    "592": "wthrowu",
+    "593": "wthrowd",
+    "594": "replay",
+    "595": "netbreak",
+    "596": "exfoom",
+    "597": "exbiff",
+    "598": "expoot",
+    "599": "expow",
+    "600": "circle25",
+    "601": "circle50",
+    "602": "circle75",
+    "603": "circl100",
+    "604": "elipse25",
+    "605": "elipse50",
+    "606": "elipse75",
+    "607": "elips100",
+    "608": "gassgrn",
+    "609": "smklt25",
+    "610": "smklt50",
+    "611": "smklt75",
+    "612": "smklt100",
+    "613": "smkdrk20",
+    "614": "smkdrk30",
+    "615": "smkdrk40",
+    "616": "clouds",
+    "617": "cloudm",
+    "618": "cloudl",
+    "619": "blob",
+    "622": "debris",
+    "623": "bubble1",
+    "624": "bubble2",
+    "625": "bubble3",
+    "626": "bubble4",
+    "627": "wfdrown",
+    "628": "grave1_2",
+    "629": "grave2_2",
+    "630": "grave3_2",
+    "631": "grave4_2",
+    "632": "grave5_2",
+    "633": "grave6_2",
+    "634": "targets_2",
+    "635": "targetw_2",
+    "636": "wcrate1_2",
+    "637": "mcrate1_2",
+    "638": "ucrate1_2",
+    "639": "donor_2",
+    "640": "wdrown",
+    "641": "oildrum",
+    "642": "meteor_2",
+    "643": "mineon_2",
+    "644": "mineoff_2",
+    "645": "missile_2",
+    "646": "airmisl_2",
+    "647": "grenade_2",
+    "648": "mortar_2",
+    "649": "cluster_2",
+    "650": "clustlet_2",
+    "651": "bullet_2",
+    "652": "arrow_2",
+    "653": "sheep",
+    "654": "carpet1_2",
+    "655": "carpet2_2",
+    "656": "sheepfal_2",
+    "657": "sheepbrn_2",
+    "658": "mbbomb_2",
+    "659": "drill_2",
+    "660": "woman_2",
+    "661": "sally_2",
+    "662": "skunk",
+    "663": "mole",
+    "664": "cowwalk_2",
+    "665": "pigeonr0_2",
+    "666": "pigeonr1_2",
+    "667": "pigeonr2_2",
+    "668": "pigeonr3_2",
+    "669": "banana_2",
+    "670": "petrolbm_2",
+    "671": "tamborin_2",
+    "672": "hgrenade_2",
+    "673": "hmissil1_2",
+    "674": "hmissil2_2",
+    "675": "aquashp1_2",
+    "676": "aquashp2_2",
+    "677": "vase_2",
+    "678": "vasebit1_2",
+    "679": "vasebit2_2",
+    "680": "vasebit3_2",
+    "681": "dynamite_2",
+    "682": "letter1_2",
+    "683": "letter2_2",
+    "684": "donkey_2",
+    "685": "wbaz4",
+    "686": "wbaz4u",
+    "687": "wbaz4d",
+    "688": "wbaz5",
+    "689": "wbaz5u",
+    "690": "wbaz5d",
+    "691": "wbz4lnk",
+    "692": "wbz4lnku",
+    "693": "wbz4lnkd",
+    "694": "wbz5lnk",
+    "695": "wbz5lnku",
+    "696": "wbz5lnkd"
+  }
+}

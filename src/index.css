@@ -18,6 +18,18 @@
 }
 
 @layer base {
+  :root {
+    --wb-bg: #f5f5f4;
+    --wb-chrome: rgba(255, 255, 255, 0.96);
+    --wb-panel: rgba(255, 255, 255, 0.95);
+    --wb-panel-header: #fafaf9;
+    --wb-well: #f5f5f4;
+    --wb-border: rgba(214, 211, 209, 0.9);
+    --wb-hud: rgba(255, 255, 255, 0.9);
+    --wb-solar: #d97706;
+    --wb-solar-bg: rgba(245, 158, 11, 0.12);
+  }
+
   html {
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
@@ -44,6 +56,15 @@
     --color-forge-900: #0e3a5c;
     --color-forge-950: #0a2540;
     --color-slider: #56c4f9;
+    --wb-bg: #071222;
+    --wb-chrome: rgba(13, 30, 54, 0.96);
+    --wb-panel: rgba(13, 30, 54, 0.93);
+    --wb-panel-header: rgba(22, 45, 77, 0.78);
+    --wb-well: rgba(7, 18, 34, 0.88);
+    --wb-border: rgba(54, 88, 135, 0.48);
+    --wb-hud: rgba(7, 18, 34, 0.86);
+    --wb-solar: #fbbf24;
+    --wb-solar-bg: rgba(251, 191, 36, 0.16);
   }
 
   body {
@@ -105,6 +126,86 @@ html.dark ::-webkit-scrollbar-thumb {
 }
 html.dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(125, 211, 252, 0.48);
+}
+
+/* Compact density helpers for real editor cards hosted inside Workbench windows */
+.wb-compact > section,
+.wb-compact > div > section {
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.wb-compact .space-y-4 {
+  gap: 0.75rem;
+}
+
+.wb-win-body {
+  container-type: inline-size;
+  container-name: wb-panel;
+}
+
+.wb-win-body .grid > * {
+  min-width: 0;
+}
+
+.wb-win-body .p-5 {
+  padding: 0.875rem;
+}
+
+.wb-win-body .p-4 {
+  padding: 0.75rem;
+}
+
+@container wb-panel (max-width: 460px) {
+  .wb-win-body [class*='sm:flex-row'],
+  .wb-win-body [class*='md:flex-row'],
+  .wb-win-body [class*='lg:flex-row'],
+  .wb-win-body [class*='xl:flex-row'] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wb-win-body [class*='sm:flex-nowrap'] {
+    flex-wrap: wrap;
+  }
+
+  .wb-win-body [class*='sm:grid-cols-2']:not(.wb-keep-grid),
+  .wb-win-body [class*='md:grid-cols-2']:not(.wb-keep-grid),
+  .wb-win-body [class*='lg:grid-cols-2']:not(.wb-keep-grid),
+  .wb-win-body [class*='xl:grid-cols-2']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-1'][class*='grid-cols-3']:not(.wb-keep-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-win-body [class*='grid-cols-3']:not([class*='grid-cols-1']):not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-4']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-5']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-6']:not(.wb-keep-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container wb-panel (min-width: 461px) and (max-width: 620px) {
+  .wb-win-body [class*='lg:flex-row'],
+  .wb-win-body [class*='xl:flex-row'] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wb-win-body [class*='grid-cols-3']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-4']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-5']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-6']:not(.wb-keep-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container wb-panel (min-width: 621px) and (max-width: 780px) {
+  .wb-win-body [class*='grid-cols-5']:not(.wb-keep-grid),
+  .wb-win-body [class*='grid-cols-6']:not(.wb-keep-grid) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -369,7 +369,7 @@ async function fileBytes(content: BundleFileContent): Promise<string | Uint8Arra
 }
 
 
-/** The wfws library bundle web exports ship (`wf-lib/wfws_sdk/`). */
+/** Optional wfws library bundle, supplied by fixture tools only. */
 export interface WfwsLibraries {
   modToml: string;
   spriteBuilderLua: string;
@@ -380,11 +380,9 @@ export interface WfwsLibraries {
   sheets?: { path: string; url: string }[];
 }
 
-/** Whatever an export needs from outside: optional `wfws.sdk` library for web builds. */
+/** Optional inputs for fixture round trips. The app passes `{}`. */
 export interface PackLibraries {
   wfws?: WfwsLibraries;
-  /** Self-contained beam textures shipped inside beam weapon folders (`beam.png`, `beam_glow.png`, `beam_end.png`, `beam_orb.png`). */
-  beamSheets?: { coreUrl: string; glowUrl: string; endUrl?: string; orbUrl?: string };
 }
 
 /**
@@ -395,12 +393,13 @@ export interface PackLibraries {
  * writes: the manifest and the profile are the same functions either way, and
  * `tools/check_pack_roundtrip.ts` compares them file for file.
  *
- * The libraries are arguments rather than imports so this module stays free of
- * Vite's `?raw`; `modExporter.ts` supplies `wfws.sdk` from `spec/`.
+ * The libraries are optional arguments rather than imports so this module stays
+ * free of Vite's `?raw`. The app passes `{}`, so a normal export writes no
+ * `wf-lib/`; fixture tools may pass a library when testing a legacy round trip.
  *
  * The order is the layout the engine expects: the bundle folder, one module per
- * component under `weapons/`, the shared `mod.toml` and one profile, then
- * `wf-lib/wfws_sdk/` beside it on web builds.
+ * component under `weapons/`, the shared `mod.toml` and one profile, then any
+ * library bundle the caller supplied.
  */
 export async function emitPackFiles(
   pack: PackProject,
@@ -437,20 +436,13 @@ export async function emitPackFiles(
   // fallback art are one sheet, not four, and the bytes have to match before the
   // alias may rewrite a path. `modToml` is the combined manifest, so the frame
   // count a declaration asks for is the one compared.
-  // Shared beam textures live once in `wf-lib/wfws_sdk/sprites/`, so no
-  // per-weapon beam PNGs need to be duplicated into weapon folders.
-  const beamExtraLoaded: { path: string; bytes: Uint8Array }[] = [];
-
   const sheets = parts.flatMap((part) => part.sheets);
-  const loaded = [
-    ...(await Promise.all(
-      sheets.map(async (sheet) => ({
-        path: sheet.path,
-        bytes: new Uint8Array(await sheet.source.arrayBuffer()),
-      })),
-    )),
-    ...beamExtraLoaded,
-  ];
+  const loaded = await Promise.all(
+    sheets.map(async (sheet) => ({
+      path: sheet.path,
+      bytes: new Uint8Array(await sheet.source.arrayBuffer()),
+    })),
+  );
   const deduped = dedupeSheets(loaded, modToml);
   const alias = deduped.alias;
   const withAliases = (lua: string) =>
@@ -482,9 +474,8 @@ export async function emitPackFiles(
   }
   await put(`${packFolder}/profiles/${profileName}.toml`, profileToml);
 
-  // Web exports include `wf-lib/wfws_sdk/` so browser downloads unpack
-  // straight into `Mods/`. Desktop EXE builds pass `{}` so older local
-  // executables do not overwrite newer server or installed SDKs; the weapon
+  // Optional library emission for fixture tools. The app passes `{}`, so normal
+  // exports never write `wf-lib/` and cannot overwrite an installed SDK. The
   // bundle's `mod.toml` still declares its dependencies (`wfws.sdk`, `wf.sdk`).
   const wfws = libraries.wfws;
   if (wfws) {

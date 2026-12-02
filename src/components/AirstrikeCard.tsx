@@ -36,6 +36,7 @@ import {
   AIRSTRIKE_PRESETS,
   STOCK_PLANE_SPRITES,
   mergeAirstrikeConfig,
+  nativeAirstrikeConfig,
 } from '../data/airstrike';
 import { DEFAULT_EMITTER } from '../data/emitter';
 import { STOCK_WEAPONS } from '../data/stockWeapons';
@@ -48,6 +49,8 @@ import { recordField } from '../utils/recordField';
 interface AirstrikeCardProps {
   project: WeaponProject;
   onChange: (patch: Partial<WeaponProject>) => void;
+  hidePreview?: boolean;
+  onFocusStage?: () => void;
 }
 
 const inputClass =
@@ -236,7 +239,12 @@ const NullableNumberField: React.FC<{
   </div>
 );
 
-export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({ project, onChange }) => {
+export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
+  project,
+  onChange,
+  hidePreview = false,
+  onFocusStage,
+}) => {
   const air = mergeAirstrikeConfig(project.airstrike);
   const gravityPct = Number(recordField(project, 'missile.gravity_pct', 100)) || 100;
 
@@ -357,6 +365,26 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({ project, onChange 
         </span>
       </div>
 
+      {!air.enabled && (
+        <div className="space-y-2">
+          <AirstrikePreview
+            config={nativeAirstrikeConfig(project)}
+            gravityPct={gravityPct}
+            packPlane={project.packArt?.strike_plane}
+          />
+          {hidePreview && onFocusStage && (
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
+            >
+              <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Frame Sky + Targets in Unified Stage</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {air.enabled && (
         <>
           {/* Quick Presets */}
@@ -386,7 +414,22 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({ project, onChange 
           </div>
 
           {/* 50 Hz Live Preview (max 4 demo projectiles, no collisions) */}
-          <AirstrikePreview config={air} gravityPct={gravityPct} />
+          {!hidePreview ? (
+            <AirstrikePreview
+              config={air}
+              gravityPct={gravityPct}
+              packPlane={project.packArt?.strike_plane}
+            />
+          ) : onFocusStage ? (
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
+            >
+              <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Frame Sky + Targets in Unified Stage</span>
+            </button>
+          ) : null}
 
           {/* SECTION 1: Entry & Direction */}
           <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-stone-700 dark:bg-stone-800/70">

@@ -76,15 +76,11 @@ const WFWS_LIBS: WfwsLibraries = {
   sheets: [{ path: 'wf-lib/wfws_sdk/sprites/beam_orb.png', url: 'spec/lua_sdk/wfws_sdk/sprites/beam_orb.png' }],
 };
 
-const LIBRARIES: PackLibraries = {
-  wfws: WFWS_LIBS,
-};
-
 const fetchLocalBytes = async (url: string): Promise<Uint8Array | null> =>
   existsSync(url) ? new Uint8Array(readFileSync(url)) : null;
 
-/** `emitPackFiles` with the libraries supplied: the emitter's library path, not what an app export passes. */
-const emitPack = (pack: PackProject) => emitPackFiles(pack, LIBRARIES, fetchLocalBytes);
+/** `emitPack` as the app calls it, with the libraries supplied. */
+const emitPack = (pack: PackProject) => emitPackFiles(pack, {}, fetchLocalBytes);
 
 let failures = 0;
 let checks = 0;
@@ -350,8 +346,8 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
   const files = await emitPack(pack([alpha, beta]));
   const names = [...files.keys()].sort();
   ok(
-    'the emitter writes the pack folder and the library bundles beside it',
-    names.every((name) => name.startsWith('pack/') || name.startsWith('wf-lib/')),
+    'the emitter writes only the pack folder',
+    names.every((name) => name.startsWith('pack/')),
     names.join(', '),
   );
   ok(
@@ -363,8 +359,9 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
     names.join(', '),
   );
   ok(
-    'and the library bundle beside it',
-    files.has('wf-lib/wfws_sdk/mod.toml') && files.has('wf-lib/wfws_sdk/lib/wfws_sprite_builder.lua'),
+    'and no wf-lib/ library bundle',
+    !names.some((name) => name.startsWith('wf-lib/')),
+    names.join(', '),
   );
 
   const asModFiles = (): ModFile[] =>
@@ -377,8 +374,8 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
   const bundles = readBundles(modFiles);
   const packBundle = bundles.find((bundle) => bundle.id === 'wfws.pack');
   ok(
-    'the map holds the pack and the library bundle it ships',
-    !!packBundle && bundles.length === 2,
+    'the map holds only the pack bundle',
+    !!packBundle && bundles.length === 1,
     bundles.map((bundle) => bundle.id).join(', '),
   );
   ok(
@@ -485,7 +482,7 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
       /\]\nframes = 2/.test(toml.slice(toml.search(DECLARED_HOLD))),
     toml.split(String.fromCharCode(10)).filter((line) => line.startsWith('[sprites.')).join(', '),
   );
-  // Only the pack's own modules: the library's doc comment also contains
+  // Only the pack's own modules, never a library comment that also contains
   // `sheet = "sprites/<mod>/hold.png"`.
   const named = [...files.entries()]
     .filter(([name]) => name.startsWith('pack/weapons/') && name.endsWith('.lua'))
@@ -1354,9 +1351,9 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     [...muzzlePackFiles.keys()].join(', '),
   );
 
-  // The emitter still supports libraries and never bundles `wf-lib/effects_sdk/`
-  // (effects live in `wf.sdk` 0.4.0+); an empty `libraries = {}` omits all
-  // `wf-lib/` paths while keeping `dependencies = ["wfws.sdk", "wf.sdk"]`.
+  // The editor passes no libraries, so every export (browser and desktop) omits
+  // all `wf-lib/` paths. The manifest still declares the SDK dependencies, which
+  // WormBench resolves from the installed `Mods/wf-lib/` copy.
   const sdkDepsPack: PackProject = {
     ...pack([
       bareProject({
@@ -1372,44 +1369,31 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     id: 'wfws.sdkpack',
     name: 'SDK Pack',
   };
-  const webExportFiles = await emitPackFiles(sdkDepsPack, muzzleLibs, fetchLocalBytes);
-  const desktopExportFiles = await emitPackFiles(sdkDepsPack, {}, fetchLocalBytes);
-  const webModToml = String(webExportFiles.get('sdkpack/mod.toml') ?? '');
-  const desktopModToml = String(desktopExportFiles.get('sdkpack/mod.toml') ?? '');
-  const desktopKeys = [...desktopExportFiles.keys()];
-  const webKeys = [...webExportFiles.keys()];
+  const appExportFiles = await emitPackFiles(sdkDepsPack, {}, fetchLocalBytes);
+  const appModToml = String(appExportFiles.get('sdkpack/mod.toml') ?? '');
+  const appKeys = [...appExportFiles.keys()];
   ok(
-    'emitter given libraries includes wf-lib/wfws_sdk, never bundles wf-lib/effects_sdk, and depends on wf.sdk',
-    webKeys.some((k) => k.startsWith('wf-lib/wfws_sdk/')) &&
-      !webKeys.some((k) => k.startsWith('wf-lib/effects_sdk/')) &&
-      webExportFiles.has('sdkpack/mod.toml') &&
-      webModToml.includes('"wfws.sdk"') &&
-      webModToml.includes('"wf.sdk"') &&
-      !webModToml.includes('"effects.sdk"'),
-    webKeys.join(', '),
-  );
-  ok(
-    'desktop export ({}) omits all wf-lib/ files while keeping mod.toml wfws.sdk + wf.sdk dependencies',
-    !desktopKeys.some((k) => k.startsWith('wf-lib/')) &&
-      desktopExportFiles.has('sdkpack/mod.toml') &&
-      desktopExportFiles.has('sdkpack/weapons/alpha.lua') &&
-      desktopModToml.includes('"wfws.sdk"') &&
-      desktopModToml.includes('"wf.sdk"') &&
-      !desktopModToml.includes('"effects.sdk"'),
-    `${desktopModToml} | keys=${desktopKeys.join(', ')}`,
+    'app export omits all wf-lib/ files while keeping wfws.sdk + wf.sdk dependencies',
+    !appKeys.some((k) => k.startsWith('wf-lib/')) &&
+      appExportFiles.has('sdkpack/mod.toml') &&
+      appExportFiles.has('sdkpack/weapons/alpha.lua') &&
+      appModToml.includes('"wfws.sdk"') &&
+      appModToml.includes('"wf.sdk"') &&
+      !appModToml.includes('"effects.sdk"'),
+    `${appModToml} | keys=${appKeys.join(', ')}`,
   );
 
   // The app exporter supplies no libraries at all: a ZIP is the bundle folder
   // and nothing else, so unpacking it cannot overwrite the SDKs installed in
   // `Mods/wf-lib/` or double every download.
-  const appExportFiles = await emitAppPack(sdkDepsPack);
-  const appKeys = [...appExportFiles.keys()];
+  const modExportFiles = await emitAppPack(sdkDepsPack);
+  const modKeys = [...modExportFiles.keys()];
   ok(
     'app export ships only the bundle folder (no wf-lib/ SDK files)',
-    !appKeys.some((k) => k.startsWith('wf-lib/')) &&
-      appExportFiles.has('sdkpack/mod.toml') &&
-      appExportFiles.has('sdkpack/weapons/alpha.lua'),
-    appKeys.join(', '),
+    !modKeys.some((k) => k.startsWith('wf-lib/')) &&
+      modExportFiles.has('sdkpack/mod.toml') &&
+      modExportFiles.has('sdkpack/weapons/alpha.lua'),
+    modKeys.join(', '),
   );
 }
 

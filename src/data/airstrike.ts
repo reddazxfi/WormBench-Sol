@@ -1,4 +1,6 @@
-import type { AirstrikeConfig, WeaponProject } from '../types/weapon';
+import type { AirstrikeConfig, AirstrikePayloadKind, WeaponProject } from '../types/weapon';
+import { recordField } from '../utils/recordField';
+import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 
 /**
  * Stock WA plane / carrier sprite names accepted directly by `wa.actors.spawn`.
@@ -253,6 +255,71 @@ export function supportsAirstrikePlane(project: WeaponProject): boolean {
   return airstrikeActive(project) && (project.airstrike?.entry?.mode ?? 'offmap') !== 'payload';
 }
 
+/**
+ * Adapts WA's native strike record (`strike.plane`, `strike.count`,
+ * `strike.spacing`, `strike.munition`, `strike.munition_speed`) to the same
+ * config the takeover preview and stage already understand. This keeps the
+ * off switch useful: a native strike shows the real plane sheet, payload count
+ * and drop spacing instead of a generic placeholder.
+ */
+export function nativeAirstrikeConfig(project: WeaponProject): AirstrikeConfig {
+  const count = Math.max(1, Math.min(24, Math.round(Number(recordField(project, 'strike.count', 5)))));
+  const spacing = Math.max(4, Number(recordField(project, 'strike.spacing', 32)));
+  const munition = Math.round(Number(recordField(project, 'strike.munition', 2)));
+  const munitionSpeed = Math.max(0.2, Number(recordField(project, 'strike.munition_speed', 1)));
+  const planeRaw = recordField(project, 'strike.plane', 87);
+  const plane = stockSpritePreviewFor(planeRaw);
+  const kind: AirstrikePayloadKind =
+    munition === 0 ? 'mine' : munition === 1 ? 'actor' : 'missile';
+
+  const base = cloneAirstrikeConfig(DEFAULT_AIRSTRIKE);
+  return {
+    ...base,
+    enabled: true,
+    direction: 'right',
+    defaultDir: 1,
+    entry: { ...base.entry, mode: 'offmap', spawnAt: 'sky', y: null },
+    plane: {
+      ...base.plane,
+      spriteMode: 'stock',
+      stockSprite: plane?.name ?? '',
+      frames: plane?.frames ?? 1,
+      fps: plane?.fps ?? 25,
+      scale: 1,
+      facingFlip: true,
+      parts: [],
+    },
+    speed: {
+      ...base.speed,
+      cruise: 10,
+      release: 10,
+      min: 10,
+      exit: 10,
+      decel: 0,
+      damping: 1,
+    },
+    release: {
+      ...base.release,
+      mode: 'drop',
+      pattern: 'sequential',
+      count,
+      cadenceUnit: 'distance',
+      spacing,
+      framesBetween: 1,
+      lead: false,
+      windup: 0,
+    },
+    payload: {
+      ...base.payload,
+      kind,
+      inheritVx: 0,
+      vx: 0,
+      vy: Math.max(0.6, munitionSpeed * 1.5),
+      spreadVx: 0,
+      spreadVy: 0,
+    },
+  };
+}
 export interface AirstrikePreset {
   id: string;
   label: string;

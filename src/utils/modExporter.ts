@@ -1,6 +1,5 @@
-// The app-side exporter: the ZIP and the download. The emitter itself lives in
-// `packExporter.ts`, which takes the libraries as arguments and so can be
-// exercised without Vite's `?raw` imports.
+// The app-side exporter: the ZIP and its download. The emitter itself lives in
+// `packExporter.ts`, which can be exercised without Vite's `?raw` imports.
 import JSZip from 'jszip';
 import { isTauri } from '@tauri-apps/api/core';
 import { downloadDir, join } from '@tauri-apps/api/path';
@@ -15,9 +14,7 @@ export {
   safeBundlePath,
   weaponBundlePart,
   type BundleFileContent,
-  type PackLibraries,
   type WeaponBundlePart,
-  type WfwsLibraries,
 } from './packExporter';
 
 /** True when running inside the Tauri desktop executable rather than a browser. */
@@ -28,13 +25,13 @@ export function isDesktopBuild(): boolean {
 /**
  * Every file a bundle is made of, keyed by the path inside the ZIP.
  *
- * An export writes only the bundle's own folder. The `wf-lib/` SDKs are
- * installed separately under `Mods/`, so bundling `wf-lib/wfws_sdk/` into every
- * ZIP overwrote a newer local copy each time and doubled the download for no
- * gain. The emitter still accepts libraries (the `tools/` checks use them), but
- * the app always passes `{}`.
+ * The ZIP never ships `wf-lib/`. It declares `wfws.sdk` / `wf.sdk` as
+ * dependencies, and WormBench resolves both from the SDKs installed under
+ * `Mods/wf-lib/`, so an export can never overwrite or fork them.
  */
-export async function emitPack(pack: PackProject): Promise<Map<string, string | Uint8Array>> {
+export async function emitPack(
+  pack: PackProject,
+): Promise<Map<string, string | Uint8Array>> {
   return emitPackFiles(pack, {});
 }
 

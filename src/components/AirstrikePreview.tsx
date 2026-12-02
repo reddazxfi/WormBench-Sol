@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
-import type { AirstrikeConfig } from '../types/weapon';
+import type { AirstrikeConfig, PackArtAsset } from '../types/weapon';
+import { drawAirstrikePart } from '../stage/render/airstrikeRenderer';
+import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import {
   MAX_DEMO_PROJECTILES,
   SIM_GROUND_Y,
@@ -12,6 +14,8 @@ import {
 interface AirstrikePreviewProps {
   config: AirstrikeConfig;
   gravityPct?: number;
+  /** Pack-relative plane art (`plane = "sprites/..."`) when no custom sheet is set. */
+  packPlane?: PackArtAsset;
 }
 
 const CANVAS_W = 640;
@@ -146,6 +150,7 @@ function drawPlaneSilhouette(
 export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
   config,
   gravityPct = 100,
+  packPlane,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(true);
@@ -153,6 +158,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
   const [previewDir, setPreviewDir] = useState<1 | -1>(config.defaultDir);
   const [targetNormX, setTargetNormX] = useState(0.54);
   const [planeImage, setPlaneImage] = useState<HTMLImageElement | null>(null);
+  const [partImages, setPartImages] = useState<(HTMLImageElement | null)[]>([]);
 
   // Keep preview direction synced when fixed direction mode changes
   useEffect(() => {
@@ -164,16 +170,56 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
   // Load uploaded custom plane sheet preview image when active
   const customUrl =
     config.plane.spriteMode === 'custom' ? config.plane.sheet?.previewUrl : undefined;
+  const stockPlane =
+    config.plane.spriteMode === 'stock'
+      ? stockSpritePreviewFor(config.plane.stockSprite)
+      : null;
+  const planeUrl = customUrl ?? packPlane?.previewUrl ?? stockPlane?.url;
+  // A resolved stock sprite owns its metadata. A fallback pack sheet (native
+  // strike with no stock id) still supplies its own frame count and fps.
+  const planeMeta = customUrl || stockPlane ? config.plane : (packPlane ?? config.plane);
   useEffect(() => {
-    if (!customUrl) {
+    if (!planeUrl) {
       setPlaneImage(null);
       return;
     }
     const img = new Image();
     img.onload = () => setPlaneImage(img);
     img.onerror = () => setPlaneImage(null);
-    img.src = customUrl;
-  }, [customUrl]);
+    img.src = planeUrl;
+  }, [planeUrl]);
+
+  // Load every custom part sheet. Parts are actors in Lua, so each one has
+  // its own PNG, animation number, aim sync and bank transform. Key the
+  // effect by URLs, not the array, because mergeAirstrikeConfig may rebuild it.
+  const partUrlKey = config.plane.parts
+    .map((part) => (part.spriteMode === 'custom' ? (part.sheet?.previewUrl ?? '') : ''))
+    .join('|');
+  useEffect(() => {
+    let cancelled = false;
+    const parts = config.plane.parts;
+    Promise.all(
+      parts.map(
+        (part) =>
+          new Promise<HTMLImageElement | null>((resolve) => {
+            const url = part.spriteMode === 'custom' ? part.sheet?.previewUrl : undefined;
+            if (!url) {
+              resolve(null);
+              return;
+            }
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = url;
+          }),
+      ),
+    ).then((imgs) => {
+      if (!cancelled) setPartImages(imgs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [partUrlKey]);
 
   const sim = useMemo(
     () =>
@@ -433,14 +479,40 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
         ctx.restore();
       }
 
+      const drawParts = (front: boolean) => {
+        const parts = config.plane.parts;
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i];
+          const img = partImages[i];
+          if (!img || img.naturalWidth <= 0) continue;
+          const depth = part.depthOffset ?? -1;
+          if ((depth >= 0) !== front) continue;
+          drawAirstrikePart(ctx, img, part, {
+            x: px,
+            y: py,
+            tick: activeFrame.tick,
+            phase: activeFrame.phase,
+            dir: sim.dir,
+            bankDeg: activeFrame.bankDeg,
+            gunAngleRad: activeFrame.gunAngleRad,
+            alpha,
+            oxScale: CANVAS_W / SIM_WORLD_W,
+            oyScale: CANVAS_H / WORLD_H,
+            artScale: CANVAS_W / SIM_WORLD_W,
+            hullFacingFlip: config.plane.facingFlip,
+          });
+        }
+      };
+      drawParts(false);
+
       if (planeImage && planeImage.naturalWidth > 0) {
-        const framesCount = Math.max(1, config.plane.frames);
+        const framesCount = Math.max(1, planeMeta.frames);
         const frameH = planeImage.naturalHeight / framesCount;
-        const rawIdx = config.plane.fps > 0 ? Math.floor((activeFrame.tick * config.plane.fps) / 50) : 0;
+        const rawIdx = planeMeta.fps > 0 ? Math.floor((activeFrame.tick * planeMeta.fps) / 50) : 0;
         const idx =
-          config.plane.play === 'once'
+          planeMeta.play === 'once'
             ? Math.min(framesCount - 1, rawIdx)
-            : config.plane.play === 'pingpong' && framesCount >= 3
+            : planeMeta.play === 'pingpong' && framesCount >= 3
               ? (() => {
                   const span = 2 * framesCount - 2;
                   const m = rawIdx % span;
@@ -485,6 +557,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
           config.release.mode === 'strafe',
         );
       }
+      drawParts(true);
     }
 
     // Terrain crash explosion ring when crashOnTerrain triggers on impact
@@ -521,7 +594,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
     }
 
     ctx.restore();
-  }, [activeFrame, sim, config, planeImage]);
+  }, [activeFrame, sim, config, planeImage, planeMeta]);
 
   const phaseMeta = PHASE_META[activeFrame?.phase ?? 'approach'];
   const speedPct = activeFrame ? Math.min(100, Math.round((activeFrame.vx / sim.maxSpeed) * 100)) : 0;

@@ -177,11 +177,53 @@ function tokenize(code: string): { tokens: Token[]; diagnostics: string[] } {
 /** Block keywords, so a skipped value can find the `end` that closes it. */
 const OPENERS = new Set(['function', 'if', 'for', 'while', 'do', 'repeat']);
 
+const INFIX_START = new Set(['+', '-', '*', '/', '%', '^']);
+
+function readNumericLocalsFromTokens(tokens: Token[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t0 = tokens[i];
+    if (t0.kind !== 'name' || t0.value !== 'local') continue;
+    const nameTok = tokens[i + 1];
+    const eqTok = tokens[i + 2];
+    if (nameTok?.kind !== 'name' || eqTok?.kind !== 'punct' || eqTok.value !== '=') continue;
+    let val: number | undefined;
+    let afterIdx = i + 4;
+    const t3 = tokens[i + 3];
+    const t4 = tokens[i + 4];
+    if (t3?.kind === 'number') {
+      val = Number(t3.value);
+    } else if (t3?.kind === 'punct' && t3.value === '-' && t4?.kind === 'number') {
+      val = -Number(t4.value);
+      afterIdx = i + 5;
+    }
+    if (val === undefined || !Number.isFinite(val)) continue;
+    const nextTok = tokens[afterIdx];
+    if (
+      nextTok?.kind === 'punct' &&
+      (INFIX_START.has(nextTok.value) || '([.:'.includes(nextTok.value))
+    ) {
+      continue;
+    }
+    out[nameTok.value] = val;
+  }
+  return out;
+}
+
+/**
+ * Extracts scalar `local NAME = <number>` declarations from Lua source so
+ * table parsers can resolve numeric constants used in field values.
+ */
+export function readNumericLocals(code: string): Record<string, number> {
+  return readNumericLocalsFromTokens(tokenize(code).tokens);
+}
+
 class Reader {
   private i = 0;
   constructor(
     private tokens: Token[],
     start = 0,
+    private numericLocals: Record<string, number> = {},
   ) {
     this.i = start;
   }
@@ -326,6 +368,16 @@ class Reader {
         this.next();
         return null;
       }
+      if (Object.prototype.hasOwnProperty.call(this.numericLocals, token.value)) {
+        const after = this.peek(1);
+        const isCompound =
+          after?.kind === 'punct' &&
+          (INFIX_START.has(after.value) || '([.:'.includes(after.value));
+        if (!isCompound) {
+          this.next();
+          return this.numericLocals[token.value];
+        }
+      }
       // `function(…) … end`, `require("x")`, `f(x)`, a bare identifier: none of
       // it is data. Skip it without failing.
       this.skipExpression();
@@ -339,6 +391,22 @@ class Reader {
         return SKIP;
       }
       return -Number(number.value);
+    }
+    if (
+      token.kind === 'punct' &&
+      token.value === '-' &&
+      this.peek(1)?.kind === 'name' &&
+      Object.prototype.hasOwnProperty.call(this.numericLocals, this.peek(1)!.value)
+    ) {
+      const after = this.peek(2);
+      const isCompound =
+        after?.kind === 'punct' &&
+        (INFIX_START.has(after.value) || '([.:'.includes(after.value));
+      if (!isCompound) {
+        this.next();
+        const name = this.next()!;
+        return -this.numericLocals[name.value];
+      }
     }
     this.skipExpression();
     return SKIP;
@@ -392,7 +460,8 @@ const SKIP = Symbol('skip');
  */
 export function scanLua(code: string): LuaScan {
   const { tokens } = tokenize(code);
-  const reader = new Reader(tokens);
+  const numericLocals = readNumericLocalsFromTokens(tokens);
+  const reader = new Reader(tokens, 0, numericLocals);
   const scan: LuaScan = { assignments: {}, calls: {}, callRefs: {}, merges: [] };
 
   while (!reader.atEnd()) {
@@ -404,8 +473,8 @@ export function scanLua(code: string): LuaScan {
       // hides the record inside the function body, and the linear pass below
       // has to walk into it.
       const at = reader.position;
-      if (new Reader(tokens, at + 1).isPunct('{')) {
-        const sub = new Reader(tokens, at + 1);
+      if (new Reader(tokens, at + 1, numericLocals).isPunct('{')) {
+        const sub = new Reader(tokens, at + 1, numericLocals);
         scan.returned = sub.table();
       }
       reader.next();
@@ -485,6 +554,7 @@ export function readReturnedTable(
   functionName: string,
 ): { table: LuaTable; text: string } | undefined {
   const { tokens } = tokenize(code);
+  const numericLocals = readNumericLocalsFromTokens(tokens);
   let start = -1;
   for (let i = 0; i < tokens.length; i += 1) {
     if (tokens[i].kind === 'name' && tokens[i].value === functionName) {
@@ -498,7 +568,7 @@ export function readReturnedTable(
     if (token.kind === 'name' && token.value === 'return') {
       const open = tokens[i + 1];
       if (!(open?.kind === 'punct' && open.value === '{')) return undefined;
-      const reader = new Reader(tokens, i + 1);
+      const reader = new Reader(tokens, i + 1, numericLocals);
       const table = reader.table();
       const end = tokens[reader.position - 1];
       const closer = end?.kind === 'punct' && end.value === '}' ? 1 : 0;
@@ -534,6 +604,7 @@ export function readCallTable(
   path: string,
 ): { table: LuaTable; text: string } | undefined {
   const { tokens } = tokenize(code);
+  const numericLocals = readNumericLocalsFromTokens(tokens);
   const parts = path.split('.');
 
   for (let i = 0; i < tokens.length; i += 1) {
@@ -587,7 +658,7 @@ export function readCallTable(
     }
     if (!(tokens[k]?.kind === 'punct' && tokens[k].value === '{')) continue;
 
-    const reader = new Reader(tokens, k);
+    const reader = new Reader(tokens, k, numericLocals);
     const table = reader.table();
     const end = tokens[reader.position - 1];
     const closer = end?.kind === 'punct' && end.value === '}' ? 1 : 0;
@@ -617,6 +688,7 @@ export function readAssignmentTable(
   path: string,
 ): { table: LuaTable; text: string } | undefined {
   const { tokens } = tokenize(code);
+  const numericLocals = readNumericLocalsFromTokens(tokens);
   const parts = path.split('.');
   for (let i = 0; i < tokens.length; i += 1) {
     let j = i;
@@ -640,7 +712,7 @@ export function readAssignmentTable(
     if (!(tokens[j]?.kind === 'punct' && tokens[j].value === '=')) continue;
     j += 1;
     if (!(tokens[j]?.kind === 'punct' && tokens[j].value === '{')) continue;
-    const reader = new Reader(tokens, j);
+    const reader = new Reader(tokens, j, numericLocals);
     const table = reader.table();
     const end = tokens[reader.position - 1];
     const closer = end?.kind === 'punct' && end.value === '}' ? 1 : 0;
@@ -668,6 +740,7 @@ export function applyPathAssignments(
   targetNames: string[],
 ): { table: LuaTable; applied: number } {
   const { tokens } = tokenize(code);
+  const numericLocals = readNumericLocalsFromTokens(tokens);
   const targetParts = targetNames
     .filter(Boolean)
     .map((name) => name.split('.'));
@@ -710,7 +783,7 @@ export function applyPathAssignments(
     if (!matchedTarget) continue;
     if (!(tokens[j]?.kind === 'punct' && tokens[j].value === '=')) continue;
 
-    const reader = new Reader(tokens, j + 1);
+    const reader = new Reader(tokens, j + 1, numericLocals);
     const val = reader.value();
     if (val === SKIP || val === null) continue;
 

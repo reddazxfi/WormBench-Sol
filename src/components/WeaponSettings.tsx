@@ -262,7 +262,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
       <div className="p-4 space-y-3.5">
         {/* Row 1: Armory Icon Slot + Identity */}
-        <div className="flex flex-col sm:flex-row sm:items-end gap-3.5">
+        <div className="flex flex-wrap items-end gap-3">
           {/* 32x32 Panel Icon */}
           <div className="flex items-end gap-2.5 shrink-0">
             <div
@@ -327,7 +327,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           </div>
 
           {/* Identity Fields */}
-          <div className="grid flex-1 grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid flex-1 min-w-[280px] grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <TooltipLabel
                 label="Display Name"

@@ -27,6 +27,8 @@ import { EmitterPreview } from './EmitterPreview';
 interface CardProps {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
+  hidePreview?: boolean;
+  onFocusStage?: () => void;
 }
 
 const inputClass =
@@ -161,7 +163,7 @@ function Toggle({
  * PX's railgun) or the fired round (so the ring travels with the projectile),
  * and it draws whatever is ticked for as long as that anchor exists.
  */
-export function EmitterCard({ project, onChange }: CardProps) {
+export function EmitterCard({ project, onChange, hidePreview = false, onFocusStage }: CardProps) {
   if (!supportsEmitter(project)) return null;
   const em: EmitterConfig = project.emitter ?? DEFAULT_EMITTER;
   const update = (patch: Partial<EmitterConfig>) => onChange({ emitter: { ...em, ...patch } });
@@ -223,7 +225,7 @@ export function EmitterCard({ project, onChange }: CardProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className={hidePreview ? 'space-y-4' : 'grid grid-cols-1 xl:grid-cols-2 gap-5 items-start'}>
         <div className="space-y-4">
           {/* Where it sits. */}
           <div>
@@ -1063,20 +1065,33 @@ export function EmitterCard({ project, onChange }: CardProps) {
         </div>
 
         {/* The library is the only thing that can draw this honestly. */}
-        <div className="space-y-2 xl:sticky xl:top-4">
-          <SubSectionTitle
-            title="What It Draws"
-            code="fx.emitter"
-            desc="50 Hz playback of the muzzle emitter, launch, and round handoff."
-          />
-          <EmitterPreview config={em} roundOk={roundOk || (anchor === 'plane' && planeOk)} />
-          <p
-            className="text-[10px] leading-snug text-stone-500 dark:text-stone-400"
-            title="Playback uses the SDK's beam and glow sheets, ten-frame spark and glow blob. Presets set bolt cooldowns and spark timing, so Thunder strikes once while Electric crackles."
-          >
-            SDK sheets and preset timing
-          </p>
-        </div>
+        {!hidePreview ? (
+          <div className="space-y-2 xl:sticky xl:top-4">
+            <SubSectionTitle
+              title="What It Draws"
+              code="fx.emitter"
+              desc="50 Hz playback of the muzzle emitter, launch, and round handoff."
+            />
+            <EmitterPreview config={em} roundOk={roundOk || (anchor === 'plane' && planeOk)} />
+            <p
+              className="text-[10px] leading-snug text-stone-500 dark:text-stone-400"
+              title="Playback uses the SDK's beam and glow sheets, ten-frame spark and glow blob. Presets set bolt cooldowns and spark timing, so Thunder strikes once while Electric crackles."
+            >
+              SDK sheets and preset timing
+            </p>
+          </div>
+        ) : onFocusStage ? (
+          <div>
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
+            >
+              <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Preview Emitter in Stage</span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

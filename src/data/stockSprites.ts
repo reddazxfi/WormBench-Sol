@@ -708,9 +708,26 @@ export const STOCK_SPRITES: ReadonlyArray<readonly [name: string, id: number]> =
 const BY_NAME = new Map<string, number>(STOCK_SPRITES.map(([name, id]) => [name, id]));
 const BY_ID = new Map<number, string>(STOCK_SPRITES.map(([name, id]) => [id, name]));
 
+const ENGINE_SPRITE_ALIASES: Record<string, string> = {
+  bazooka: 'missile',
+  holy: 'hgrenade',
+  holy_grenade: 'hgrenade',
+  mine: 'mineon',
+  cursor: 'cursorr',
+  homing: 'hmissil1',
+  homing_missile: 'hmissil1',
+  pigeon: 'pigeonr0',
+};
+
 /** Sprite id for a stock name (`smklt25` -> 609), or undefined. */
 export function stockSpriteId(name: string): number | undefined {
-  return BY_NAME.get(name.trim().toLowerCase());
+  const lowered = name.trim().toLowerCase();
+  const key = ENGINE_SPRITE_ALIASES[lowered] ?? lowered;
+  return (
+    BY_NAME.get(key) ??
+    BY_NAME.get(key.replace(/-/g, '_')) ??
+    BY_NAME.get(key.replace(/_/g, '-'))
+  );
 }
 
 /** Stock name for an id (`609` -> `smklt25`), or undefined. */

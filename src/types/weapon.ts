@@ -567,8 +567,10 @@ export interface PackArtAsset {
  */
 /**
  * One sheet the engine installs as a WA sprite for a roaming animal. WA picks
- * between the two fields and rotates the flying art itself, so a sheet is a
- * rotation strip: one cell per direction (`frames` in mod.toml slices them).
+ * the cell from the flight heading and alternates the two fields for motion;
+ * it never rotates the whole bitmap. The strip has one cell per direction
+ * (`frames` in mod.toml slices them), frame 0 up and clockwise. A single pose
+ * stays upright.
  */
 export interface RoamSheetAsset {
   file?: File;
@@ -1203,6 +1205,32 @@ export interface MuzzleFlashConfig {
 
   /** Mode 2: `wf.sdk` visual explosion burst (`fx.burst`). */
   burst: MuzzleBurstConfig;
+}
+
+export type ContactAuraTarget = 'main' | 'bit' | 'all';
+export type ContactAuraHitKind = 'prod' | 'bullet' | 'drill' | 'fire' | 'arrow' | 'taze';
+
+/**
+ * Contact Aura (`wf-lib/wfws_scripts`): Bulldozer-style per-tick proximity
+ * damage and knockback around flying projectiles (without terrain digging),
+ * hitting worms, mines, crates, oil drums, and solid actors (magnets, turrets).
+ */
+export interface ContactAuraConfig {
+  enabled: boolean;
+  target: ContactAuraTarget;
+  radius: number;
+  damage: number;
+  push: number;
+  lift: number;
+  interval: number;
+  hitCooldown: number;
+  kind: ContactAuraHitKind;
+  worms: boolean;
+  mines: boolean;
+  crates: boolean;
+  oil: boolean;
+  actors: boolean;
+  spareShooter: boolean;
 }
 
 /**
@@ -1991,6 +2019,8 @@ export interface WeaponProject {
   hold: HoldConfig;
   /** Spacebar / firing muzzle FX spawned at the gun tip (particles or `fx.burst`). */
   muzzleFlash?: MuzzleFlashConfig;
+  /** Per-tick contact damage and knockback aura (`wf-lib/wfws_scripts`). */
+  contactAura?: ContactAuraConfig;
   /** Direct worm pose sheet overrides (`worm_sprites`), exclusive with `hold.enabled`. */
   wormSprites?: WormSpritesConfig;
   /** Uploaded PNG/GIF art for the record fields that accept pack paths. */

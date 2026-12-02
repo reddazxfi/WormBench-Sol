@@ -35,6 +35,7 @@ import { Clock, Crosshair, ListOrdered, Sparkles, Target, Zap } from 'lucide-rea
 interface Props {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
+  compact?: boolean;
 }
 
 const inputClass =
@@ -44,7 +45,7 @@ const selectClass =
 
 const MISSILE_DONORS = STOCK_WEAPONS.filter((w) => w.family === 'missile');
 
-export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
+export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact = false }) => {
   const isBeam = project.fireType === 'beam';
   const beam = isBeam ? mergeBeamConfig(project.beam) : null;
   const seq = mergeFireSequenceConfig(project.fireSequence);
@@ -152,9 +153,11 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
           )
         }
         desc={
-          isBeam
-            ? 'Synced directly with your Beam tab. Fire overlapping multi-beam salvos, wind-up gatling ramps, or spread prism fans -- previewed live at 50 Hz on the Beam page.'
-            : 'First-party lockstep firing engine in wfws.sdk. Run WA native gun timing with a custom projectile payload, or use the custom sequencer for animation buffers, spin-up ramps, and per-shot cooldowns.'
+          compact
+            ? undefined
+            : isBeam
+              ? 'Synced directly with your Beam tab. Fire overlapping multi-beam salvos, wind-up gatling ramps, or spread prism fans: previewed live at 50 Hz on the stage.'
+              : 'First-party lockstep firing engine in wfws.sdk. Run WA native gun timing with a custom projectile payload, or use the custom sequencer for animation buffers, spin-up ramps, and per-shot cooldowns.'
         }
         right={
           <label
@@ -213,6 +216,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
                 <button
                   key={preset.id}
                   type="button"
+                  title={preset.desc}
                   onClick={() => {
                     const nextDelay = preset.patch.firstDelayMs ?? seq.firstDelayMs;
                     update(
@@ -226,12 +230,18 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
                         : undefined,
                     );
                   }}
-                  className="group rounded-lg border border-stone-200/90 bg-stone-50/60 px-3 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/50 dark:border-stone-800 dark:bg-stone-950/40 dark:hover:border-forge-600/70 dark:hover:bg-forge-950/25 cursor-pointer"
+                  className={`group rounded-lg border border-stone-200/90 bg-stone-50/60 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/50 dark:border-stone-800 dark:bg-stone-950/40 dark:hover:border-forge-600/70 dark:hover:bg-forge-950/25 cursor-pointer ${
+                    compact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                  }`}
                 >
-                  <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300">
+                  <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300 truncate">
                     {preset.name}
                   </div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
+                  <div
+                    className={`mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400 ${
+                      compact ? 'line-clamp-1' : ''
+                    }`}
+                  >
                     {preset.desc}
                   </div>
                 </button>
@@ -465,6 +475,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
                 <button
                   key={preset.id}
                   type="button"
+                  title={preset.desc}
                   onClick={() =>
                     update({
                       enabled: true,
@@ -472,12 +483,18 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
                       ...preset.patch,
                     })
                   }
-                  className="group rounded-lg border border-stone-200/90 bg-stone-50/60 px-3 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/50 dark:border-stone-800 dark:bg-stone-950/40 dark:hover:border-forge-600/70 dark:hover:bg-forge-950/25 cursor-pointer"
+                  className={`group rounded-lg border border-stone-200/90 bg-stone-50/60 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/50 dark:border-stone-800 dark:bg-stone-950/40 dark:hover:border-forge-600/70 dark:hover:bg-forge-950/25 cursor-pointer ${
+                    compact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                  }`}
                 >
-                  <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300">
+                  <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300 truncate">
                     {preset.name}
                   </div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
+                  <div
+                    className={`mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400 ${
+                      compact ? 'line-clamp-1' : ''
+                    }`}
+                  >
                     {preset.desc}
                   </div>
                 </button>
@@ -486,11 +503,14 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
           </div>
 
           {/* Engine Selector */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <button
               type="button"
+              title="WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via gun.bullets + nested projectile."
               onClick={() => selectEngine('native')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+              className={`rounded-xl border text-left transition-all cursor-pointer ${
+                compact ? 'p-2.5' : 'p-3.5'
+              } ${
                 seq.engine === 'native'
                   ? 'border-forge-500 bg-forge-50/60 ring-1 ring-forge-500/30 dark:border-forge-500/80 dark:bg-forge-950/30'
                   : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/50 dark:hover:border-stone-700'
@@ -498,24 +518,33 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-stone-100">
-                  <Crosshair className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" aria-hidden="true" />
-                  Native Gun + Payload
+                  <Crosshair className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400 shrink-0" aria-hidden="true" />
+                  <span>Native Gun + Payload</span>
                 </span>
-                <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
+                <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 shrink-0">
                   firing.launch
                 </span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-stone-600 dark:text-stone-400">
-                WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via{' '}
-                <code className="font-mono">gun.bullets</code> + nested{' '}
-                <code className="font-mono">projectile</code>. Zero hidden ticker actor.
+              <p className="mt-1 text-[11px] leading-snug text-stone-600 dark:text-stone-400">
+                {compact ? (
+                  'WA gun timing + nested projectile payload.'
+                ) : (
+                  <>
+                    WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via{' '}
+                    <code className="font-mono">gun.bullets</code> + nested{' '}
+                    <code className="font-mono">projectile</code>. Zero hidden ticker actor.
+                  </>
+                )}
               </p>
             </button>
 
             <button
               type="button"
+              title="Full lockstep timeline: initial animation buffer before shot 1, custom per-shot cooldown ramps, and power-bar velocity scaling."
               onClick={() => selectEngine('timed')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+              className={`rounded-xl border text-left transition-all cursor-pointer ${
+                compact ? 'p-2.5' : 'p-3.5'
+              } ${
                 seq.engine === 'timed'
                   ? 'border-forge-500 bg-forge-50/60 ring-1 ring-forge-500/30 dark:border-forge-500/80 dark:bg-forge-950/30'
                   : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/50 dark:hover:border-stone-700'
@@ -523,29 +552,32 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange }) => {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-stone-100">
-                  <Clock className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" aria-hidden="true" />
-                  Custom Sequencer
+                  <Clock className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400 shrink-0" aria-hidden="true" />
+                  <span>Custom Sequencer</span>
                 </span>
-                <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
+                <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 shrink-0">
                   firing.sequence
                 </span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-stone-600 dark:text-stone-400">
-                Full lockstep timeline: initial animation buffer before shot 1 (plays Sprite Builder&apos;s
-                While Buffering art), custom per-shot cooldown ramps, and power-bar velocity scaling.
+              <p className="mt-1 text-[11px] leading-snug text-stone-600 dark:text-stone-400">
+                {compact
+                  ? 'Lockstep buffer windup, cooldown ramps & speed.'
+                  : "Full lockstep timeline: initial animation buffer before shot 1 (plays Sprite Builder's While Buffering art), custom per-shot cooldown ramps, and power-bar velocity scaling."}
               </p>
             </button>
           </div>
 
           {/* Cadence & Ballistics */}
-          <div className="space-y-3.5 border-t border-stone-200/80 pt-4 dark:border-stone-800">
+          <div className="space-y-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
             <SubSectionTitle
               title="Cadence & Ballistics"
               code={seq.engine === 'native' ? 'gun + PAYLOAD' : 'SEQ'}
               desc={
-                seq.engine === 'native'
-                  ? 'Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.'
-                  : 'Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.'
+                compact
+                  ? undefined
+                  : seq.engine === 'native'
+                    ? 'Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.'
+                    : 'Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.'
               }
             />
 

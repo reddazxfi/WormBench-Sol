@@ -39,6 +39,11 @@ import {
   supportsFireSequence,
 } from '../data/fireSequence';
 import { STAMP_FRAMES, stampFrameForAngle, supportsTerrainStamp } from '../data/terrainStamp';
+import {
+  DEFAULT_CONTACT_AURA,
+  mergeContactAuraConfig,
+  supportsContactAura,
+} from '../data/contactAura';
 import { clampPoisonPower, poisonCall } from '../data/poison';
 import {
   ARMAGEDDON_METEOR_PATHS,
@@ -2439,12 +2444,28 @@ export function generateLuaCode(project: WeaponProject): string {
   const stampImpact = terrainStamp?.impact;
   const usesImpactDamage =
     !!stampImpact?.enabled && !!terrainStamp?.enabled && supportsTerrainStamp(project);
+  const effectiveBurst = meleeGhost
+    ? 'nothing'
+    : project.burst || (project.body.cluster ? 'clusters' : 'nothing');
+  const fxTarget = explosionEffect?.target ?? 'all';
+  const builderIdentity = builderOn && (effectiveBurst !== 'clusters' || bitMode !== null);
+  const watchesClusterBits =
+    usesExplosionEffect && effectiveBurst === 'clusters' && fxTarget !== 'main';
   // Replacing WA's blast needs the claim to own the blast, which a missile and
   // a mine do; the custom explosion supplies damage, push, crater and sound.
   // Impact damage silences it for the same reason: a power left in the record
   // would blast once more on top of the pierce (and crater over a stamp).
-  const silencesBlast =
-    (usesExplosionEffect && explosionEffect!.mode === 'blast') || usesImpactDamage;
+  // When explosionEffect targets cluster bits only, leave the main round's
+  // native blast intact and silence clusters.bit.explosion instead.
+  const silencesMainBlast =
+    (usesExplosionEffect && explosionEffect!.mode === 'blast' && fxTarget !== 'bit') ||
+    usesImpactDamage;
+  const silencesBitBlast =
+    usesExplosionEffect &&
+    explosionEffect!.mode === 'blast' &&
+    effectiveBurst === 'clusters' &&
+    fxTarget !== 'main';
+  const silencesBlast = silencesMainBlast || silencesBitBlast;
   const needsCustomExplosionLib =
     silencesBlast || (usesBeamExplosion && explosionEffect!.mode === 'blast');
   // Electric damage. WA has no electric hit kind, so `kind = "taze"` only names
@@ -2465,6 +2486,9 @@ export function generateLuaCode(project: WeaponProject): string {
   const stampPoison = usesImpactDamage ? clampPoisonPower(stampImpact!.poisonPower) : 0;
   // A melee strike's electrical hit is `px.electric`'s own `hurt_electric`: WA's
   // "taze" kind alone is a Prod to it and nothing more.
+  const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
+  const contactAuraCfg = usesContactAura ? mergeContactAuraConfig(project.contactAura) : undefined;
+  const usesElectricAura = usesContactAura && contactAuraCfg!.kind === 'taze';
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
   const meleePoison = project.melee?.enabled ? clampPoisonPower(project.melee.poisonPower) : 0;
   const usesZap =
@@ -2472,6 +2496,7 @@ export function generateLuaCode(project: WeaponProject): string {
     usesElectricBeamExplosion ||
     usesElectricImpact ||
     usesElectricMelee ||
+    usesElectricAura ||
     usesPlaneCrashTaze ||
     usesElectricBeam;
   const usesTazeMine = !!project.electricTazeMines && usesZap;
@@ -2642,6 +2667,9 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesMuzzleFlash) {
     lines.push('local particle = require("wf-lib/wfws_trail")');
+  }
+  if (usesContactAura) {
+    lines.push('local scripts = require("wf-lib/wfws_scripts")');
   }
   if (usesZap) {
     // Declared here, before the stamp helpers below: `stamp_hit` is a `local
@@ -3932,6 +3960,41 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('');
   }
 
+  if (watchesClusterBits && explosionEffect) {
+    lines.push('    local BIT_BOOM_LIVE = {}');
+    lines.push('    local BIT_BOOM_IDS = {}');
+    lines.push('    local BIT_BOOM_SEEN = {}');
+    lines.push('    local BIT_BOOM_DONE = {}');
+    lines.push('    local BIT_BOOM_FRAME = -1');
+    if (!builderIdentity) {
+      lines.push('    local BIT_BOOM_MAIN');
+    }
+    lines.push('    local function bit_boom_worm()');
+    lines.push('      local first');
+    lines.push('      for _, w in ipairs(wa.worms.all()) do');
+    lines.push('        if w.turn then return w end');
+    lines.push('        if not first and w.hp > 0 then first = w end');
+    lines.push('      end');
+    lines.push('      return first');
+    lines.push('    end');
+    lines.push('    local function trigger_explosion_fx(x, y, owner)');
+    for (const row of emitExplosionEffectLines({
+      e: explosionEffect,
+      xExpr: 'x',
+      yExpr: 'y',
+      ownerExpr: 'owner',
+      indent: '      ',
+      usesExplosionSound,
+      usesElectric: usesElectricBlast,
+      usesTazeMine,
+      isNativeOverlay: true,
+    })) {
+      lines.push(row);
+    }
+    lines.push('    end');
+    lines.push('');
+  }
+
   lines.push(extraAssignments.length > 0 ? '    local rec = {' : '    wa.weapons.replace{');
   lines.push(`      name = ${luaQuote(project.name)},`);
   const wepPath = wepBundlePath(project);
@@ -4556,7 +4619,7 @@ export function generateLuaCode(project: WeaponProject): string {
 
   if (project.fireType === 'drop' && !body.fuse && !usesFireSeqNestedProj) {
     const mineTouched =
-      silencesBlast ||
+      silencesMainBlast ||
       !baseline ||
       bodyChanged('proximity') ||
       bodyChanged('arm_delay_ms') ||
@@ -4579,14 +4642,14 @@ export function generateLuaCode(project: WeaponProject): string {
       const mineExplosionBias = override('mine.explosion.bias');
       const mineExplosionPush = override('mine.explosion.push_pct');
       if (
-        silencesBlast ||
+        silencesMainBlast ||
         !baseline ||
         bodyChanged('damage') ||
         mineExplosionBias !== undefined ||
         mineExplosionPush !== undefined
       ) {
         lines.push('        explosion = {');
-        if (silencesBlast) {
+        if (silencesMainBlast) {
           // The custom explosion in `on_explode` replaces the mine's own blast
           // (the electric mine silences it the same way).
           lines.push('          power = 0,');
@@ -4594,10 +4657,10 @@ export function generateLuaCode(project: WeaponProject): string {
         } else if (!baseline || bodyChanged('damage')) {
           lines.push(`          power = ${body.damage ?? 50},`);
         }
-        if (!silencesBlast && mineExplosionBias !== undefined) {
+        if (!silencesMainBlast && mineExplosionBias !== undefined) {
           lines.push(`          bias = ${mineExplosionBias},`);
         }
-        if (!silencesBlast && mineExplosionPush !== undefined) {
+        if (!silencesMainBlast && mineExplosionPush !== undefined) {
           lines.push(`          push_pct = ${mineExplosionPush},`);
         }
         lines.push('        },');
@@ -4638,18 +4701,18 @@ export function generateLuaCode(project: WeaponProject): string {
       pushPct !== undefined ||
       explosionBias !== undefined ||
       explosionVariation !== undefined ||
-      silencesBlast ||
+      silencesMainBlast ||
       meleeGhost
     ) {
       lines.push('        explosion = {');
-      if (silencesBlast || meleeGhost) {
+      if (silencesMainBlast || meleeGhost) {
         // The custom explosion in `on_explode` does the damage, push and
         // crater; a power here would blast a second time. A melee ghost has no
         // blast at all: its damage is the strike's `hit` callback.
         lines.push('          power = 0,');
         lines.push('          push_pct = 0,');
       } else if (powerChanged) lines.push(`          power = ${body.damage},`);
-      if (!silencesBlast && !meleeGhost && pushPct !== undefined) {
+      if (!silencesMainBlast && !meleeGhost && pushPct !== undefined) {
         lines.push(`          push_pct = ${pushPct},`);
       }
       if (explosionBias !== undefined) lines.push(`          bias = ${explosionBias},`);
@@ -5344,6 +5407,7 @@ export function generateLuaCode(project: WeaponProject): string {
         clustletTouched ||
         clusterBitTrailArt ||
         bitRoleActive ||
+        silencesBitBlast ||
         !!homingBitState ||
         digState?.scope === 'bit')
     ) {
@@ -5425,6 +5489,7 @@ export function generateLuaCode(project: WeaponProject): string {
         bitActionChangedEarly ||
         clusterBitTrailArt ||
         bitRoleActive ||
+        silencesBitBlast ||
         !!homingBitState ||
         digState?.scope === 'bit'
       ) {
@@ -5522,19 +5587,23 @@ export function generateLuaCode(project: WeaponProject): string {
         }
 
         if (
+          silencesBitBlast ||
           clustletChanged('damage') ||
           clustletChanged('explosion_bias') ||
           clustletChanged('explosion_push_pct') ||
           clustletChanged('explosion_variation')
         ) {
           lines.push('          explosion = {');
-          if (clustletChanged('damage')) {
+          if (silencesBitBlast) {
+            lines.push('            power = 0,');
+            lines.push('            push_pct = 0,');
+          } else if (clustletChanged('damage')) {
             lines.push(`            power = ${c.damage ?? 30},`);
           }
           if (clustletChanged('explosion_bias')) {
             lines.push(`            bias = ${c.explosion_bias ?? 0},`);
           }
-          if (clustletChanged('explosion_push_pct')) {
+          if (!silencesBitBlast && clustletChanged('explosion_push_pct')) {
             lines.push(`            push_pct = ${c.explosion_push_pct ?? 100},`);
           }
           if (clustletChanged('explosion_variation')) {
@@ -6379,8 +6448,20 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('      on_explode = { on = function(ev)');
     // A project saved before this field existed means "every explosion", which
     // is what the hook did then.
-    const fxTarget = explosionEffect?.target ?? 'all';
-    if (usesExplosionEffect && fxTarget !== 'all') {
+    if (watchesClusterBits) {
+      lines.push('        if ev.missile then BIT_BOOM_DONE[ev.missile] = true end');
+      if (!builderIdentity) {
+        lines.push('        BIT_BOOM_MAIN = { frame = wa.world.frame() or 0, x = ev.x, y = ev.y, worm = ev.worm }');
+      }
+      if (fxTarget === 'bit') {
+        if (builderIdentity) {
+          lines.push('        local explode_role = sb.role and ev.missile and sb.role(ev.missile) or nil');
+          lines.push('        if explode_role ~= "bit" then return end');
+        } else {
+          lines.push('        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end');
+        }
+      }
+    } else if (usesExplosionEffect && fxTarget !== 'all') {
       // Which explosion is this? A cluster bit is a missile of the same weapon,
       // so "the round" and "its frags" are told apart by the flight builder's
       // identity (`sb.role`), which it decided on the missile's first frame and
@@ -6411,18 +6492,22 @@ export function generateLuaCode(project: WeaponProject): string {
       );
     }
     if (usesExplosionEffect && explosionEffect) {
-      for (const row of emitExplosionEffectLines({
-        e: explosionEffect,
-        xExpr: 'ev.x',
-        yExpr: 'ev.y',
-        ownerExpr: 'ev.worm',
-        indent: '        ',
-        usesExplosionSound,
-        usesElectric: usesElectricBlast,
-        usesTazeMine,
-        isNativeOverlay: true,
-      })) {
-        lines.push(row);
+      if (watchesClusterBits) {
+        lines.push('        trigger_explosion_fx(ev.x, ev.y, ev.worm)');
+      } else {
+        for (const row of emitExplosionEffectLines({
+          e: explosionEffect,
+          xExpr: 'ev.x',
+          yExpr: 'ev.y',
+          ownerExpr: 'ev.worm',
+          indent: '        ',
+          usesExplosionSound,
+          usesElectric: usesElectricBlast,
+          usesTazeMine,
+          isNativeOverlay: true,
+        })) {
+          lines.push(row);
+        }
       }
     }
     // The bundle's own body goes first and the author's snippet after it: both
@@ -6797,6 +6882,68 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('    })');
   }
 
+  if (watchesClusterBits) {
+    lines.push('    -- Track cluster bits from first sighting until WA frees them on impact,');
+    lines.push('    -- because native cluster bits do not trigger `on_explode` in the engine.');
+    lines.push('    wa.on.missile_frame(function(m)');
+    lines.push('      if m.weapon ~= ctx.id then return end');
+    lines.push('      local live = BIT_BOOM_LIVE[m.id]');
+    lines.push('      if live then');
+    lines.push('        live.x, live.y = m.x, m.y');
+    lines.push('        return');
+    lines.push('      end');
+    lines.push('      if BIT_BOOM_SEEN[m.id] then return end');
+    if (builderIdentity) {
+      lines.push('      local role = sb.role and sb.role(m.id)');
+      lines.push('      if role == nil then return end');
+      lines.push('      BIT_BOOM_SEEN[m.id] = true');
+      lines.push('      if role == "bit" then');
+      lines.push('        BIT_BOOM_LIVE[m.id] = { x = m.x, y = m.y, worm = bit_boom_worm() }');
+      lines.push('        BIT_BOOM_IDS[#BIT_BOOM_IDS + 1] = m.id');
+      lines.push('      end');
+    } else {
+      lines.push('      local now = wa.world.frame() or 0');
+      lines.push('      local is_bit = false');
+      lines.push('      if m.bit ~= nil then');
+      lines.push('        is_bit = m.bit and true or false');
+      lines.push('      elseif BIT_BOOM_MAIN and now - BIT_BOOM_MAIN.frame <= 8 then');
+      lines.push('        local dx, dy = (m.x or 0) - BIT_BOOM_MAIN.x, (m.y or 0) - BIT_BOOM_MAIN.y');
+      lines.push('        if dx * dx + dy * dy <= 4096 then is_bit = true end');
+      lines.push('      end');
+      lines.push('      BIT_BOOM_SEEN[m.id] = true');
+      lines.push('      if is_bit then');
+      lines.push('        local owner = (BIT_BOOM_MAIN and BIT_BOOM_MAIN.worm) or bit_boom_worm()');
+      lines.push('        BIT_BOOM_LIVE[m.id] = { x = m.x, y = m.y, worm = owner }');
+      lines.push('        BIT_BOOM_IDS[#BIT_BOOM_IDS + 1] = m.id');
+      lines.push('      end');
+    }
+    lines.push('    end)');
+    lines.push('    wa.on.worm_message(function()');
+    lines.push('      if #BIT_BOOM_IDS == 0 then return end');
+    lines.push('      local now = wa.world.frame() or 0');
+    lines.push('      if now == BIT_BOOM_FRAME then return end');
+    lines.push('      BIT_BOOM_FRAME = now');
+    lines.push('      local live_now = {}');
+    lines.push('      for _, m in ipairs(wa.missiles.all()) do');
+    lines.push('        live_now[m.id] = true');
+    lines.push('      end');
+    lines.push('      local water = wa.world.water and wa.world.water() or nil');
+    lines.push('      for i = #BIT_BOOM_IDS, 1, -1 do');
+    lines.push('        local id = BIT_BOOM_IDS[i]');
+    lines.push('        if not live_now[id] then');
+    lines.push('          local e = BIT_BOOM_LIVE[id]');
+    lines.push('          BIT_BOOM_LIVE[id] = nil');
+    lines.push('          table.remove(BIT_BOOM_IDS, i)');
+    lines.push('          if e and not BIT_BOOM_DONE[id] and (not water or e.y < water) then');
+    lines.push('            trigger_explosion_fx(e.x, e.y, e.worm)');
+    lines.push('          end');
+    lines.push('          BIT_BOOM_DONE[id] = nil');
+    lines.push('        end');
+    lines.push('      end');
+    lines.push('    end, { msgs = { wa.msg.FRAME_FINISH } })');
+    lines.push('');
+  }
+
   // Effects-SDK ribbon trail (`wf-lib/effects/trail`): PX's effect manager
   // samples the round's position on game frames and draws a tapering ribbon,
   // so its colour, widths and length are ours to choose. Attached on the
@@ -6814,8 +6961,6 @@ export function generateLuaCode(project: WeaponProject): string {
   // weapon whose builder leaves the bits to WA calls every frag `main`, so the
   // PX heuristic is the better answer there; every other case (a fire sequence,
   // a second round) is exactly what `sb.role` exists for.
-  const builderIdentity =
-    builderOn && (project.burst !== 'clusters' || bitBuilderMode(project) !== null);
   if (usesRibbonTrail && !usesMineTrail) {
     const t = ribbonTrail!;
     // `fx.install{ trail = true }` above installs the shared sampler and draw hook.
@@ -6869,6 +7014,44 @@ export function generateLuaCode(project: WeaponProject): string {
       lines.push('      if trail.add(m.id, trail_worm(), TRAIL) then trailed[#trailed + 1] = m.id end');
     }
     lines.push('    end)');
+    lines.push('');
+  }
+
+  if (usesContactAura && contactAuraCfg) {
+    lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets in flight.');
+    lines.push('    scripts.contact_aura{');
+    lines.push('      weapon = ctx.id,');
+    lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
+    lines.push(`      radius = ${formatNumber(contactAuraCfg.radius)},`);
+    lines.push(`      damage = ${Math.round(contactAuraCfg.damage)},`);
+    lines.push(`      push = ${formatNumber(contactAuraCfg.push)},`);
+    if (contactAuraCfg.lift !== DEFAULT_CONTACT_AURA.lift) {
+      lines.push(`      lift = ${formatNumber(contactAuraCfg.lift)},`);
+    }
+    if (contactAuraCfg.interval !== DEFAULT_CONTACT_AURA.interval) {
+      lines.push(`      interval = ${Math.round(contactAuraCfg.interval)},`);
+    }
+    if (contactAuraCfg.hitCooldown !== DEFAULT_CONTACT_AURA.hitCooldown) {
+      lines.push(`      hit_cooldown = ${Math.round(contactAuraCfg.hitCooldown)},`);
+    }
+    if (contactAuraCfg.kind !== DEFAULT_CONTACT_AURA.kind) {
+      lines.push(`      kind = ${luaQuote(contactAuraCfg.kind)},`);
+    }
+    if (builderIdentity && contactAuraCfg.target !== 'all') {
+      lines.push('      role_fn = sb.role,');
+    }
+    if (!contactAuraCfg.worms) lines.push('      worms = false,');
+    if (!contactAuraCfg.mines) lines.push('      mines = false,');
+    if (!contactAuraCfg.crates) lines.push('      crates = false,');
+    if (!contactAuraCfg.oil) lines.push('      oil = false,');
+    if (!contactAuraCfg.actors) lines.push('      actors = false,');
+    if (!contactAuraCfg.spareShooter) lines.push('      spare_shooter = false,');
+    if (usesElectricAura) {
+      lines.push(
+        '      on_before_hit = function(o) if o and (o.hp ~= nil or o.kind == "worm") then zap.set_message_electric(20, 0, -4, true, 2) end end,',
+      );
+    }
+    lines.push('    }');
     lines.push('');
   }
 
@@ -6971,6 +7154,9 @@ export function autoDependenciesForProject(
   const usesPlaneCrashTaze = !!airstrikeCfg && planeCrashUsesTaze(airstrikeCfg);
   const usesWfws = usesWfwsBuilder(project) || holdNeedsAimLayer(project);
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
+  const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
+  const usesElectricAura =
+    usesContactAura && mergeContactAuraConfig(project.contactAura).kind === 'taze';
   const stampSheet = supportsTerrainStamp(project) ? terrainStampPath(project) : null;
   const usesFireSeqMissile = fireSequenceMissileActive(project);
   const usesRibbonTrail =
@@ -7016,6 +7202,8 @@ export function autoDependenciesForProject(
   }
   if (usesAirstrike) out.push({ id: 'wfws.sdk', reason: 'airstrike takeover' });
   if (usesRibbonTrail) out.push({ id: 'wf.sdk', reason: 'ribbon trail' });
+  if (usesContactAura) out.push({ id: 'wfws.sdk', reason: 'contact aura' });
+  if (usesElectricAura) out.push({ id: 'px.electric', reason: 'electrical contact aura taze' });
   if (usesAirstrikeStrafeTrail) out.push({ id: 'wf.sdk', reason: 'airstrike strafe trail' });
   if (usesPlaneCrashFx) out.push({ id: 'wf.sdk', reason: 'plane crash burst' });
   if (usesExplosionEffect) out.push({ id: 'wf.sdk', reason: 'explosion burst' });

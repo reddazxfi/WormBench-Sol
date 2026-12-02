@@ -8,7 +8,46 @@ import {
   stockSpriteId,
   stockSpriteName,
 } from '../data/stockSprites';
+import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 
+
+/** Frame 0 of a resolved stock sprite, shown under any sprite field. */
+export const StockSpriteThumb: React.FC<{ value: unknown }> = ({ value }) => {
+  const preview = stockSpritePreviewFor(value);
+  if (!preview) {
+    const resolved = resolveStockSprite(value);
+    const missing =
+      typeof resolved === 'number' ? stockSpriteName(decodeRecordId(resolved).id) : resolved;
+    if (!missing) return null;
+    return (
+      <p
+        className="pt-1 text-[10px] text-stone-500 dark:text-stone-400"
+        title="Stock previews come from this install's Gfx.dir. Some sprites are not stored there."
+      >
+        No Gfx.dir preview for {missing}; the editor falls back to its placeholder art.
+      </p>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2 pt-1">
+      <div
+        aria-label={`${preview.name} vanilla sprite`}
+        title={`Vanilla preview from Gfx.dir. ${preview.frames} frame${preview.frames === 1 ? '' : 's'}.`}
+        className="h-12 w-12 shrink-0 rounded border border-stone-200 bg-stone-100 bg-no-repeat dark:border-stone-700 dark:bg-stone-800"
+        style={{
+          backgroundImage: `url("${preview.url}")`,
+          backgroundSize: `48px ${(48 * preview.height * preview.frames) / preview.width}px`,
+          backgroundPosition: '0 0',
+          imageRendering: 'pixelated',
+        }}
+      />
+      <span className="text-[10px] text-stone-500 dark:text-stone-400">
+        Vanilla {preview.name}
+        {preview.id !== null ? ` (#${preview.id})` : ''}
+      </span>
+    </div>
+  );
+};
 /**
  * A record sprite field's value: a WA stock name or an id, never free text.
  * The engine names the field in its install error because an unknown string is
@@ -110,6 +149,7 @@ export const StockSpriteInput: React.FC<{
           </p>
         )
       )}
+      <StockSpriteThumb value={raw} />
     </div>
   );
 };

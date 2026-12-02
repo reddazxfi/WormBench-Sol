@@ -48,6 +48,7 @@ BRUSH_CALLS = {"box": 0, "boxes": 0}
 TRAILS = []
 FIRES = []
 TERRAIN_WALL_X = None
+TERRAIN_CUT_HOOK = None
 
 HOOKS = {
     "missile_frame": [],
@@ -76,7 +77,7 @@ def wa_random(lo=None, hi=None):
 
 
 def py_reset(seed=13579):
-    global TERRAIN_WALL_X
+    global TERRAIN_WALL_X, TERRAIN_CUT_HOOK
     if "firing" in globals():
         seen_ids = set()
         for w in WORMS:
@@ -97,6 +98,7 @@ def py_reset(seed=13579):
     STATE["next_missile_id"] = 0xF0000000
     STATE["launch_always_fail"] = False
     TERRAIN_WALL_X = None
+    TERRAIN_CUT_HOOK = None
     LAUNCHES.clear()
     ACTORS_SPAWNED.clear()
     SOUNDS.clear()
@@ -249,8 +251,14 @@ def py_land_trace(x0, y0, x1, y1):
     return None
 
 
+def py_land_solid(x, y):
+    if TERRAIN_WALL_X is not None and abs(float(x) - TERRAIN_WALL_X) <= 0.5:
+        return True
+    return False
+
+
 def py_land_cut(spec):
-    CUTS.append({
+    cut = {
         "frame": STATE["frame"],
         "x": float(spec["x"]),
         "y": float(spec["y"]),
@@ -258,7 +266,31 @@ def py_land_cut(spec):
         "radius": int(spec["radius"]) if spec["radius"] is not None else None,
         "facing": int(spec["facing"]) if spec["facing"] is not None else None,
         "angle": float(spec["angle"]) if spec["angle"] is not None else None,
-    })
+    }
+    CUTS.append(cut)
+    if TERRAIN_CUT_HOOK is not None:
+        TERRAIN_CUT_HOOK(cut)
+
+
+def _body_with_key(kind):
+    return {
+        "worm": "worms",
+        "mine": "mines",
+        "crate": "crates",
+        "oil": "oil",
+    }.get(str(kind))
+
+
+def _spec_with_set(spec):
+    raw_with = spec["with"]
+    if raw_with is None:
+        return {"terrain", "worms", "mines", "crates", "oil"}
+    out = set()
+    for k in raw_with:
+        val = raw_with[k]
+        if val is not None:
+            out.add(str(val))
+    return out
 
 
 def py_world_trace(spec):
@@ -267,6 +299,7 @@ def py_world_trace(spec):
     x1 = float(spec["x1"])
     y1 = float(spec["y1"])
     rad = float(spec["radius"] or 0)
+    with_set = _spec_with_set(spec)
     dx = x1 - x0
     dy = y1 - y0
     seg_len = math.hypot(dx, dy)
@@ -283,13 +316,22 @@ def py_world_trace(spec):
     best_t = None
     best_obj = None
     best_xy = None
-    if TERRAIN_WALL_X is not None and dx != 0:
-        tt = (TERRAIN_WALL_X - x0) / dx
-        if 0.0 <= tt <= 1.0:
-            best_t = tt * seg_len
-            best_obj = None
-            best_xy = (x0 + dx * tt, y0 + dy * tt)
+    starts_solid = False
+    if "terrain" in with_set and TERRAIN_WALL_X is not None:
+        # Mirror shape.rs: sweeping a circle of radius `rad` stops `rad` px short
+        # before the terrain surface (or starts_solid if already within `rad`).
+        stop_x = TERRAIN_WALL_X - rad if ux >= 0 else TERRAIN_WALL_X + rad
+        if abs(x0 - TERRAIN_WALL_X) <= rad:
+            starts_solid = True
+        elif dx != 0:
+            tt = (stop_x - x0) / dx
+            if 0.0 <= tt <= 1.0:
+                best_t = tt * seg_len
+                best_obj = None
+                best_xy = (x0 + dx * tt, y0 + dy * tt)
     for b in BODIES:
+        if _body_with_key(b["kind"]) not in with_set:
+            continue
         if b["kind"] == "worm" and int(b["id"]) in ignore_ids:
             continue
         cx = float(b["x"]) - x0
@@ -299,16 +341,46 @@ def py_world_trace(spec):
             continue
         perp = abs(cx * uy - cy * ux)
         br = 9.0 if b["kind"] == "worm" else 8.0
+        if math.hypot(cx, cy) <= rad + br:
+            starts_solid = True
         if perp <= rad + br and (best_t is None or along < best_t):
             best_t = along
             best_obj = b
             best_xy = (x0 + ux * along, y0 + uy * along)
-    if best_t is None:
+    if best_t is None and not starts_solid:
         return lua.table_from({"hit": False})
-    res = {"hit": True, "x": best_xy[0], "y": best_xy[1]}
+    res = {"hit": best_t is not None, "starts_solid": starts_solid}
+    if best_xy is not None:
+        res["x"] = best_xy[0]
+        res["y"] = best_xy[1]
     if best_obj is not None:
         res["obj"] = best_obj
     return lua.table_from(res)
+
+
+def py_world_collides(spec):
+    x = float(spec["x"])
+    y = float(spec["y"])
+    rad = float(spec["radius"] or 0)
+    with_set = _spec_with_set(spec)
+    ignore_ids = set()
+    ign = spec["ignore"]
+    if ign is not None:
+        for k in ign:
+            item = ign[k]
+            if item is not None and item["id"] is not None:
+                ignore_ids.add(int(item["id"]))
+    if "terrain" in with_set and TERRAIN_WALL_X is not None and abs(x - TERRAIN_WALL_X) <= rad:
+        return True, None
+    for b in BODIES:
+        if _body_with_key(b["kind"]) not in with_set:
+            continue
+        if b["kind"] == "worm" and int(b["id"]) in ignore_ids:
+            continue
+        br = 9.0 if b["kind"] == "worm" else 8.0
+        if math.hypot(float(b["x"]) - x, float(b["y"]) - y) <= rad + br:
+            return True, b
+    return False, None
 
 
 def py_electrical_nearby(sx, sy, radius, _include_owner=False):
@@ -393,7 +465,7 @@ def py_draw_brush(spec):
         if not _is_whole_int(col):
             raise ValueError(f"brush:box: color needs int, got {col!r}")
         BRUSH_CALLS["box"] += 1
-        QUADS.append({"frame": STATE["frame"], "sprite": sprite, "color": col})
+        QUADS.append({"frame": STATE["frame"], "sprite": sprite, "color": col, "x": float(x), "y": float(y)})
 
     def boxes_fn(_self, lst, count=None, _vis=None):
         n = len(lst) // 7 if count is None else int(count)
@@ -411,7 +483,7 @@ def py_draw_brush(spec):
                 raise ValueError(f"brush:boxes: frame needs >=0 int, got {f!r}")
             if not _is_whole_int(col):
                 raise ValueError(f"brush:boxes: color needs int, got {col!r}")
-            QUADS.append({"frame": STATE["frame"], "sprite": sprite, "color": col})
+            QUADS.append({"frame": STATE["frame"], "sprite": sprite, "color": col, "x": float(lst[base + 1]), "y": float(lst[base + 2])})
 
     return lua.table_from({"box": box_fn, "boxes": boxes_fn})
 
@@ -461,8 +533,10 @@ _PY = {
     "reg_worm_message": py_reg_worm_message,
     "reg_draw": py_reg_draw,
     "land_trace": py_land_trace,
+    "land_solid": py_land_solid,
     "land_cut": py_land_cut,
     "world_trace": py_world_trace,
+    "world_collides": py_world_collides,
     "electrical_nearby": py_electrical_nearby,
     "record_hit": py_record_hit,
     "draw_ribbon": py_draw_ribbon,
@@ -509,10 +583,12 @@ wa = {
     frame = function() return _py.frame() end,
     keys = function() return _py.keys() end,
     trace = function(spec) return _py.world_trace(spec) end,
+    collides = function(spec) return _py.world_collides(spec) end,
     electrical_nearby = function(sx, sy, r, inc) return _py.electrical_nearby(sx, sy, r, inc) end,
   },
   land = {
     trace = function(x0, y0, x1, y1) return _py.land_trace(x0, y0, x1, y1) end,
+    solid = function(x, y) return _py.land_solid(x, y) end,
     cut = function(spec) _py.land_cut(spec) end,
   },
   depth = {
@@ -2137,6 +2213,236 @@ check(
     on_shot_calls_14w == [1, 2]
     and fire_fn_calls_14w == [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3)],
     f"on_shot={on_shot_calls_14w}, fire_fn={fire_fn_calls_14w}",
+)
+
+# ---- Case 14x: sequenced spread beam keeps spread across live_aim & aligns on_impact ----
+py_reset()
+sh14x = lua.eval('_make_worm(128, 100, 100, 0.5, 1, "test.spreadbeam")')
+BODIES.append(sh14x)
+impacts_14x = []
+lua.globals()["_record_impact_14x"] = lambda ex, ey: impacts_14x.append((float(ex), float(ey)))
+beam_14x = to_lua({
+    "weapon": "test.spreadbeam",
+    "reach": "instant",
+    "live_aim": True,
+    "hold": 4,
+    "fade": 2,
+    "hits": "first",
+    "width": 10,
+    "range": 200,
+    "stop_on_terrain": False,
+    "r": 138, "g": 23, "b": 10,
+    "sparks": True,
+    "sprite": "beam.png",
+    "glow_sprite": "beam_glow.png",
+    "orb_sprite": "beam_orb.png",
+    "pre_buffer": {
+        "show_beam": False,
+        "show_orb": True,
+        "orb_motes": 2,
+        "r": 75, "g": 1, "b": 1,
+    },
+})
+beam_14x["on_impact"] = lua.eval("function(ex, ey) _record_impact_14x(ex, ey) end")
+seq_14x = to_lua({
+    "weapon": "test.spreadbeam",
+    "count": 1,
+    "interval_ms": 20,
+    "spread_deg": 40,
+})
+lua.globals()["_beam_14x"] = beam_14x
+seq_14x["fire_fn"] = lua.eval("function(pev) firing.beam(pev, _beam_14x) end")
+# Fire with explicit rotated shot direction so spread angle is non-zero deterministically
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": math.cos(0.25), "vy": math.sin(0.25), "spread_rad": 0.25, "worm": sh14x, "weapon": "test.spreadbeam"}),
+    beam_14x,
+)
+QUADS.clear()
+RIBBONS.clear()
+step_tick()
+step_tick()
+run_draw()
+main_ribs_14x = [r for r in RIBBONS if r["sprite"] == "beam.png" and len(r["points"]) >= 2]
+tip_14x = main_ribs_14x[0]["points"][-1] if main_ribs_14x else {"x": 0.0, "y": 0.0}
+imp_14x = impacts_14x[0] if impacts_14x else (0.0, 0.0)
+spark_cols_14x = [q["color"] for q in QUADS if q["sprite"] == "beam_orb.png"]
+check(
+    "case 14x: live_aim beam preserves spread_rad across ticks and aligns drawn tip with on_impact",
+    len(impacts_14x) == 1
+    and abs(tip_14x["x"] - imp_14x[0]) < 1.5
+    and abs(tip_14x["y"] - imp_14x[1]) < 1.5
+    and imp_14x[1] > 120.0,
+    f"tip={tip_14x}, impact={imp_14x}, orb_cols={spark_cols_14x}",
+)
+
+# ---- Case 14y: safety trace from worm center prevents standoff muzzle from shooting past thin terrain ----
+# 14y-1: corridor beam with standoff=30, thin wall between worm (x=100) and muzzle (x=130)
+py_reset()
+TERRAIN_WALL_X = 112.0
+sh14y1 = lua.eval('_make_worm(130, 100, 100, 0.5, 1, "test.safecorridor")')
+en14y1 = lua.eval('_make_worm(131, 180, 100, 0.5, -1, "enemy")')
+BODIES.extend([sh14y1, en14y1])
+impacts_14y1 = []
+lua.globals()["_record_impact_14y1"] = lambda ex, ey: impacts_14y1.append((float(ex), float(ey)))
+beam_14y1 = to_lua({
+    "weapon": "test.safecorridor",
+    "reach": "instant",
+    "hold": 4,
+    "fade": 2,
+    "hits": "corridor",
+    "width": 12,
+    "range": 300,
+    "standoff": 30,
+    "stop_on_terrain": True,
+    "cut": 20,
+    "sprite": "beam.png",
+})
+beam_14y1["on_impact"] = lua.eval("function(ex, ey) _record_impact_14y1(ex, ey) end")
+firing.beam(to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh14y1, "weapon": "test.safecorridor"}), beam_14y1)
+step_tick()
+enemy_hits_14y1 = [h for h in HITS if h["id"] == 131]
+check(
+    "case 14y-1: safety trace blocks corridor beam when thin wall sits between worm and standoff muzzle",
+    len(enemy_hits_14y1) == 0
+    and len(impacts_14y1) == 1
+    and abs(impacts_14y1[0][0] - 112.0) < 0.1
+    and len(CUTS) == 1
+    and abs(CUTS[0]["x"] - 112.0) < 0.1,
+    f"enemy_hits={enemy_hits_14y1}, impacts={impacts_14y1}, cuts={CUTS}",
+)
+
+# 14y-2: hits='first' beam with standoff=30, thin wall between worm (x=100) and muzzle (x=130)
+py_reset()
+TERRAIN_WALL_X = 112.0
+sh14y2 = lua.eval('_make_worm(132, 100, 100, 0.5, 1, "test.safefirst")')
+en14y2 = lua.eval('_make_worm(133, 180, 100, 0.5, -1, "enemy")')
+BODIES.extend([sh14y2, en14y2])
+impacts_14y2 = []
+lua.globals()["_record_impact_14y2"] = lambda ex, ey: impacts_14y2.append((float(ex), float(ey)))
+beam_14y2 = to_lua({
+    "weapon": "test.safefirst",
+    "reach": "instant",
+    "hold": 4,
+    "fade": 2,
+    "hits": "first",
+    "width": 12,
+    "range": 300,
+    "standoff": 30,
+    "stop_on_terrain": True,
+    "sprite": "beam.png",
+})
+beam_14y2["on_impact"] = lua.eval("function(ex, ey) _record_impact_14y2(ex, ey) end")
+firing.beam(to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh14y2, "weapon": "test.safefirst"}), beam_14y2)
+step_tick()
+enemy_hits_14y2 = [h for h in HITS if h["id"] == 133]
+check(
+    "case 14y-2: safety trace blocks first-hit beam when thin wall sits between worm and standoff muzzle",
+    len(enemy_hits_14y2) == 0
+    and len(impacts_14y2) == 1
+    and abs(impacts_14y2[0][0] - 112.0) < 0.1,
+    f"enemy_hits={enemy_hits_14y2}, impacts={impacts_14y2}",
+)
+
+# 14y-3: buffered beam with pre_buffer clamps sight to 0 (not pb.range) and places orb at wall x=112
+py_reset()
+TERRAIN_WALL_X = 112.0
+sh14y3 = lua.eval('_make_worm(134, 100, 100, 0.5, 1, "test.safepb")')
+BODIES.append(sh14y3)
+beam_14y3 = to_lua({
+    "weapon": "test.safepb",
+    "buffer": 8,
+    "hold": 4,
+    "fade": 2,
+    "hits": "first",
+    "width": 10,
+    "range": 300,
+    "standoff": 30,
+    "stop_on_terrain": True,
+    "sprite": "beam.png",
+    "orb_sprite": "beam_orb.png",
+    "pre_buffer": {
+        "show_beam": True,
+        "show_orb": True,
+        "reach": "full",
+        "stop_on_terrain": True,
+        "range": 300,
+        "orb_motes": 0,
+    },
+})
+firing.beam(to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh14y3, "weapon": "test.safepb"}), beam_14y3)
+QUADS.clear()
+RIBBONS.clear()
+step_tick()
+run_draw()
+pb_orbs_14y3 = [q for q in QUADS if q["sprite"] == "beam_orb.png"]
+check(
+    "case 14y-3: safety trace zeroes pre_buffer length (no wall bleed) and clamps orb to wall x=112",
+    len(RIBBONS) == 0
+    and len(pb_orbs_14y3) >= 1
+    and all(abs(q["x"] - 112.0) < 0.1 for q in pb_orbs_14y3),
+    f"ribbons={len(RIBBONS)}, orbs={pb_orbs_14y3}",
+)
+
+# 14z: Destructor regression (hits='first', width=17, live_aim=True, hit_cooldown=10, cut_shape='drill')
+py_reset()
+TERRAIN_WALL_X = 200.0
+
+def _destructible_wall_cut(cut):
+    global TERRAIN_WALL_X
+    if cut["shape"] == "drill" and TERRAIN_WALL_X is not None and abs(cut["x"] - TERRAIN_WALL_X) <= 10.0:
+        TERRAIN_WALL_X += 10.0
+
+TERRAIN_CUT_HOOK = _destructible_wall_cut
+sh14z = lua.eval('_make_worm(135, 100, 100, 0.5, 1, "test.destructor")')
+BODIES.append(sh14z)
+beam_14z = to_lua({
+    "weapon": "test.destructor",
+    "reach": "instant",
+    "hold": 20,
+    "fade": 2,
+    "live_aim": True,
+    "hits": "first",
+    "width": 17,
+    "hit_cooldown": 10,
+    "range": 600,
+    "cut_shape": "drill",
+    "stop_on_terrain": True,
+    "sprite": "beam.png",
+})
+firing.beam(to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh14z, "weapon": "test.destructor"}), beam_14z)
+for t in range(1, 13):
+    if t == 10:
+        sh14z["aim"] = 0.65
+    step_tick()
+
+first_cut_x_14z = CUTS[0]["x"] if CUTS else -1.0
+swept_cut_y_14z = min((c["y"] for c in CUTS), default=100.0)
+wall_after_12 = TERRAIN_WALL_X
+cuts_before_worm = len(CUTS)
+
+# Put an enemy worm in front of the retreating wall -> first-hit beam stops on worm, suppressing terrain cuts
+en14z = lua.eval('_make_worm(136, 160, 60, 0.5, -1, "enemy")')
+BODIES.append(en14z)
+sh14z["aim"] = 0.68  # aim straight at ~(160, 60)
+for _ in range(4):
+    step_tick()
+cuts_while_worm_blocks = len(CUTS) - cuts_before_worm
+
+# Move enemy worm out of the way -> terrain carving immediately resumes
+en14z["x"] = 900.0
+for _ in range(4):
+    step_tick()
+cuts_after_worm_leaves = len(CUTS) - (cuts_before_worm + cuts_while_worm_blocks)
+
+check(
+    "case 14z: hits='first' wide drill beam hits terrain surface directly (x=200 not 183), carves continuously past hit_cooldown, sweeps aim, and yields cleanly to blocking worms",
+    abs(first_cut_x_14z - 200.0) <= 1.0
+    and wall_after_12 >= 240.0
+    and swept_cut_y_14z < 90.0
+    and any(h["id"] == 136 for h in HITS)
+    and cuts_while_worm_blocks == 0
+    and cuts_after_worm_leaves >= 1,
+    f"first_x={first_cut_x_14z}, wall={wall_after_12}, min_y={swept_cut_y_14z}, while_worm={cuts_while_worm_blocks}, after_worm={cuts_after_worm_leaves}, cuts={CUTS}",
 )
 
 print()

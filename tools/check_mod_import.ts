@@ -35,6 +35,7 @@ import { DEFAULT_EXPLOSION_EFFECT } from '../src/data/explosionPresets';
 import { DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MUZZLE_FLASH } from '../src/data/muzzleFlash';
 import { DEFAULT_FIRE_SEQUENCE } from '../src/data/fireSequence';
+import { DEFAULT_CONTACT_AURA } from '../src/data/contactAura';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../src/data/defaults';
 
@@ -73,7 +74,7 @@ check(
   bundles.some((bundle) => bundle.id === 'wfws.sdk'),
   bundles.map((bundle) => bundle.id).join(', '),
 );
-check('test pack has 83 weapons', weapons.length === 83, String(weapons.length));
+check('test pack has 84 weapons', weapons.length === 84, String(weapons.length));
 
 const byName = new Map(weapons.map((weapon) => [weapon.name, weapon]));
 const projects = new Map<string, WeaponProject>();
@@ -139,6 +140,9 @@ for (const weapon of weapons) {
   }
   if (text.includes('air.install(ctx,')) {
     check(`${name}: airstrike enabled`, !!p.airstrike?.enabled);
+  }
+  if (text.includes('scripts.contact_aura{')) {
+    check(`${name}: contact aura enabled`, !!p.contactAura?.enabled);
   }
   if (text.includes('sheep_sprites')) {
     hasFile(`${name}: roam sheet 1`, p.roamSheets?.flight1);
@@ -252,6 +256,19 @@ for (const weapon of weapons) {
       !lua82.includes('particle.on_fire('),
     lua82,
   );
+}
+
+// ---- Contact Aura test pack weapon (WF 83) --------------------------------
+{
+  const p83 = project('WF 83 Contact Aura')!;
+  check('WF 83: contact aura enabled', p83.contactAura?.enabled === true);
+  near('WF 83: target is main', p83.contactAura?.target, 'main');
+  near('WF 83: radius is 14', p83.contactAura?.radius, 14);
+  near('WF 83: damage is 2', p83.contactAura?.damage, 2);
+  near('WF 83: push is 2.32', p83.contactAura?.push, 2.32);
+  near('WF 83: lift is 1', p83.contactAura?.lift, 1);
+  near('WF 83: hitCooldown is 2', p83.contactAura?.hitCooldown, 2);
+  check('WF 83: actors enabled', p83.contactAura?.actors === true);
 }
 
 // ---- held art + sequential fire (WF 31) ----------------------------------
@@ -2816,6 +2833,67 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
       mbf.burst.depth === 'EFFECTS' &&
       !muzzleBoomImp.project.explosionEffect?.enabled,
     JSON.stringify({ mbf, exp: muzzleBoomImp.project.explosionEffect }),
+  );
+
+  const auraRtProject: WeaponProject = {
+    ...wf57trail!,
+    id: 'wfws.aura_rt',
+    name: 'Contact Aura RT',
+    contactAura: {
+      ...DEFAULT_CONTACT_AURA,
+      enabled: true,
+      target: 'bit',
+      radius: 18,
+      damage: 4,
+      push: 5.5,
+      lift: 1.5,
+      interval: 2,
+      hitCooldown: 6,
+      kind: 'taze',
+      worms: true,
+      mines: false,
+      crates: true,
+      oil: false,
+      actors: true,
+      spareShooter: false,
+    },
+  };
+  const auraToml = generateModToml(auraRtProject);
+  const auraFiles: ModFile[] = [
+    { path: 'mod.toml', text: auraToml },
+    { path: 'weapons/aura_rt.lua', text: generateLuaCode(auraRtProject) },
+  ];
+  const auraImp = await importBundleWeapon(
+    readWeapons(readBundles(auraFiles), auraFiles)[0],
+    auraFiles,
+  );
+  const ca = auraImp.project.contactAura;
+  const auraCarriedText = [
+    ...(auraImp.project.carriedLua?.preamble ?? []).map((b) => b.text),
+    ...(auraImp.project.carriedLua?.prologue ?? []).map((b) => b.text),
+    ...(auraImp.project.carriedLua?.registrations ?? []).map((r) => r.text),
+  ].join('\n');
+  check(
+    'contact aura round-trips fields, electric dependency, and leaves zero carriedLua leakage',
+    ca?.enabled === true &&
+      ca.target === 'bit' &&
+      ca.radius === 18 &&
+      ca.damage === 4 &&
+      ca.push === 5.5 &&
+      ca.lift === 1.5 &&
+      ca.interval === 2 &&
+      ca.hitCooldown === 6 &&
+      ca.kind === 'taze' &&
+      ca.worms === true &&
+      ca.mines === false &&
+      ca.crates === true &&
+      ca.oil === false &&
+      ca.actors === true &&
+      ca.spareShooter === false &&
+      auraToml.includes('wfws.sdk') &&
+      auraToml.includes('px.electric') &&
+      !auraCarriedText.includes('contact_aura'),
+    JSON.stringify({ ca, auraCarriedText }),
   );
 }
 

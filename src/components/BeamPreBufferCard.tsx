@@ -24,6 +24,8 @@ import { AlertTriangle, Clock, Eye, Layers, Sparkles, Sliders } from 'lucide-rea
 interface BeamPreBufferCardProps {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
+  hidePreview?: boolean;
+  onFocusStage?: () => void;
 }
 
 const selectClass =
@@ -35,6 +37,8 @@ const cardBox =
 export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
   project,
   onChange,
+  hidePreview = false,
+  onFocusStage,
 }) => {
   const beam = mergeBeamConfig(project.beam);
   const pb = mergeBeamPreBufferConfig(beam.preBuffer);
@@ -223,8 +227,14 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
         </div>
       </div>
 
-      {/* Main 2-column configuration + live 50 Hz preview */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_480px] gap-4 items-start">
+      {/* Main configuration (+ sticky live 50 Hz preview when not hidden in stage mode) */}
+      <div
+        className={
+          hidePreview
+            ? 'flex flex-col gap-4'
+            : 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_480px] gap-4 items-start'
+        }
+      >
         <div className="space-y-4">
           {/* 1. Visibility & Muzzle Orb */}
           <div className={cardBox}>
@@ -696,9 +706,22 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
         </div>
 
         {/* Sticky Live 50 Hz Preview */}
-        <div className="xl:sticky xl:top-4">
-          <BeamPreview project={project} beam={beam} />
-        </div>
+        {!hidePreview ? (
+          <div className="xl:sticky xl:top-4">
+            <BeamPreview project={project} beam={beam} />
+          </div>
+        ) : onFocusStage ? (
+          <div>
+            <button
+              type="button"
+              onClick={onFocusStage}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Inspect Pre-Buffer Charge in Stage</span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

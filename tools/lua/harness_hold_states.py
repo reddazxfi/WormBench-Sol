@@ -879,6 +879,492 @@ check(
     f"echo_add={len(echo_add)}, echo_alpha={len(echo_alpha)}, brush_calls={BRUSH_CALLS}",
 )
 
+# 18. Railgun stall-cycle regression: beam with buffer (no buffer sheet), keep_firing=true,
+# extra_hand, aim_clamp, and animated 8-frame hold.png while WA cycles prefiring -> firing -> fired.
+sb.hold(
+    build_ctx("w.railgun"),
+    lua.table_from(
+        {
+            "weapon": "w.railgun",
+            "sheet": "rail_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 60,
+            "cell_h": 20,
+            "frames": 8,
+            "anim_speed": 1.25,
+            "weap_radius": -15,
+            "weap_rotation": 0.5,
+            "weap_radial_rotation": 1,
+            "weap_scale": 1,
+            "hand": "hand.png",
+            "hand_radius": 0.01,
+            "hand_rotation": 1,
+            "hand_radial_rotation": 1,
+            "hand_scale": 0.85,
+            "draw_hand": False,
+            "keep_while_firing": True,
+            "keep_firing": True,
+            "put_away": True,
+            "aim_clamp": lua.table_from({"up": 60, "down": 60}),
+            "extra_hand": lua.table_from(
+                {
+                    "radius": -27,
+                    "rotation": 0.522222,
+                    "radial_rotation": 1,
+                    "scale": 0.9,
+                    "size": 60,
+                }
+            ),
+            "fire": lua.table_from(
+                {
+                    "sheet": "rail_flash.png",
+                    "cell_w": 113,
+                    "cell_h": 32,
+                    "scale": 0.8,
+                    "ticks": 4,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+w_rail = register_worm(make_worm_data(9, "w.railgun", aim=0.5, state="ready"))
+w_rail["shots_fired"] = 0
+w_rail["shots_to_fire"] = 1
+step(21)
+
+# Enter 30-tick beam buffer while WA constantly cycles prefiring -> firing -> fired
+sb.hold_trigger(w_rail, "buffer", 30)
+stall_cycle = ["prefiring", "firing", "fired"]
+buf_steady_ok = True
+buf_flash_seen = False
+buf_widths = []
+buf_frames = []
+for idx in range(30):
+    w_rail["state"] = stall_cycle[idx % len(stall_cycle)]
+    step(1)
+    holds_now = [q for q in QUADS if q["sprite"] == "rail_hold.png"]
+    flashes_now = [q for q in QUADS if q["sprite"] == "rail_flash.png"]
+    hands_now = [q for q in QUADS if q["sprite"] == "hand.png"]
+    if len(holds_now) != 1 or len(hands_now) != 1 or last_mute("w.railgun") != 1:
+        buf_steady_ok = False
+    if flashes_now:
+        buf_flash_seen = True
+    if holds_now:
+        hw = math.hypot(holds_now[0]["x2"] - holds_now[0]["x1"], holds_now[0]["y2"] - holds_now[0]["y1"])
+        buf_widths.append(round(hw, 3))
+        buf_frames.append(holds_now[0]["frame"])
+
+buf_no_shrink = all(abs(w - 60.0) < 1e-3 for w in buf_widths)
+# Ensure monotonic forward frame steps modulo 8 (delta is 0 or 1, or 7->0 wrap; never backwards)
+buf_monotonic = all(((buf_frames[i] - buf_frames[i - 1]) % 8) in (0, 1) for i in range(1, len(buf_frames)))
+check(
+    "18a: railgun buffer (no buffer sheet) holds 100% scale, continuous frames, zero flicker & zero flash across prefiring/firing/fired cycle",
+    buf_steady_ok and not buf_flash_seen and buf_no_shrink and buf_monotonic and len(buf_widths) == 30,
+    f"steady={buf_steady_ok}, flash={buf_flash_seen}, widths={buf_widths[:6]}, frames={buf_frames[:12]}",
+)
+
+# Trigger 12-tick beam discharge fire flash from simulation tick (MSG phase before DRAW)
+# while WA keeps cycling prefiring/firing/fired: ticks 0..11 must all draw (12 ticks total).
+triggered_18b = False
+
+
+def fire_in_tick(_w):
+    global triggered_18b
+    if not triggered_18b:
+        triggered_18b = True
+        sb.hold_trigger(w_rail, "fire", 12)
+
+
+MSG.append(fire_in_tick)
+fire_ticks_seen = 0
+fire_steady_ok = True
+for idx in range(12):
+    w_rail["state"] = stall_cycle[idx % len(stall_cycle)]
+    step(1)
+    holds_now = [q for q in QUADS if q["sprite"] == "rail_hold.png"]
+    flashes_now = [q for q in QUADS if q["sprite"] == "rail_flash.png"]
+    if len(holds_now) != 1:
+        fire_steady_ok = False
+    if len(flashes_now) == 1:
+        fire_ticks_seen += 1
+    else:
+        fire_steady_ok = False
+MSG.remove(fire_in_tick)
+check(
+    "18b: railgun discharge draws hold + flash cleanly for all 12 triggered ticks across stall cycle",
+    fire_steady_ok and fire_ticks_seen == 12,
+    f"steady={fire_steady_ok}, flash_ticks={fire_ticks_seen}",
+)
+
+# Drain window: continue cycling prefiring/firing/fired for 10 ticks; flash must NEVER passively re-fire!
+drain_flash_seen = False
+drain_hold_ok = True
+drain_widths = []
+for idx in range(10):
+    w_rail["state"] = stall_cycle[idx % len(stall_cycle)]
+    step(1)
+    holds_now = [q for q in QUADS if q["sprite"] == "rail_hold.png"]
+    flashes_now = [q for q in QUADS if q["sprite"] == "rail_flash.png"]
+    if flashes_now:
+        drain_flash_seen = True
+    if len(holds_now) != 1 or last_mute("w.railgun") != 1:
+        drain_hold_ok = False
+    if holds_now:
+        hw = math.hypot(holds_now[0]["x2"] - holds_now[0]["x1"], holds_now[0]["y2"] - holds_now[0]["y1"])
+        drain_widths.append(round(hw, 3))
+check(
+    "18c: after driven fire ends, stall cycle never passively re-triggers flash while hold stays at 100% scale",
+    not drain_flash_seen and drain_hold_ok and all(abs(w - 60.0) < 1e-3 for w in drain_widths),
+    f"flash={drain_flash_seen}, hold_ok={drain_hold_ok}, widths={drain_widths[:4]}",
+)
+
+# Return to standing: unmutes cleanly and resets for next aim
+sb.hold_trigger(w_rail, "stop")
+w_rail["state"] = "standing"
+step(1)
+rail_quads_after = [q["sprite"] for q in QUADS if q["sprite"] in ("rail_hold.png", "rail_flash.png")]
+check(
+    "18d: returning to standing clears railgun hold and unmutes engine sheet",
+    rail_quads_after == [] and last_mute("w.railgun") == 0,
+    f"rail_quads={rail_quads_after}, mute={last_mute('w.railgun')}",
+)
+
+
+def _quad_width(q):
+    return math.hypot(q["x2"] - q["x1"], q["y2"] - q["y1"])
+
+
+def _weapon_quads(names):
+    return [q for q in QUADS if q["sprite"] in names]
+
+
+# 19) Native hitscan guns WITHOUT sb.hold_trigger (must remain driven by WA passive states)
+# 19a) Uzi: rapid multi-shot burst + prefiring transition + keep_firing
+sb.hold(
+    build_ctx("w.uzi"),
+    lua.table_from(
+        {
+            "weapon": "w.uzi",
+            "sheet": "uzi_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 90,
+            "cell_h": 90,
+            "frames": 1,
+            "weap_radius": 12,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": True,
+            "fire": lua.table_from(
+                {
+                    "sheet": "uzi_flash.png",
+                    "cell_w": 90,
+                    "cell_h": 90,
+                    "frames": 2,
+                    "anim_speed": 1.0,
+                    "ticks": 4,
+                    "hide_main": False,
+                    "weap_radius": 12,
+                    "weap_rotation": 1.0,
+                    "weap_radial_rotation": 1.0,
+                    "hand": "hand.png",
+                    "hand_radius": 0,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+w_uzi = register_worm(make_worm_data(1901, "w.uzi", aim=0.5, state="ready"))
+step(25)
+uzi_ready = _weapon_quads(("uzi_hold.png", "uzi_flash.png"))
+check(
+    "19a-ready: Uzi ready hold draws full-width without hold_trigger",
+    len(uzi_ready) == 1
+    and uzi_ready[0]["sprite"] == "uzi_hold.png"
+    and _quad_width(uzi_ready[0]) >= 89.9
+    and last_mute("w.uzi") == 1,
+    f"quads={uzi_ready}, mute={last_mute('w.uzi')}",
+)
+
+w_uzi["state"] = "prefiring"
+uzi_prefire_ok = True
+for _ in range(2):
+    step(1)
+    qs = _weapon_quads(("uzi_hold.png", "uzi_flash.png"))
+    if not (len(qs) == 1 and qs[0]["sprite"] == "uzi_hold.png" and _quad_width(qs[0]) >= 89.9):
+        uzi_prefire_ok = False
+check("19a-prefire: Uzi prefiring stays drawn at full width with no flash", uzi_prefire_ok)
+
+w_uzi["shots_to_fire"] = 6
+w_uzi["shots_fired"] = 1
+w_uzi["state"] = "firing"
+step(1)
+qs_shot1 = _weapon_quads(("uzi_hold.png", "uzi_flash.png"))
+w_uzi["state"] = "fired"
+step(1)
+qs_fired_dip = _weapon_quads(("uzi_hold.png", "uzi_flash.png"))
+check(
+    "19a-shot1: Uzi passive firing and fired hold both draw hold + flash",
+    [q["sprite"] for q in qs_shot1] == ["uzi_hold.png", "uzi_flash.png"]
+    and _quad_width(qs_shot1[0]) >= 89.9
+    and [q["sprite"] for q in qs_fired_dip] == ["uzi_hold.png", "uzi_flash.png"],
+    f"shot1={qs_shot1}, dip={qs_fired_dip}",
+)
+
+# Rapid shot 2 restarts the 4-tick flash via repeat_shot (sf > last_shots_fired)
+w_uzi["state"] = "firing"
+w_uzi["shots_fired"] = 2
+uzi_repeat_frames = []
+for _ in range(5):
+    step(1)
+    uzi_repeat_frames.append([q["sprite"] for q in _weapon_quads(("uzi_hold.png", "uzi_flash.png"))])
+check(
+    "19a-repeat: Uzi repeat_shot refreshes 4-tick flash then holds uzi_hold",
+    all(f == ["uzi_hold.png", "uzi_flash.png"] for f in uzi_repeat_frames[:4])
+    and uzi_repeat_frames[4] == ["uzi_hold.png"],
+    f"frames={uzi_repeat_frames}",
+)
+w_uzi["state"] = "standing"
+step(1)
+
+# 19b) Minigun: hide_main=True, keep_firing=True, post-flash hold return + repeat shot
+sb.hold(
+    build_ctx("w.minigun"),
+    lua.table_from(
+        {
+            "weapon": "w.minigun",
+            "sheet": "mini_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 90,
+            "cell_h": 90,
+            "frames": 1,
+            "weap_radius": 12,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": True,
+            "fire": lua.table_from(
+                {
+                    "sheet": "mini_flash.png",
+                    "cell_w": 90,
+                    "cell_h": 90,
+                    "frames": 3,
+                    "anim_speed": 1.0,
+                    "ticks": 6,
+                    "hide_main": True,
+                    "weap_radius": 12,
+                    "weap_rotation": 1.0,
+                    "weap_radial_rotation": 1.0,
+                    "hand": "hand.png",
+                    "hand_radius": 0,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+w_mini = register_worm(make_worm_data(1902, "w.minigun", aim=0.5, state="ready"))
+step(25)
+
+w_mini["shots_to_fire"] = 10
+w_mini["shots_fired"] = 1
+w_mini["state"] = "firing"
+mini_frames = []
+for _ in range(7):
+    step(1)
+    qs = _weapon_quads(("mini_hold.png", "mini_flash.png"))
+    mini_frames.append(([q["sprite"] for q in qs], [_quad_width(q) for q in qs], last_mute("w.minigun")))
+
+check(
+    "19b-flash: Minigun hides main during 6-tick flash then returns full-width hold",
+    all(sp == ["mini_flash.png"] and m == 1 for sp, _, m in mini_frames[:6])
+    and mini_frames[6][0] == ["mini_hold.png"]
+    and mini_frames[6][1][0] >= 89.9
+    and mini_frames[6][2] == 1,
+    f"mini_frames={mini_frames}",
+)
+
+w_mini["shots_fired"] = 2
+step(1)
+mini_shot2 = _weapon_quads(("mini_hold.png", "mini_flash.png"))
+check(
+    "19b-repeat: Minigun repeat shot hides main and plays flash again",
+    [q["sprite"] for q in mini_shot2] == ["mini_flash.png"] and last_mute("w.minigun") == 1,
+    f"shot2={mini_shot2}, mute={last_mute('w.minigun')}",
+)
+
+w_mini["state"] = "standing"
+step(6)
+mini_after = _weapon_quads(("mini_hold.png", "mini_flash.png"))
+check(
+    "19b-standing: Minigun standing clears quads and unmutes once 6-tick flash ends",
+    mini_after == [] and last_mute("w.minigun") == 0,
+    f"after={mini_after}, mute={last_mute('w.minigun')}",
+)
+
+# 19c) Shotgun: 2-shot with ready re-aim between shots
+sb.hold(
+    build_ctx("w.shotgun"),
+    lua.table_from(
+        {
+            "weapon": "w.shotgun",
+            "sheet": "sg_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 90,
+            "cell_h": 90,
+            "frames": 1,
+            "weap_radius": 12,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": True,
+            "fire": lua.table_from(
+                {
+                    "sheet": "sg_flash.png",
+                    "cell_w": 90,
+                    "cell_h": 90,
+                    "frames": 1,
+                    "ticks": 4,
+                    "hide_main": False,
+                    "weap_radius": 12,
+                    "weap_rotation": 1.0,
+                    "weap_radial_rotation": 1.0,
+                    "hand": "hand.png",
+                    "hand_radius": 0,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+w_sg = register_worm(make_worm_data(1903, "w.shotgun", aim=0.5, state="ready"))
+step(25)
+
+w_sg["shots_to_fire"] = 2
+w_sg["shots_fired"] = 1
+w_sg["state"] = "firing"
+sg_shot1 = []
+for _ in range(5):
+    step(1)
+    sg_shot1.append([q["sprite"] for q in _weapon_quads(("sg_hold.png", "sg_flash.png"))])
+check(
+    "19c-shot1: Shotgun first shot plays 4-tick flash then holds sg_hold",
+    all(f == ["sg_hold.png", "sg_flash.png"] for f in sg_shot1[:4])
+    and sg_shot1[4] == ["sg_hold.png"],
+    f"shot1={sg_shot1}",
+)
+
+w_sg["state"] = "ready"
+sg_reaim_ok = True
+for _ in range(3):
+    step(1)
+    qs = _weapon_quads(("sg_hold.png", "sg_flash.png"))
+    if not (len(qs) == 1 and qs[0]["sprite"] == "sg_hold.png" and _quad_width(qs[0]) >= 89.9):
+        sg_reaim_ok = False
+check("19c-reaim: Shotgun ready between shots stays full-width with no flash", sg_reaim_ok)
+
+w_sg["state"] = "firing"
+w_sg["shots_fired"] = 2
+step(1)
+sg_shot2 = _weapon_quads(("sg_hold.png", "sg_flash.png"))
+check(
+    "19c-shot2: Shotgun second shot fires sg_flash cleanly after re-aim",
+    [q["sprite"] for q in sg_shot2] == ["sg_hold.png", "sg_flash.png"],
+    f"shot2={sg_shot2}",
+)
+w_sg["state"] = "standing"
+step(1)
+
+# 19d) Handgun: single-shot keep_firing=False, non-retrigger lock in fired, clean reset
+sb.hold(
+    build_ctx("w.handgun"),
+    lua.table_from(
+        {
+            "weapon": "w.handgun",
+            "sheet": "hg_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 90,
+            "cell_h": 90,
+            "frames": 1,
+            "weap_radius": 12,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": False,
+            "fire": lua.table_from(
+                {
+                    "sheet": "hg_flash.png",
+                    "cell_w": 90,
+                    "cell_h": 90,
+                    "frames": 1,
+                    "ticks": 3,
+                    "hide_main": False,
+                    "weap_radius": 12,
+                    "weap_rotation": 1.0,
+                    "weap_radial_rotation": 1.0,
+                    "hand": "hand.png",
+                    "hand_radius": 0,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+w_hg = register_worm(make_worm_data(1904, "w.handgun", aim=0.5, state="ready"))
+step(25)
+hg_ready = _weapon_quads(("hg_hold.png", "hg_flash.png"))
+check(
+    "19d-ready: Handgun ready hold draws full-width",
+    len(hg_ready) == 1 and hg_ready[0]["sprite"] == "hg_hold.png" and _quad_width(hg_ready[0]) >= 89.9,
+    f"ready={hg_ready}",
+)
+
+w_hg["shots_to_fire"] = 1
+w_hg["shots_fired"] = 1
+w_hg["state"] = "firing"
+hg_fire_frames = []
+for _ in range(3):
+    step(1)
+    hg_fire_frames.append([q["sprite"] for q in _weapon_quads(("hg_hold.png", "hg_flash.png"))])
+w_hg["state"] = "fired"
+hg_post_frames = []
+for _ in range(3):
+    step(1)
+    hg_post_frames.append(([q["sprite"] for q in _weapon_quads(("hg_hold.png", "hg_flash.png"))], last_mute("w.handgun")))
+check(
+    "19d-fired: Handgun flashes 3 ticks without hg_hold, then stays locked off in fired",
+    all(f == ["hg_flash.png"] for f in hg_fire_frames)
+    and all(sp == [] and m == 0 for sp, m in hg_post_frames),
+    f"fire={hg_fire_frames}, post={hg_post_frames}",
+)
+
+w_hg["state"] = "standing"
+step(1)
+w_hg["state"] = "ready"
+step(2)
+w_hg["shots_fired"] = 0
+w_hg["state"] = "firing"
+w_hg["shots_fired"] = 1
+step(1)
+hg_retrigger = _weapon_quads(("hg_hold.png", "hg_flash.png"))
+check(
+    "19d-reset: Handgun standing->ready->firing triggers flash cleanly on next turn",
+    [q["sprite"] for q in hg_retrigger] == ["hg_flash.png"],
+    f"retrigger={hg_retrigger}",
+)
+w_hg["state"] = "standing"
+step(1)
+
 print()
 if failures:
     print(f"FAILED ({len(failures)}):")

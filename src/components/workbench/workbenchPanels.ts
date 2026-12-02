@@ -1,0 +1,352 @@
+import type React from 'react';
+import {
+  Bomb,
+  Code2,
+  Crosshair,
+  FileCode2,
+  Flame,
+  Hand,
+  ListOrdered,
+  Plane,
+  Rocket,
+  Sliders,
+  Sparkles,
+  Swords,
+  Volume2,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+import type { WeaponProject } from '../../types/weapon';
+import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fireSequence';
+import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
+import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsEmitter } from '../../data/emitter';
+import { supportsTerrainStamp } from '../../data/terrainStamp';
+import {
+  supportsExplosionEffect,
+  supportsExplosionSound,
+  supportsIntervalSound,
+  supportsLaunchSound,
+  supportsRibbonTrail,
+} from '../EffectsCards';
+import type { CameraPreset } from '../../stage/types';
+
+export type WorkbenchWindowId =
+  | 'loadout'
+  | 'hold'
+  | 'flight'
+  | RecordTabId
+  | 'fire_sequence'
+  | 'effects'
+  | 'audio'
+  | 'code';
+
+export interface WorkbenchSubTabDef {
+  id: string;
+  label: string;
+  keywords: string[];
+}
+
+export interface WorkbenchPanelDef {
+  id: WorkbenchWindowId;
+  label: string;
+  short: string;
+  group: 'Weapon' | 'Record' | 'FX' | 'Output';
+  icon: React.ElementType;
+  hint: string;
+  defaultSize: 'compact' | 'wide';
+  cameraPreset?: CameraPreset;
+  activeDot?: boolean;
+  keywords: string[];
+  subTabs?: WorkbenchSubTabDef[];
+}
+
+export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[] {
+  const fireSeqMissile = fireSequenceMissileActive(project);
+  const recordTabs = visibleRecordTabs(
+    project.burst,
+    project.body?.clustlet?.bit_action ?? 'none',
+    project.fireType,
+    project.teleport,
+    project.body?.fuse,
+    fireSeqMissile,
+    project.specialSubtype,
+  );
+
+  const panels: WorkbenchPanelDef[] = [
+    {
+      id: 'loadout',
+      label: 'Weapon Loadout',
+      short: 'Loadout',
+      group: 'Weapon',
+      icon: Sliders,
+      hint: 'Name, ID, panel icon, fire type, donor template, ammo, delay & options',
+      defaultSize: 'wide',
+      keywords: ['name', 'id', 'icon', 'kind', 'firetype', 'donor', 'slot', 'ammo', 'delay', 'crate', 'retreat', 'options', 'wep'],
+    },
+    {
+      id: 'hold',
+      label: 'Hold & Worm Poses',
+      short: 'Hold',
+      group: 'Weapon',
+      icon: Hand,
+      hint: 'Held art grip, buffer/fire pose strips, worm_sprites, swing clip & muzzle flash',
+      defaultSize: 'wide',
+      cameraPreset: 'worm',
+      activeDot: !!project.hold?.enabled || !!project.wormSprites?.enabled || !!project.muzzleFlash?.enabled,
+      keywords: ['hold', 'hand', 'grip', 'radius', 'rotation', 'scale', 'buffer', 'firing', 'clamp', 'extrahand', 'worm_sprites', 'swing', 'aimclip', 'muzzle', 'flash'],
+    },
+    {
+      id: 'flight',
+      label: 'Flight Sprites & Trail',
+      short: 'Flight',
+      group: 'Weapon',
+      icon: Rocket,
+      hint: '6-role flight sprite builder (main, bits, homing, roam, dig) & brush particle trail',
+      defaultSize: 'wide',
+      cameraPreset: 'stage',
+      activeDot: !!project.missileSprite?.enabled || !!project.missileSprite?.trail?.enabled,
+      keywords: ['flight', 'sprite builder', 'spin', 'track', 'roam', '699', 'dig', 'homing', 'particle trail', 'brush', 'smoke'],
+      subTabs: [
+        { id: 'primary', label: 'Primary Round', keywords: ['main', 'primary', 'normal', 'flight', 'missile', 'spin'] },
+        { id: 'homing', label: 'Homing Flight', keywords: ['homing', 'guidance', 'seek'] },
+        { id: 'clusters', label: 'Cluster Bits', keywords: ['bits', 'clusters', 'clustlet'] },
+        { id: 'homing_bit', label: 'Homing Bits', keywords: ['homebit', 'homing bit', 'cluster homing'] },
+        { id: 'roam', label: 'Roam / Sheep', keywords: ['roam', 'sheep', '699', 'grounded', 'tilt'] },
+        { id: 'dig', label: 'Digging', keywords: ['dig', 'mole', 'burrow', 'tunnel'] },
+      ],
+    },
+  ];
+
+  // Dynamic Record tools directly from visibleRecordTabs
+  for (const rt of recordTabs) {
+    if (rt.id === 'callbacks') continue; // Hosted inside 'code' (Lua & Export)
+    const defaultSize: 'compact' | 'wide' =
+      rt.id === 'airstrike' || rt.id === 'melee' || rt.id === 'beam' || rt.id === 'beam_prebuffer' || rt.id === 'beam_explosion'
+        ? 'wide'
+        : 'compact';
+    const cameraPreset: CameraPreset | undefined =
+      rt.id === 'airstrike'
+        ? 'sky'
+        : rt.id === 'melee'
+          ? 'worm'
+          : rt.id === 'beam_explosion'
+            ? 'targets'
+            : undefined;
+    const activeDot =
+      (rt.id === 'airstrike' && !!project.airstrike?.enabled) ||
+      (rt.id === 'action' && project.action !== 'none') ||
+      (rt.id === 'burst' && project.burst !== 'nothing') ||
+      (rt.id === 'beam_prebuffer' && !!project.beam?.preBuffer?.enabled) ||
+      (rt.id === 'beam_explosion' && !!project.explosionEffect?.enabled);
+
+    panels.push({
+      id: rt.id,
+      label: rt.label,
+      short:
+        rt.id === 'missile'
+          ? 'Physics'
+          : rt.id === 'action'
+            ? 'Action'
+            : rt.id === 'burst'
+              ? 'Payload'
+              : rt.id === 'sprite'
+                ? 'Sprites'
+                : rt.id === 'beam'
+                  ? 'Beam'
+                  : rt.id === 'beam_prebuffer'
+                    ? 'Pre-Buf'
+                    : rt.id === 'beam_explosion'
+                      ? 'Impact'
+                      : rt.id === 'airstrike'
+                        ? 'Strike'
+                        : rt.id === 'melee'
+                          ? 'Melee'
+                          : rt.id === 'gun'
+                            ? 'Firearm'
+                            : rt.id === 'flame'
+                              ? 'Flame'
+                              : rt.id === 'armageddon'
+                                ? 'Meteor'
+                                : 'Setup',
+      group: 'Record',
+      icon: rt.icon ?? Bomb,
+      hint: rt.hint,
+      defaultSize,
+      cameraPreset,
+      activeDot,
+      keywords: [
+        rt.label.toLowerCase(),
+        rt.hint.toLowerCase(),
+        rt.id,
+        ...(rt.id === 'missile' ? ['damage', 'gravity', 'wind', 'fuse', 'countdown', 'speed', 'push', 'collision'] : []),
+        ...(rt.id === 'action' ? ['bounce', 'homing', 'roam', 'sheep', 'dig', 'mole', 'mask'] : []),
+        ...(rt.id === 'burst' ? ['cluster', 'clustlet', 'bit', 'napalm', 'fire', 'poison'] : []),
+        ...(rt.id === 'beam' ? ['beam', 'cone', 'ray', 'kinks', 'torch', 'drill', 'cut'] : []),
+        ...(rt.id === 'beam_prebuffer' ? ['prebuffer', 'pre_buffer', 'charge', 'converge', 'orb', 'motes'] : []),
+        ...(rt.id === 'melee' ? ['melee', 'scan', 'strike', 'lift', 'taze', 'poison'] : []),
+        ...(rt.id === 'airstrike' ? ['airstrike', 'plane', 'flyover', 'strafe', 'crash', 'drop'] : []),
+      ],
+    });
+  }
+
+  if (supportsFireSequence(project)) {
+    panels.push({
+      id: 'fire_sequence',
+      label: 'Fire Sequential',
+      short: 'Seq',
+      group: 'FX',
+      icon: ListOrdered,
+      hint: 'Multi-shot cadence, wind-up buffer, custom intervals, pellets & spread',
+      defaultSize: 'wide',
+      activeDot: !!project.fireSequence?.enabled,
+      keywords: ['sequence', 'sequential', 'cadence', 'interval', 'cooldown', 'pellets', 'spread', 'burst', 'timed'],
+    });
+  }
+
+  const hasFxLibs =
+    supportsRibbonTrail(project) ||
+    supportsExplosionEffect(project) ||
+    supportsEmitter(project) ||
+    supportsTerrainStamp(project) ||
+    (CONTACT_AURA_UI_ENABLED && supportsContactAura(project));
+  if (hasFxLibs) {
+    panels.push({
+      id: 'effects',
+      label: 'FX Libraries',
+      short: 'FX',
+      group: 'FX',
+      icon: Sparkles,
+      hint: CONTACT_AURA_UI_ENABLED
+        ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp & contact aura'
+        : 'Ribbon trail, explosion burst/blast, live emitter & terrain stamp',
+      defaultSize: 'wide',
+      cameraPreset: 'targets',
+      activeDot:
+        !!project.ribbonTrail?.enabled ||
+        !!project.explosionEffect?.enabled ||
+        !!project.emitter?.enabled ||
+        !!project.terrainStamp?.enabled ||
+        (CONTACT_AURA_UI_ENABLED && !!project.contactAura?.enabled),
+      keywords: [
+        'ribbon',
+        'trail',
+        'rainbow',
+        'explosion',
+        'shockwave',
+        'blast',
+        'poison',
+        'taze',
+        'electric',
+        'emitter',
+        'bolts',
+        'ring',
+        'stamp',
+        'pierce',
+        'clearance',
+        ...(CONTACT_AURA_UI_ENABLED
+          ? ['aura', 'contact aura', 'damage aura', 'bulldozer', 'knockback', 'magnet', 'turret']
+          : []),
+      ],
+      subTabs: [
+        ...(supportsRibbonTrail(project)
+          ? [{ id: 'trail', label: 'Ribbon Trail', keywords: ['ribbon', 'trail', 'rainbow', 'vanish', 'noise'] }]
+          : []),
+        ...(supportsExplosionEffect(project)
+          ? [{ id: 'explosion', label: 'Explosion FX', keywords: ['explosion', 'shockwave', 'blast', 'poison', 'taze', 'electric'] }]
+          : []),
+        ...(supportsEmitter(project)
+          ? [{ id: 'emitter', label: 'Emitter', keywords: ['emitter', 'bolts', 'ring', 'muzzle', 'round'] }]
+          : []),
+        ...(supportsTerrainStamp(project)
+          ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]
+          : []),
+        ...(CONTACT_AURA_UI_ENABLED && supportsContactAura(project)
+          ? [{ id: 'aura', label: 'Contact Aura', keywords: ['aura', 'damage aura', 'contact aura', 'hit mask', 'bulldozer', 'knockback', 'shove', 'ram', 'push', 'magnet', 'turret', 'actor'] }]
+          : []),
+      ],
+    });
+  }
+
+  if (
+    supportsLaunchSound(project) ||
+    supportsExplosionSound(project) ||
+    supportsIntervalSound(project)
+  ) {
+    panels.push({
+      id: 'audio',
+      label: 'Custom Audio',
+      short: 'Audio',
+      group: 'FX',
+      icon: Volume2,
+      hint: 'PCM WAV audio for launch, explosions and flight interval',
+      defaultSize: 'compact',
+      activeDot: !!(
+        project.customSounds?.launchEnabled ||
+        project.customSounds?.explosionEnabled ||
+        project.customSounds?.intervalEnabled
+      ),
+      keywords: ['audio', 'sound', 'wav', 'priority', 'launch', 'interval'],
+    });
+  }
+
+  panels.push({
+    id: 'code',
+    label: 'Lua & Bundle Export',
+    short: 'Lua',
+    group: 'Output',
+    icon: FileCode2,
+    hint: 'Generated Lua, mod.toml, profile, custom callbacks, carried Lua & dependencies',
+    defaultSize: 'wide',
+    activeDot: !!project.enableCustomLua || !!project.carriedLua?.preamble?.length || !!project.carriedLua?.hooks?.length,
+    keywords: ['lua', 'code', 'mod.toml', 'profile', 'callbacks', 'hooks', 'carried', 'dependencies', 'wbcheck'],
+    subTabs: [
+      { id: 'files', label: 'Lua / TOML / Profile', keywords: ['lua', 'mod.toml', 'profile', 'wbcheck', 'preview'] },
+      { id: 'callbacks', label: 'Custom Hooks', keywords: ['callbacks', 'hooks', 'on_explode', 'on_fire', 'snippet'] },
+      { id: 'carried', label: 'Carried Lua', keywords: ['carried', 'closure', 'preamble', 'registrations'] },
+      { id: 'deps', label: 'Dependencies', keywords: ['dependencies', 'requires', 'extra'] },
+    ],
+  });
+
+  return panels;
+}
+
+export function iconForWorkbenchWindow(id: WorkbenchWindowId): React.ElementType {
+  switch (id) {
+    case 'loadout':
+      return Sliders;
+    case 'hold':
+      return Hand;
+    case 'flight':
+      return Rocket;
+    case 'fire_sequence':
+      return ListOrdered;
+    case 'effects':
+      return Sparkles;
+    case 'audio':
+      return Volume2;
+    case 'code':
+      return FileCode2;
+    case 'airstrike':
+      return Plane;
+    case 'beam':
+      return Zap;
+    case 'beam_prebuffer':
+      return Sparkles;
+    case 'beam_explosion':
+      return Flame;
+    case 'melee':
+      return Swords;
+    case 'gun':
+      return Crosshair;
+    case 'flame':
+    case 'armageddon':
+      return Flame;
+    case 'gun_mine':
+      return Wrench;
+    case 'callbacks':
+      return Code2;
+    default:
+      return Bomb;
+  }
+}

@@ -33,6 +33,7 @@ export const SDK_MODULE_EXPORTS: Record<string, string[]> = {
     'wf-lib/wfws_airstrike',
     'wf-lib/wfws_firing',
     'wf-lib/wfws_trail',
+    'wf-lib/wfws_scripts',
   ],
   'px.fire_seq': ['wf-lib/fire_seq', 'wf-lib/seq-spb'],
   'px.electric': ['wf-lib/electric/damage', 'wf-lib/electric/taze_mine'],

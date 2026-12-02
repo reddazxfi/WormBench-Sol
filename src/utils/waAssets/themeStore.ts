@@ -1,0 +1,444 @@
+import { isTauri } from '@tauri-apps/api/core';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { readDir as tauriReadDir, readFile as tauriReadFile } from '@tauri-apps/plugin-fs';
+import type { StageTheme } from '../../stage/types';
+import { assetUrl } from '../assetUrl';
+import { loadWaLevelTheme } from './readLevelTheme';
+import { loadWaMapPng } from './readMapPng';
+import { chromaKeyImageFile } from './chromaKey';
+
+const DB_NAME = 'wf_stage_themes_v1';
+const STORE_NAME = 'themes';
+const ICON_STORE = 'wa_icons';
+const ACTIVE_THEME_KEY = 'wf_active_stage_theme';
+
+export const SOL_COSMOS_THEME: StageTheme = {
+  id: 'builtin:sol_cosmos',
+  name: 'Sol Cosmos',
+  source: 'builtin',
+  attribution: 'Midnight cosmos backdrop',
+  skyTop: '#071222',
+  skyMid: '#0d1e36',
+  skyBottom: '#152c4e',
+  isNight: true,
+  terrainColor: '#162844',
+  terrainCrustColor: '#38bdf8',
+  soilColor: '#0c192d',
+  waterColor: '#0e294b',
+  gridColor: 'rgba(125, 211, 252, 0.08)',
+};
+
+export const SOL_DAYLIGHT_THEME: StageTheme = {
+  id: 'builtin:sol_daylight',
+  name: 'Sol Daylight',
+  source: 'builtin',
+  attribution: 'Daylight high-contrast backdrop',
+  skyTop: '#bae6fd',
+  skyMid: '#e0f2fe',
+  skyBottom: '#f0f9ff',
+  isNight: false,
+  terrainColor: '#44403c',
+  terrainCrustColor: '#65a30d',
+  soilColor: '#292524',
+  waterColor: '#0284c7',
+  gridColor: 'rgba(2, 119, 189, 0.09)',
+};
+
+export const BUILTIN_STAGE_THEMES: StageTheme[] = [
+  SOL_COSMOS_THEME,
+  SOL_DAYLIGHT_THEME,
+];
+
+interface SerializedThemeRecord {
+  id: string;
+  name: string;
+  source: 'user-wa-dir' | 'user-map-png';
+  attribution?: string;
+  waterColor: string;
+  gridColor: string;
+  isNight?: boolean;
+  skyPng?: Blob;
+  terrainPng?: Blob;
+  soilPng?: Blob;
+  grassPng?: Blob;
+  bridgeLeftPng?: Blob;
+  bridgeMidPng?: Blob;
+  bridgeRightPng?: Blob;
+  mapPng?: Blob;
+  props?: { name: string; png: Blob }[];
+}
+
+function openThemeDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(ICON_STORE)) {
+        db.createObjectStore(ICON_STORE, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function canvasToBlob(canvas?: HTMLCanvasElement): Promise<Blob | undefined> {
+  if (!canvas) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ?? undefined), 'image/png');
+  });
+}
+
+async function blobToCanvas(blob?: Blob): Promise<HTMLCanvasElement | undefined> {
+  if (!blob) return undefined;
+  const bitmap = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bitmap.width;
+  c.height = bitmap.height;
+  const ctx = c.getContext('2d');
+  if (ctx) ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return c;
+}
+
+async function loadImageUrlToCanvas(url: string): Promise<HTMLCanvasElement | undefined> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return undefined;
+    const blob = await res.blob();
+    return await blobToCanvas(blob);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function probeCommunityLowpolyTheme(): Promise<StageTheme | null> {
+  try {
+    const base = assetUrl('assets/stage-themes/lowpoly/');
+    const res = await fetch(`${base}theme.json`);
+    if (!res.ok) return null;
+    const meta = (await res.json()) as {
+      name?: string;
+      attribution?: string;
+      waterColor?: string;
+      files?: Record<string, string>;
+    };
+    const files = meta.files ?? {};
+    const [skyCanvas, terrainTile, soilTile, grassStrip, bridgeLeft, bridgeMid, bridgeRight] =
+      await Promise.all([
+        files.sky ? loadImageUrlToCanvas(`${base}${files.sky}`) : Promise.resolve(undefined),
+        files.terrain ? loadImageUrlToCanvas(`${base}${files.terrain}`) : Promise.resolve(undefined),
+        files.soil ? loadImageUrlToCanvas(`${base}${files.soil}`) : Promise.resolve(undefined),
+        files.grass ? loadImageUrlToCanvas(`${base}${files.grass}`) : Promise.resolve(undefined),
+        files.bridgeLeft ? loadImageUrlToCanvas(`${base}${files.bridgeLeft}`) : Promise.resolve(undefined),
+        files.bridgeMid ? loadImageUrlToCanvas(`${base}${files.bridgeMid}`) : Promise.resolve(undefined),
+        files.bridgeRight ? loadImageUrlToCanvas(`${base}${files.bridgeRight}`) : Promise.resolve(undefined),
+      ]);
+    return {
+      id: 'community:lowpoly',
+      name: meta.name || 'Lowpoly',
+      source: 'community',
+      attribution: meta.attribution,
+      skyCanvas,
+      terrainTile,
+      soilTile,
+      grassStrip,
+      bridgeLeft,
+      bridgeMid,
+      bridgeRight,
+      waterColor: meta.waterColor || '#1e3a5f',
+      gridColor: 'rgba(148, 163, 184, 0.08)',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
+  if (theme.source !== 'user-wa-dir' && theme.source !== 'user-map-png') return;
+  try {
+    const db = await openThemeDb();
+    const record: SerializedThemeRecord = {
+      id: theme.id,
+      name: theme.name,
+      source: theme.source,
+      attribution: theme.attribution,
+      waterColor: theme.waterColor,
+      gridColor: theme.gridColor,
+      isNight: theme.isNight,
+      skyPng: await canvasToBlob(theme.skyCanvas),
+      terrainPng: await canvasToBlob(theme.terrainTile),
+      soilPng: await canvasToBlob(theme.soilTile),
+      grassPng: await canvasToBlob(theme.grassStrip),
+      bridgeLeftPng: await canvasToBlob(theme.bridgeLeft),
+      bridgeMidPng: await canvasToBlob(theme.bridgeMid),
+      bridgeRightPng: await canvasToBlob(theme.bridgeRight),
+      mapPng: await canvasToBlob(theme.mapCanvas),
+      props: theme.props
+        ? (
+            await Promise.all(
+              theme.props.map(async (p) => {
+                const png = await canvasToBlob(p.canvas);
+                return png ? { name: p.name, png } : null;
+              }),
+            )
+          ).filter((x): x is { name: string; png: Blob } => x !== null)
+        : undefined,
+    };
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Non-fatal: theme still works for current session
+  }
+}
+
+export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
+  try {
+    const db = await openThemeDb();
+    const rows = await new Promise<SerializedThemeRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve((req.result as SerializedThemeRecord[]) ?? []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+
+    return await Promise.all(
+      rows.map(async (r) => ({
+        id: r.id,
+        name: r.name,
+        source: r.source,
+        attribution: r.attribution,
+        waterColor: r.waterColor,
+        gridColor: r.gridColor,
+        isNight: r.isNight,
+        skyCanvas: await blobToCanvas(r.skyPng),
+        terrainTile: await blobToCanvas(r.terrainPng),
+        soilTile: await blobToCanvas(r.soilPng),
+        grassStrip: await blobToCanvas(r.grassPng),
+        bridgeLeft: await blobToCanvas(r.bridgeLeftPng),
+        bridgeMid: await blobToCanvas(r.bridgeMidPng),
+        bridgeRight: await blobToCanvas(r.bridgeRightPng),
+        mapCanvas: await blobToCanvas(r.mapPng),
+        props: r.props
+          ? (
+              await Promise.all(
+                r.props.map(async (p) => {
+                  const canvas = await blobToCanvas(p.png);
+                  return canvas ? { name: p.name, canvas } : null;
+                }),
+              )
+            ).filter((x): x is { name: string; canvas: HTMLCanvasElement } => x !== null)
+          : undefined,
+      })),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteUserStageTheme(id: string): Promise<void> {
+  try {
+    const db = await openThemeDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // ignore
+  }
+}
+
+export function getSavedActiveThemeId(isDark: boolean): string {
+  try {
+    const saved = localStorage.getItem(ACTIVE_THEME_KEY);
+    if (saved) return saved;
+  } catch {
+    // ignore
+  }
+  return isDark ? SOL_COSMOS_THEME.id : SOL_DAYLIGHT_THEME.id;
+}
+
+export function setSavedActiveThemeId(id: string): void {
+  try {
+    localStorage.setItem(ACTIVE_THEME_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+async function disambiguateThemeIds(incoming: StageTheme[]): Promise<StageTheme[]> {
+  if (incoming.length === 0) return incoming;
+  const existing = await loadSavedUserStageThemes();
+  const usedIds = new Set(existing.map((t) => t.id));
+  return incoming.map((theme) => {
+    if (!usedIds.has(theme.id)) {
+      usedIds.add(theme.id);
+      return theme;
+    }
+    let idx = 2;
+    while (usedIds.has(`${theme.id}-${idx}`)) idx += 1;
+    const nextId = `${theme.id}-${idx}`;
+    const nextName = `${theme.name} (${idx})`;
+    usedIds.add(nextId);
+    return { ...theme, id: nextId, name: nextName };
+  });
+}
+
+/**
+ * Ingest a list of dropped/picked files (a WA theme folder with `level.dir` +
+ * optional `water.dir`, a standalone `level.dir`, or a WA PNG image map).
+ */
+export async function importStageThemeFiles(files: File[]): Promise<StageTheme[]> {
+  const results: StageTheme[] = [];
+  const lowerMap = new Map<string, File>();
+  const dirGroups = new Map<string, { level?: File; water?: File; label: string }>();
+
+  for (const file of files) {
+    const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+    const lower = rel.toLowerCase();
+    lowerMap.set(lower, file);
+
+    if (lower.endsWith('level.dir') || lower.endsWith('water.dir')) {
+      const parts = rel.split(/[\\/]/);
+      const folder = parts.length >= 2 ? parts[parts.length - 2] : file.name.replace(/\.dir$/i, '');
+      const groupKey = parts.slice(0, -1).join('/') || 'root';
+      const cur = dirGroups.get(groupKey) ?? { label: folder || 'WA Level' };
+      if (lower.endsWith('level.dir')) cur.level = file;
+      else cur.water = file;
+      dirGroups.set(groupKey, cur);
+    } else if (/\.png$/i.test(file.name)) {
+      results.push(await loadWaMapPng(file));
+    }
+  }
+
+  for (const group of dirGroups.values()) {
+    if (!group.level) continue;
+    const levelBytes = new Uint8Array(await group.level.arrayBuffer());
+    const waterBytes = group.water ? new Uint8Array(await group.water.arrayBuffer()) : undefined;
+    const label = group.label === 'root' || group.label.toLowerCase() === 'level' ? 'WA Level' : group.label;
+    results.push(loadWaLevelTheme(label, levelBytes, waterBytes));
+  }
+
+  const unique = await disambiguateThemeIds(results);
+  for (const theme of unique) {
+    await saveUserStageTheme(theme);
+  }
+  return unique;
+}
+
+/**
+ * Import local preview-only WA weapon icon PNGs (e.g. `Weapon Icons/*.png`),
+ * stripping the solid background key color so stock icons display transparently.
+ */
+export async function importLocalWaIcons(files: File[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  for (const file of files) {
+    if (!/\.png$/i.test(file.name)) continue;
+    const base = file.name.replace(/\.png$/i, '').toLowerCase();
+    const url = await chromaKeyImageFile(file);
+    if (url) map[base] = url;
+  }
+  try {
+    const db = await openThemeDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(ICON_STORE, 'readwrite');
+      const store = tx.objectStore(ICON_STORE);
+      for (const [key, url] of Object.entries(map)) {
+        store.put({ key, url });
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // ignore
+  }
+  return map;
+}
+
+export async function loadSavedWaIcons(): Promise<Record<string, string>> {
+  try {
+    const db = await openThemeDb();
+    const rows = await new Promise<{ key: string; url: string }[]>((resolve, reject) => {
+      const tx = db.transaction(ICON_STORE, 'readonly');
+      const req = tx.objectStore(ICON_STORE).getAll();
+      req.onsuccess = () => resolve((req.result as { key: string; url: string }[]) ?? []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    const map: Record<string, string> = {};
+    for (const r of rows) {
+      map[r.key] = r.url;
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export interface DesktopWaLevelEntry {
+  name: string;
+  levelPath: string;
+  waterPath?: string;
+}
+
+/**
+ * Tauri desktop helper: lets the user pick `D:\Worms Armageddon\DATA\Level`
+ * and lists all level folders containing a `level.dir` file.
+ */
+export async function browseDesktopWaLevelFolder(): Promise<DesktopWaLevelEntry[]> {
+  if (typeof window === 'undefined' || !isTauri()) return [];
+  const chosen = await openDialog({
+    directory: true,
+    multiple: false,
+    title: 'Select Worms Armageddon DATA/Level folder',
+  });
+  if (!chosen || typeof chosen !== 'string') return [];
+
+  const entries = await tauriReadDir(chosen);
+  const out: DesktopWaLevelEntry[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory || !entry.name) continue;
+    const subPath = `${chosen}\\${entry.name}`;
+    try {
+      const children = await tauriReadDir(subPath);
+      const levelEntry = children.find((c) => c.name?.toLowerCase() === 'level.dir');
+      if (!levelEntry || !levelEntry.name) continue;
+      const waterEntry = children.find((c) => c.name?.toLowerCase() === 'water.dir');
+      out.push({
+        name: entry.name,
+        levelPath: `${subPath}\\${levelEntry.name}`,
+        waterPath: waterEntry?.name ? `${subPath}\\${waterEntry.name}` : undefined,
+      });
+    } catch {
+      // Skip unreadable subfolders
+    }
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+export async function loadDesktopWaLevel(entry: DesktopWaLevelEntry): Promise<StageTheme> {
+  const levelBytes = await tauriReadFile(entry.levelPath);
+  const waterBytes = entry.waterPath ? await tauriReadFile(entry.waterPath) : undefined;
+  const theme = loadWaLevelTheme(entry.name, levelBytes, waterBytes);
+  const [unique] = await disambiguateThemeIds([theme]);
+  await saveUserStageTheme(unique);
+  return unique;
+}

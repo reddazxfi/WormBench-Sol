@@ -83,7 +83,7 @@ bun run tauri:build    # desktop installer
 
 ## 4. Domain Model & Importers (`.wep`, `.pxl`, `modLib`)
 
-- **WormBench bundle layout**: `mod.toml` (`api_version = 5`, `format_version = 2`), `weapons/<mod>.lua`, `profiles/<Name>.toml`, optional `weps/<file>.wep`, `sprites/<mod>/*`, `sounds/<mod>/*`. `copy_from = "stock.<slot>"` and `wep = "..."` are mutually exclusive.
+- **WormBench bundle layout**: `mod.toml` (`api_version = 5`, `format_version = 2`), `weapons/<mod>.lua`, `profiles/<Name>.toml`, optional `weps/<file>.wep`, `sprites/<mod>/*`, `sounds/<mod>/*`. Exports never include `wf-lib/`; `mod.toml` dependencies resolve from the installed SDKs. `copy_from = "stock.<slot>"` and `wep = "..."` are mutually exclusive.
 - **Weapon options (`[[components.options]]`)**: Declared on the component; only non-default values are written to `profiles/<Name>.toml` under `[options."<id>"]`. `data = true` binds an integer weapon data field.
 - **API 5 compatibility**: Importer dual-reads API 4 (`cluster = { ... }`, `:hurt`, `on_bump`) and API 5 (`cluster_sprite`, `cluster_homing_sprite`, `:hit`, `on_contact`) and auto-runs `migrateApi4Lua` (`src/utils/api4Migration.ts`) on `api_version < 5` bundles. Pending engine keys missing from older `wbcheck` builds live in `PENDING_ENGINE_KEYS` in `tools/check_pack_fixture.ts`.
 - **`.wep` parser (`wepParser.ts`)**: Magic `[0x06, 0xDD, 0xBB, 0x5A]`, Latin-1 name at `0x1E4`, `0x1D0` record slab at byte 4. Air strikes apply `STRIKE_SHIFT = 0x14` to body fields (not `strike.*`); Armageddon (special 24) shifts the meteor body `+4` into `armageddon.meteor.*`. Use `decodeRecordId()` to strip `0x10000` flags and `??` everywhere for numbers so `0` survives. Stores decoded `wepBaseline` for diffing; never trust filenames over decoded fields.
@@ -129,7 +129,7 @@ bun run tauri:build    # desktop installer
 ## 6. Export Contract (`packExporter.ts`, `modExporter.ts`)
 
 - One emitter `weaponBundlePart` + `emitPackFiles(pack, libraries, fetchBytes)` for both 1-weapon (`syncPackToSoleWeapon`) and N-weapon packs (`PackLibraries` args keep it runnable in Bun).
-- App exports (`modExporter.ts`) always pass `{}`, so a ZIP contains only the bundle folder: no `wf-lib/wfws_sdk/`, `wf-lib/effects_sdk/`, or `wf-lib/sdk/`. The emitter still accepts `PackLibraries` (the `tools/` checks use it) and `mod.toml` still declares `wfws.sdk` / `wf.sdk`, which install separately under `Mods/wf-lib/`.
+- The app always calls it with `{}`, so browser and Tauri exports never write `wf-lib/`. The manifest still declares `wfws.sdk` / `wf.sdk`; WormBench resolves both from the installed `Mods/wf-lib/` SDKs.
 - `sheetDedupe.ts` deduplicates identical sheet bytes whose `[sprites."..."]` declarations (`frames`, `fps`, `play`) match, rewriting Lua quotes and manifest entries once per pack; `weps/<slug>/<file>.wep` isolates `.wep` files in multi-weapon packs.
 - `validateBundle` refuses duplicate/unnamespaced IDs, missing files, duplicate TOML sprite tables, and blocking `checkLua` errors. Tauri exports use native Save As; browsers download.
 

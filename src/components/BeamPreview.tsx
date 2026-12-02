@@ -356,8 +356,9 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     const baseRad = (-aimDeg * Math.PI) / 180;
     const baseDx = Math.cos(baseRad);
     const baseDy = Math.sin(baseRad);
-    const baseOx = wormX + beam.offsetX + baseDx * beam.standoff;
-    const baseOy = wormY + beam.offsetY + baseDy * beam.standoff;
+    const so = beam.standoff > 0 ? beam.standoff : 4;
+    const baseOx = wormX + beam.offsetX + baseDx * so;
+    const baseOy = wormY + beam.offsetY + baseDy * so;
 
     const targetsWorld = DUMMY_TARGETS.map((t) => ({
       ...t,
@@ -415,8 +416,8 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       const rad = (-(aimDeg + angOffsetDeg) * Math.PI) / 180;
       const dx = Math.cos(rad);
       const dy = Math.sin(rad);
-      const ox = wormX + beam.offsetX + dx * beam.standoff;
-      const oy = wormY + beam.offsetY + dy * beam.standoff;
+      const ox = wormX + beam.offsetX + dx * so;
+      const oy = wormY + beam.offsetY + dy * so;
 
       let terrainDist = beam.range;
       let hitWall = false;

@@ -49,6 +49,8 @@ import type {
   BurstGlowConfig,
   BurstGlowShape,
   BurstShape,
+  ContactAuraHitKind,
+  ContactAuraTarget,
   CustomSoundsConfig,
   ExplosionEffectConfig,
   ExplosionPreset,
@@ -113,6 +115,7 @@ import {
   muzzleArtByPath,
 } from '../../data/muzzleFlash';
 import { clampPoisonPower } from '../../data/poison';
+import { DEFAULT_CONTACT_AURA, mergeContactAuraConfig } from '../../data/contactAura';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
 import { DEFAULT_CUSTOM_SOUNDS } from '../../data/soundPresets';
@@ -127,6 +130,7 @@ import {
   firstTable,
   isTable,
   readCallTable,
+  readNumericLocals,
   readReturnedTable,
   scanLua,
   type LuaTable,
@@ -134,6 +138,7 @@ import {
 } from './luaTable';
 import { bytesOf } from './loadFiles';
 import type { ModFile, ModWeapon } from './scan';
+import { resolveEngineSpriteStrip } from '../sheetFrames';
 
 export interface BundleFeatures {
   /** Fields to merge over the imported record. */
@@ -232,6 +237,21 @@ interface LoadedAsset {
   height?: number;
   /** Frames joined from a folder of PNGs, when the art was a folder. */
   frames?: number;
+}
+
+/**
+ * Matches WormForgeNew when `[sprites."..."] frames` is omitted: a vertical
+ * square-cell strip (`h > w && h % w === 0`) slices into `h / w` frames.
+ * Horizontal `columns` strips stay `frames = 1` here so re-exporting never
+ * emits `frames = N`, which WormForgeNew would slice vertically (`slice_rows`).
+ */
+function inferVerticalFrames(
+  asset: { width?: number; height?: number } | undefined,
+  path: string | undefined,
+): number | undefined {
+  if (!asset?.width || !asset?.height || (path && /\.gif$/i.test(path))) return undefined;
+  const layout = resolveEngineSpriteStrip(asset.width, asset.height, { columns: 1 });
+  return layout.orientation === 'vertical' && layout.frames > 1 ? layout.frames : undefined;
 }
 
 const MIME: Record<string, string> = {
@@ -529,7 +549,13 @@ async function readFlightTrail(
   const decl = spriteDecl(weapon, sheetPath);
   const frames = Math.max(
     1,
-    Math.round(num(value.frames) ?? numFrom(decl?.frames) ?? loaded?.frames ?? 1),
+    Math.round(
+      num(value.frames) ??
+        numFrom(decl?.frames) ??
+        loaded?.frames ??
+        inferVerticalFrames(loaded, sheetPath) ??
+        1,
+    ),
   );
   const cellW = Math.round(num(value.cell_w) ?? loaded?.width ?? 16);
   const cellH = Math.round(num(value.cell_h) ?? (loaded?.height ?? 16 * frames) / frames);
@@ -906,6 +932,20 @@ function extractBeamOnImpactBody(moduleText: string): string {
   return extractBalancedLuaBody(moduleText, match);
 }
 
+function stripLuaFunctionBlock(
+  source: string,
+  headerPattern: RegExp,
+): { cleaned: string; body: string } {
+  const match = headerPattern.exec(maskLuaCode(source));
+  if (!match) return { cleaned: source, body: '' };
+  const body = extractBalancedLuaBody(source, match);
+  const afterEnd = Math.min(source.length, match.index + match[0].length + body.length + 3);
+  return {
+    cleaned: `${source.slice(0, match.index)} ${source.slice(afterEnd)}`,
+    body,
+  };
+}
+
 function customExplodeBody(
   moduleText: string,
   stripStamp = false,
@@ -981,7 +1021,11 @@ function customExplodeBody(
     if (
       stripOwnedBurst &&
       (/^local explode_role = sb\.role /.test(trimmed) ||
-        /^if explode_role (?:==|~=) "bit" then return end$/.test(trimmed))
+        /^if explode_role (?:==|~=) "bit" then return end$/.test(trimmed) ||
+        /^if ev\.missile then BIT_BOOM_DONE\[ev\.missile\] = true end$/.test(trimmed) ||
+        /^BIT_BOOM_MAIN = \{/.test(trimmed) ||
+        /^if not \(ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\) then return end$/.test(trimmed) ||
+        /^trigger_explosion_fx\(/.test(trimmed))
     ) {
       continue;
     }
@@ -1066,7 +1110,7 @@ export async function readBundleFeatures(args: {
       moduleText,
       asset?.frames,
       numFrom(spriteDecl(weapon, sheetPath)?.fps),
-      numFrom(spriteDecl(weapon, sheetPath)?.frames),
+      numFrom(spriteDecl(weapon, sheetPath)?.frames) ?? inferVerticalFrames(asset, sheetPath),
     );
     // The firing-state sprite has two emission shapes: the old `hold.flash`
     // overlay (out/side/scale pre-resolved against the gun), the FAMAS-style
@@ -1561,7 +1605,12 @@ export async function readBundleFeatures(args: {
         const decl = spriteDecl(weapon, sheetPath);
         const frames = Math.max(
           1,
-          Math.round(numFrom(decl?.frames) ?? loaded.frames ?? 1),
+          Math.round(
+            numFrom(decl?.frames) ??
+              loaded.frames ??
+              inferVerticalFrames(loaded, sheetPath) ??
+              1,
+          ),
         );
         asset = {
           file: loaded.file,
@@ -2164,29 +2213,31 @@ export async function readBundleFeatures(args: {
     !!beamBurstTbl &&
     num(beamBurstTbl.thickness) === undefined &&
     num(beamBurstTbl.duration) === undefined;
-  const muzzleBurstMatch = /\blocal\s+function\s+muzzle_burst\s*\([^)]*\)/.exec(
-    maskLuaCode(moduleText),
+  const { cleaned: withoutMuzzleBurst, body: muzzleBurstBody } = stripLuaFunctionBlock(
+    moduleText,
+    /\blocal\s+function\s+muzzle_burst\s*\([^)]*\)/,
   );
-  const muzzleBurstBody = muzzleBurstMatch
-    ? extractBalancedLuaBody(moduleText, muzzleBurstMatch)
-    : '';
-  const moduleWithoutMuzzleBurst =
-    muzzleBurstMatch
-      ? moduleText.slice(0, muzzleBurstMatch.index) +
-        ' ' +
-        moduleText.slice(
-          muzzleBurstMatch.index + muzzleBurstMatch[0].length + muzzleBurstBody.length + 3,
-        )
-      : moduleText;
+  const { cleaned: moduleWithoutNonExplodeBursts } = stripLuaFunctionBlock(
+    withoutMuzzleBurst,
+    /\bon_plane_boom\s*=\s*function\s*\([^)]*\)/,
+  );
   const burstCall = isBeamImpactBurstOnly
     ? undefined
-    : readCallTable(moduleWithoutMuzzleBurst, 'fx.burst');
+    : readCallTable(moduleWithoutNonExplodeBursts, 'fx.burst');
   // The Damage Type toggle. A replacement blast names the kind inside its
   // table, but an overlay arms WA's own blast instead (`set_message_electric_
   // missile`) and carries no kind, so the arm itself is the other half of the
   // signal. Either way the module is required only for an electric burst.
+  const triggerFxMatch = /\blocal\s+function\s+trigger_explosion_fx\s*\([^)]*\)/.exec(
+    maskLuaCode(moduleText),
+  );
+  const triggerFxText = triggerFxMatch
+    ? extractBalancedLuaBody(moduleText, triggerFxMatch)
+    : '';
   const onExplodeText = extractOnExplodeHookBody(moduleText);
-  const fxContextText = [onExplodeText, beamOnImpactText].filter(Boolean).join('\n');
+  const fxContextText = [onExplodeText, triggerFxText, beamOnImpactText]
+    .filter(Boolean)
+    .join('\n');
   const armedElectric =
     /zap\.set_message_electric(?:_missile)?\(/.test(fxContextText) &&
     moduleText.includes('wf-lib/electric/damage');
@@ -2245,7 +2296,8 @@ export async function readBundleFeatures(args: {
       // part the author did not pick.
       target: moduleText.includes('if explode_role == "bit" then return end')
         ? 'main'
-        : moduleText.includes('if explode_role ~= "bit" then return end')
+        : moduleText.includes('if explode_role ~= "bit" then return end') ||
+            moduleText.includes('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end')
           ? 'bit'
           : 'all',
     };
@@ -2363,24 +2415,34 @@ export async function readBundleFeatures(args: {
   } else if (seqCall) {
     const t = seqCall.table;
     const text = seqCall.text;
+    const numericLocals = readNumericLocals(moduleText);
+    const resolveNumberOrLocal = (raw: string | undefined): number | undefined => {
+      if (!raw) return undefined;
+      if (Object.prototype.hasOwnProperty.call(numericLocals, raw)) return numericLocals[raw];
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : undefined;
+    };
     const numberAfter = (pattern: RegExp): number | undefined => {
       const match = pattern.exec(text);
-      if (!match) return undefined;
-      const value = Number(match[1]);
-      return Number.isFinite(value) ? value : undefined;
+      return resolveNumberOrLocal(match?.[1]);
     };
     const offset = (axis: string): number => {
       const match = new RegExp(
-        `\\b${axis}\\s*=[^\\n]*?\\.${axis}\\s*([+-])\\s*([\\d.]+)`,
+        String.raw`\b${axis}\s*=[^\n]*?\.${axis}\s*([+-])\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)`,
       ).exec(text);
-      if (!match) return 0;
-      const value = Number(match[2]);
-      return match[1] === '-' ? -value : value;
+      const value = resolveNumberOrLocal(match?.[2]);
+      if (value === undefined) return 0;
+      return match![1] === '-' ? -value : value;
     };
     const spread = isTable(t.spread) ? t.spread : undefined;
     const shotCall = /wa\.sound\.play\([^,]+,\s*["']([^"']+)["']\s*,\s*(\d+)\)/.exec(text);
     const shotEvery = /i\s*%\s*(\d+)\s*==\s*0/.exec(text);
     const delayFrames = num(t.delay) ?? fireBase.delay;
+    const resolvedSpeed =
+      numberAfter(/\bvx\s*=[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      numberAfter(/\bvx\s*=\s*function[\s\S]*?\breturn\b[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      numberAfter(/\bvy\s*=\s*function[\s\S]*?\breturn\b[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      fireBase.speed;
     project.fireSequence = {
       ...fireBase,
       enabled: true,
@@ -2393,7 +2455,7 @@ export async function readBundleFeatures(args: {
       customIntervalsMs: '',
       burstSize: 1,
       spreadDeg: 0,
-      speed: numberAfter(/\bvx\s*=[^\n]*?\*\s*(-?[\d.]+)/) ?? fireBase.speed,
+      speed: resolvedSpeed,
       standoff: num(t.standoff) ?? 0,
       spreadX: num(spread?.x) ?? 0,
       spreadY: num(spread?.y) ?? 0,
@@ -2482,12 +2544,16 @@ export async function readBundleFeatures(args: {
       if (num(bt.branches) !== undefined) beam.branches = Math.max(0, Math.round(num(bt.branches)!));
 
       if (num(bt.core0) !== undefined) beam.coreWidth = num(bt.core0)!;
-      if (num(bt.core1) !== undefined && num(bt.core1) !== beam.coreWidth) {
+      if (num(bt.glow0) !== undefined) beam.glowWidth = num(bt.glow0)!;
+      const hasDistinctGlowTip =
+        num(bt.glow1) !== undefined &&
+        num(bt.glow0) !== undefined &&
+        num(bt.glow1) !== num(bt.glow0);
+      if (num(bt.core1) !== undefined && (num(bt.core1) !== beam.coreWidth || hasDistinctGlowTip)) {
         beam.tipWidth = num(bt.core1)!;
       } else {
         beam.tipWidth = 0;
       }
-      if (num(bt.glow0) !== undefined) beam.glowWidth = num(bt.glow0)!;
 
       const br = num(bt.r);
       const bg = num(bt.g);
@@ -2897,7 +2963,11 @@ export async function readBundleFeatures(args: {
       file: loaded.file,
       fileName: path.split('/').pop(),
       previewUrl: loaded.preview,
-      frames: numFrom(decl?.frames) ?? loaded.frames ?? 1,
+      frames:
+        numFrom(decl?.frames) ??
+        loaded.frames ??
+        inferVerticalFrames(loaded, path) ??
+        1,
       fps: numFrom(decl?.fps) ?? 15,
       play:
         decl?.play === 'once' || decl?.play === 'pingpong' || decl?.play === 'loop'
@@ -3062,7 +3132,7 @@ export async function readBundleFeatures(args: {
     ),
     // The burst is ours when the claim's our-features list has one: the export
     // writes `fx.burst{` / `blast.explode{` only from the card.
-    /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutMuzzleBurst),
+    /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutNonExplodeBursts),
   );
   if (custom) {
     carriedHooks.push({
@@ -3120,6 +3190,7 @@ export async function readBundleFeatures(args: {
     const dirVal = str(t.direction);
     if (
       dirVal === 'arrows' ||
+      dirVal === 'cursor_side' ||
       dirVal === 'facing' ||
       dirVal === 'nearest' ||
       dirVal === 'left' ||
@@ -3187,9 +3258,11 @@ export async function readBundleFeatures(args: {
     const planeT = isTable(t.plane) ? t.plane : undefined;
     if (planeT) {
       const spr = str(planeT.sprite);
+      let planeSheetAsset: AirstrikeSheetAsset | undefined;
       if (spr) {
         const custom = await loadAirSheet(spr);
         if (custom) {
+          planeSheetAsset = custom;
           air.plane.spriteMode = 'custom';
           air.plane.sheet = custom;
         } else {
@@ -3197,7 +3270,16 @@ export async function readBundleFeatures(args: {
           air.plane.stockSprite = spr;
         }
       }
-      if (num(planeT.frames) !== undefined) air.plane.frames = Math.max(1, Math.round(num(planeT.frames)!));
+      if (num(planeT.frames) !== undefined) {
+        air.plane.frames = Math.max(1, Math.round(num(planeT.frames)!));
+      } else if (planeSheetAsset && spr) {
+        const inferredPlaneFrames =
+          numFrom(spriteDecl(weapon, spr)?.frames) ??
+          inferVerticalFrames(planeSheetAsset, spr);
+        if (inferredPlaneFrames) {
+          air.plane.frames = Math.max(1, Math.round(inferredPlaneFrames));
+        }
+      }
       if (num(planeT.fps) !== undefined) air.plane.fps = num(planeT.fps)!;
       const pl = str(planeT.play);
       if (pl === 'loop' || pl === 'once' || pl === 'pingpong') air.plane.play = pl as AirstrikePlayMode;
@@ -3475,6 +3557,46 @@ export async function readBundleFeatures(args: {
     project.electricTazeMines = true;
   }
 
+  // ---- Contact aura (`wf-lib/wfws_scripts`: `scripts.contact_aura{ ... }`) ----
+  const maskedForScripts = maskLuaCode(moduleText);
+  const scriptsAlias =
+    /\blocal\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*require\s*\(\s*["']wf-lib\/wfws_scripts["']\s*\)/.exec(
+      maskedForScripts,
+    )?.[1] ?? 'scripts';
+  const auraCall = readCallTable(moduleText, `${scriptsAlias}.contact_aura`);
+  if (auraCall?.table) {
+    const at = auraCall.table;
+    const rawTarget = str(at.target);
+    const target: ContactAuraTarget =
+      rawTarget === 'bit' || rawTarget === 'all' || rawTarget === 'main'
+        ? rawTarget
+        : DEFAULT_CONTACT_AURA.target;
+    const rawKind = str(at.kind);
+    const validKinds: readonly ContactAuraHitKind[] = ['prod', 'bullet', 'drill', 'fire', 'arrow', 'taze'];
+    const kind: ContactAuraHitKind =
+      rawKind && (validKinds as readonly string[]).includes(rawKind)
+        ? (rawKind as ContactAuraHitKind)
+        : DEFAULT_CONTACT_AURA.kind;
+    project.contactAura = mergeContactAuraConfig({
+      enabled: true,
+      target,
+      radius: num(at.radius) ?? DEFAULT_CONTACT_AURA.radius,
+      damage: num(at.damage) ?? DEFAULT_CONTACT_AURA.damage,
+      push: num(at.push) ?? DEFAULT_CONTACT_AURA.push,
+      lift: num(at.lift) ?? DEFAULT_CONTACT_AURA.lift,
+      interval: num(at.interval) ?? DEFAULT_CONTACT_AURA.interval,
+      hitCooldown: num(at.hit_cooldown) ?? DEFAULT_CONTACT_AURA.hitCooldown,
+      kind,
+      worms: bool(at.worms) ?? true,
+      mines: bool(at.mines) ?? true,
+      crates: bool(at.crates) ?? true,
+      oil: bool(at.oil) ?? true,
+      actors: bool(at.actors) ?? true,
+      spareShooter: bool(at.spare_shooter) ?? true,
+    });
+    notes.push(`contact aura (${target}, r=${project.contactAura.radius})`);
+  }
+
   // ---- Muzzle flash FX (`wfws_trail.create` / `muzzle_burst` + `on_fire`/`trigger`) ---
   const muzzleBurstCall = muzzleBurstBody
     ? readCallTable(muzzleBurstBody, 'fx.burst')
@@ -3511,6 +3633,8 @@ export async function readBundleFeatures(args: {
       const converted = readBurstRows(muzzleBurstCall.table, {
         ...DEFAULT_EXPLOSION_EFFECT,
         ...DEFAULT_MUZZLE_BURST,
+        style: 'classic',
+        shape: 'ring',
         mode: 'effect',
         damage: 0,
         push: 0,

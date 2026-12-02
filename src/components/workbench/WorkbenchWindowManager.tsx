@@ -20,7 +20,7 @@ import {
   ExplosionEffectCard,
   CustomSoundsCard,
 } from '../EffectsCards';
-import { supportsContactAura } from '../../data/contactAura';
+import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import { ContactAuraCard } from '../ContactAuraCard';
@@ -92,7 +92,7 @@ const EffectsWindowContent: React.FC<{
   if (supportsTerrainStamp(project)) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
   }
-  if (supportsContactAura(project)) {
+  if (CONTACT_AURA_UI_ENABLED && supportsContactAura(project)) {
     tabs.push({ id: 'aura', label: 'Contact Aura', active: !!project.contactAura?.enabled });
   }
   const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'>(

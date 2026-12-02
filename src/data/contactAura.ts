@@ -6,6 +6,12 @@ import type {
 } from '../types/weapon';
 import { fireSequenceMissileActive } from './fireSequence';
 
+/**
+ * Hidden in the editor UI until `wfws.sdk` 1.3.0 (`wf-lib/wfws_scripts`) ships
+ * in the standard WormBench distribution. Flip to `true` to expose the card.
+ */
+export const CONTACT_AURA_UI_ENABLED = false;
+
 /** Bulldozer push speed (`0.6 * sqrt(15)`) rounded cleanly for the editor UI. */
 export const BULLDOZER_PUSH = 2.32;
 

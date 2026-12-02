@@ -16,6 +16,7 @@ import { slugId } from '../../utils/weaponId';
 import { weaponKindLabel } from '../PackRail';
 import { BundleIconThumb } from './BundleIconThumb';
 import { WeaponIconThumb } from './WeaponIconThumb';
+import { CONTACT_AURA_UI_ENABLED } from '../../data/contactAura';
 import type { WorkbenchWindowId } from './workbenchPanels';
 
 interface WorkbenchRightSidebarProps {
@@ -94,7 +95,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
     project.explosionEffect?.enabled,
     project.emitter?.enabled,
     project.terrainStamp?.enabled,
-    project.contactAura?.enabled,
+    CONTACT_AURA_UI_ENABLED && project.contactAura?.enabled,
     project.muzzleFlash?.enabled,
     project.missileSprite?.trail?.enabled,
   ].filter(Boolean).length;

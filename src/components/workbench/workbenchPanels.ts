@@ -19,7 +19,7 @@ import {
 import type { WeaponProject } from '../../types/weapon';
 import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fireSequence';
 import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
-import { supportsContactAura } from '../../data/contactAura';
+import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import {
@@ -209,7 +209,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     supportsExplosionEffect(project) ||
     supportsEmitter(project) ||
     supportsTerrainStamp(project) ||
-    supportsContactAura(project);
+    (CONTACT_AURA_UI_ENABLED && supportsContactAura(project));
   if (hasFxLibs) {
     panels.push({
       id: 'effects',
@@ -217,7 +217,9 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       short: 'FX',
       group: 'FX',
       icon: Sparkles,
-      hint: 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp & contact aura',
+      hint: CONTACT_AURA_UI_ENABLED
+        ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp & contact aura'
+        : 'Ribbon trail, explosion burst/blast, live emitter & terrain stamp',
       defaultSize: 'wide',
       cameraPreset: 'targets',
       activeDot:
@@ -225,7 +227,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         !!project.explosionEffect?.enabled ||
         !!project.emitter?.enabled ||
         !!project.terrainStamp?.enabled ||
-        !!project.contactAura?.enabled,
+        (CONTACT_AURA_UI_ENABLED && !!project.contactAura?.enabled),
       keywords: [
         'ribbon',
         'trail',
@@ -242,13 +244,9 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         'stamp',
         'pierce',
         'clearance',
-        'aura',
-        'contact aura',
-        'damage aura',
-        'bulldozer',
-        'knockback',
-        'magnet',
-        'turret',
+        ...(CONTACT_AURA_UI_ENABLED
+          ? ['aura', 'contact aura', 'damage aura', 'bulldozer', 'knockback', 'magnet', 'turret']
+          : []),
       ],
       subTabs: [
         ...(supportsRibbonTrail(project)
@@ -263,7 +261,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         ...(supportsTerrainStamp(project)
           ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]
           : []),
-        ...(supportsContactAura(project)
+        ...(CONTACT_AURA_UI_ENABLED && supportsContactAura(project)
           ? [{ id: 'aura', label: 'Contact Aura', keywords: ['aura', 'damage aura', 'contact aura', 'hit mask', 'bulldozer', 'knockback', 'shove', 'ram', 'push', 'magnet', 'turret', 'actor'] }]
           : []),
       ],

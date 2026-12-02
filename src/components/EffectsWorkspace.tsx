@@ -14,7 +14,7 @@ import {
 import { ContactAuraCard } from './ContactAuraCard';
 import { EmitterCard } from './EmitterCard';
 import { FireSequenceCard } from './FireSequenceCard';
-import { supportsContactAura } from '../data/contactAura';
+import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../data/contactAura';
 import { supportsEmitter } from '../data/emitter';
 import { TerrainStampCard } from './TerrainStampCard';
 import { supportsFireSequence } from '../data/fireSequence';
@@ -93,7 +93,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
         active: !!project.terrainStamp?.enabled,
       });
     }
-    if (supportsContactAura(project)) {
+    if (CONTACT_AURA_UI_ENABLED && supportsContactAura(project)) {
       list.push({
         id: 'aura',
         label: 'Contact Aura',

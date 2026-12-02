@@ -152,7 +152,38 @@ def quad(*args):
     })
 
 
+def make_brush(spec):
+    sprite = spec["sprite"]
+    if not isinstance(sprite, str) or not sprite:
+        raise ValueError("wa.draw.brush: sprite needs a sheet")
+    blend = spec["blend"] or "alpha"
+
+    def box_fn(_self, x, y, w, h, angle=0.0, frame=None, color=None, _vis=None):
+        QUADS.append({
+            "sheet": sprite,
+            "blend": blend,
+            "tint": color,
+            "x": x,
+            "y": y,
+        })
+
+    def boxes_fn(_self, lst, count=None, _vis=None):
+        n = len(lst) // 7 if count is None else int(count)
+        for i in range(n):
+            base = i * 7
+            QUADS.append({
+                "sheet": sprite,
+                "blend": blend,
+                "tint": lst[base + 7],
+                "x": lst[base + 1],
+                "y": lst[base + 2],
+            })
+
+    return lua.table_from({"box": box_fn, "boxes": boxes_fn})
+
+
 wa.draw.quad = quad
+wa.draw.brush = make_brush
 DRAW = []
 MSG = []
 BODY = []

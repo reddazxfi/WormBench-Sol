@@ -40,7 +40,12 @@ wa = {
     worm_message = function() end,
     draw = function() end,
   },
-  draw = { quad = function() end },
+  draw = {
+    quad = function() end,
+    brush = function()
+      return { box = function() end, boxes = function() end }
+    end,
+  },
   weapons = { hold_sheet = function() end },
   land = { solid = function() return false end },
   actors = { spawn = function() error("no actor expected in a pre frame") end },

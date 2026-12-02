@@ -17,10 +17,10 @@ working and `sb.PX_POSTURE` / `sb.PX_HANDS` are still available.
 
 ## Install
 
-Copy the `wfws_sdk` folder into `WormBench/Mods/wf-lib/` (any folder name works;
-the dependency id is what matters), next to `wf-lib/sdk` (`wf.sdk`). Editor
-exports declare `wfws.sdk` but never bundle this folder, so install or update it
-under `Mods/wf-lib/` separately; it only needs to be installed once.
+Install it from **Check Online**, which puts it in `WormBench/Mods/wf-lib/`
+next to `wf.sdk` and keeps it updated. A weapon declares `wfws.sdk` in its
+`mod.toml`; the editor's exports don't ship this folder, so unpacking one never
+replaces the copy Check Online installed.
 
 ## Why it exists
 
@@ -41,8 +41,8 @@ roaming animal's flight.
 `pingpong` plays a multi-frame sheet forwards and then backwards instead of
 looping it hard back to frame 0, which is what art authored to reverse itself
 needs (a piston, a swinging hook, an opening jaw). One forwards-and-back pass
-takes the same time one loop used to, so `anim_speed` keeps its meaning, and the
-two endpoints are not held for a double frame: `cyclical = 6` plays 0, 1, 2, 3,
+takes the same time as one loop, so `anim_speed` keeps its meaning, and the
+two endpoints aren't held for a double frame: `cyclical = 6` plays 0, 1, 2, 3,
 4, 5, 4, 3, 2, 1 and repeats. It is a builder feature only (WA has no equivalent
 on a native sprite), needs `cyclical > 1`, and is available on the primary, the
 bits, each role and the `dig` overrides.
@@ -52,7 +52,7 @@ under **Builder Parameters**: one multiplier for every sheet so one number
 resizes the whole weapon, and a rotation offset for art that doesn't point up
 (a sheet drawn pointing right needs `-90`). The offset is applied in the drawn
 frame and negated on a mirrored sheet, so the art points the same way on both
-sides; tracked art stays tracked and gains the offset.
+sides; tracked art stays tracked and simply gains the offset.
 
 `offset = { x, y }` is the third knob: the art nudged inside its own cell, in
 **sheet pixels**, scaled with the art (`size` times the role's `scale`). It turns
@@ -87,7 +87,7 @@ that has to ask on the missile's first frame registers its own handler after
 `sb.flight` (the editor's ribbon trail does), so the answer is already there.
 One case is undecided on purpose: a missile at a round that was seen on that
 same frame, because the engine can list a burst's bits before it drops the
-round. That answer stays `nil` for exactly one frame, and the next frame says
+round. That answer stays `nil` for exactly one frame, and the next frame shows
 whether the round survived (another shot) or went (one of its bits). Waiting is
 correct; guessing there is what made cluster bits read as rounds and lose their
 ribbon.
@@ -156,11 +156,15 @@ record, and `bit_radius = <px>` widens or narrows where its frags are expected.
 `log = true` prints the first three frames of each missile
 (`id`, `sprite`, `ident`) so the classification can be checked in the log.
 
-### State signals
+### States
 
-WA writes a nonzero `m.sprite` when a missile changes behaviour. The builder
-records the last nonzero value before zeroing, so `sig` matches the record's own
-sprite fields:
+A state is checked every frame, the first match in its `scope` (`"main"`,
+`"bit"`, `"any"` or a role name) wins, and it swaps the art. Test it with
+`when = function(m) ... end`.
+
+`sig` matches the last nonzero `m.sprite` the builder saw, for the bundles that
+already pass one; new weapons use `when`, `homing` or `dig`. The ids it matched
+come from these record fields:
 
 | state | record field |
 |---|---|
@@ -172,7 +176,7 @@ Each active state needs a **distinct** nonzero id. The editor assigns one when
 the record field is empty and warns about duplicates. Roaming isn't here: its
 walk/flight/gas art are separate record fields, not `m.sprite`.
 
-### Digging (no state, no sheet)
+### Digging
 
 A digging record names no art of its own: `dig.dive_sprite` and
 `dig.sprite_1..3` are zeroed (WA's mole is 158-161, and PX's `wsvr/wsvru/wsvrd/
@@ -188,7 +192,7 @@ underground animation and transform (`anim`, `spin`, `anim_speed`, `cyclical`,
 A weapon can't start digging later in its life: the action is fixed when the
 record is installed, so "is this missile digging" is purely terrain contact.
 
-### Homing (timed)
+### Homing
 
 Homing is a window, not a sprite id: WA arms the missile `arm` ms after it is
 fired and steers it for `time` ms (`0` = until it lands or blasts). Pass the
@@ -206,7 +210,7 @@ sb.flight(ctx, {
 
 The game is a 50 Hz lockstep, so one frame is exactly 20 ms on every machine
 no guessing and no desync. The generator zeroes `missile.homing.sprite` /
-`clusters.bit.homing.sprite` while the builder owns the art, so WA's own homing
+`clusters.bit.homing.sprite` while the builder owns the art, so the stock homing
 sprite can't draw underneath.
 
 ### `anim = "roam"`: the walking preset
@@ -321,7 +325,7 @@ wa.weapons.replace{ copy_from = "stock.bazooka", hold = hold }
 ```
 
 `sb.hold` returns exactly the engine's key set (`HOLD_KEYS`), so a hold with no
-Lua-only feature returns what the editor used to write inline and nothing else
+Lua-only feature returns the same table as an inline hold, and nothing else
 changes: same draw, same speed, no extra atlas slot, no `wa.on.draw` hook.
 
 When the layer is on:
@@ -329,7 +333,7 @@ When the layer is on:
 - The engine is pointed at `silent_sheet` (`wa.weapons.hold_sheet(weapon, n)`)
   only while a worm aims with the weapon, and back at sheet 0 the moment nobody
   does. The walk/put-away pose and the fire pose stay the engine's, so PX's
-  aiming has no put-away of its own and WA's own retreat is untouched.
+  aiming has no put-away of its own and the stock retreat is untouched.
 - The quads copy the engine's aim branch: `rot = (1 - aim) * PI`, the weapon at
   `rot_w` x `weap_radius` mirrored by `facing`, the drawn angle
   `(PI - PI*aim - PI*(1 - weap_rotation)) * facing`, the hand at `rot_h`, the
@@ -347,9 +351,9 @@ When the layer is on:
 the 1x1 PNG needs no `sprites` entry, only the file at the path.
 
 **The hold sheet must be in the weapon's `sprites` list** when the layer is on.
-`wa.draw.quad` resolves a pack path through the sprite keys the claim registers,
-and a sheet named only by `hold.sheet` is loaded for the engine's own draw but
-gets no key: the quad throws "sprite ... is not installed" inside `wa.on.draw`,
+A brush resolves a pack path through the sprite keys the claim registers, and a
+sheet named only by `hold.sheet` is loaded for the engine's own draw but gets no
+key: the first `brush:box` throws "sprite ... isn't installed" inside `wa.on.draw`,
 the callback aborts before the mute is restored, and the weapon keeps the
 engine's static draw. The editor claims the path automatically for a hold that
 needs the layer; a hand-written bundle must add it:
@@ -370,7 +374,7 @@ The layer's hand is placed exactly as the engine places it, `grow(counter) *
 hand_scale`, **without** `weap_scale` and without the clip's `scale`. The engine
 always draws its own hand (`draw_holds` places `config.hand` whatever sheet the
 weapon is pointed at), so matching it is what keeps the two coincident: a bigger
-quad showed as a second hand on every weapon whose `weap_scale` was not 1. A
+quad showed as a second hand on every weapon whose `weap_scale` wasn't 1. A
 nudged hand (`hand_offset`, or a clip's `dx`/`dy`) does move away from the
 engine's copy, which is the one visible limit of taking the aim pose over.
 
@@ -378,7 +382,7 @@ engine's copy, which is the one visible limit of taking the aim pose over.
 
 WA's sweep is 180 degrees: 0 is straight down, 0.5 level, 1 straight up, and both
 ends are where a held weapon looks worst, because the art leaves its cell and a
-cut aimed vertically reads as noise. WA's own bat pipes its aim for that reason,
+cut aimed vertically reads as noise. The stock bat pipes its aim for that reason,
 and a pack can't, so the layer clamps what it draws instead:
 
 ```lua
@@ -386,7 +390,7 @@ aim_clamp = { up = 60, down = 60 },  -- degrees either side of level, 0 to 90
 ```
 
 `worm.aim` and `worm.aim_target` are read-only, but **`worm:input{ aim = deg }`
-writes the same target WA's own `control_aim` writes** (+0x24C, Project X's
+writes the same target as the stock `control_aim`** (+0x24C, Project X's
 FireAngle), so the clamp reaches the engine's aim and not only our draw:
 
 - `hold_install_aim_clamp` registers one `wa.on.body_move` hook (worms only) and
@@ -399,10 +403,10 @@ FireAngle), so the clamp reaches the engine's aim and not only our draw:
 - the aiming pose stops at the limit too (`hold_clamp_aim`), while the worm's own
   posture strip keeps following the real aim, as it does in game;
 - a Space press latches the **clamped** aim, so a swing and a melee strike are
-  thrown along it (`[melee] aim clamped 0.000 -> 0.250 ...` says when it bit);
+  thrown along it (`[melee] aim clamped 0.000 -> 0.250 ...` shows when it bit);
 - a `px.fire_seq` burst whose direction comes from the live aim launches along
   it, because the generator wraps `seq_dir`'s aim in `aim_clamped` (`AIM_LO`,
-  `AIM_HI`): belt and braces over the first frame, when the native write has not
+  `AIM_HI`): belt and braces over the first frame, when the native write hasn't
   landed yet.
 
 The engine always draws its own hand at whatever WA's aim is, so with a clamp on,
@@ -447,7 +451,7 @@ extra_hand = {
 WA draws the held sheet on its two firing states (0x6A/0x6B) only while
 `h.firing` is set, and only the turn's own fire message sets it: a burst repeats
 the shot without one, so from the second shot the sheet blinks every other
-frame. `px_hold_art` used to patch that from outside; the layer does it now, so
+frame. The layer draws the held art on those frames itself, so
 a hold needs no second library and the art follows the aim geometry exactly.
 
 - **`keep_firing = true`** keeps the held art on the firing frames: the same
@@ -461,8 +465,8 @@ a hold needs no second library and the art follows the aim geometry exactly.
   its own hand (`hand`, `hand_type`, `hand_radius`, `hand_rotation`,
   `hand_scale`, `draw_hand`).
   - `ticks` is how long the role stays up, in 50 Hz frames, counted from the
-    first firing frame of a shot. **0 means "only WA's own two frames"**, which
-    is why a firing animation used to flash for a single frame; leave the key
+    first firing frame of a shot. **0 means "only WA's two firing frames"**, so
+    a firing animation flashes for a single frame; leave the key
     out for the same behaviour, or set it to one strip cycle
     (`math.ceil(frames * 50 / fps)`).
   - Every frame gap wider than one tick starts a new shot, which rewinds the
@@ -497,8 +501,8 @@ arithmetic the editor's preview runs.
 
 - **The edge is read in the simulation.** `wa.world.keys().space` is the turn
   player's synchronised keyboard, sampled in a `FRAME_FINISH` worm message once
-  per 50 Hz frame; `wa.on.draw` must never decide a swing, because its rate is
-  the renderer's. The start tick is stored per weapon and worm, and `clip_pose`
+  per 50 Hz frame; `wa.on.draw` runs at the renderer's rate, so it only draws
+  the swing. The start tick is stored per weapon and worm, and `clip_pose`
   is evaluated from `wa.world.frame() - start`, so every peer plays the same
   frames.
 - **One swing at a time, because the game is turn based.** One worm has the turn
@@ -506,8 +510,8 @@ arithmetic the editor's preview runs.
   (`worm.turn`) and keeps one swing per weapon, not a map per worm. There is no
   second swing to reconcile with, and code that pretends otherwise hides bugs.
 - **The swing takes the worm** (`worm:take{ turn = "freeze" }`). The clip is a
-  custom animation, so nothing the engine does may end it: WA's own worm states
-  are not the clock. A taken worm stays where it is, WA's fire is eaten, and the
+  custom animation, so nothing the engine does may end it: the stock worm states
+  aren't the clock. A taken worm stays where it is, WA's fire is eaten, and the
   turn timer stops for the clip, so a swing of any length plays in full and a
   worm can't walk away mid-cut. The aim and facing at the press are latched for
   the whole clip (a swing is one committed motion). When it ends the worm is
@@ -528,7 +532,7 @@ arithmetic the editor's preview runs.
   added to the drawn angle *before* the side mirror (so the art cuts the same
   way both ways round), `dx`/`dy` are sheet pixels in the hold `offset`'s own
   frame, `scale` multiplies the art, `frame` overrides the strip frame and
-  `alpha` fades the quad (`wa.draw.quad` takes 0xAARRGGBB and `quad_tint`
+  `alpha` fades the box (`brush:box` takes 0xAARRGGBB and `quad_tint`
   premultiplies it, so fading needs no blend mode). The hand carries `dx`/`dy`
   so it stays with the weapon. `fade = false` on a key makes the opacity step
   like a frame does: it holds the previous key's alpha for the segment and lands
@@ -570,7 +574,7 @@ table draws the same clip a few ticks behind itself:
 `melee = { radius, width, follow_swing, hit_frame | hits, push = "aim" | { x, y },
 power, lift, hit_sound, miss_sound, once, spare_shooter, hit = function(victim, vx,
 vy, hit) ... end }` turns the swing into the attack: the weapon fires nothing, and
-on each strike's tick a box in front of the worm is tested against the living
+on each strike's frame a box in front of the worm is tested against the living
 worms.
 
 - **The box is the worm's aim, and nothing else.** `worm.aim` is WA's sweep
@@ -610,7 +614,7 @@ worms.
   `hit_sound` / `hit_wav` when the row names none, which is how a light jab before
   a heavy finisher is heard as light and then heavy. `wav` is a declared pack
   path, exactly like `hit_wav`.
-- **`hit_sound` / `miss_sound`** are WA's own sound ids (0 is silent). Each strike
+- **`hit_sound` / `miss_sound`** are stock sound ids (0 is silent). Each strike
   plays one: `hit_sound` at the first worm the box took, `miss_sound` at the
   striker when it took nobody, once per strike however many worms it took. A
   swing that comes off nothing is silent without it, because a melee claim eats
@@ -634,7 +638,7 @@ worms.
   passes `(victim, vx, vy, hit)`, the throw the layer computed and the strike that
   landed (`hit.frame`, `hit.damage`, `hit.power`, `hit.lift`), and the callback
   calls
-  `victim:hurt{ amount = 24, vx = vx, vy = vy }` or, for an electrical strike,
+  `victim:hit{ amount = 24, vx = vx, vy = vy }` or, for an electrical strike,
   `zap.hurt_electric(victim, 24, { push_x = vx, push_y = vy, retain = true })`.
   Damage, kind, sound and any extra effect stay in the weapon, so the SDK needs no
   new hit kinds. A callback that raises is `pcall`ed, so one broken weapon can't
@@ -645,7 +649,7 @@ worms.
   `melee`, so `M.hold` registers the entry (and the swing clock) even for a hold
   whose art is centred. Nothing else about the hold changes.
 - **The record's own fire type doesn't matter.** The claim eats WA's fire and
-  the swing takes the worm, so a melee weapon is never played by WA's own
+  the swing takes the worm, so a melee weapon is never played by the stock
   handler. The editor still bases it on the Sheep Launcher rather than WA's
   Baseball Bat: a special melee subtype resolves its whole hit inside one native
   frame, so the worm never stays anywhere long enough to animate, which is what
@@ -702,4 +706,5 @@ Deterministic 50 Hz `wa.draw.brush` particle runtime for projectile trails and b
 
 ## 1.2.1 Notes
 
-- `wfws_airstrike`, `wfws_firing` (charging orbs, orbiting motes, and tip flares), and `wfws_sprite_builder` (held art and batched swing echoes) now draw through `wa.draw.brush` (`:box` / `:boxes`) when available, falling back automatically to `wa.draw.quad` on older engine DLLs.
+- `wfws_airstrike`, `wfws_firing` (charging orbs, orbiting motes, and tip flares), and `wfws_sprite_builder` (held art and batched swing echoes) now draw through `wa.draw.brush` (`:box` / `:boxes`).
+- 1.2.2: every 1.0 DLL has `wa.draw.brush`, so the `wa.draw.quad` fallbacks are gone, and a brush that can't draw its sheet raises instead of being skipped. `wfws_firing`'s orb still tries its fallback sheets in turn.

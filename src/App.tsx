@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Copy, FolderDown, Layers, Sliders, Wrench, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FolderDown,
+  Layers,
+  Pin,
+  Sliders,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { PackProject, WeaponProject } from './types/weapon';
 import { TooltipTap } from './components/TooltipTap';
 import { WepImportModal } from './components/WepImportModal';
@@ -69,6 +80,7 @@ import { WorkbenchLeftRail } from './components/workbench/WorkbenchLeftRail';
 import { WorkbenchRightSidebar } from './components/workbench/WorkbenchRightSidebar';
 import { WorkbenchBottomBar } from './components/workbench/WorkbenchBottomBar';
 import { WorkbenchStageHud } from './components/workbench/WorkbenchStageHud';
+import { WorkbenchStageTopBar } from './components/workbench/WorkbenchStageTopBar';
 import {
   FLOATING_HUD_CLEARANCE,
   WorkbenchPanelBody,
@@ -100,12 +112,12 @@ const StageReadoutPill: React.FC<{
       <span className="font-semibold">{status.label}</span>
       <span className="text-stone-400" aria-hidden="true">·</span>
       <span>Aim {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
-      <span className="hidden text-stone-400 md:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-500 dark:text-stone-400 md:inline">
+      <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
+      <span className="hidden text-stone-500 dark:text-stone-400 xl:inline">
         {themeName}
       </span>
-      <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-400 xl:inline">
+      <span className="hidden text-stone-400 2xl:inline" aria-hidden="true">·</span>
+      <span className="hidden text-stone-400 2xl:inline">
         Wheel: Zoom · Shift/Right-Drag: Pan
       </span>
     </div>
@@ -403,6 +415,25 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 1024,
   );
+  const [pinDockOpen, setPinDockOpen] = useState(false);
+  const [pinDockWidth, setPinDockWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('wf_pin_dock_width'));
+      return Number.isFinite(saved) && saved >= 340 && saved <= 760 ? saved : 420;
+    } catch {
+      return 420;
+    }
+  });
+  const [rightSidebarWidth, setRightSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('wf_right_sidebar_width'));
+      return Number.isFinite(saved) && saved >= 276 && saved <= 440 ? saved : 276;
+    } catch {
+      return 276;
+    }
+  });
+  const pinDockResizeRef = useRef<{ startX: number; origW: number } | null>(null);
+  const rightSidebarResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const [mobileTab, setMobileTab] = useState<'tools' | 'inspector' | 'bundle'>('inspector');
   const [mobileActiveTool, setMobileActiveTool] = useState<WorkbenchWindowId>('loadout');
   const [windowSubTabs, setWindowSubTabs] = useState<Partial<Record<WorkbenchWindowId, string>>>({});
@@ -413,6 +444,7 @@ export default function App() {
 
   const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
   const openWindowIds = useMemo(() => windows.map((w) => w.id), [windows]);
+  const pinnedCount = useMemo(() => windows.filter((w) => w.pinned).length, [windows]);
 
   // Prune windows that no longer apply when fireType changes
   useEffect(() => {
@@ -503,8 +535,11 @@ export default function App() {
     const meta = panels.find((p) => p.id === id);
     const wPx = meta?.defaultSize === 'wide' ? 620 : 400;
     const baseX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 16) : 420;
-    return clampWindowPos(baseX - (count % 6) * 24, 24 + (count % 6) * 22, wPx);
+    return clampWindowPos(baseX - (count % 6) * 24, 56 + (count % 5) * 22, wPx);
   };
+
+  // Tool windows pin into the side dock by default; Lua & Bundle Export ('code') floats unless pinned.
+  const defaultPinnedFor = (id: WorkbenchWindowId): boolean => id !== 'code';
 
   const applySubTabSelection = (id: WorkbenchWindowId, subTab?: string) => {
     if (!subTab) return;
@@ -533,16 +568,18 @@ export default function App() {
       setMobileTab('inspector');
       return;
     }
-    setWindows((prev) => {
-      const existing = prev.find((w) => w.id === id);
-      if (existing) {
-        return prev.map((w) =>
-          w.id === id ? { ...w, collapsed: false, z: nextZ } : w,
-        );
-      }
-      const pos = defaultSpawnPos(id, prev.length);
-      return [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false }];
-    });
+    const existing = windows.find((w) => w.id === id);
+    if (existing) {
+      if (existing.pinned) setPinDockOpen(true);
+      setWindows((prev) =>
+        prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
+      );
+      return;
+    }
+    const pinned = defaultPinnedFor(id);
+    if (pinned) setPinDockOpen(true);
+    const pos = defaultSpawnPos(id, windows.length);
+    setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
   };
 
   const toggleWindow = (id: WorkbenchWindowId) => {
@@ -553,12 +590,25 @@ export default function App() {
     }
     zCounterRef.current += 1;
     const nextZ = zCounterRef.current;
-    setWindows((prev) => {
-      const exists = prev.find((w) => w.id === id);
-      if (exists) return prev.filter((w) => w.id !== id);
-      const pos = defaultSpawnPos(id, prev.length);
-      return [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false }];
-    });
+    const exists = windows.find((w) => w.id === id);
+    if (exists) {
+      if (exists.pinned && (!pinDockOpen || exists.collapsed)) {
+        setPinDockOpen(true);
+        setWindows((prev) =>
+          prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
+        );
+        return;
+      }
+      const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
+      setWindows((prev) => prev.filter((w) => w.id !== id));
+      if (exists.pinned && remainingPinned === 0) setPinDockOpen(false);
+      if (id === 'flight') setPreviewFlightRole('auto');
+      return;
+    }
+    const pinned = defaultPinnedFor(id);
+    if (pinned) setPinDockOpen(true);
+    const pos = defaultSpawnPos(id, windows.length);
+    setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
   };
 
   const focusWindow = (id: WorkbenchWindowId) => {
@@ -575,7 +625,10 @@ export default function App() {
   };
 
   const closeWindow = (id: WorkbenchWindowId) => {
+    const target = windows.find((w) => w.id === id);
+    const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
     setWindows((prev) => prev.filter((w) => w.id !== id));
+    if (target?.pinned && remainingPinned === 0) setPinDockOpen(false);
     if (id === 'flight') setPreviewFlightRole('auto');
   };
 
@@ -584,6 +637,13 @@ export default function App() {
   };
 
   const togglePinWindow = (id: WorkbenchWindowId) => {
+    const target = windows.find((w) => w.id === id);
+    if (target && !target.pinned) {
+      setPinDockOpen(true);
+    } else if (target && target.pinned) {
+      const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
+      if (remainingPinned === 0) setPinDockOpen(false);
+    }
     setWindows((prev) =>
       prev.map((w) => (w.id === id ? { ...w, pinned: !w.pinned, collapsed: false } : w)),
     );
@@ -603,8 +663,18 @@ export default function App() {
 
   const resizeWindow = (
     id: WorkbenchWindowId,
-    patch: { width?: number; height?: number; x?: number },
+    patch: { width?: number; height?: number; x?: number; pinnedHeight?: number },
   ) => {
+    if ('pinnedHeight' in patch) {
+      const nextPinnedH =
+        patch.pinnedHeight !== undefined
+          ? Math.max(120, Math.min(900, Math.round(patch.pinnedHeight)))
+          : undefined;
+      setWindows((prev) =>
+        prev.map((w) => (w.id === id ? { ...w, pinnedHeight: nextPinnedH } : w)),
+      );
+      return;
+    }
     const rect = viewportRef.current?.getBoundingClientRect();
     setWindows((prev) =>
       prev.map((w) => {
@@ -691,9 +761,12 @@ export default function App() {
         setPlaying((p) => !p);
       } else if (e.key === 'Escape') {
         if (isThemeModalOpen) setIsThemeModalOpen(false);
-        else if (windows.length > 0) {
-          const top = [...windows].sort((a, b) => b.z - a.z)[0];
-          if (top) closeWindow(top.id);
+        else {
+          const floatingOnly = windows.filter((w) => !w.pinned);
+          if (floatingOnly.length > 0) {
+            const top = [...floatingOnly].sort((a, b) => b.z - a.z)[0];
+            if (top) closeWindow(top.id);
+          }
         }
       } else if (/^[1-6]$/.test(e.key)) {
         const idx = Number(e.key) - 1;
@@ -1064,18 +1137,9 @@ export default function App() {
           panels={panels}
           openWindowIds={openWindowIds}
           onOpenWindow={openOrFocusWindow}
-          cameraPreset={cameraPreset}
-          onSelectCameraPreset={selectCameraPreset}
-          cameraZoom={cameraZoom}
-          onAdjustZoom={adjustZoom}
-          onResetCamera={() => selectCameraPreset('stage')}
-          showGrid={showGrid}
-          onToggleGrid={() => setShowGrid((v) => !v)}
-          showGuides={showGuides}
-          onToggleGuides={() => setShowGuides((v) => !v)}
-          showWall={showWall}
-          onToggleWall={() => setShowWall((v) => !v)}
-          onFire={triggerFire}
+          pinDockOpen={pinDockOpen}
+          pinnedCount={pinnedCount}
+          onTogglePinDock={() => setPinDockOpen((v) => !v)}
           isDark={isDark}
           onToggleDark={() => setIsDark((d) => !d)}
           leftOpen={leftOpen}
@@ -1148,6 +1212,23 @@ export default function App() {
             />
           );
 
+          const renderStageTopBar = (
+            <WorkbenchStageTopBar
+              cameraPreset={cameraPreset}
+              onSelectCameraPreset={selectCameraPreset}
+              cameraZoom={cameraZoom}
+              onAdjustZoom={adjustZoom}
+              onResetCamera={() => selectCameraPreset('stage')}
+              showGrid={showGrid}
+              onToggleGrid={() => setShowGrid((v) => !v)}
+              showGuides={showGuides}
+              onToggleGuides={() => setShowGuides((v) => !v)}
+              showWall={showWall}
+              onToggleWall={() => setShowWall((v) => !v)}
+              onFire={triggerFire}
+            />
+          );
+
           const renderHud = (compactDocked: boolean) => (
             <WorkbenchStageHud
               playing={playing}
@@ -1180,13 +1261,9 @@ export default function App() {
               onChangeAim={setAimDeg}
               facing={facing}
               onToggleFacing={() => setFacing((f) => (f === 1 ? -1 : 1))}
-              activeTheme={activeTheme}
-              themes={stageThemes}
-              onSelectTheme={selectStageTheme}
-              onOpenThemeModal={() => setIsThemeModalOpen(true)}
               openWindowCount={floatCount}
               onCascadeWindows={cascadeWindows}
-              onHideAllWindows={() => setWindows([])}
+              onHideAllWindows={() => setWindows((prev) => prev.filter((w) => w.pinned))}
               compactDocked={compactDocked}
               cameraZoom={cameraZoom}
               onAdjustZoom={adjustZoom}
@@ -1363,11 +1440,27 @@ export default function App() {
 
                 <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                   {renderStageCanvas}
+                  {renderStageTopBar}
                   <StageReadoutPill
                     statusBus={stageStatusBus}
                     aimDeg={aimDeg}
                     themeName={activeTheme.name}
                   />
+                  {!pinDockOpen && pinnedWindows.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPinDockOpen(true)}
+                      title={`Expand pinned panels dock (${pinnedWindows.length})`}
+                      aria-label={`Expand pinned panels dock (${pinnedWindows.length})`}
+                      className="absolute right-0 top-1/2 z-30 flex h-24 w-7 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      <Pin className="h-3 w-3" aria-hidden="true" />
+                      <span className="rounded bg-forge-500/20 px-1 font-mono text-[9px] font-bold tabular-nums">
+                        {pinnedWindows.length}
+                      </span>
+                    </button>
+                  )}
                   <WorkbenchWindowManager
                     mode="floating-only"
                     windows={windows}
@@ -1393,63 +1486,156 @@ export default function App() {
                   {renderHud(false)}
                 </main>
 
-                {/* Non-occluding Pinned Tools Side Dock Column */}
-                {pinnedWindows.length > 0 && (
-                  <aside
-                    aria-label="Pinned workbench dock"
-                    className="flex w-[min(420px,34vw)] shrink-0 flex-col gap-2 overflow-y-auto border-l p-2"
-                    style={{
-                      backgroundColor: 'var(--wb-chrome)',
-                      borderColor: 'var(--wb-border)',
-                    }}
-                  >
-                    <WorkbenchWindowManager
-                      mode="pinned-only"
-                      windows={windows}
-                      panels={panels}
-                      pack={pack}
-                      project={project}
-                      activeIndex={activeIndex}
-                      previewRole={previewFlightRole}
-                      onChangePreviewRole={setPreviewFlightRole}
-                      windowSubTabs={windowSubTabs}
-                      onChangeWindowSubTab={applySubTabSelection}
-                      onSelectWeapon={selectWeapon}
-                      onUpdateWeapon={updateProject}
-                      onFocusWindow={focusWindow}
-                      onCloseWindow={closeWindow}
-                      onToggleCollapse={toggleCollapseWindow}
-                      onTogglePin={togglePinWindow}
-                      onMoveWindow={moveWindow}
-                      onResizeWindow={resizeWindow}
-                      onOpenWindow={openOrFocusWindow}
-                      onFocusStage={selectCameraPreset}
+                {/* Non-occluding Pinned Tools Side Dock Column (horizontally resizable + scrollable + collapsible) */}
+                {pinDockOpen && (
+                  <div className="relative flex h-full shrink-0">
+                    {/* Left-edge horizontal resize handle */}
+                    <div
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label="Resize pinned panels dock width"
+                      title="Drag to resize pinned sidebar width"
+                      onPointerDown={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        e.stopPropagation();
+                        pinDockResizeRef.current = { startX: e.clientX, origW: pinDockWidth };
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }}
+                      onPointerMove={(e) => {
+                        const r = pinDockResizeRef.current;
+                        if (!r) return;
+                        const next = Math.max(340, Math.min(760, Math.round(r.origW + (r.startX - e.clientX))));
+                        setPinDockWidth(next);
+                      }}
+                      onPointerUp={() => {
+                        if (!pinDockResizeRef.current) return;
+                        pinDockResizeRef.current = null;
+                        try {
+                          localStorage.setItem('wf_pin_dock_width', String(pinDockWidth));
+                        } catch {
+                          // ignore storage quota
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        pinDockResizeRef.current = null;
+                      }}
+                      className="absolute -left-1 bottom-0 top-0 z-20 w-2 cursor-ew-resize hover:bg-forge-400/35"
                     />
-                  </aside>
+
+                    {/* Very visible edge collapse button */}
+                    <button
+                      type="button"
+                      onClick={() => setPinDockOpen(false)}
+                      title="Collapse pinned panels dock"
+                      aria-label="Collapse pinned panels dock"
+                      className="absolute -left-6 top-1/2 z-30 flex h-24 w-6 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      <Pin className="h-3 w-3" aria-hidden="true" />
+                    </button>
+
+                    <aside
+                      aria-label="Pinned workbench dock"
+                      className="flex h-full flex-col gap-2 overflow-y-auto border-l p-2"
+                      style={{
+                        width: `min(${pinDockWidth}px, 55vw)`,
+                        backgroundColor: 'var(--wb-chrome)',
+                        borderColor: 'var(--wb-border)',
+                      }}
+                    >
+                      {pinnedWindows.length > 0 ? (
+                        <WorkbenchWindowManager
+                          mode="pinned-only"
+                          windows={windows}
+                          panels={panels}
+                          pack={pack}
+                          project={project}
+                          activeIndex={activeIndex}
+                          previewRole={previewFlightRole}
+                          onChangePreviewRole={setPreviewFlightRole}
+                          windowSubTabs={windowSubTabs}
+                          onChangeWindowSubTab={applySubTabSelection}
+                          onSelectWeapon={selectWeapon}
+                          onUpdateWeapon={updateProject}
+                          onFocusWindow={focusWindow}
+                          onCloseWindow={closeWindow}
+                          onToggleCollapse={toggleCollapseWindow}
+                          onTogglePin={togglePinWindow}
+                          onMoveWindow={moveWindow}
+                          onResizeWindow={resizeWindow}
+                          onOpenWindow={openOrFocusWindow}
+                          onFocusStage={selectCameraPreset}
+                        />
+                      ) : (
+                        <div
+                          className="rounded-xl border border-dashed p-4 text-center text-xs text-stone-500 dark:text-stone-400"
+                          style={{ borderColor: 'var(--wb-border)' }}
+                        >
+                          Click any tool from the left rail to pin it here. Lua &amp; Bundle Export opens floating by default and can still be pinned manually.
+                        </div>
+                      )}
+                    </aside>
+                  </div>
                 )}
 
                 {rightOpen && (
-                  <WorkbenchRightSidebar
-                    pack={pack}
-                    project={project}
-                    activeIndex={activeIndex}
-                    waIconMap={waIconMap}
-                    luaErrorCount={luaErrorCount}
-                    luaWarningCount={luaWarningCount}
-                    onUpdatePack={updatePack}
-                    onUpdateWeapon={updateProject}
-                    onSelectWeapon={selectWeapon}
-                    onAddWeapon={addBlankWeapon}
-                    onImportWeapon={() => {
-                      setImportMode('append');
-                      setIsModBrowserOpen(true);
-                    }}
-                    onDuplicateWeapon={duplicateWeapon}
-                    onRemoveWeapon={removeWeapon}
-                    onMoveWeapon={moveWeapon}
-                    onCopyId={copyId}
-                    onOpenWindow={openOrFocusWindow}
-                  />
+                  <div className="relative flex h-full shrink-0">
+                    <div
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label="Resize bundle sidebar width"
+                      title="Drag to resize bundle sidebar width"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        rightSidebarResizeRef.current = {
+                          startX: e.clientX,
+                          origW: rightSidebarWidth,
+                        };
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }}
+                      onPointerMove={(e) => {
+                        const r = rightSidebarResizeRef.current;
+                        if (!r) return;
+                        const next = Math.max(276, Math.min(440, Math.round(r.origW + (r.startX - e.clientX))));
+                        setRightSidebarWidth(next);
+                      }}
+                      onPointerUp={() => {
+                        if (!rightSidebarResizeRef.current) return;
+                        rightSidebarResizeRef.current = null;
+                        try {
+                          localStorage.setItem('wf_right_sidebar_width', String(rightSidebarWidth));
+                        } catch {
+                          // ignore storage quota
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        rightSidebarResizeRef.current = null;
+                      }}
+                      className="absolute -left-1 bottom-0 top-0 z-20 w-2 cursor-ew-resize hover:bg-forge-400/35"
+                    />
+                    <WorkbenchRightSidebar
+                      pack={pack}
+                      project={project}
+                      activeIndex={activeIndex}
+                      waIconMap={waIconMap}
+                      luaErrorCount={luaErrorCount}
+                      luaWarningCount={luaWarningCount}
+                      onUpdatePack={updatePack}
+                      onUpdateWeapon={updateProject}
+                      onSelectWeapon={selectWeapon}
+                      onAddWeapon={addBlankWeapon}
+                      onImportWeapon={() => {
+                        setImportMode('append');
+                        setIsModBrowserOpen(true);
+                      }}
+                      onDuplicateWeapon={duplicateWeapon}
+                      onRemoveWeapon={removeWeapon}
+                      onMoveWeapon={moveWeapon}
+                      onCopyId={copyId}
+                      onOpenWindow={openOrFocusWindow}
+                      width={rightSidebarWidth}
+                    />
+                  </div>
                 )}
               </div>
             );
@@ -1461,6 +1647,7 @@ export default function App() {
                 <div className="flex min-h-0 w-[52%] min-w-[260px] flex-col">
                   <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                     {renderStageCanvas}
+                    {renderStageTopBar}
                     <StageReadoutPill
                       statusBus={stageStatusBus}
                       aimDeg={aimDeg}
@@ -1478,6 +1665,7 @@ export default function App() {
             <div className="relative flex min-h-0 flex-1 flex-col">
               <main ref={viewportRef} className="relative h-[42vh] min-h-[180px] shrink-0 overflow-hidden">
                 {renderStageCanvas}
+                {renderStageTopBar}
                 <StageReadoutPill
                   statusBus={stageStatusBus}
                   aimDeg={aimDeg}
@@ -1499,6 +1687,10 @@ export default function App() {
           onBrowsePxl={() => setIsPxlModalOpen(true)}
           onBrowseMods={() => setIsModBrowserOpen(true)}
           onExportZip={handleExportZip}
+          activeTheme={activeTheme}
+          themes={stageThemes}
+          onSelectTheme={selectStageTheme}
+          onOpenThemeModal={() => setIsThemeModalOpen(true)}
         />
 
         {/* Modals */}

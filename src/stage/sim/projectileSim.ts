@@ -193,7 +193,7 @@ function simulateIllustrativeArc(
   const isRoam = project.action === 'roam' || previewRole === 'roam';
   const isDig = project.action === 'dig' || previewRole === 'dig';
 
-  const standoff = opts?.muzzleOverride ? opts.muzzleOverride.standoff : 26;
+  const standoff = opts?.muzzleOverride ? opts.muzzleOverride.standoff : 10;
   const offX = opts?.muzzleOverride ? opts.muzzleOverride.offsetX : 0;
   const offY = opts?.muzzleOverride ? opts.muzzleOverride.offsetY : 0;
   const walkSpeed = Math.max(2.6, Math.min(6, (project.roamConfig?.walk_speed || 3) * 1.1));
@@ -203,8 +203,8 @@ function simulateIllustrativeArc(
   const standoffDx = velocityLength > 0.0001 ? vx / velocityLength : dx;
   const standoffDy = velocityLength > 0.0001 ? vy / velocityLength : dy;
   const ox = isRoam
-    ? SHOOTER_POS.x + facing * 18
-    : SHOOTER_POS.x + standoffDx * standoff + offX * facing;
+    ? SHOOTER_POS.x + facing * 12
+    : SHOOTER_POS.x + standoffDx * standoff + offX;
   const oy = isRoam
     ? GROUND_Y - 5
     : SHOOTER_POS.y + standoffDy * standoff + offY;
@@ -519,7 +519,7 @@ export function simulateProjectilesPlan(
 
   const rounds: SimulatedRound[] = [];
   let maxEnd = 64;
-  const shotCount = Math.min(24, sched.dispatchFrames.length);
+  const shotCount = Math.min(48, sched.dispatchFrames.length);
   for (let s = 0; s < shotCount; s += 1) {
     const df = sched.dispatchFrames[s];
     for (let p = 0; p < pellets; p += 1) {

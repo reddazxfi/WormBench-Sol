@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
-  Layers,
   Minus,
   Pause,
   Play,
@@ -10,7 +9,7 @@ import {
   RotateCcw,
   StepForward,
 } from 'lucide-react';
-import type { PosePreviewMode, StageStatus, StageStatusBus, StageTheme } from '../../stage/types';
+import type { PosePreviewMode, StageStatus, StageStatusBus } from '../../stage/types';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
 
 interface WorkbenchStageHudProps {
@@ -31,10 +30,6 @@ interface WorkbenchStageHudProps {
   onChangeAim: (deg: number) => void;
   facing: 1 | -1;
   onToggleFacing: () => void;
-  activeTheme: StageTheme;
-  themes: StageTheme[];
-  onSelectTheme: (id: string) => void;
-  onOpenThemeModal: () => void;
   openWindowCount: number;
   onCascadeWindows: () => void;
   onHideAllWindows: () => void;
@@ -91,10 +86,6 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
   onChangeAim,
   facing,
   onToggleFacing,
-  activeTheme,
-  themes,
-  onSelectTheme,
-  onOpenThemeModal,
   openWindowCount,
   onCascadeWindows,
   onHideAllWindows,
@@ -232,17 +223,6 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
             </button>
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={onOpenThemeModal}
-          aria-label="Stage backdrop themes"
-          title="Hot-swap WA level.dir, PNG map, or local weapon icons"
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:text-sky-300 cursor-pointer whitespace-nowrap"
-        >
-          <Layers className="h-3 w-3" />
-          <span>{activeTheme.name}</span>
-        </button>
       </div>
     );
   }
@@ -387,31 +367,6 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
           <ArrowLeftRight className="h-3 w-3" />
           <span>{facing === 1 ? 'Right' : 'Left'}</span>
         </button>
-
-        {/* Hot-Swap Level Backdrop Switcher */}
-        <div className="flex items-center gap-1 border-l border-stone-200 pl-2 dark:border-stone-700/80">
-          <select
-            aria-label="Stage level backdrop"
-            value={activeTheme.id}
-            onChange={(e) => onSelectTheme(e.target.value)}
-            className={`max-w-32 truncate ${selectCls}`}
-          >
-            {themes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={onOpenThemeModal}
-            title="Hot-swap WA level.dir, PNG map, or local weapon icons"
-            className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-500/22 dark:text-sky-300 cursor-pointer whitespace-nowrap"
-          >
-            <Layers className="h-3 w-3" />
-            <span>Map / Theme</span>
-          </button>
-        </div>
 
         {openWindowCount > 0 && (
           <div className="hidden sm:flex items-center gap-1 border-l border-stone-200 pl-2 dark:border-stone-700/80">

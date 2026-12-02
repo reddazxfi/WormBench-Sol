@@ -302,16 +302,18 @@ export function drawHoldOverlay(
     let handY = cy - Math.cos(rotH) * handRadius;
     const handAngle = rot + Math.PI * (1 + roleHandRotation / 180);
     const handCarry = roleHandScale * putAwayShrink;
-    const handNudgeX = isFiring
-      ? Number(hold.fireHandOffsetX ?? hold.handOffsetX ?? 0)
-      : isBuffer
-        ? Number(hold.bufferHandOffsetX ?? hold.handOffsetX ?? 0)
-        : Number(hold.handOffsetX ?? 0) + (swingPose?.dx ?? 0);
-    const handNudgeY = isFiring
-      ? Number(hold.fireHandOffsetY ?? hold.handOffsetY ?? 0)
-      : isBuffer
-        ? Number(hold.bufferHandOffsetY ?? hold.handOffsetY ?? 0)
-        : Number(hold.handOffsetY ?? 0) + (swingPose?.dy ?? 0);
+    const handNudgeX =
+      (isFiring
+        ? Number(hold.fireHandOffsetX ?? hold.handOffsetX ?? 0)
+        : isBuffer
+          ? Number(hold.bufferHandOffsetX ?? hold.handOffsetX ?? 0)
+          : Number(hold.handOffsetX ?? 0)) + (swingPose?.dx ?? 0);
+    const handNudgeY =
+      (isFiring
+        ? Number(hold.fireHandOffsetY ?? hold.handOffsetY ?? 0)
+        : isBuffer
+          ? Number(hold.bufferHandOffsetY ?? hold.handOffsetY ?? 0)
+          : Number(hold.handOffsetY ?? 0)) + (swingPose?.dy ?? 0);
     const hox = handNudgeX * handCarry;
     const hoy = handNudgeY * handCarry;
     if (hox || hoy) {
@@ -357,8 +359,8 @@ export function drawHoldOverlay(
     let xY = cy - Math.cos(rotX) * xRadius;
     const xAngle = rot + Math.PI * (1 + xRotation / 180);
     const xSize = Number(xScale) * (isAltRole ? 1 : putAwayShrink);
-    const xNudgeX = Number(xOffX) + (isAltRole ? 0 : swingPose?.dx ?? 0);
-    const xNudgeY = Number(xOffY) + (isAltRole ? 0 : swingPose?.dy ?? 0);
+    const xNudgeX = Number(xOffX) + (swingPose?.dx ?? 0);
+    const xNudgeY = Number(xOffY) + (swingPose?.dy ?? 0);
     if (xNudgeX || xNudgeY) {
       const ox = xNudgeX * xSize;
       const oy = xNudgeY * xSize;

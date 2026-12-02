@@ -45,6 +45,7 @@ export interface FloatingWindowState {
   z: number;
   width?: number;
   height?: number;
+  pinnedHeight?: number;
   collapsed?: boolean;
   pinned?: boolean;
 }
@@ -371,7 +372,7 @@ interface WorkbenchWindowManagerProps {
   onMoveWindow: (id: WorkbenchWindowId, x: number, y: number) => void;
   onResizeWindow: (
     id: WorkbenchWindowId,
-    patch: { width?: number; height?: number; x?: number },
+    patch: { width?: number; height?: number; x?: number; pinnedHeight?: number },
   ) => void;
   onOpenWindow: (
     id: WorkbenchWindowId,
@@ -417,6 +418,11 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
     startY: number;
     origX: number;
     origW: number;
+    origH: number;
+  } | null>(null);
+  const pinnedResizeRef = useRef<{
+    id: WorkbenchWindowId;
+    startY: number;
     origH: number;
   } | null>(null);
 
@@ -647,18 +653,22 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
       {pinned.map((win) => {
         const meta = panels.find((p) => p.id === win.id);
         const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
+        const isCollapsed = !!win.collapsed;
         return (
           <section
             key={win.id}
             aria-label={`Docked ${meta?.label ?? win.id}`}
-            className="flex flex-col overflow-hidden rounded-xl border shadow-sm"
+            className="flex shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm"
             style={{
               backgroundColor: 'var(--wb-panel)',
               borderColor: 'var(--wb-border)',
             }}
           >
             <div
-              className="flex items-center justify-between gap-2 border-b px-3 py-2"
+              onClick={() => onToggleCollapse(win.id)}
+              className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 select-none ${
+                isCollapsed ? '' : 'border-b'
+              }`}
               style={{
                 backgroundColor: 'var(--wb-panel-header)',
                 borderColor: 'var(--wb-border)',
@@ -670,7 +680,19 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                   {meta?.label ?? win.id}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div
+                className="flex shrink-0 items-center gap-0.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleCollapse(win.id)}
+                  title={isCollapsed ? 'Expand pinned panel' : 'Collapse pinned panel'}
+                  aria-label={isCollapsed ? `Expand ${meta?.label ?? win.id}` : `Collapse ${meta?.label ?? win.id}`}
+                  className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
+                >
+                  {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                </button>
                 <button
                   type="button"
                   onClick={() => onTogglePin(win.id)}
@@ -691,22 +713,71 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 </button>
               </div>
             </div>
-            <div className="max-h-[48vh] overflow-y-auto p-3.5 wb-compact wb-win-body">
-              <WorkbenchPanelBody
-                id={win.id}
-                pack={pack}
-                project={project}
-                activeIndex={activeIndex}
-                previewRole={previewRole}
-                onChangePreviewRole={onChangePreviewRole}
-                subTab={windowSubTabs?.[win.id]}
-                onChangeSubTab={(sub) => onChangeWindowSubTab?.(win.id, sub)}
-                onSelectWeapon={onSelectWeapon}
-                onUpdateWeapon={onUpdateWeapon}
-                onOpenWindow={onOpenWindow}
-                onFocusStage={onFocusStage}
-              />
-            </div>
+            {!isCollapsed && (
+              <>
+                <div
+                  data-pinned-body={win.id}
+                  className={
+                    win.pinnedHeight !== undefined
+                      ? 'overflow-y-auto p-3.5 wb-compact wb-win-body'
+                      : 'max-h-[52vh] overflow-y-auto p-3.5 wb-compact wb-win-body'
+                  }
+                  style={
+                    win.pinnedHeight !== undefined
+                      ? { height: `${win.pinnedHeight}px` }
+                      : undefined
+                  }
+                >
+                  <WorkbenchPanelBody
+                    id={win.id}
+                    pack={pack}
+                    project={project}
+                    activeIndex={activeIndex}
+                    previewRole={previewRole}
+                    onChangePreviewRole={onChangePreviewRole}
+                    subTab={windowSubTabs?.[win.id]}
+                    onChangeSubTab={(sub) => onChangeWindowSubTab?.(win.id, sub)}
+                    onSelectWeapon={onSelectWeapon}
+                    onUpdateWeapon={onUpdateWeapon}
+                    onOpenWindow={onOpenWindow}
+                    onFocusStage={onFocusStage}
+                  />
+                </div>
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label={`Resize ${meta?.label ?? win.id} height`}
+                  title="Drag to resize panel height (double-click to reset)"
+                  onDoubleClick={() => onResizeWindow(win.id, { pinnedHeight: undefined })}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    const bodyEl = e.currentTarget.previousElementSibling as HTMLElement | null;
+                    const rect = bodyEl?.getBoundingClientRect();
+                    pinnedResizeRef.current = {
+                      id: win.id,
+                      startY: e.clientY,
+                      origH: rect ? rect.height : win.pinnedHeight ?? 320,
+                    };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    const r = pinnedResizeRef.current;
+                    if (!r || r.id !== win.id) return;
+                    onResizeWindow(win.id, { pinnedHeight: r.origH + (e.clientY - r.startY) });
+                  }}
+                  onPointerUp={() => {
+                    pinnedResizeRef.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    pinnedResizeRef.current = null;
+                  }}
+                  className="group flex h-2.5 shrink-0 cursor-ns-resize items-center justify-center border-t hover:bg-forge-500/12"
+                  style={{ borderColor: 'var(--wb-border)' }}
+                >
+                  <span className="h-1 w-9 rounded-full bg-stone-300 transition-colors group-hover:bg-forge-500 dark:bg-stone-700 dark:group-hover:bg-forge-400" />
+                </div>
+              </>
+            )}
           </section>
         );
       })}

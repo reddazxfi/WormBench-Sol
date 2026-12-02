@@ -64,6 +64,19 @@ function getTinted(
   return created;
 }
 
+function highlightHex(hex: string, amount = 0.45): string {
+  const norm = normalizeTintHex(hex);
+  const n = Number.parseInt(norm.slice(1), 16);
+  const r = (n >> 16) & 0xff;
+  const g = (n >> 8) & 0xff;
+  const b = n & 0xff;
+  const mix = (c: number) =>
+    Math.max(0, Math.min(255, Math.round(c + (255 - c) * amount)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${mix(r)}${mix(g)}${mix(b)}`;
+}
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 function drawRibbonStrip(
@@ -168,7 +181,72 @@ export function renderUnifiedBeam(
     ? hslToHex((clockTick * 14.4) % 360)
     : normalizeTintHex(beam.color);
 
-  // 1. Pre-Buffer Charge Animation (`BeamPreview.tsx` 1:1)
+  const drawBufferOrb = (
+    ox: number,
+    oy: number,
+    p: number,
+    stepFrame: number,
+    orbImg: HTMLImageElement | undefined,
+    colorHex: string,
+    sc: number,
+    motes: number,
+  ) => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = false;
+    const pulseScale = 0.85 + 0.15 * Math.sin(stepFrame * 0.65);
+    const orbR = (4 + p * Math.min(20, Math.max(4, beam.coreWidth) * 0.35 + 6)) * pulseScale * sc;
+    const hiHex = highlightHex(colorHex, 0.45);
+    const orbHalo = getTinted(tintCache, orbImg, colorHex);
+    const orbCore = getTinted(tintCache, orbImg, hiHex);
+    if (orbHalo && orbCore) {
+      ctx.globalAlpha = 0.55 + 0.35 * p;
+      ctx.drawImage(orbHalo, ox - orbR * 1.8, oy - orbR * 1.8, orbR * 3.6, orbR * 3.6);
+      ctx.globalAlpha = 0.75 + 0.25 * p;
+      ctx.drawImage(orbCore, ox - orbR * 0.9, oy - orbR * 0.9, orbR * 1.8, orbR * 1.8);
+    } else {
+      ctx.globalAlpha = 0.55 + 0.35 * p;
+      ctx.fillStyle = colorHex;
+      ctx.fillRect(
+        Math.round(ox - orbR),
+        Math.round(oy - orbR),
+        Math.max(2, Math.round(orbR * 2)),
+        Math.max(2, Math.round(orbR * 2)),
+      );
+      ctx.globalAlpha = 0.75 + 0.25 * p;
+      ctx.fillStyle = hiHex;
+      ctx.fillRect(
+        Math.round(ox - orbR * 0.5),
+        Math.round(oy - orbR * 0.5),
+        Math.max(1, Math.round(orbR)),
+        Math.max(1, Math.round(orbR)),
+      );
+    }
+    const count = Math.max(0, Math.min(12, Math.round(motes)));
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / Math.max(1, count)) * Math.PI * 2 + stepFrame * 0.28;
+      const r = (1 - p) * 26 * sc + 3 * sc;
+      const mx = ox + Math.cos(ang) * r;
+      const my = oy + Math.sin(ang) * r;
+      if (orbHalo) {
+        const mSz = 9 * sc;
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(orbHalo, mx - mSz * 0.5, my - mSz * 0.5, mSz, mSz);
+      } else {
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(
+          Math.round(mx - 1),
+          Math.round(my - 1),
+          Math.max(2, Math.round(2.5 * sc)),
+          Math.max(2, Math.round(2.5 * sc)),
+        );
+      }
+    }
+    ctx.restore();
+  };
+
+  // 1. Pre-Buffer Charge Animation (`wfws_firing.lua` draw_buffer_orb 1:1)
   if (isBuffering && (firstWaitFrames > 0 || inspectBufferPose)) {
     const p = inspectBufferPose
       ? 0.55 + 0.35 * Math.sin(ambientTick * 0.22)
@@ -177,35 +255,27 @@ export function renderUnifiedBeam(
     const pbCfg = beam.preBuffer?.enabled ? mergeBeamPreBufferConfig(beam.preBuffer) : null;
 
     if (!pbCfg) {
-      ctx.save();
-      ctx.setLineDash([3, 5]);
-      ctx.strokeStyle = `${mainHex}66`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.lineTo(ox + dx * maxDist, oy + dy * maxDist);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.globalCompositeOperation = 'lighter';
-      const orbR = 4 + p * Math.min(20, beam.coreWidth * 0.35 + 6);
-      const grad = ctx.createRadialGradient(ox, oy, 1, ox, oy, orbR * 1.8);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.45, mainHex);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(ox, oy, orbR * 1.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      for (let i = 0; i < 6; i += 1) {
-        const ang = (i / 6) * Math.PI * 2 + bf * 0.28;
-        const r = (1 - p) * 26 + 3;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(ox + Math.cos(ang) * r - 1, oy + Math.sin(ang) * r - 1, 2.5, 2.5);
+      const stepFrame = inspectBufferPose ? ambientTick : Math.max(0, bf);
+      const sightCore = getTinted(tintCache, mainStyle.core, mainHex);
+      if (maxDist >= 2) {
+        drawRibbonStrip(
+          ctx,
+          [
+            { x: ox, y: oy, frac: 0 },
+            { x: ox + dx * maxDist, y: oy + dy * maxDist, frac: 1 },
+          ],
+          2,
+          2,
+          1,
+          sightCore,
+          mainHex,
+          0.35,
+        );
       }
-      ctx.restore();
+      drawBufferOrb(ox, oy, p, stepFrame, mainStyle.orb, mainHex, 1, 6);
     } else {
+      const pbOx = plan.preBufferRay.ox;
+      const pbOy = plan.preBufferRay.oy;
       const pbStyleKey: BeamArtStyle =
         pbCfg.artStyle === 'inherit' ? beam.artStyle : pbCfg.artStyle;
       const pbStyle = sheets[pbStyleKey] ?? mainStyle;
@@ -230,7 +300,8 @@ export function renderUnifiedBeam(
       if (pbCfg.showBeam && drawLen >= 2 && pbAlpha > 0.01) {
         const coreTint = getTinted(tintCache, pbStyle.core, pbHex);
         const glowTint = getTinted(tintCache, pbStyle.glow, pbHex);
-        const hotTint = getTinted(tintCache, pbStyle.core, '#ffffff');
+        const hotHex = highlightHex(pbHex, 0.55);
+        const hotTint = getTinted(tintCache, pbStyle.core, hotHex);
         const nx = -dy;
         const ny = dx;
         const segs = Math.min(64, Math.max(2, pbCfg.points * 2));
@@ -250,8 +321,8 @@ export function renderUnifiedBeam(
               lat += beamKinkAt(jagVals, t) * Math.sin(t * Math.PI) * pbCfg.noise;
             }
             pts.push({
-              x: ox + dx * d + nx * lat,
-              y: oy + dy * d + ny * lat,
+              x: pbOx + dx * d + nx * lat,
+              y: pbOy + dy * d + ny * lat,
               frac: t,
             });
           }
@@ -268,7 +339,7 @@ export function renderUnifiedBeam(
                 Math.max(0.5, pbCfg.tipWidth * 0.42),
                 wScale,
                 hotTint,
-                '#ffffff',
+                hotHex,
                 pbAlpha * 0.78,
               );
             }
@@ -285,36 +356,16 @@ export function renderUnifiedBeam(
       }
 
       if (pbCfg.showOrb) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const sc = Math.max(0.25, pbCfg.orbScale);
-        const pulseScale = 0.85 + 0.15 * Math.sin(stepFrame * 0.65);
-        const orbR = (4 + p * Math.min(20, Math.max(4, beam.coreWidth) * 0.35 + 6)) * pulseScale * sc;
-        const orbHalo = getTinted(tintCache, pbStyle.orb, pbHex);
-        const orbCore = getTinted(tintCache, pbStyle.orb, '#ffffff');
-        if (orbHalo && orbCore) {
-          ctx.globalAlpha = 0.55 + 0.35 * p;
-          ctx.drawImage(orbHalo, ox - orbR * 1.8, oy - orbR * 1.8, orbR * 3.6, orbR * 3.6);
-          ctx.globalAlpha = 0.75 + 0.25 * p;
-          ctx.drawImage(orbCore, ox - orbR * 0.9, oy - orbR * 0.9, orbR * 1.8, orbR * 1.8);
-        } else {
-          const grad = ctx.createRadialGradient(ox, oy, 1, ox, oy, orbR * 1.8);
-          grad.addColorStop(0, '#ffffff');
-          grad.addColorStop(0.45, pbHex);
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(ox, oy, orbR * 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        const motes = Math.max(0, Math.min(12, Math.round(pbCfg.orbMotes)));
-        for (let i = 0; i < motes; i += 1) {
-          const ang = (i / Math.max(1, motes)) * Math.PI * 2 + stepFrame * 0.28;
-          const r = (1 - p) * 26 * sc + 3 * sc;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(ox + Math.cos(ang) * r - 1, oy + Math.sin(ang) * r - 1, 2.5 * sc, 2.5 * sc);
-        }
-        ctx.restore();
+        drawBufferOrb(
+          pbOx,
+          pbOy,
+          p,
+          stepFrame,
+          pbStyle.orb,
+          pbHex,
+          Math.max(0.25, pbCfg.orbScale),
+          pbCfg.orbMotes,
+        );
       }
     }
   }
@@ -340,7 +391,14 @@ export function renderUnifiedBeam(
             : (hash01(s * 97 + 13) * 2 - 1) * (spreadDeg * 0.5)
           : 0;
 
-      const ray = traceBeamRay(beam, aimDeg + angOff, facing, showWall);
+      const ray = traceBeamRay(
+        beam,
+        aimDeg + angOff,
+        facing,
+        showWall,
+        undefined,
+        beam.hurtMode === 'first',
+      );
       const growFrac =
         beam.growFrames > 0 ? beamEaseGrow((age + 1) / beam.growFrames, beam.growEase) : 1;
       const headNow = Math.max(1, ray.maxDist * growFrac);
@@ -548,10 +606,11 @@ export function renderUnifiedBeam(
         }
       }
 
-      // Tip flare (`draw_tip_flare`: outer tinted orb + inner white orb)
+      // Tip flare (`draw_tip_flare`: outer tinted orb + inner white orb, nearest-neighbor)
       const tipPt = pts[pts.length - 1];
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      ctx.imageSmoothingEnabled = false;
       const tipR = Math.max(8, tipW * 0.9);
       const orbTint = getTinted(tintCache, mainStyle.orb, instColorHex);
       const orbWhite = getTinted(tintCache, mainStyle.orb, '#ffffff');
@@ -563,15 +622,22 @@ export function renderUnifiedBeam(
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.95));
         ctx.drawImage(orbWhite, tipPt.x - innerR, tipPt.y - innerR, innerR * 2, innerR * 2);
       } else {
-        ctx.globalAlpha = alpha;
-        const tipGrad = ctx.createRadialGradient(tipPt.x, tipPt.y, 1, tipPt.x, tipPt.y, tipR);
-        tipGrad.addColorStop(0, '#ffffff');
-        tipGrad.addColorStop(0.5, instColorHex);
-        tipGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = tipGrad;
-        ctx.beginPath();
-        ctx.arc(tipPt.x, tipPt.y, tipR, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.85));
+        ctx.fillStyle = instColorHex;
+        ctx.fillRect(
+          Math.round(tipPt.x - tipR),
+          Math.round(tipPt.y - tipR),
+          Math.max(2, Math.round(tipR * 2)),
+          Math.max(2, Math.round(tipR * 2)),
+        );
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.95));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(
+          Math.round(tipPt.x - tipR * 0.45),
+          Math.round(tipPt.y - tipR * 0.45),
+          Math.max(1, Math.round(tipR * 0.9)),
+          Math.max(1, Math.round(tipR * 0.9)),
+        );
       }
       ctx.restore();
 
@@ -685,25 +751,34 @@ export function renderUnifiedBeam(
         }
       }
 
-      // Impact sparks (`beam.impactSparks`)
+      // Impact sparks (`beam.impactSparks`): matches `draw_impact_sparks` NN streaks
       if (beam.impactSparks && headNow >= ray.maxDist - 4) {
         const backAng = Math.atan2(-dy, -dx);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.max(0.25, alpha);
+        const hiSparkHex = highlightHex(instColorHex, 0.45);
+        const hiCoreTint = getTinted(tintCache, mainStyle.core, hiSparkHex);
+        const sparkAlpha = Math.max(0.25, alpha);
         for (let sp = 1; sp <= 8; sp += 1) {
           const ang = backAng + (hash01((clockTick + instKey) * 7 + sp * 43) - 0.5) * 2.1;
           const dist = 6 + (((clockTick + instKey) * 3 + sp * 7) % 24);
-          const sx = tipPt.x + Math.cos(ang) * dist;
-          const sy = tipPt.y + Math.sin(ang) * dist;
-          ctx.strokeStyle = sp % 2 === 1 ? '#ffffff' : instColorHex;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx - Math.cos(ang) * 5, sy - Math.sin(ang) * 5);
-          ctx.stroke();
+          const rx = Math.cos(ang);
+          const ry = Math.sin(ang);
+          const sx = tipPt.x + rx * dist;
+          const sy = tipPt.y + ry * dist;
+          const isBright = sp % 2 === 1;
+          drawRibbonStrip(
+            ctx,
+            [
+              { x: sx, y: sy, frac: 0 },
+              { x: sx - rx * 12, y: sy - ry * 12, frac: 1 },
+            ],
+            10,
+            4,
+            1,
+            isBright ? hiCoreTint : coreTint,
+            isBright ? hiSparkHex : instColorHex,
+            sparkAlpha,
+          );
         }
-        ctx.restore();
       }
     }
   }

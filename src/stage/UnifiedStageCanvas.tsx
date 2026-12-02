@@ -490,6 +490,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const isArmageddon = fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE;
     const isSpecialTool = fireType === 'special' && !isArmageddon;
 
+    const aimClamp = project.hold?.aimClamp;
+    const effectiveAimDeg = aimClamp?.enabled
+      ? Math.max(
+          -Math.max(0, Math.min(90, Number(aimClamp.down) || 0)),
+          Math.min(Math.max(0, Math.min(90, Number(aimClamp.up) || 0)), aimDeg),
+        )
+      : aimDeg;
+
     const seqCfg = useMemo(
       () =>
         project.fireSequence?.enabled && supportsFireSequence(project)
@@ -499,8 +507,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     );
 
     const beamPlan = useMemo(
-      () => (isBeam ? buildBeamSimPlan(project, aimDeg, facing, showWall) : null),
-      [isBeam, project, aimDeg, facing, showWall],
+      () => (isBeam ? buildBeamSimPlan(project, effectiveAimDeg, facing, showWall) : null),
+      [isBeam, project, effectiveAimDeg, facing, showWall],
     );
 
     const projPlan = useMemo(
@@ -513,7 +521,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         !isFlame &&
         !isArmageddon &&
         !isSpecialTool
-          ? simulateProjectilesPlan(aimDeg, facing, project, showWall, previewRole)
+          ? simulateProjectilesPlan(effectiveAimDeg, facing, project, showWall, previewRole)
           : null,
       [
         isBeam,
@@ -524,7 +532,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         isFlame,
         isArmageddon,
         isSpecialTool,
-        aimDeg,
+        effectiveAimDeg,
         facing,
         project,
         showWall,
@@ -538,13 +546,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     );
 
     const hitscanRays = useMemo(
-      () => (isHitscan ? buildHitscanRays(project, aimDeg, facing, showWall) : []),
-      [isHitscan, project, aimDeg, facing, showWall],
+      () => (isHitscan ? buildHitscanRays(project, effectiveAimDeg, facing, showWall) : []),
+      [isHitscan, project, effectiveAimDeg, facing, showWall],
     );
 
     const flamePuffs = useMemo(
-      () => (isFlame ? buildFlameStream(aimDeg, facing) : []),
-      [isFlame, aimDeg, facing],
+      () => (isFlame ? buildFlameStream(effectiveAimDeg, facing) : []),
+      [isFlame, effectiveAimDeg, facing],
     );
 
     const meteors = useMemo(
@@ -945,7 +953,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }
 
         renderShooterWorm(ctx, offRef.current, project, {
-          aimDeg,
+          aimDeg: effectiveAimDeg,
           facing,
           role: shooterRole,
           roleFrame: shooterRoleFrame,
@@ -956,7 +964,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         renderUnifiedBeam(ctx, project, beamPlan, {
           shotTick,
           ambientTick,
-          aimDeg,
+          aimDeg: effectiveAimDeg,
           facing,
           showWall,
           inspectBufferPose: posePreview === 'buffer',
@@ -970,8 +978,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       // ---------------------------------------------------------------------
       else if (isMelee) {
         const swingFrame = shotTick >= 0 ? Math.max(0, shotTick - 4) : 0;
-        const snap = evaluateMeleeSnapshot(project, aimDeg, facing, swingFrame);
-        shooterRole = posePreview === 'auto' ? (shotTick >= 0 && swingFrame < snap.totalFrames ? 'firing' : 'aim') : posePreview;
+        const snap = evaluateMeleeSnapshot(project, effectiveAimDeg, facing, swingFrame);
+        shooterRole = posePreview === 'auto' ? 'aim' : posePreview;
         shooterRoleFrame = swingFrame;
         swingPoseOverride = shotTick >= 0 || posePreview === 'firing' ? snap.swingPose : null;
         muzzleDispatchAbs = [4];
@@ -1001,7 +1009,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }
 
         renderShooterWorm(ctx, offRef.current, project, {
-          aimDeg,
+          aimDeg: effectiveAimDeg,
           facing,
           role: shooterRole,
           roleFrame: shooterRoleFrame,
@@ -1061,7 +1069,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }
 
         renderShooterWorm(ctx, offRef.current, project, {
-          aimDeg,
+          aimDeg: effectiveAimDeg,
           facing,
           role: posePreview === 'auto' ? 'aim' : posePreview,
           roleFrame: ambientTick,
@@ -1298,7 +1306,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
@@ -1336,7 +1344,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
@@ -1409,7 +1417,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: posePreview === 'auto' ? (shotTick >= 0 && shotTick < 44 ? 'firing' : 'aim') : posePreview,
             roleFrame: shotTick,
@@ -1458,7 +1466,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role:
               posePreview === 'auto'
@@ -1475,7 +1483,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               ctx,
               project,
               shotTick,
-              aimDeg,
+              effectiveAimDeg,
               facing,
               SHOOTER_POS.x,
               SHOOTER_POS.y - 8,
@@ -1494,7 +1502,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
@@ -1591,7 +1599,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                 : 'aim'
               : posePreview;
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: shooterRole,
             roleFrame: Math.max(0, gunAge),
@@ -1735,7 +1743,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           muzzleDispatchAbs = dispatchFrames.map((df) => 6 + df);
 
           renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg,
+            aimDeg: effectiveAimDeg,
             facing,
             role: shooterRole,
             roleFrame: shooterRoleFrame,
@@ -2459,27 +2467,35 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         emitterCfg.anchor === 'muzzle' &&
         !emitterCfg.projectileExclusive
       ) {
-        const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
-        const mp = computeMuzzlePoint(
-          aimT,
-          facing === 1,
-          emitterCfg.offsetX || 18,
-          emitterCfg.offsetY || 0,
-          0,
-        );
-        const mx = SHOOTER_POS.x + mp.x + (emitterCfg.posX ?? 0) * facing;
-        const my = SHOOTER_POS.y + mp.y + (emitterCfg.posY ?? 0);
+        const aimT = Math.max(0, Math.min(1, 0.5 + effectiveAimDeg / 180));
+        const radialA =
+          aimT * Math.PI + ((Number(emitterCfg.radialAngle) || 0) * Math.PI) / 180;
+        const s = Math.sin(radialA);
+        const c = Math.cos(radialA);
+        const emOffX = Number(emitterCfg.offsetX ?? 0);
+        const emOffY = Number(emitterCfg.offsetY ?? 0);
+        const mx =
+          SHOOTER_POS.x +
+          facing * s * emOffX +
+          facing * c * emOffY +
+          (Number(emitterCfg.posX) || 0) * facing;
+        const my =
+          SHOOTER_POS.y +
+          c * emOffX -
+          s * emOffY +
+          (Number(emitterCfg.posY) || 0);
+        const dirDeg = (Math.atan2(c, facing * s) * 180) / Math.PI;
         const phaseTick = ambientTick % 90;
-        const mSim = createPxEmitterSim(emitterCfg, mx, my, mp.dirDeg, 1337);
+        const mSim = createPxEmitterSim(emitterCfg, mx, my, dirDeg, 1337);
         for (let t = 1; t <= phaseTick; t += 1) {
-          stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, mp.dirDeg, false, true, 1337);
+          stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, dirDeg, false, true, 1337);
         }
         renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
       }
 
       // Real Muzzle Flash overlay (`src/utils/muzzlePreview.ts`)
       if (muzzleCfg.enabled && shotTick >= 0 && muzzleDispatchAbs.length > 0) {
-        const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
+        const aimT = Math.max(0, Math.min(1, 0.5 + effectiveAimDeg / 180));
         const mp = computeMuzzlePoint(aimT, facing === 1, muzzleCfg.forward, muzzleCfg.side, muzzleCfg.lift);
         const ox = SHOOTER_POS.x + mp.x;
         const oy = SHOOTER_POS.y + mp.y;
@@ -2522,7 +2538,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     }, [
       project,
       theme,
-      aimDeg,
+      effectiveAimDeg,
       facing,
       showGrid,
       showGuides,

@@ -252,7 +252,14 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
 
   const fireTestBurst = useCallback(() => {
     const cfg = latestRef.current.mf;
-    const aimT = latestRef.current.testAimIdx / 31;
+    const rawAimT = latestRef.current.testAimIdx / 31;
+    const clamp = latestRef.current.hold?.aimClamp;
+    const aimT = clamp?.enabled
+      ? Math.min(
+          0.5 + Math.max(0, Math.min(90, Number(clamp.up) || 0)) / 180,
+          Math.max(0.5 - Math.max(0, Math.min(90, Number(clamp.down) || 0)) / 180, rawAimT),
+        )
+      : rawAimT;
     const facingR = latestRef.current.testFacingRight;
     const pt = computeMuzzlePoint(aimT, facingR, cfg.forward, cfg.side, cfg.lift);
     if (cfg.mode === 'explosion') {

@@ -10,9 +10,6 @@ import {
   WORLD_W,
 } from '../types';
 
-/** Native guns fire from the worm's hands, not its feet. */
-const HITSCAN_MUZZLE_RISE = 14;
-
 export interface HitscanRaySample {
   dispatchFrame: number;
   x0: number;
@@ -91,8 +88,8 @@ export function buildHitscanRays(
       const rad = (-(aimDeg + shotSpread + pelletAngle) * Math.PI) / 180;
       const dx = Math.cos(rad) * facing;
       const dy = Math.sin(rad);
-      const x0 = SHOOTER_POS.x + dx * 22;
-      const y0 = SHOOTER_POS.y - HITSCAN_MUZZLE_RISE + dy * 22;
+      const x0 = SHOOTER_POS.x + dx * 12;
+      const y0 = SHOOTER_POS.y + dy * 12;
 
       let maxDist = 720;
       if (hitsTerrain && showWall && dx > 0.05) {
@@ -145,8 +142,8 @@ export function buildFlameStream(
     const speed = 7.4 + hash01(i * 19 + 3) * 2.2;
     puffs.push({
       spawnFrame: i,
-      x0: SHOOTER_POS.x + dx * 22,
-      y0: SHOOTER_POS.y + dy * 22,
+      x0: SHOOTER_POS.x + dx * 12,
+      y0: SHOOTER_POS.y + dy * 12,
       vx: (dx + jitter) * speed,
       vy: (dy + jitter * 0.7) * speed,
     });

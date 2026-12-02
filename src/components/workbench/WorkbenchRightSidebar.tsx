@@ -38,6 +38,7 @@ interface WorkbenchRightSidebarProps {
     id: WorkbenchWindowId,
     opts?: { subTab?: string; focusCamera?: boolean },
   ) => void;
+  width?: number;
 }
 
 const inputCls =
@@ -60,6 +61,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   onMoveWeapon,
   onCopyId,
   onOpenWindow,
+  width,
 }) => {
   const many = pack.weapons.length > 1;
   const [profileExpanded, setProfileExpanded] = useState(false);
@@ -99,8 +101,9 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   return (
     <aside
       aria-label="Bundle and weapon manager"
-      className="z-20 flex w-full lg:w-[276px] shrink-0 flex-col border-l"
+      className={`z-20 flex shrink-0 flex-col border-l ${width ? '' : 'w-full lg:w-[276px]'}`}
       style={{
+        width: width ? `${width}px` : undefined,
         backgroundColor: 'var(--wb-chrome)',
         borderColor: 'var(--wb-border)',
       }}

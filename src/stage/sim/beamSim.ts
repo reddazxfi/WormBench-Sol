@@ -85,6 +85,7 @@ export interface BeamRayCast {
   impactX: number;
   impactY: number;
   hitTerrain: boolean;
+  hitWormId?: number;
 }
 
 export function traceBeamRay(
@@ -93,18 +94,52 @@ export function traceBeamRay(
   facing: 1 | -1,
   showWall: boolean,
   rangeOverride?: number,
+  stopOnFirstWorm = false,
 ): BeamRayCast {
   const rad = (-aimDeg * Math.PI) / 180;
   const dx = Math.cos(rad) * facing;
   const dy = Math.sin(rad);
-  const ox = SHOOTER_POS.x + beam.offsetX * facing + dx * (beam.standoff + 14);
-  const oy = SHOOTER_POS.y + beam.offsetY + dy * (beam.standoff + 14);
+  const so = beam.standoff > 0 ? beam.standoff : 4;
+  let ox = SHOOTER_POS.x + beam.offsetX + dx * so;
+  let oy = SHOOTER_POS.y + beam.offsetY + dy * so;
 
   const range = Math.min(rangeOverride ?? beam.range, 780);
   let maxDist = range;
   let hitTerrain = false;
+  let hitWormId: number | undefined;
+  let blockedBySafety = false;
 
   if (beam.stopOnTerrain) {
+    // Safety trace from worm center to muzzle edge so terrain inside standoff
+    // or offset cannot be bypassed.
+    const sx = ox - SHOOTER_POS.x;
+    const sy = oy - SHOOTER_POS.y;
+    let blockT: number | null = null;
+    if (showWall && Math.abs(sx) > 1e-6) {
+      const tw = (WALL_X - SHOOTER_POS.x) / sx;
+      if (tw >= 0 && tw <= 1) {
+        const wy = SHOOTER_POS.y + sy * tw;
+        if (wy >= WALL_TOP_Y && wy <= GROUND_Y) {
+          blockT = tw;
+        }
+      }
+    }
+    if (Math.abs(sy) > 1e-6 && sy > 0) {
+      const tg = (GROUND_Y - SHOOTER_POS.y) / sy;
+      if (tg >= 0 && tg <= 1 && (blockT === null || tg < blockT)) {
+        blockT = tg;
+      }
+    }
+    if (blockT !== null) {
+      ox = SHOOTER_POS.x + sx * blockT;
+      oy = SHOOTER_POS.y + sy * blockT;
+      maxDist = 0;
+      hitTerrain = true;
+      blockedBySafety = true;
+    }
+  }
+
+  if (!blockedBySafety && beam.stopOnTerrain) {
     if (showWall && dx > 0.04) {
       const dw = (WALL_X - ox) / dx;
       const wy = oy + dy * dw;
@@ -122,15 +157,38 @@ export function traceBeamRay(
     }
   }
 
+  if (!blockedBySafety && stopOnFirstWorm && beam.hurtMode !== 'none') {
+    const traceR = Math.min(64, Math.max(0, beam.width));
+    const tanHalf = Math.tan((beam.coneAngleDeg * Math.PI) / 180);
+    let bestAlong = maxDist;
+    for (const w of TARGET_WORMS) {
+      const along = (w.x - ox) * dx + (w.y - oy) * dy;
+      const perp = Math.abs((w.x - ox) * -dy + (w.y - oy) * dx);
+      const halfW =
+        beam.hurtMode === 'cone'
+          ? beam.muzzleWidth + Math.max(0, along) * tanHalf
+          : traceR;
+      if (along > 0 && along < bestAlong && perp <= halfW + 12) {
+        bestAlong = along;
+        hitWormId = w.id;
+      }
+    }
+    if (hitWormId !== undefined) {
+      maxDist = bestAlong;
+      hitTerrain = false;
+    }
+  }
+
   return {
     ox,
     oy,
     dx,
     dy,
-    maxDist: Math.max(8, maxDist),
+    maxDist: Math.max(0, maxDist),
     impactX: ox + dx * maxDist,
     impactY: oy + dy * maxDist,
     hitTerrain,
+    hitWormId,
   };
 }
 
@@ -145,6 +203,7 @@ export interface BeamSimPlan {
   primaryRay: BeamRayCast;
   hitTargetIds: number[];
   preBufferDist: number;
+  preBufferRay: BeamRayCast;
 }
 
 export function buildBeamSimPlan(
@@ -168,10 +227,14 @@ export function buildBeamSimPlan(
   const lastDf = sched.dispatchFrames[sched.dispatchFrames.length - 1] ?? sched.firstWaitFrames;
   const totalFrames = Math.max(84, 6 + lastDf + beamLife + 28);
 
-  const primaryRay = traceBeamRay(beam, aimDeg, facing, showWall);
+  const primaryRay = traceBeamRay(beam, aimDeg, facing, showWall, undefined, beam.hurtMode === 'first');
   const tanHalf = Math.tan((beam.coneAngleDeg * Math.PI) / 180);
   const hitTargetIds: number[] = [];
-  if (beam.hurtMode !== 'none') {
+  if (beam.hurtMode === 'first') {
+    if (primaryRay.hitWormId !== undefined) {
+      hitTargetIds.push(primaryRay.hitWormId);
+    }
+  } else if (beam.hurtMode !== 'none') {
     for (const w of TARGET_WORMS) {
       const along = (w.x - primaryRay.ox) * primaryRay.dx + (w.y - primaryRay.oy) * primaryRay.dy;
       const perp = Math.abs(
@@ -189,7 +252,14 @@ export function buildBeamSimPlan(
 
   const pbCfg = mergeBeamPreBufferConfig(beam.preBuffer);
   const pbRange = pbCfg.range > 0 ? pbCfg.range : beam.range;
-  const pbRay = traceBeamRay(beam, aimDeg, facing, showWall, pbRange);
+  const pbRay = traceBeamRay(
+    { ...beam, stopOnTerrain: pbCfg.stopOnTerrain },
+    aimDeg,
+    facing,
+    showWall,
+    pbRange,
+    false,
+  );
 
   return {
     beam,
@@ -202,5 +272,6 @@ export function buildBeamSimPlan(
     primaryRay,
     hitTargetIds,
     preBufferDist: pbRay.maxDist,
+    preBufferRay: pbRay,
   };
 }

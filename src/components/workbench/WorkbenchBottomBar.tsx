@@ -4,12 +4,14 @@ import {
   Download,
   FolderSearch,
   Info,
+  Layers,
   Library,
   Loader2,
   Upload,
   X,
 } from 'lucide-react';
 import type { PackProject } from '../../types/weapon';
+import type { StageTheme } from '../../stage/types';
 import { assetUrl } from '../../utils/assetUrl';
 import { sanitizeModFolder } from '../../utils/luaGenerator';
 
@@ -22,6 +24,10 @@ interface WorkbenchBottomBarProps {
   onBrowsePxl: () => void;
   onBrowseMods: () => void;
   onExportZip: () => void;
+  activeTheme: StageTheme;
+  themes: StageTheme[];
+  onSelectTheme: (id: string) => void;
+  onOpenThemeModal: () => void;
 }
 
 export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
@@ -33,6 +39,10 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
   onBrowsePxl,
   onBrowseMods,
   onExportZip,
+  activeTheme,
+  themes,
+  onSelectTheme,
+  onOpenThemeModal,
 }) => {
   const [creditsOpen, setCreditsOpen] = useState(false);
 
@@ -110,6 +120,34 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           <FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Read Mods</span>
         </button>
+
+        {/* Hot-Swap Level Backdrop & Map / Theme Selector */}
+        <div
+          className="flex shrink-0 items-center gap-1.5 border-l pl-2"
+          style={{ borderColor: 'var(--wb-border)' }}
+        >
+          <select
+            aria-label="Stage level backdrop"
+            value={activeTheme.id}
+            onChange={(e) => onSelectTheme(e.target.value)}
+            className="max-w-32 truncate rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
+          >
+            {themes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={onOpenThemeModal}
+            title="Hot-swap WA level.dir, PNG map, or local weapon icons"
+            className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/12 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-500/22 dark:text-sky-300 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Map / Theme</span>
+          </button>
+        </div>
       </div>
 
       {/* Right: Path + Credits Popover */}

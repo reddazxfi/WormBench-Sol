@@ -127,6 +127,7 @@ import {
   firstTable,
   isTable,
   readCallTable,
+  readNumericLocals,
   readReturnedTable,
   scanLua,
   type LuaTable,
@@ -926,6 +927,20 @@ function extractOnExplodeHookBody(moduleText: string): string {
 function extractBeamOnImpactBody(moduleText: string): string {
   const match = /\bon_impact\s*=\s*function\s*\([^)]*\)/.exec(moduleText);
   return extractBalancedLuaBody(moduleText, match);
+}
+
+function stripLuaFunctionBlock(
+  source: string,
+  headerPattern: RegExp,
+): { cleaned: string; body: string } {
+  const match = headerPattern.exec(maskLuaCode(source));
+  if (!match) return { cleaned: source, body: '' };
+  const body = extractBalancedLuaBody(source, match);
+  const afterEnd = Math.min(source.length, match.index + match[0].length + body.length + 3);
+  return {
+    cleaned: `${source.slice(0, match.index)} ${source.slice(afterEnd)}`,
+    body,
+  };
 }
 
 function customExplodeBody(
@@ -2191,23 +2206,17 @@ export async function readBundleFeatures(args: {
     !!beamBurstTbl &&
     num(beamBurstTbl.thickness) === undefined &&
     num(beamBurstTbl.duration) === undefined;
-  const muzzleBurstMatch = /\blocal\s+function\s+muzzle_burst\s*\([^)]*\)/.exec(
-    maskLuaCode(moduleText),
+  const { cleaned: withoutMuzzleBurst, body: muzzleBurstBody } = stripLuaFunctionBlock(
+    moduleText,
+    /\blocal\s+function\s+muzzle_burst\s*\([^)]*\)/,
   );
-  const muzzleBurstBody = muzzleBurstMatch
-    ? extractBalancedLuaBody(moduleText, muzzleBurstMatch)
-    : '';
-  const moduleWithoutMuzzleBurst =
-    muzzleBurstMatch
-      ? moduleText.slice(0, muzzleBurstMatch.index) +
-        ' ' +
-        moduleText.slice(
-          muzzleBurstMatch.index + muzzleBurstMatch[0].length + muzzleBurstBody.length + 3,
-        )
-      : moduleText;
+  const { cleaned: moduleWithoutNonExplodeBursts } = stripLuaFunctionBlock(
+    withoutMuzzleBurst,
+    /\bon_plane_boom\s*=\s*function\s*\([^)]*\)/,
+  );
   const burstCall = isBeamImpactBurstOnly
     ? undefined
-    : readCallTable(moduleWithoutMuzzleBurst, 'fx.burst');
+    : readCallTable(moduleWithoutNonExplodeBursts, 'fx.burst');
   // The Damage Type toggle. A replacement blast names the kind inside its
   // table, but an overlay arms WA's own blast instead (`set_message_electric_
   // missile`) and carries no kind, so the arm itself is the other half of the
@@ -2390,24 +2399,34 @@ export async function readBundleFeatures(args: {
   } else if (seqCall) {
     const t = seqCall.table;
     const text = seqCall.text;
+    const numericLocals = readNumericLocals(moduleText);
+    const resolveNumberOrLocal = (raw: string | undefined): number | undefined => {
+      if (!raw) return undefined;
+      if (Object.prototype.hasOwnProperty.call(numericLocals, raw)) return numericLocals[raw];
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : undefined;
+    };
     const numberAfter = (pattern: RegExp): number | undefined => {
       const match = pattern.exec(text);
-      if (!match) return undefined;
-      const value = Number(match[1]);
-      return Number.isFinite(value) ? value : undefined;
+      return resolveNumberOrLocal(match?.[1]);
     };
     const offset = (axis: string): number => {
       const match = new RegExp(
-        `\\b${axis}\\s*=[^\\n]*?\\.${axis}\\s*([+-])\\s*([\\d.]+)`,
+        String.raw`\b${axis}\s*=[^\n]*?\.${axis}\s*([+-])\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)`,
       ).exec(text);
-      if (!match) return 0;
-      const value = Number(match[2]);
-      return match[1] === '-' ? -value : value;
+      const value = resolveNumberOrLocal(match?.[2]);
+      if (value === undefined) return 0;
+      return match![1] === '-' ? -value : value;
     };
     const spread = isTable(t.spread) ? t.spread : undefined;
     const shotCall = /wa\.sound\.play\([^,]+,\s*["']([^"']+)["']\s*,\s*(\d+)\)/.exec(text);
     const shotEvery = /i\s*%\s*(\d+)\s*==\s*0/.exec(text);
     const delayFrames = num(t.delay) ?? fireBase.delay;
+    const resolvedSpeed =
+      numberAfter(/\bvx\s*=[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      numberAfter(/\bvx\s*=\s*function[\s\S]*?\breturn\b[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      numberAfter(/\bvy\s*=\s*function[\s\S]*?\breturn\b[^\n]*?\*\s*(-?[\d.]+|[A-Za-z_][A-Za-z0-9_]*)/) ??
+      fireBase.speed;
     project.fireSequence = {
       ...fireBase,
       enabled: true,
@@ -2420,7 +2439,7 @@ export async function readBundleFeatures(args: {
       customIntervalsMs: '',
       burstSize: 1,
       spreadDeg: 0,
-      speed: numberAfter(/\bvx\s*=[^\n]*?\*\s*(-?[\d.]+)/) ?? fireBase.speed,
+      speed: resolvedSpeed,
       standoff: num(t.standoff) ?? 0,
       spreadX: num(spread?.x) ?? 0,
       spreadY: num(spread?.y) ?? 0,
@@ -2509,12 +2528,16 @@ export async function readBundleFeatures(args: {
       if (num(bt.branches) !== undefined) beam.branches = Math.max(0, Math.round(num(bt.branches)!));
 
       if (num(bt.core0) !== undefined) beam.coreWidth = num(bt.core0)!;
-      if (num(bt.core1) !== undefined && num(bt.core1) !== beam.coreWidth) {
+      if (num(bt.glow0) !== undefined) beam.glowWidth = num(bt.glow0)!;
+      const hasDistinctGlowTip =
+        num(bt.glow1) !== undefined &&
+        num(bt.glow0) !== undefined &&
+        num(bt.glow1) !== num(bt.glow0);
+      if (num(bt.core1) !== undefined && (num(bt.core1) !== beam.coreWidth || hasDistinctGlowTip)) {
         beam.tipWidth = num(bt.core1)!;
       } else {
         beam.tipWidth = 0;
       }
-      if (num(bt.glow0) !== undefined) beam.glowWidth = num(bt.glow0)!;
 
       const br = num(bt.r);
       const bg = num(bt.g);
@@ -3093,7 +3116,7 @@ export async function readBundleFeatures(args: {
     ),
     // The burst is ours when the claim's our-features list has one: the export
     // writes `fx.burst{` / `blast.explode{` only from the card.
-    /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutMuzzleBurst),
+    /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutNonExplodeBursts),
   );
   if (custom) {
     carriedHooks.push({
@@ -3151,6 +3174,7 @@ export async function readBundleFeatures(args: {
     const dirVal = str(t.direction);
     if (
       dirVal === 'arrows' ||
+      dirVal === 'cursor_side' ||
       dirVal === 'facing' ||
       dirVal === 'nearest' ||
       dirVal === 'left' ||
@@ -3553,6 +3577,8 @@ export async function readBundleFeatures(args: {
       const converted = readBurstRows(muzzleBurstCall.table, {
         ...DEFAULT_EXPLOSION_EFFECT,
         ...DEFAULT_MUZZLE_BURST,
+        style: 'classic',
+        shape: 'ring',
         mode: 'effect',
         damage: 0,
         push: 0,

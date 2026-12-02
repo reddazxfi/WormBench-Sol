@@ -53,9 +53,11 @@ export function renderShooterWorm(
 
   const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
   const wormSpritesEnabled = !!project.wormSprites?.enabled;
+  const usesBuilderHold = !!project.hold?.enabled || project.fireType === 'melee';
   const stockWormFireSheet =
-    !wormSpritesEnabled && role === 'firing' ? images.stockWormFire : null;
-  const stockWormSheet = stockWormFireSheet ?? (!wormSpritesEnabled ? images.stockWormAim : null);
+    !wormSpritesEnabled && !usesBuilderHold && role === 'firing' ? images.stockWormFire : null;
+  const stockWormSheet =
+    stockWormFireSheet ?? (!wormSpritesEnabled && !usesBuilderHold ? images.stockWormAim : null);
   const activeWormSheet =
     wormSpritesEnabled && role === 'firing' && images.wormPoseFire
       ? images.wormPoseFire

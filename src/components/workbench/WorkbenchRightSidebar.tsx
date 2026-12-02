@@ -94,6 +94,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
     project.explosionEffect?.enabled,
     project.emitter?.enabled,
     project.terrainStamp?.enabled,
+    project.contactAura?.enabled,
     project.muzzleFlash?.enabled,
     project.missileSprite?.trail?.enabled,
   ].filter(Boolean).length;

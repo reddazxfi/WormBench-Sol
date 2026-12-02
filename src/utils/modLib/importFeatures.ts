@@ -49,6 +49,8 @@ import type {
   BurstGlowConfig,
   BurstGlowShape,
   BurstShape,
+  ContactAuraHitKind,
+  ContactAuraTarget,
   CustomSoundsConfig,
   ExplosionEffectConfig,
   ExplosionPreset,
@@ -113,6 +115,7 @@ import {
   muzzleArtByPath,
 } from '../../data/muzzleFlash';
 import { clampPoisonPower } from '../../data/poison';
+import { DEFAULT_CONTACT_AURA, mergeContactAuraConfig } from '../../data/contactAura';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
 import { DEFAULT_CUSTOM_SOUNDS } from '../../data/soundPresets';
@@ -3552,6 +3555,46 @@ export async function readBundleFeatures(args: {
 
   if (moduleText.includes('wf-lib/electric/taze_mine')) {
     project.electricTazeMines = true;
+  }
+
+  // ---- Contact aura (`wf-lib/wfws_scripts`: `scripts.contact_aura{ ... }`) ----
+  const maskedForScripts = maskLuaCode(moduleText);
+  const scriptsAlias =
+    /\blocal\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*require\s*\(\s*["']wf-lib\/wfws_scripts["']\s*\)/.exec(
+      maskedForScripts,
+    )?.[1] ?? 'scripts';
+  const auraCall = readCallTable(moduleText, `${scriptsAlias}.contact_aura`);
+  if (auraCall?.table) {
+    const at = auraCall.table;
+    const rawTarget = str(at.target);
+    const target: ContactAuraTarget =
+      rawTarget === 'bit' || rawTarget === 'all' || rawTarget === 'main'
+        ? rawTarget
+        : DEFAULT_CONTACT_AURA.target;
+    const rawKind = str(at.kind);
+    const validKinds: readonly ContactAuraHitKind[] = ['prod', 'bullet', 'drill', 'fire', 'arrow', 'taze'];
+    const kind: ContactAuraHitKind =
+      rawKind && (validKinds as readonly string[]).includes(rawKind)
+        ? (rawKind as ContactAuraHitKind)
+        : DEFAULT_CONTACT_AURA.kind;
+    project.contactAura = mergeContactAuraConfig({
+      enabled: true,
+      target,
+      radius: num(at.radius) ?? DEFAULT_CONTACT_AURA.radius,
+      damage: num(at.damage) ?? DEFAULT_CONTACT_AURA.damage,
+      push: num(at.push) ?? DEFAULT_CONTACT_AURA.push,
+      lift: num(at.lift) ?? DEFAULT_CONTACT_AURA.lift,
+      interval: num(at.interval) ?? DEFAULT_CONTACT_AURA.interval,
+      hitCooldown: num(at.hit_cooldown) ?? DEFAULT_CONTACT_AURA.hitCooldown,
+      kind,
+      worms: bool(at.worms) ?? true,
+      mines: bool(at.mines) ?? true,
+      crates: bool(at.crates) ?? true,
+      oil: bool(at.oil) ?? true,
+      actors: bool(at.actors) ?? true,
+      spareShooter: bool(at.spare_shooter) ?? true,
+    });
+    notes.push(`contact aura (${target}, r=${project.contactAura.radius})`);
   }
 
   // ---- Muzzle flash FX (`wfws_trail.create` / `muzzle_burst` + `on_fire`/`trigger`) ---

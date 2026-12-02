@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Blocks, ListOrdered, Orbit, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
+import { Blocks, CircleDot, ListOrdered, Orbit, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
 import type { WeaponProject } from '../types/weapon';
 import {
   CustomSoundsCard,
@@ -11,8 +11,10 @@ import {
   supportsLaunchSound,
   supportsRibbonTrail,
 } from './EffectsCards';
+import { ContactAuraCard } from './ContactAuraCard';
 import { EmitterCard } from './EmitterCard';
 import { FireSequenceCard } from './FireSequenceCard';
+import { supportsContactAura } from '../data/contactAura';
 import { supportsEmitter } from '../data/emitter';
 import { TerrainStampCard } from './TerrainStampCard';
 import { supportsFireSequence } from '../data/fireSequence';
@@ -23,7 +25,7 @@ interface Props {
   onChange: (updated: Partial<WeaponProject>) => void;
 }
 
-type EffectTabId = 'trail' | 'explosion' | 'emitter' | 'sounds' | 'sequence' | 'stamp';
+type EffectTabId = 'trail' | 'explosion' | 'emitter' | 'sounds' | 'sequence' | 'stamp' | 'aura';
 
 interface EffectTabDef {
   id: EffectTabId;
@@ -89,6 +91,15 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
         hint: 'Burn the round’s picture into the land where it bursts (wa.land.stamp)',
         icon: Stamp,
         active: !!project.terrainStamp?.enabled,
+      });
+    }
+    if (supportsContactAura(project)) {
+      list.push({
+        id: 'aura',
+        label: 'Contact Aura',
+        hint: 'Per-tick proximity damage & knockback aura (worms, objects, magnets, turrets)',
+        icon: CircleDot,
+        active: !!project.contactAura?.enabled,
       });
     }
     if (supportsFireSequence(project)) {
@@ -189,6 +200,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
             {currentTab === 'sounds' && <CustomSoundsCard project={project} onChange={onChange} />}
             {currentTab === 'sequence' && <FireSequenceCard project={project} onChange={onChange} />}
             {currentTab === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
+            {currentTab === 'aura' && <ContactAuraCard project={project} onChange={onChange} />}
           </div>
         </>
       )}

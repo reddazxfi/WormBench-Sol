@@ -434,6 +434,14 @@ export default function App() {
   });
   const pinDockResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const rightSidebarResizeRef = useRef<{ startX: number; origW: number } | null>(null);
+  const pinDockRef = useRef<HTMLElement | null>(null);
+  const [focusPinnedTarget, setFocusPinnedTarget] = useState<{
+    id: WorkbenchWindowId;
+    seq: number;
+  } | null>(null);
+  const [highlightedPinnedId, setHighlightedPinnedId] = useState<WorkbenchWindowId | null>(null);
+  const focusPinnedWindow = (id: WorkbenchWindowId) =>
+    setFocusPinnedTarget((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
   const [mobileTab, setMobileTab] = useState<'tools' | 'inspector' | 'bundle'>('inspector');
   const [mobileActiveTool, setMobileActiveTool] = useState<WorkbenchWindowId>('loadout');
   const [windowSubTabs, setWindowSubTabs] = useState<Partial<Record<WorkbenchWindowId, string>>>({});
@@ -445,6 +453,34 @@ export default function App() {
   const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
   const openWindowIds = useMemo(() => windows.map((w) => w.id), [windows]);
   const pinnedCount = useMemo(() => windows.filter((w) => w.pinned).length, [windows]);
+
+  // Auto-scroll newly opened, revealed, or pinned panels into view inside the pinned dock
+  useEffect(() => {
+    if (!pinDockOpen || !focusPinnedTarget) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer: number | undefined;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const dock = pinDockRef.current;
+        const card = dock?.querySelector<HTMLElement>(
+          `[data-pinned-window="${focusPinnedTarget.id}"]`,
+        );
+        if (!dock || !card) return;
+        const tallCard = card.getBoundingClientRect().height > dock.getBoundingClientRect().height;
+        card.scrollIntoView({ behavior: 'smooth', block: tallCard ? 'start' : 'nearest' });
+        setHighlightedPinnedId(focusPinnedTarget.id);
+        timer = window.setTimeout(() => {
+          setHighlightedPinnedId((cur) => (cur === focusPinnedTarget.id ? null : cur));
+        }, 700);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [focusPinnedTarget, pinDockOpen]);
 
   // Prune windows that no longer apply when fireType changes
   useEffect(() => {
@@ -570,14 +606,20 @@ export default function App() {
     }
     const existing = windows.find((w) => w.id === id);
     if (existing) {
-      if (existing.pinned) setPinDockOpen(true);
+      if (existing.pinned) {
+        setPinDockOpen(true);
+        focusPinnedWindow(id);
+      }
       setWindows((prev) =>
         prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
       );
       return;
     }
     const pinned = defaultPinnedFor(id);
-    if (pinned) setPinDockOpen(true);
+    if (pinned) {
+      setPinDockOpen(true);
+      focusPinnedWindow(id);
+    }
     const pos = defaultSpawnPos(id, windows.length);
     setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
   };
@@ -594,6 +636,7 @@ export default function App() {
     if (exists) {
       if (exists.pinned && (!pinDockOpen || exists.collapsed)) {
         setPinDockOpen(true);
+        focusPinnedWindow(id);
         setWindows((prev) =>
           prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
         );
@@ -606,7 +649,10 @@ export default function App() {
       return;
     }
     const pinned = defaultPinnedFor(id);
-    if (pinned) setPinDockOpen(true);
+    if (pinned) {
+      setPinDockOpen(true);
+      focusPinnedWindow(id);
+    }
     const pos = defaultSpawnPos(id, windows.length);
     setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
   };
@@ -640,6 +686,7 @@ export default function App() {
     const target = windows.find((w) => w.id === id);
     if (target && !target.pinned) {
       setPinDockOpen(true);
+      focusPinnedWindow(id);
     } else if (target && target.pinned) {
       const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
       if (remainingPinned === 0) setPinDockOpen(false);
@@ -1535,6 +1582,7 @@ export default function App() {
                     </button>
 
                     <aside
+                      ref={pinDockRef}
                       aria-label="Pinned workbench dock"
                       className="flex h-full flex-col gap-2 overflow-y-auto border-l p-2"
                       style={{
@@ -1546,6 +1594,7 @@ export default function App() {
                       {pinnedWindows.length > 0 ? (
                         <WorkbenchWindowManager
                           mode="pinned-only"
+                          highlightedPinnedId={highlightedPinnedId}
                           windows={windows}
                           panels={panels}
                           pack={pack}

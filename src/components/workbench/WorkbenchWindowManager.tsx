@@ -20,8 +20,10 @@ import {
   ExplosionEffectCard,
   CustomSoundsCard,
 } from '../EffectsCards';
+import { supportsContactAura } from '../../data/contactAura';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
+import { ContactAuraCard } from '../ContactAuraCard';
 import { WeaponSettings } from '../WeaponSettings';
 import { WeaponOptionsPanel } from '../WeaponOptionsPanel';
 import { HoldPreview, type FlightSlotRole } from '../HoldPreview';
@@ -77,7 +79,7 @@ const EffectsWindowContent: React.FC<{
   subTab?: string;
   onChangeSubTab?: (tab: string) => void;
 }> = ({ project, onChange, onFocusStage, subTab, onChangeSubTab }) => {
-  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp'; label: string; active: boolean }[] = [];
+  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'; label: string; active: boolean }[] = [];
   if (supportsRibbonTrail(project)) {
     tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
   }
@@ -90,17 +92,20 @@ const EffectsWindowContent: React.FC<{
   if (supportsTerrainStamp(project)) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
   }
-  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp'>(
+  if (supportsContactAura(project)) {
+    tabs.push({ id: 'aura', label: 'Contact Aura', active: !!project.contactAura?.enabled });
+  }
+  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'>(
     tabs[0]?.id ?? 'trail',
   );
 
   useEffect(() => {
     if (subTab && tabs.some((t) => t.id === subTab)) {
-      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp');
+      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura');
     }
   }, [subTab]);
 
-  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | undefined) ?? localSub;
+  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura' | undefined) ?? localSub;
   const cur = tabs.some((t) => t.id === requested) ? requested : tabs[0]?.id;
 
   if (tabs.length === 0) {
@@ -167,6 +172,7 @@ const EffectsWindowContent: React.FC<{
         />
       )}
       {cur === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
+      {cur === 'aura' && <ContactAuraCard project={project} onChange={onChange} />}
     </div>
   );
 };
@@ -380,6 +386,7 @@ interface WorkbenchWindowManagerProps {
   ) => void;
   onFocusStage: (preset: CameraPreset) => void;
   mode?: 'floating-only' | 'pinned-only' | 'all';
+  highlightedPinnedId?: WorkbenchWindowId | null;
 }
 
 export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
@@ -403,6 +410,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   onOpenWindow,
   onFocusStage,
   mode = 'floating-only',
+  highlightedPinnedId = null,
 }) => {
   const dragRef = useRef<{
     id: WorkbenchWindowId;
@@ -654,11 +662,15 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
         const meta = panels.find((p) => p.id === win.id);
         const Icon = meta?.icon ?? iconForWorkbenchWindow(win.id);
         const isCollapsed = !!win.collapsed;
+        const isHighlighted = highlightedPinnedId === win.id;
         return (
           <section
             key={win.id}
+            data-pinned-window={win.id}
             aria-label={`Docked ${meta?.label ?? win.id}`}
-            className="flex shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm"
+            className={`flex shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm transition-shadow ${
+              isHighlighted ? 'ring-2 ring-forge-500/75 dark:ring-forge-400/75' : ''
+            }`}
             style={{
               backgroundColor: 'var(--wb-panel)',
               borderColor: 'var(--wb-border)',

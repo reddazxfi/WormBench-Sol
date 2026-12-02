@@ -1207,6 +1207,32 @@ export interface MuzzleFlashConfig {
   burst: MuzzleBurstConfig;
 }
 
+export type ContactAuraTarget = 'main' | 'bit' | 'all';
+export type ContactAuraHitKind = 'prod' | 'bullet' | 'drill' | 'fire' | 'arrow' | 'taze';
+
+/**
+ * Contact Aura (`wf-lib/wfws_scripts`): Bulldozer-style per-tick proximity
+ * damage and knockback around flying projectiles (without terrain digging),
+ * hitting worms, mines, crates, oil drums, and solid actors (magnets, turrets).
+ */
+export interface ContactAuraConfig {
+  enabled: boolean;
+  target: ContactAuraTarget;
+  radius: number;
+  damage: number;
+  push: number;
+  lift: number;
+  interval: number;
+  hitCooldown: number;
+  kind: ContactAuraHitKind;
+  worms: boolean;
+  mines: boolean;
+  crates: boolean;
+  oil: boolean;
+  actors: boolean;
+  spareShooter: boolean;
+}
+
 /**
  * A custom particle trail drawn with `wa.draw.brush`. One list of knobs shared
  * by every role: the primary round, cluster bits, and each behaviour state.
@@ -1993,6 +2019,8 @@ export interface WeaponProject {
   hold: HoldConfig;
   /** Spacebar / firing muzzle FX spawned at the gun tip (particles or `fx.burst`). */
   muzzleFlash?: MuzzleFlashConfig;
+  /** Per-tick contact damage and knockback aura (`wf-lib/wfws_scripts`). */
+  contactAura?: ContactAuraConfig;
   /** Direct worm pose sheet overrides (`worm_sprites`), exclusive with `hold.enabled`. */
   wormSprites?: WormSpritesConfig;
   /** Uploaded PNG/GIF art for the record fields that accept pack paths. */

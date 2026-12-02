@@ -13,6 +13,7 @@ import {
 } from '../data/beamAssets';
 import { nativeAirstrikeConfig } from '../data/airstrike';
 import { renderSpecialToolPreview } from './render/specialToolRenderer';
+import { mergeContactAuraConfig, supportsContactAura } from '../data/contactAura';
 import { DEFAULT_EMITTER } from '../data/emitter';
 import { mergeFireSequenceConfig, supportsFireSequence } from '../data/fireSequence';
 import { DEFAULT_FLIGHT_TRAIL } from '../data/flightTrail';
@@ -1053,8 +1054,28 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           : air;
 
         if (shotTick >= 0) {
+          const auraActive = !!project.contactAura?.enabled && supportsContactAura(project);
+          const auraCfg = auraActive ? mergeContactAuraConfig(project.contactAura) : null;
           for (const r of airPlan.bombRounds) {
             const lf = shotTick - r.dispatchFrame;
+            if (lf >= 0 && lf < r.impactIdx && auraCfg && auraCfg.worms && auraCfg.target !== 'bit') {
+              const cur = r.traj[Math.min(r.traj.length - 1, lf)];
+              if (cur) {
+                for (const w of TARGET_WORMS) {
+                  if (
+                    Math.abs(w.x - cur.x) <= auraCfg.radius + 14 &&
+                    Math.abs(w.y - cur.y) <= auraCfg.radius + 14
+                  ) {
+                    targetStates.set(w.id, {
+                      hurting: true,
+                      hurtAge: lf % 14,
+                      damageText: auraCfg.damage > 0 ? `-${auraCfg.damage}` : undefined,
+                      tazed: auraCfg.kind === 'taze',
+                    });
+                  }
+                }
+              }
+            }
             if (lf >= r.impactIdx && lf < r.impactIdx + 24) {
               const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
               for (const w of TARGET_WORMS) {
@@ -1273,6 +1294,21 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                   ctx.fillStyle = '#fbbf24';
                   ctx.fillRect(-8, -2, 3.5, 4);
                   ctx.restore();
+                }
+                if (project.contactAura?.enabled && supportsContactAura(project)) {
+                  const auraCfg = mergeContactAuraConfig(project.contactAura);
+                  if (auraCfg.target !== 'bit') {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(cur.x, cur.y, auraCfg.radius + 6, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+                    ctx.fill();
+                    ctx.setLineDash([4, 3]);
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+                    ctx.lineWidth = 1.2 / cam.zoom;
+                    ctx.stroke();
+                    ctx.restore();
+                  }
                 }
               }
             } else {
@@ -1649,6 +1685,24 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           const { guide, rounds, firstWaitFrames, dispatchFrames } = projPlan;
           const stampEnabled = !!project.terrainStamp?.enabled;
           const stampPierce = stampEnabled && !!project.terrainStamp?.impact?.enabled;
+          const auraCfg =
+            project.contactAura?.enabled && supportsContactAura(project)
+              ? mergeContactAuraConfig(project.contactAura)
+              : null;
+
+          const drawAuraEnvelope = (ax: number, ay: number) => {
+            if (!auraCfg) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(ax, ay, auraCfg.radius + 6, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+            ctx.fill();
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+            ctx.lineWidth = 1.2 / cam.zoom;
+            ctx.stroke();
+            ctx.restore();
+          };
 
           if (showGuides) {
             renderProjectileGuide(ctx, guide.traj, guide.impactIdx, blastRadius, stampEnabled, cam.zoom);
@@ -1716,6 +1770,47 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     (stampPierce && project.terrainStamp?.impact?.kind === 'taze') ||
                     (expOnMain && expCfg.damageType === 'electric'),
                 });
+              } else if (auraCfg && auraCfg.worms) {
+                let auraTouchAge = -1;
+                for (const r of rounds) {
+                  const lf = ff - r.dispatchFrame;
+                  if (lf >= 0 && lf <= r.impactIdx && auraCfg.target !== 'bit') {
+                    const pt = r.traj[Math.min(r.traj.length - 1, lf)];
+                    if (
+                      pt &&
+                      Math.abs(w.x - pt.x) <= auraCfg.radius + 14 &&
+                      Math.abs(w.y - pt.y) <= auraCfg.radius + 14
+                    ) {
+                      auraTouchAge = lf % 14;
+                      break;
+                    }
+                  }
+                  if (auraTouchAge < 0 && auraCfg.target !== 'main' && r.clusterBits) {
+                    for (const bit of r.clusterBits) {
+                      const blf = ff - bit.dispatchFrame;
+                      if (blf >= 0 && blf <= bit.impactIdx) {
+                        const bpt = bit.traj[Math.min(bit.traj.length - 1, blf)];
+                        if (
+                          bpt &&
+                          Math.abs(w.x - bpt.x) <= auraCfg.radius + 14 &&
+                          Math.abs(w.y - bpt.y) <= auraCfg.radius + 14
+                        ) {
+                          auraTouchAge = blf % 14;
+                          break;
+                        }
+                      }
+                    }
+                  }
+                  if (auraTouchAge >= 0) break;
+                }
+                if (auraTouchAge >= 0) {
+                  targetStates.set(w.id, {
+                    hurting: true,
+                    hurtAge: auraTouchAge,
+                    damageText: auraCfg.damage > 0 ? `-${auraCfg.damage}` : undefined,
+                    tazed: auraCfg.kind === 'taze',
+                  });
+                }
               }
             }
           }
@@ -2151,6 +2246,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                     ctx.restore();
                   }
                 }
+                if (auraCfg && auraCfg.target !== 'bit') {
+                  drawAuraEnvelope(cur.x, cur.y);
+                }
               } else {
                 const blastAge = lf - r.impactIdx;
                 if (stampPierce) {
@@ -2418,6 +2516,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         ctx.fillRect(0.8, -1, 2.8, 2);
                         ctx.restore();
                       }
+                    }
+                    if (auraCfg && auraCfg.target !== 'main') {
+                      drawAuraEnvelope(bitCur.x, bitCur.y);
                     }
                   } else {
                       const bAge = blf - bit.impactIdx;

@@ -39,6 +39,11 @@ import {
   supportsFireSequence,
 } from '../data/fireSequence';
 import { STAMP_FRAMES, stampFrameForAngle, supportsTerrainStamp } from '../data/terrainStamp';
+import {
+  DEFAULT_CONTACT_AURA,
+  mergeContactAuraConfig,
+  supportsContactAura,
+} from '../data/contactAura';
 import { clampPoisonPower, poisonCall } from '../data/poison';
 import {
   ARMAGEDDON_METEOR_PATHS,
@@ -2481,6 +2486,9 @@ export function generateLuaCode(project: WeaponProject): string {
   const stampPoison = usesImpactDamage ? clampPoisonPower(stampImpact!.poisonPower) : 0;
   // A melee strike's electrical hit is `px.electric`'s own `hurt_electric`: WA's
   // "taze" kind alone is a Prod to it and nothing more.
+  const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
+  const contactAuraCfg = usesContactAura ? mergeContactAuraConfig(project.contactAura) : undefined;
+  const usesElectricAura = usesContactAura && contactAuraCfg!.kind === 'taze';
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
   const meleePoison = project.melee?.enabled ? clampPoisonPower(project.melee.poisonPower) : 0;
   const usesZap =
@@ -2488,6 +2496,7 @@ export function generateLuaCode(project: WeaponProject): string {
     usesElectricBeamExplosion ||
     usesElectricImpact ||
     usesElectricMelee ||
+    usesElectricAura ||
     usesPlaneCrashTaze ||
     usesElectricBeam;
   const usesTazeMine = !!project.electricTazeMines && usesZap;
@@ -2658,6 +2667,9 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesMuzzleFlash) {
     lines.push('local particle = require("wf-lib/wfws_trail")');
+  }
+  if (usesContactAura) {
+    lines.push('local scripts = require("wf-lib/wfws_scripts")');
   }
   if (usesZap) {
     // Declared here, before the stamp helpers below: `stamp_hit` is a `local
@@ -7005,6 +7017,44 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('');
   }
 
+  if (usesContactAura && contactAuraCfg) {
+    lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets in flight.');
+    lines.push('    scripts.contact_aura{');
+    lines.push('      weapon = ctx.id,');
+    lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
+    lines.push(`      radius = ${formatNumber(contactAuraCfg.radius)},`);
+    lines.push(`      damage = ${Math.round(contactAuraCfg.damage)},`);
+    lines.push(`      push = ${formatNumber(contactAuraCfg.push)},`);
+    if (contactAuraCfg.lift !== DEFAULT_CONTACT_AURA.lift) {
+      lines.push(`      lift = ${formatNumber(contactAuraCfg.lift)},`);
+    }
+    if (contactAuraCfg.interval !== DEFAULT_CONTACT_AURA.interval) {
+      lines.push(`      interval = ${Math.round(contactAuraCfg.interval)},`);
+    }
+    if (contactAuraCfg.hitCooldown !== DEFAULT_CONTACT_AURA.hitCooldown) {
+      lines.push(`      hit_cooldown = ${Math.round(contactAuraCfg.hitCooldown)},`);
+    }
+    if (contactAuraCfg.kind !== DEFAULT_CONTACT_AURA.kind) {
+      lines.push(`      kind = ${luaQuote(contactAuraCfg.kind)},`);
+    }
+    if (builderIdentity && contactAuraCfg.target !== 'all') {
+      lines.push('      role_fn = sb.role,');
+    }
+    if (!contactAuraCfg.worms) lines.push('      worms = false,');
+    if (!contactAuraCfg.mines) lines.push('      mines = false,');
+    if (!contactAuraCfg.crates) lines.push('      crates = false,');
+    if (!contactAuraCfg.oil) lines.push('      oil = false,');
+    if (!contactAuraCfg.actors) lines.push('      actors = false,');
+    if (!contactAuraCfg.spareShooter) lines.push('      spare_shooter = false,');
+    if (usesElectricAura) {
+      lines.push(
+        '      on_before_hit = function(o) if o and (o.hp ~= nil or o.kind == "worm") then zap.set_message_electric(20, 0, -4, true, 2) end end,',
+      );
+    }
+    lines.push('    }');
+    lines.push('');
+  }
+
   // `wa.on.*` registrations a bundle carried (M6). Additive by construction
   // (`dispatch::hook_list` runs every handler), so they are written verbatim and
   // in the bundle's own order, after everything this editor installs: a carried
@@ -7104,6 +7154,9 @@ export function autoDependenciesForProject(
   const usesPlaneCrashTaze = !!airstrikeCfg && planeCrashUsesTaze(airstrikeCfg);
   const usesWfws = usesWfwsBuilder(project) || holdNeedsAimLayer(project);
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
+  const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
+  const usesElectricAura =
+    usesContactAura && mergeContactAuraConfig(project.contactAura).kind === 'taze';
   const stampSheet = supportsTerrainStamp(project) ? terrainStampPath(project) : null;
   const usesFireSeqMissile = fireSequenceMissileActive(project);
   const usesRibbonTrail =
@@ -7149,6 +7202,8 @@ export function autoDependenciesForProject(
   }
   if (usesAirstrike) out.push({ id: 'wfws.sdk', reason: 'airstrike takeover' });
   if (usesRibbonTrail) out.push({ id: 'wf.sdk', reason: 'ribbon trail' });
+  if (usesContactAura) out.push({ id: 'wfws.sdk', reason: 'contact aura' });
+  if (usesElectricAura) out.push({ id: 'px.electric', reason: 'electrical contact aura taze' });
   if (usesAirstrikeStrafeTrail) out.push({ id: 'wf.sdk', reason: 'airstrike strafe trail' });
   if (usesPlaneCrashFx) out.push({ id: 'wf.sdk', reason: 'plane crash burst' });
   if (usesExplosionEffect) out.push({ id: 'wf.sdk', reason: 'explosion burst' });

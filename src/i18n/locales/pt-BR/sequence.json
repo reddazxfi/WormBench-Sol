@@ -7,11 +7,11 @@
   "Muzzle Standoff": "Afastamento do cano",
   "Velocity Jitter X": "Variação de velocidade X",
   "Velocity Jitter Y": "Variação de velocidade Y",
-  "Fixed Fuse Timer": "Temporizador de espoleta fixo",
+  "Fixed Fuse Timer": "Temporizador de pavio fixo",
   "Number of trigger shots in the volley.": "Número de disparos na rajada.",
   "Rounds launched simultaneously on each shot (like 5 for a shotgun spread).": "Projéteis lançados ao mesmo tempo em cada disparo (por exemplo, 5 para dispersão de escopeta).",
   "Full angular spread cone in degrees around the worm aim angle.": "Cone de dispersão angular completo em graus ao redor do ângulo de mira do verme.",
-  "Animation / charge windup delay before shot 1 fires (300 ms is 15 frames at 50 Hz). Plays While Buffering sprite.": "Atraso de animação / carga antes do primeiro disparo (300 ms = 15 quadros a 50 Hz). Reproduz o sprite While Buffering.",
+  "Animation / charge windup delay before shot 1 fires (300 ms is 15 frames at 50 Hz). Plays While Buffering sprite.": "Atraso de animação / carga antes do primeiro disparo (300 ms = 15 quadros a 50 Hz). Reproduz o sprite «Durante o buffer».",
   "Time between shot 1 and shot 2, shot 2 and shot 3, etc. (20 ms = 1 frame at 50 Hz).": "Tempo entre o disparo 1 e 2, 2 e 3 etc. (20 ms = 1 quadro a 50 Hz).",
   "Milliseconds between native WA gun shots (min 20 ms = 1 frame).": "Milissegundos entre disparos da arma nativa do WA (mín. 20 ms = 1 quadro).",
   "Launch speed along the aim vector in pixels/frame.": "Velocidade de lançamento ao longo do vetor de mira em pixels/quadro.",
@@ -24,9 +24,9 @@
   "Native Gun Burst": "Rajada da arma nativa",
   "300ms Buffer → 20ms Stream": "Buffer de 300 ms → fluxo de 20 ms",
   "Spin-Up Ramp": "Rampa de aceleração",
-  "Homing Salvo": "Salva teleguiada",
+  "Homing Salvo": "Salva guiada",
   "WA native gun timing (12 rounds, 60 ms, 4° spread) with nested missile payload.": "Tempo da arma nativa do WA (12 disparos, 60 ms, dispersão de 4°) com projétil aninhado.",
   "Holds 300 ms animation buffer before shot 1, then fires 10 rapid rounds every 20 ms.": "Mantém um buffer de animação de 300 ms antes do primeiro disparo e então dispara 10 projéteis rápidos a cada 20 ms.",
   "Custom per-shot cooldowns (240 → 160 → 100 → 60 → 40 → 20 ms) like a revving minigun.": "Recargas personalizadas por disparo (240 → 160 → 100 → 60 → 40 → 20 ms) como uma minigun acelerando.",
-  "Native click-to-mark homing burst of 6 missiles with Space early detonation.": "Salva teleguiada nativa de 6 mísseis com detonação antecipada com Espaço."
+  "Native click-to-mark homing burst of 6 missiles with Space early detonation.": "Salva guiada nativa de 6 mísseis com detonação antecipada com Espaço."
 }

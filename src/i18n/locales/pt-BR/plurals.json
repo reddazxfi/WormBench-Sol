@@ -8,8 +8,8 @@
     "bloqueios de exportação"
   ],
   "demoRound": [
-    "rodada de demonstração",
-    "rodadas de demonstração"
+    "projétil de demonstração",
+    "projéteis de demonstração"
   ],
   "line": [
     "linha",
@@ -24,12 +24,12 @@
     "avisos"
   ],
   "advisory": [
-    "advertência",
-    "advertências"
+    "recomendação",
+    "recomendações"
   ],
   "finding": [
-    "achado",
-    "achados"
+    "ocorrência",
+    "ocorrências"
   ],
   "bundle": [
     "bundle",

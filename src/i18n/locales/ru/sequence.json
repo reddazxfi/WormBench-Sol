@@ -11,7 +11,7 @@
   "Number of trigger shots in the volley.": "Количество выстрелов в очереди.",
   "Rounds launched simultaneously on each shot (like 5 for a shotgun spread).": "Снарядов, запускаемых одновременно при каждом выстреле (например, 5 для разброса дробью).",
   "Full angular spread cone in degrees around the worm aim angle.": "Полный угол конуса разброса в градусах вокруг угла прицеливания червя.",
-  "Animation / charge windup delay before shot 1 fires (300 ms is 15 frames at 50 Hz). Plays While Buffering sprite.": "Задержка анимации / зарядки перед первым выстрелом (300 ms = 15 кадров при 50 Hz). Воспроизводит спрайт While Buffering.",
+  "Animation / charge windup delay before shot 1 fires (300 ms is 15 frames at 50 Hz). Plays While Buffering sprite.": "Задержка анимации / зарядки перед первым выстрелом (300 ms = 15 кадров при 50 Hz). Воспроизводит спрайт «Во время буферизации».",
   "Time between shot 1 and shot 2, shot 2 and shot 3, etc. (20 ms = 1 frame at 50 Hz).": "Время между выстрелом 1 и 2, 2 и 3 и т. д. (20 ms = 1 кадр при 50 Hz).",
   "Milliseconds between native WA gun shots (min 20 ms = 1 frame).": "Миллисекунды между выстрелами штатного оружия WA (мин. 20 ms = 1 кадр).",
   "Launch speed along the aim vector in pixels/frame.": "Скорость запуска вдоль вектора прицеливания в пикселях/кадр.",

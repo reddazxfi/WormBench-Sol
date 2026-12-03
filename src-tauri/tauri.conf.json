@@ -39,6 +39,13 @@
     "resources": {
       "../THIRD-PARTY-NOTICES.md": "licenses/THIRD-PARTY-NOTICES.md",
       "../licenses/OFL.txt": "licenses/OFL.txt"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English", "Russian", "Spanish", "PortugueseBR"],
+        "displayLanguageSelector": true,
+        "installerHooks": "./nsis/hooks.nsh"
+      }
     }
   }
 }

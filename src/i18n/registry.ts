@@ -34,7 +34,7 @@ export const LOCALES: LocaleDef[] = [
     label: 'Русский',
     english: 'Russian',
     tier: 'core',
-    readyForAutoDetect: false,
+    readyForAutoDetect: true,
     load: () => import('./locales/ru').then((m) => m.default),
   },
   {
@@ -42,7 +42,7 @@ export const LOCALES: LocaleDef[] = [
     label: 'Español',
     english: 'Spanish',
     tier: 'core',
-    readyForAutoDetect: false,
+    readyForAutoDetect: true,
     load: () => import('./locales/es').then((m) => m.default),
   },
   {
@@ -50,7 +50,7 @@ export const LOCALES: LocaleDef[] = [
     label: 'Português (Brasil)',
     english: 'Brazilian Portuguese',
     tier: 'core',
-    readyForAutoDetect: false,
+    readyForAutoDetect: true,
     load: () => import('./locales/pt-BR').then((m) => m.default),
   },
 ];

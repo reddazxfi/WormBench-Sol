@@ -52,6 +52,31 @@ function matchTag(tag: string): Locale | null {
   return null;
 }
 
+function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+async function readTauriLocale(): Promise<Locale | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const saved = await invoke<string | null>('read_locale_config');
+    return isLocale(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeTauriLocale(locale: Locale): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('write_locale_config', { locale });
+  } catch {
+    /* ignore config write failure */
+  }
+}
+
 export function detectLocale(): Locale {
   if (typeof window !== 'undefined') {
     const requested = new URLSearchParams(window.location.search).get('lang');
@@ -72,6 +97,31 @@ export function detectLocale(): Locale {
 }
 
 export async function initI18n(): Promise<void> {
+  if (typeof window !== 'undefined') {
+    const requested = new URLSearchParams(window.location.search).get('lang');
+    if (isLocale(requested)) {
+      await applyLocale(requested, false);
+      return;
+    }
+  }
+  let hasSavedLocal = false;
+  try {
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (isLocale(saved)) {
+      hasSavedLocal = true;
+      await applyLocale(saved, false);
+      return;
+    }
+  } catch {
+    /* storage blocked */
+  }
+  if (!hasSavedLocal && isTauriRuntime()) {
+    const cfgLocale = await readTauriLocale();
+    if (cfgLocale) {
+      await applyLocale(cfgLocale, true);
+      return;
+    }
+  }
   await applyLocale(detectLocale(), false);
 }
 
@@ -94,6 +144,9 @@ async function applyLocale(next: Locale, persist: boolean) {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
     } catch {
       /* storage blocked */
+    }
+    if (isTauriRuntime()) {
+      void writeTauriLocale(next);
     }
   }
   publish();

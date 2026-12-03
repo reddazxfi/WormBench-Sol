@@ -242,7 +242,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   ? 'text-stone-900 dark:text-stone-100'
                   : 'text-stone-600 dark:text-stone-300'
               }`}
-            >{__t("Enable Stamp")}{' '}</span>
+            >{__t("Enable Stamp")}</span>
           </label>
         }
       />
@@ -299,7 +299,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   disabled={baking}
                   title={__t("Replace the stamp sprite (re-bakes the 32 frames).")}
                   className="rounded-lg border border-stone-200 px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
-                >{__t("Replace")}{' '}</button>
+                >{__t("Replace")}</button>
                 <SpritePickButton
                   accept="image"
                   label={__t("Pick Stamp Sprite")}

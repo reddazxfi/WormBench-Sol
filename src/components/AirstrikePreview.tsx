@@ -604,7 +604,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
     <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-950 dark:border-stone-700">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 bg-stone-900/90 px-3 py-2 text-[11px] text-stone-300">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold uppercase tracking-wider text-stone-200">{__t("50 Hz Flight & Release Preview")}{' '}</span>
+          <span className="font-bold uppercase tracking-wider text-stone-200">{__t("50 Hz Flight & Release Preview")}</span>
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${phaseMeta.badge}`}
           >

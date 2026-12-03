@@ -44,7 +44,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
         }}
       >
         {expanded ? (
-          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Tools")}{' '}</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Tools")}</span>
         ) : (
           <span className="sr-only">{__t("Tools")}</span>
         )}

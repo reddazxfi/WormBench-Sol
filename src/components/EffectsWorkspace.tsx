@@ -131,7 +131,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
       {tabs.length === 0 ? (
         <div className="space-y-2 p-8 text-center">
           <Sparkles className="mx-auto h-7 w-7 text-stone-400" aria-hidden="true" />
-          <div className="font-heading text-sm font-semibold text-stone-800 dark:text-stone-200">{__t("No Library Hooks Active for Native Air Strikes")}{' '}</div>
+          <div className="font-heading text-sm font-semibold text-stone-800 dark:text-stone-200">{__t("No Library Hooks Active for Native Air Strikes")}</div>
           <p className="mx-auto max-w-lg text-xs text-stone-500 dark:text-stone-400">
             Native WA air strike bombs spawn directly from the flyover aircraft rather than a worm
             slot. Enable <strong className="font-semibold text-stone-700 dark:text-stone-200">{__t("Lua Airstrike Takeover")}</strong> with a{' '}
@@ -176,7 +176,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
                     />
                     <span>{tab.label}</span>
                     {tab.active && (
-                      <span className="font-mono text-[10px] font-medium text-forge-600 dark:text-forge-400">{__t("· on")}{' '}</span>
+                      <span className="font-mono text-[10px] font-medium text-forge-600 dark:text-forge-400">{__t("· on")}</span>
                     )}
                     {isSelected && (
                       <span

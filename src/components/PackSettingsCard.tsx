@@ -113,7 +113,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
               <Boxes className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
             )}
           </span>
-          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Bundle Settings")}{' '}</h2>
+          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Bundle Settings")}</h2>
           <span className="text-stone-300 dark:text-stone-700" aria-hidden="true">
             ·
           </span>
@@ -168,7 +168,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             )}
           </div>
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Bundle icon")}{' '}</div>
+            <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Bundle icon")}</div>
             <div className="flex items-center gap-1">
               <input
                 ref={packIconRef}
@@ -214,7 +214,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
           {many ? (
             <>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle ID")}{' '}</span>
+                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle ID")}</span>
                 <input
                   className={`${inputClass} font-mono`}
                   value={pack.id}
@@ -224,7 +224,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle Name")}{' '}</span>
+                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle Name")}</span>
                 <input
                   className={inputClass}
                   value={pack.name}
@@ -234,7 +234,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Author")}{' '}</span>
+                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Author")}</span>
                 <input
                   className={inputClass}
                   value={pack.author}
@@ -243,7 +243,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Version")}{' '}</span>
+                <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Version")}</span>
                 <input
                   className={`${inputClass} font-mono tabular-nums`}
                   value={pack.version}
@@ -261,7 +261,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
           )}
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Name")}{' '}</span>
+            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Name")}</span>
             <input
               className={inputClass}
               value={pack.profileName ?? ''}
@@ -272,11 +272,11 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Replaces Bundles")}{' '}</span>
+            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Replaces Bundles")}</span>
             <input
               className={`${inputClass} font-mono`}
               value={replacesText}
-              placeholder={__t("px.ports, other.bundle")}
+              placeholder={"px.ports, other.bundle"}
               title={__t("Bundle ids this pack takes over, comma separated. Each id is written into `replaces`.")}
               onChange={(event) => {
                 setReplacesDraft(event.target.value);
@@ -286,7 +286,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Description")}{' '}</span>
+            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Description")}</span>
             <input
               className={inputClass}
               value={pack.description ?? ''}

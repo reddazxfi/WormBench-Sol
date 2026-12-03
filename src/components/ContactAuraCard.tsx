@@ -108,7 +108,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
   if (!supported) {
     return (
       <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-950/60 dark:text-stone-400">
-        <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Contact Aura requires projectile flight")}{' '}</div>
+        <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Contact Aura requires projectile flight")}</div>
         <p>
           Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.
         </p>
@@ -174,7 +174,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-stone-300/90 bg-stone-50/70 p-3.5 text-xs text-stone-600 dark:border-stone-700/80 dark:bg-stone-950/50 dark:text-stone-400">
           <Orbit className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
           <div className="space-y-1">
-            <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Turns any flying projectile into a ramming / aura field")}{' '}</div>
+            <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Turns any flying projectile into a ramming / aura field")}</div>
             <p>
               Runs the Bulldozer proximity loop on every active 50 Hz tick in flight via{' '}
               <code className="font-mono text-[11px]">wf-lib/wfws_scripts</code>, hitting and shoving nearby worms,

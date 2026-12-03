@@ -118,7 +118,7 @@ const StageReadoutPill: React.FC<{
         {themeName}
       </span>
       <span className="hidden text-stone-400 2xl:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-400 2xl:inline">{__t("Wheel: Zoom · Shift/Right-Drag: Pan")}{' '}</span>
+      <span className="hidden text-stone-400 2xl:inline">{__t("Wheel: Zoom · Shift/Right-Drag: Pan")}</span>
     </div>
   );
 };
@@ -229,11 +229,8 @@ const INITIAL_PROJECT: WeaponProject = {
 };
 
 export default function App() {
-  const locale = useLocale();
+  useLocale();
 
-  useEffect(() => {
-    document.title = __t('WormBench Sol Weapon Studio');
-  }, [locale]);
   const [pack, setPack] = useState<PackProject>(() => ({
     id: INITIAL_PROJECT.id,
     name: INITIAL_PROJECT.name,

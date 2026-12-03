@@ -1,0 +1,23 @@
+{
+  "Damage Type": "Tipo de daño",
+  "Default vx": "vx por defecto",
+  "Default vy": "vy por defecto",
+  "Electrical (taze)": "Eléctrico (taze)",
+  "Fixed vx / vy": "vx / vy fijos",
+  "Frame": "Fotograma",
+  "Hit Direction": "Dirección del impacto",
+  "Hit Sound": "Sonido de impacto",
+  "Lift": "Sustentación",
+  "Limit Aim": "Limitar puntería",
+  "Log the strike": "Registrar el ataque",
+  "Miss Sound": "Sonido de fallo",
+  "Normal": "Normal",
+  "One hit per worm": "Un golpe por gusano",
+  "Power": "Potencia",
+  "Priority": "Prioridad",
+  "Scan Reach (px)": "Alcance de escaneo (px)",
+  "Sound": "Sonido",
+  "Strike Frames": "Fotogramas del ataque",
+  "Strike Sounds": "Sonidos del ataque",
+  "Turn Handling": "Gestión de turno"
+}

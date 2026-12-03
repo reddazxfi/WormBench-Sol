@@ -119,7 +119,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           borderColor: 'var(--wb-border)',
         }}
       >
-        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">{__t("Bundle & Weapons")}{' '}</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">{__t("Bundle & Weapons")}</span>
         <span className="font-mono text-[10px] text-stone-600 tabular-nums dark:text-stone-400">
           {activeIndex + 1}/{pack.weapons.length}
         </span>
@@ -145,7 +145,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           {many ? (
             <div className="space-y-2">
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle ID (Namespace)")}{' '}</label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle ID (Namespace)")}</label>
                 <input
                   type="text"
                   value={bundleIdDraft ?? pack.id}
@@ -161,7 +161,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle Name")}{' '}</label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle Name")}</label>
                 <input
                   type="text"
                   value={pack.name}
@@ -171,7 +171,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}{' '}</label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}</label>
                   <input
                     type="text"
                     value={pack.author}
@@ -180,7 +180,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}{' '}</label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}</label>
                   <input
                     type="text"
                     value={pack.version}
@@ -213,7 +213,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}{' '}</label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}</label>
                   <input
                     type="text"
                     value={project.author}
@@ -222,7 +222,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}{' '}</label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}</label>
                   <input
                     type="text"
                     value={project.version}
@@ -246,7 +246,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           {profileExpanded && (
             <div className="space-y-2 rounded-lg border border-stone-200/80 bg-stone-50/60 p-2 dark:border-stone-800 dark:bg-stone-950/40">
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Name")}{' '}</label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Name")}</label>
                 <input
                   type="text"
                   value={pack.profileName ?? ''}
@@ -256,11 +256,11 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Replaces Bundles")}{' '}</label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Replaces Bundles")}</label>
                 <input
                   type="text"
                   value={replacesText}
-                  placeholder={__t("px.ports, other.bundle")}
+                  placeholder={"px.ports, other.bundle"}
                   onChange={(e) => {
                     setReplacesDraft(e.target.value);
                     onUpdatePack({ replaces: parseReplaces(e.target.value) });
@@ -270,7 +270,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Description")}{' '}</label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Description")}</label>
                 <input
                   type="text"
                   value={pack.description ?? ''}
@@ -380,7 +380,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
 
         {/* 3. CLICKABLE ACTIVE WEAPON TELEMETRY */}
         <section className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Active Snapshot")}{' '}</span>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Active Snapshot")}</span>
           <div className="divide-y divide-stone-200/70 rounded-lg border border-stone-200/80 bg-stone-50/70 text-[11px] dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-950/60">
             <button
               type="button"

@@ -1011,7 +1011,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
                 ? 'border-forge-600 bg-forge-600 text-white'
                 : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300'
             }`}
-          >{__t("Worm")}{' '}</button>
+          >{__t("Worm")}</button>
         </div>
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
           {flies ? 'aim, fire, flight' : 'aiming loop'} · {frame} / {total} ticks · 50 Hz

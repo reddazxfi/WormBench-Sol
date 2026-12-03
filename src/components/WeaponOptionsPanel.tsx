@@ -114,7 +114,7 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
                       <span
                         className="ml-1.5 rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-800 dark:bg-sky-950/60 dark:text-sky-200"
                         title={__t("data = true: this option is also the weapon data field of the same key")}
-                      >{__t("data")}{' '}</span>
+                      >{"data"}</span>
                     )}
                   </label>
                   <span className="block truncate font-mono text-[10px] text-stone-400">

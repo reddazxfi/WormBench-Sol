@@ -946,7 +946,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {/* Compact Dropped Weapon Mode Switcher when hosted without outer toolbar */}
       {hideToolbar && project.fireType === 'drop' && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-stone-200/80 bg-stone-50/70 px-3 py-1.5 dark:border-stone-800 dark:bg-stone-950/40">
-          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">{__t("Dropped Mode")}{' '}</span>
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">{__t("Dropped Mode")}</span>
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900">
             <button
               type="button"
@@ -1049,7 +1049,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 type="button"
                 onClick={() => onSelectSubTab('airstrike')}
                 className="shrink-0 cursor-pointer rounded-md border border-forge-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-forge-700 hover:bg-forge-50 dark:border-forge-700 dark:bg-stone-900 dark:text-forge-300"
-              >{__t("Open Airstrike")}{' '}</button>
+              >{__t("Open Airstrike")}</button>
             </div>
           ) : isStrike ? (
             <div className="space-y-3.5 border-b border-stone-200/80 pb-5 dark:border-stone-800">
@@ -1980,7 +1980,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           type="text"
                           value={clustlet.sprite}
                           onChange={(e) => updateClustlet({ sprite: e.target.value })}
-                          placeholder={__t("clustlet / 54")}
+                          placeholder={'clustlet / 54'}
                           className={inputClass}
                         />
                       </div>
@@ -2573,7 +2573,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable Trail")}{' '}</span>
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable Trail")}</span>
                 </label>
               </div>
 
@@ -2592,7 +2592,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >{__t("Smoke")}{' '}</button>
+                >{__t("Smoke")}</button>
                 <button
                   type="button"
                   onClick={() =>
@@ -2604,7 +2604,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >{__t("Sparks")}{' '}</button>
+                >{__t("Sparks")}</button>
                 <button
                   type="button"
                   onClick={() =>
@@ -2616,12 +2616,12 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >{__t("Heavy Smoke")}{' '}</button>
+                >{__t("Heavy Smoke")}</button>
                 <button
                   type="button"
                   onClick={() => updateOverride('missile.trail.enabled', false)}
                   className="rounded-md px-2 py-1 text-[11px] font-medium text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 whitespace-nowrap shrink-0 cursor-pointer"
-                >{__t("Clear")}{' '}</button>
+                >{__t("Clear")}</button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -3357,7 +3357,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   onChange={(e) => onChange({ enableCustomLua: e.target.checked })}
                   className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Custom Lua")}{' '}</span>
+                <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Custom Lua")}</span>
               </label>
             }
           />
@@ -3365,7 +3365,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {!project.enableCustomLua ? (
             <div className="space-y-1.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-5 text-center dark:border-stone-700 dark:bg-stone-950/30">
               <Code2 className="mx-auto h-6 w-6 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Custom Lua Callbacks Disabled")}{' '}</div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Custom Lua Callbacks Disabled")}</div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -3395,7 +3395,7 @@ end,`,
                       })
                     }
                     className="font-mono text-[11px] font-medium text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-                  >{__t("Template: Moon Grenade")}{' '}</button>
+                  >{__t("Template: Moon Grenade")}</button>
                   <span aria-hidden="true">·</span>
                   <button
                     type="button"
@@ -3417,7 +3417,7 @@ end,`,
                       })
                     }
                     className="font-mono text-[11px] font-medium text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-                  >{__t("Template: Chilli Bomb")}{' '}</button>
+                  >{__t("Template: Chilli Bomb")}</button>
                 </div>
               </div>
 
@@ -3426,7 +3426,7 @@ end,`,
                 value={project.customLuaSnippet || ''}
                 onChange={(e) => onChange({ customLuaSnippet: e.target.value })}
                 className="w-full resize-y select-text rounded-xl border border-stone-800 bg-stone-950 p-4 font-mono text-xs leading-relaxed text-stone-100 placeholder:text-stone-500 focus:outline-hidden focus:ring-2 focus:ring-forge-500"
-                placeholder={__t("on_explode = function(ev) ... end,")}
+                placeholder={'on_explode = function(ev) ... end,'}
               />
 
               {/* The rules the engine and the compiler both enforce, read off

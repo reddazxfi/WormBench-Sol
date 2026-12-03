@@ -535,7 +535,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
               setPlaying(true);
             }}
             className="px-2.5 py-1 text-[11px] font-semibold rounded bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700"
-          >{__t("Replay")}{' '}</button>
+          >{__t("Replay")}</button>
           <button
             type="button"
             onClick={() => setZoom((value) => (value === 'fit' ? '1x' : 'fit'))}
@@ -559,7 +559,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
                 ? 'bg-forge-600 text-white border-forge-600'
                 : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700'
             }`}
-          >{__t("Worm")}{' '}</button>
+          >{__t("Worm")}</button>
           <span className="text-[10px] font-mono text-stone-400">
             {String(Math.min(frame, live)).padStart(2, '0')} / {live} frames · 50 Hz
           </span>

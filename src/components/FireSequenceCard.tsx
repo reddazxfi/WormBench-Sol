@@ -185,7 +185,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               }}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Burst")}{' '}</span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Burst")}</span>
           </label>
         }
       />
@@ -368,7 +368,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ liveAim: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim Between Shots")}{' '}</span>
+                  <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim Between Shots")}</span>
                 </label>
 
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
@@ -379,7 +379,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ cancelOnWeaponChange: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}{' '}</span>
+                  <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}</span>
                 </label>
               </div>
             </div>
@@ -400,7 +400,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   onChange={(e) => updateSounds({ shotEnabled: e.target.checked })}
                   className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}</span>
               </label>
             </div>
 
@@ -747,7 +747,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => update({ liveAim: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim")}{' '}</span>
+                    <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim")}</span>
                   </label>
 
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
@@ -758,7 +758,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => update({ cancelOnWeaponChange: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}{' '}</span>
+                    <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}</span>
                   </label>
 
                   {project.fireType === 'power' && (
@@ -770,7 +770,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                         onChange={(e) => update({ scaleByPower: e.target.checked })}
                         className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                       />
-                      <span title={__t("Multiplies Launch Velocity by the player's charged power bar (0.25..1.0) on power weapons.")}>{__t("Scale Speed by Power Bar")}{' '}</span>
+                      <span title={__t("Multiplies Launch Velocity by the player's charged power bar (0.25..1.0) on power weapons.")}>{__t("Scale Speed by Power Bar")}</span>
                     </label>
                   )}
                 </div>
@@ -861,7 +861,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ explodeOnSpace: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title={__t("Binds WA's Spacebar early detonation (Chilli Bomb style) to every round launched by this burst.")}>{__t("Detonate Mid-Air on Spacebar (explode_on_space)")}{' '}</span>
+                  <span title={__t("Binds WA's Spacebar early detonation (Chilli Bomb style) to every round launched by this burst.")}>{__t("Detonate Mid-Air on Spacebar (explode_on_space)")}</span>
                 </label>
               </div>
             </div>
@@ -984,7 +984,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => updateHoming({ perShotTarget: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title={__t("Requires a fresh target mark before every shot instead of reusing one target across the whole burst.")}>{__t("Require Fresh Target Click Per Shot")}{' '}</span>
+                    <span title={__t("Requires a fresh target mark before every shot instead of reusing one target across the whole burst.")}>{__t("Require Fresh Target Click Per Shot")}</span>
                   </label>
                 </div>
               )}
@@ -1011,7 +1011,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     id="seq-actor-sprite"
                     type="text"
                     value={seq.actorSprite}
-                    placeholder={__t("sprites/mod/bolt.png (optional)")}
+                    placeholder={'sprites/mod/bolt.png (optional)'}
                     onChange={(e) => update({ actorSprite: e.target.value })}
                     className={inputClass}
                   />
@@ -1064,7 +1064,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   onChange={(e) => updateSounds({ shotEnabled: e.target.checked })}
                   className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}</span>
               </label>
             </div>
 

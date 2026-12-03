@@ -855,7 +855,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
           <h2 className="font-heading text-base font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide flex items-center gap-2">
             <Crosshair className="w-4 h-4 text-forge-600 dark:text-forge-400" />
             <span>{__t("Worms Armageddon 50 FPS Physics Simulator")}</span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-forge-50 dark:bg-forge-950/60 text-forge-700 dark:text-forge-300 font-semibold border border-forge-200 dark:border-forge-800">{__t("Site: (187x, 164y) · CM+0x22c Engine Math")}{' '}</span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-forge-50 dark:bg-forge-950/60 text-forge-700 dark:text-forge-300 font-semibold border border-forge-200 dark:border-forge-800">{__t("Site: (187x, 164y) · CM+0x22c Engine Math")}</span>
           </h2>
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
             Real terrain pixel mask, 50 Hz ballistic integration, normal reflection bounce, clustlet scatter & crater excavation.
@@ -937,7 +937,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
           </div>
 
           {/* Aim instruction badge */}
-          <div className="absolute bottom-2.5 left-2.5 bg-stone-900/70 backdrop-blur-xs rounded px-2 py-0.5 text-[10px] font-mono text-stone-400">{__t("Click & drag to aim · Worm @ (184, 176)")}{' '}</div>
+          <div className="absolute bottom-2.5 left-2.5 bg-stone-900/70 backdrop-blur-xs rounded px-2 py-0.5 text-[10px] font-mono text-stone-400">{__t("Click & drag to aim · Worm @ (184, 176)")}</div>
         </div>
 
         {/* Side Controls & Physics Panel */}
@@ -1032,7 +1032,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
                       ? 'bg-forge-600 text-white font-bold border-forge-600'
                       : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700'
                   }`}
-                >{__t("← Left")}{' '}</button>
+                >{__t("← Left")}</button>
                 <button
                   type="button"
                   onClick={() => setFacing(1)}
@@ -1041,7 +1041,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
                       ? 'bg-forge-600 text-white font-bold border-forge-600'
                       : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700'
                   }`}
-                >{__t("Right →")}{' '}</button>
+                >{__t("Right →")}</button>
               </div>
 
               <div className="flex items-center gap-1">
@@ -1087,7 +1087,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
                 <Activity className="w-3.5 h-3.5 text-forge-500" />
                 Live Physics Model Specs
               </span>
-              <span className="font-mono text-[11px] text-stone-500">{__t("WormBench")}</span>
+              <span className="font-mono text-[11px] text-stone-500">{"WormBench"}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-stone-600 dark:text-stone-400">

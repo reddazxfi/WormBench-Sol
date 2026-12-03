@@ -297,7 +297,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       className="mt-0.5 h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                     />
                     <span className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
-                      <strong className="font-semibold text-stone-900 dark:text-white">{__t("Also attach to dropped missile rounds")}{' '}</strong>{' '}
+                      <strong className="font-semibold text-stone-900 dark:text-white">{__t("Also attach to dropped missile rounds")}</strong>{' '}
                       Each dropped bomb carries its own emitter too.
                     </span>
                   </label>
@@ -322,7 +322,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                     <strong
                       className="font-semibold text-stone-900 dark:text-white"
                       title={__t("Suppress the muzzle emitter while aiming. It appears only once a projectile launches.")}
-                    >{__t("Projectile Exclusive")}{' '}</strong>
+                    >{__t("Projectile Exclusive")}</strong>
                     {!roundOk && ' No projectile in this weapon family.'}
                   </span>
                 </label>
@@ -339,7 +339,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                     className="text-[11px] leading-snug text-stone-700 dark:text-stone-300"
                     title={__t("Rotate the ring and ellipse with the worm's fire angle while aiming and at launch. Reach bolts stay in world directions.")}
                   >
-                    <strong className="font-semibold text-stone-900 dark:text-white">{__t("Follow Owner Fire Angle")}{' '}</strong>
+                    <strong className="font-semibold text-stone-900 dark:text-white">{__t("Follow Owner Fire Angle")}</strong>
                   </span>
                 </label>
 
@@ -362,7 +362,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                         className="text-[11px] leading-snug text-stone-700 dark:text-stone-300"
                         title={__t("When the trigger fires, move the muzzle effect onto each spawned missile. Turn this off to keep an aiming effect that ends when the worm stops aiming.")}
                       >
-                        <strong className="font-semibold text-stone-900 dark:text-white">{__t("Hand to the round")}{' '}</strong>
+                        <strong className="font-semibold text-stone-900 dark:text-white">{__t("Hand to the round")}</strong>
                         {!roundOk && ' No projectile exists in this family.'}
                       </span>
                     </label>
@@ -1069,7 +1069,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
             <p
               className="text-[10px] leading-snug text-stone-500 dark:text-stone-400"
               title={__t("Playback uses the SDK's beam and glow sheets, ten-frame spark and glow blob. Presets set bolt cooldowns and spark timing, so Thunder strikes once while Electric crackles.")}
-            >{__t("SDK sheets and preset timing")}{' '}</p>
+            >{__t("SDK sheets and preset timing")}</p>
           </div>
         ) : onFocusStage ? (
           <div>

@@ -271,7 +271,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                     ? 'GIF files use their built-in frame timing.'
                     : 'Number of vertical frames in the PNG sheet (1 = still image).'
                 }
-              >{__t("Frames")}{' '}</label>
+              >{__t("Frames")}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={
@@ -299,7 +299,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 htmlFor={fpsId}
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
                 title={__t("Playback rate written to mod.toml.")}
-              >{__t("FPS")}{' '}</label>
+              >{"FPS"}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={__t("Playback rate written to mod.toml.")}
@@ -329,7 +329,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 htmlFor={rotateId}
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
                 title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
-              >{__t("Rotation sheet")}{' '}</label>
+              >{__t("Rotation sheet")}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
@@ -369,7 +369,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 type="button"
                 onClick={restoreOriginal}
                 className="text-[11px] text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 font-medium underline"
-              >{__t("Use original frame")}{' '}</button>
+              >{__t("Use original frame")}</button>
             )}
           </div>
 

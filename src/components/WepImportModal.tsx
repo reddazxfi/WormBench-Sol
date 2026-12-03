@@ -351,7 +351,7 @@ end,`,
               <FileCode2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-heading font-bold text-base text-stone-900 dark:text-stone-100">{__t("Import Project X (.wep) Binary")}{' '}</h3>
+              <h3 className="font-heading font-bold text-base text-stone-900 dark:text-stone-100">{__t("Import Project X (.wep) Binary")}</h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 Reads the native 0x1D0 record slab and translates it into WormBench Lua.
               </p>
@@ -396,7 +396,7 @@ end,`,
             <p className="text-sm font-semibold text-stone-800 dark:text-stone-200">
               Drag & drop a <span className="font-mono text-forge-600 dark:text-forge-400">.wep</span> file here, or click to browse
             </p>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">{__t("Supports native Project X weapon records (from PX library or WormBench mods)")}{' '}</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">{__t("Supports native Project X weapon records (from PX library or WormBench mods)")}</p>
           </div>
 
           {/* Quick Presets */}
@@ -411,7 +411,7 @@ end,`,
                 onClick={() => loadPreset('chilli_bomb')}
                 className="p-2.5 text-xs text-left rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-800/40 hover:border-forge-500 transition-colors"
               >
-                <div className="font-bold text-stone-800 dark:text-stone-200">{__t("Chilli Bomb")}</div>
+                <div className="font-bold text-stone-800 dark:text-stone-200">{"Chilli Bomb"}</div>
                 <div className="text-[10px] text-stone-400">{__t("Super Banana + 5 fire bits")}</div>
               </button>
               <button
@@ -427,7 +427,7 @@ end,`,
                 onClick={() => loadPreset('moon_grenade')}
                 className="p-2.5 text-xs text-left rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-800/40 hover:border-forge-500 transition-colors"
               >
-                <div className="font-bold text-stone-800 dark:text-stone-200">{__t("Moon Grenade")}</div>
+                <div className="font-bold text-stone-800 dark:text-stone-200">{"Moon Grenade"}</div>
                 <div className="text-[10px] text-stone-400">{__t("Starting guide tutorial")}</div>
               </button>
             </div>
@@ -473,7 +473,7 @@ end,`,
                 className="mt-0.5 rounded text-forge-600 focus:ring-forge-500"
               />
               <div className="space-y-1">
-                <div className="text-xs font-bold text-forge-900 dark:text-forge-200">{__t("Use .wep weapon file")}{' '}</div>
+                <div className="text-xs font-bold text-forge-900 dark:text-forge-200">{__t("Use .wep weapon file")}</div>
                 <p className="text-[11px] leading-relaxed text-forge-800/80 dark:text-forge-300/80">
                   Emits{' '}
                   <code className="font-mono">
@@ -494,7 +494,7 @@ end,`,
             type="button"
             onClick={onClose}
             className="px-4 py-2 text-xs font-medium text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
-          >{__t("Cancel")}{' '}</button>
+          >{__t("Cancel")}</button>
           <button
             type="button"
             disabled={!parseResult || !parseResult.success}

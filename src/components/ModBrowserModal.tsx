@@ -234,7 +234,7 @@ export function ModBrowserModal({
             </span>
           )}
           {phase === 'idle' && (
-            <span className="ml-auto text-[11px] text-stone-400">{__t("folder or zip, read locally, nothing is uploaded")}{' '}</span>
+            <span className="ml-auto text-[11px] text-stone-400">{__t("folder or zip, read locally, nothing is uploaded")}</span>
           )}
         </div>
 
@@ -261,7 +261,7 @@ export function ModBrowserModal({
           >
             <div className="space-y-1.5">
               <Package className="w-8 h-8 mx-auto text-stone-400" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop a mod folder or `.zip` here")}{' '}</div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop a mod folder or `.zip` here")}</div>
               <p className="text-[11px] text-stone-500 max-w-sm">
                 `D:\Worms Armageddon\WormBench\Mods` works as a whole: nested bundles like
                 `wf-lib/px` are found by their own `mod.toml`.

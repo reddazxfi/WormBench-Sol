@@ -273,7 +273,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                     style={{ imageRendering: 'pixelated' }}
                   />
                 ) : (
-                  <span className="px-1 text-center text-[10px] leading-tight text-stone-500 dark:text-stone-400">{__t("Drop PNG")}{' '}</span>
+                  <span className="px-1 text-center text-[10px] leading-tight text-stone-500 dark:text-stone-400">{__t("Drop PNG")}</span>
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -293,7 +293,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                  >{__t("Upload PNG")}{' '}</button>
+                  >{__t("Upload PNG")}</button>
                   <SpritePickButton accept="image" label={__t("Pick Trail Sprite")} onPick={applyFile} />
                   {t.sheetPreview && (
                     <button
@@ -334,7 +334,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 <option value="random">{__t("Random Frame")}</option>
               </SelectField>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("FPS")}</span>
+                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{"FPS"}</span>
                 <input
                   type="number"
                   min={1}
@@ -548,7 +548,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             type="button"
             onClick={onClose}
             className="cursor-pointer rounded-lg bg-forge-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forge-500"
-          >{__t("Done")}{' '}</button>
+          >{__t("Done")}</button>
         </div>
       </div>
     </div>

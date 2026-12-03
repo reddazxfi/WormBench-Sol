@@ -405,7 +405,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 type="button"
                 onClick={() => setPendingFolder(null)}
                 className="text-[11px] font-semibold underline"
-              >{__t("Cancel")}{' '}</button>
+              >{__t("Cancel")}</button>
             </div>
           </div>
         )}
@@ -418,7 +418,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
           >
             <div className="flex items-center justify-between gap-2 font-semibold">
               <span>{__t("Could not open `.pxl` library")}</span>
-              <button type="button" onClick={() => setErrors([])} className="text-[11px] underline">{__t("Dismiss")}{' '}</button>
+              <button type="button" onClick={() => setErrors([])} className="text-[11px] underline">{__t("Dismiss")}</button>
             </div>
             <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
               {errors.map((err) => (
@@ -449,7 +449,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
           >
             <div className="space-y-1.5">
               <Library className="mx-auto h-8 w-8 text-stone-400" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop one or more `.pxl` files here")}{' '}</div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop one or more `.pxl` files here")}</div>
               <p className="max-w-md text-[11px] text-stone-500 dark:text-stone-400">
                 Each library stays local in memory and is never copied into the repository. Open
                 paired libraries such as `cweps.pxl` + `cweps_gfx.pxl` together so icons and hold
@@ -532,7 +532,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="shrink-0 rounded border border-amber-400/70 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-                  >{__t("Open .pxl")}{' '}</button>
+                  >{__t("Open .pxl")}</button>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 dark:border-stone-800">

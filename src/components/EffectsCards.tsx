@@ -146,7 +146,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
               onChange={(e) => update({ enabled: e.target.checked })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Trail")}{' '}</span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Trail")}</span>
           </label>
         }
       />
@@ -399,7 +399,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Rainbow")}</span>
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle the hue along the ribbon and with the clock (PX SetRainbowMode)")}{' '}</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle the hue along the ribbon and with the clock (PX SetRainbowMode)")}</span>
           </label>
 
           <div>
@@ -692,7 +692,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Rainbow")}</span>
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle every pass through the spectrum for the burst's life (PX CreateRainbowExplosion)")}{' '}</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle every pass through the spectrum for the burst's life (PX CreateRainbowExplosion)")}</span>
           </label>
 
           {/* Core Burst Geometry & Timing */}
@@ -1042,7 +1042,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                         <span>{__t("White Hot Inner Core")}</span>
                       </label>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400">{__t("Glow Color:")}{' '}</span>
+                        <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400">{__t("Glow Color:")}</span>
                         <input
                           type="color"
                           value={glow.color && glow.color.trim() ? glow.color : fx.color}
@@ -1054,7 +1054,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                             type="button"
                             onClick={() => updateGlow({ color: undefined })}
                             className="text-[11px] font-semibold text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
-                          >{__t("Inherit")}{' '}</button>
+                          >{__t("Inherit")}</button>
                         )}
                       </div>
                     </div>
@@ -1218,7 +1218,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       }}
                       className={selectClass}
                     >
-                      <option value="default">{__t("PX Random 69–71")}</option>
+                      <option value="default">{"PX Random 69–71"}</option>
                       <option value="none">{__t("Silent")}</option>
                       <option value="id">{__t("Sound ID…")}</option>
                     </select>
@@ -1494,7 +1494,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
               type="button"
               onClick={remove}
               className="text-[11px] font-semibold text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-            >{__t("Remove")}{' '}</button>
+            >{__t("Remove")}</button>
           </>
         )}
       </div>
@@ -1554,7 +1554,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ launchEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}</span>
             </label>
           </div>
 
@@ -1624,7 +1624,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ explosionEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}</span>
             </label>
           </div>
 
@@ -1686,7 +1686,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ intervalEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}</span>
             </label>
           </div>
 

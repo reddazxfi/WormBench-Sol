@@ -826,7 +826,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <ListOrdered className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                  <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Multi-Shot Burst & Wind-Up Sequence")}{' '}</span>
+                  <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Multi-Shot Burst & Wind-Up Sequence")}</span>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300">
                   <input
@@ -1289,7 +1289,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                        <span className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Impact Explosion (Effect Manager)")}{' '}</span>
+                        <span className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Impact Explosion (Effect Manager)")}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             expFx.enabled
@@ -1342,7 +1342,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         type="button"
                         onClick={upgradeLegacyToEffectManager}
                         className="shrink-0 cursor-pointer rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-                      >{__t("Upgrade to Effect Manager Explosion")}{' '}</button>
+                      >{__t("Upgrade to Effect Manager Explosion")}</button>
                     </div>
                   )}
                 </div>

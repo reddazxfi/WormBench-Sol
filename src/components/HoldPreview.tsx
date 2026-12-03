@@ -290,7 +290,7 @@ const RoamSheetField: React.FC<{
               if (inputRef.current) inputRef.current.value = '';
             }}
             className="text-[11px] text-rose-500 hover:text-rose-600 font-medium"
-          >{__t("Remove")}{' '}</button>
+          >{__t("Remove")}</button>
         )}
       </div>
 
@@ -329,14 +329,14 @@ const RoamSheetField: React.FC<{
               type="button"
               onClick={restoreOriginal}
               className="text-[11px] text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 font-medium underline"
-            >{__t("Use original frame")}{' '}</button>
+            >{__t("Use original frame")}</button>
           )}
         </div>
       )}
 
       {asset?.file && (
         <div className="flex items-center gap-2">
-          <label htmlFor={`${id}-frames`} className="text-[10px] text-stone-500 dark:text-stone-400">{__t("Frames")}{' '}</label>
+          <label htmlFor={`${id}-frames`} className="text-[10px] text-stone-500 dark:text-stone-400">{__t("Frames")}</label>
           <NumberInput
             id={`${id}-frames`}
             min={1}
@@ -3420,7 +3420,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             <div className="border-b border-stone-200/80 bg-stone-50/70 px-5 py-3.5 dark:border-stone-800 dark:bg-stone-950/50 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <h2 className="font-heading text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Worm Aim & Hold Art Builder")}{' '}</h2>
+                  <h2 className="font-heading text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Worm Aim & Hold Art Builder")}</h2>
                   <span className="text-[11px] font-mono text-forge-600 dark:text-forge-400">
                     · {activeLayerLabel}
                   </span>
@@ -3449,7 +3449,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   >
                     Sprite Builder (Overlay)
                     {hold.enabled && (
-                      <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">{__t("· on")}{' '}</span>
+                      <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">{__t("· on")}</span>
                     )}
                   </button>
                   <button
@@ -3465,7 +3465,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   >
                     Worm Pose Sheets (<span className="font-mono">worm_sprites</span>)
                     {wormEnabled && (
-                      <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">{__t("· on")}{' '}</span>
+                      <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">{__t("· on")}</span>
                     )}
                   </button>
                 </div>
@@ -3485,7 +3485,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     onChange={(e) => updateHold({ enabled: e.target.checked })}
                     className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span className="whitespace-nowrap text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Enable Sprite Builder")}{' '}</span>
+                  <span className="whitespace-nowrap text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Enable Sprite Builder")}</span>
                 </label>
 
                 <label
@@ -3510,7 +3510,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     }
                     className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span className="whitespace-nowrap text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Enable Worm Pose Sheets")}{' '}</span>
+                  <span className="whitespace-nowrap text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Enable Worm Pose Sheets")}</span>
                 </label>
               </div>
             </div>
@@ -3595,7 +3595,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("WA draws the hand in its aiming states only, so the held art needs it.")}
                   className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
                 >
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}{' '}</span>
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}</span>
                   <input
                     id="hold-draw-hand"
                     type="checkbox"
@@ -3610,7 +3610,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Show the hand while buffering/charging, or hide it for this sheet only. Unset follows the aiming hand.")}
                   className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
                 >
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}{' '}</span>
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}</span>
                   <input
                     id="hold-buffer-draw-hand"
                     type="checkbox"
@@ -3625,7 +3625,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Show the hand on the firing frames, or hide it for this sheet only. Unset follows the aiming hand.")}
                   className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
                 >
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}{' '}</span>
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Draw Hand")}</span>
                   <input
                     id="hold-fire-draw-hand"
                     type="checkbox"
@@ -3637,7 +3637,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               )}
 
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Type")}{' '}</span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Type")}</span>
                 <button
                   type="button"
                   onClick={cycleHandType}
@@ -3729,7 +3729,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 <span
                   className="text-xs font-semibold text-stone-700 dark:text-stone-300"
                   title={__t("Keep the aim inside this many degrees either side of level. Straight up and straight down are where a held weapon looks worst: the art leaves its cell and a cut aimed vertically reads as noise, which is why WA pipes its own bat's aim. worm.aim_target is read-only, but worm:input{ aim } writes the same target WA's aim control writes, so the crosshair, the drawn pose, a swing, a melee strike and WA's own fire vector all stop at the limit (WA adds at most one of its own aim steps, 1.4 degrees, after the write).")}
-                >{__t("Aim Clamp")}{' '}</span>
+                >{__t("Aim Clamp")}</span>
                 <label
                   htmlFor="hold-aim-clamp"
                   className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300"
@@ -3799,7 +3799,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 <span
                   className="text-xs font-semibold text-stone-700 dark:text-stone-300"
                   title={__t("A support hand on the grip. The engine has one hand slot, so the aim layer draws this one with the same maths; with no art of its own it reuses the hand above. Drawing it turns on custom held art.")}
-                >{__t("Second Hand")}{' '}</span>
+                >{__t("Second Hand")}</span>
                 <label
                   htmlFor="hold-extra-hand-enable"
                   className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300"
@@ -3854,7 +3854,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Moves the second hand inside its own cell, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the second hand scale and mirrored with the side.")}
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}{' '}</span>
+                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}</span>
                       <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
                         {extraHand.offsetX}, {extraHand.offsetY} px
                       </span>
@@ -3908,7 +3908,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         type="button"
                         onClick={removeExtraHandSheet}
                         className="text-[11px] font-medium text-rose-500 hover:text-rose-600"
-                      >{__t("Remove")}{' '}</button>
+                      >{__t("Remove")}</button>
                     )}
                   </div>
                 </>
@@ -3956,7 +3956,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Moves the hand art inside its own cell while buffering.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}{' '}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}</span>
                     <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                       {hold.bufferHandOffsetX ?? hold.handOffsetX ?? 0},{' '}
                       {hold.bufferHandOffsetY ?? hold.handOffsetY ?? 0} px
@@ -4029,7 +4029,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Moves the hand art inside its own cell on the firing frames, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the firing hand scale and mirrored with the side.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}{' '}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}</span>
                     <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                       {hold.fireHandOffsetX ?? hold.handOffsetX ?? 0},{' '}
                       {hold.fireHandOffsetY ?? hold.handOffsetY ?? 0} px
@@ -4065,7 +4065,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     the firing hand has one. Unset numbers inherit the aim grip. */}
                 <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand")}</span>
                     <label
                       htmlFor="hold-fire-extra-hand-draw"
                       title={__t("Draw the support hand on the firing frames. It travels with the firing pose, using the grip below.")}
@@ -4120,7 +4120,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         title={__t("Moves the support hand inside its own cell on the firing frames, in sheet pixels.")}
                       >
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}{' '}</span>
+                          <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}</span>
                           <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
                             {hold.extraHand.fireOffsetX ?? hold.extraHand.offsetX ?? 0},{' '}
                             {hold.extraHand.fireOffsetY ?? hold.extraHand.offsetY ?? 0} px
@@ -4160,7 +4160,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         }
                         title={__t("Clear the firing grip so the support hand follows the aiming numbers again")}
                         className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                      >{__t("Follow the aiming grip")}{' '}</button>
+                      >{__t("Follow the aiming grip")}</button>
                     </>
                   ) : (
                     <p className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">
@@ -4262,7 +4262,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             {/* Worm Posture Card (0 to 31) */}
             <div className="w-full max-w-[600px] space-y-1.5 bg-stone-50 dark:bg-stone-800/50 p-3 rounded-lg border border-stone-200 dark:border-stone-800">
               <div className="flex items-center justify-between text-xs font-medium text-stone-700 dark:text-stone-300">
-                <label htmlFor="hold-aim-angle" className="font-semibold">{__t("Worm Posture (0–31)")}{' '}</label>
+                <label htmlFor="hold-aim-angle" className="font-semibold">{__t("Worm Posture (0–31)")}</label>
                 <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">{aimAngleIndex}</span>
               </div>
               <input
@@ -4374,7 +4374,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       {hold.flashFile.name}
                     </span>
                   ) : (
-                    <span className="truncate text-xs text-stone-500 dark:text-stone-400">{__t("None: the held art keeps drawing on those frames")}{' '}</span>
+                    <span className="truncate text-xs text-stone-500 dark:text-stone-400">{__t("None: the held art keeps drawing on those frames")}</span>
                   )
                 ) : aimTab === 'buffer' ? (
                   hold.bufferFile ? (
@@ -4385,7 +4385,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       {hold.bufferFile.name}
                     </span>
                   ) : (
-                    <span className="truncate text-xs text-stone-500 dark:text-stone-400">{__t("None: the aiming art stays up during charge/buffer")}{' '}</span>
+                    <span className="truncate text-xs text-stone-500 dark:text-stone-400">{__t("None: the aiming art stays up during charge/buffer")}</span>
                   )
                 ) : hold.sheetFile ? (
                   <span
@@ -4486,21 +4486,21 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     type="button"
                     onClick={removeFlash}
                     className="text-xs font-medium text-rose-500 hover:text-rose-600"
-                  >{__t("Remove")}{' '}</button>
+                  >{__t("Remove")}</button>
                 )}
                 {aimTab === 'buffer' && hold.bufferPreview && (
                   <button
                     type="button"
                     onClick={removeBuffer}
                     className="text-xs font-medium text-rose-500 hover:text-rose-600"
-                  >{__t("Remove")}{' '}</button>
+                  >{__t("Remove")}</button>
                 )}
                 {aimTab === 'aim' && hold.sheetPreview && (
                   <button
                     type="button"
                     onClick={removeCustomSheet}
                     className="text-xs font-medium text-rose-500 hover:text-rose-600"
-                  >{__t("Remove")}{' '}</button>
+                  >{__t("Remove")}</button>
                 )}
               </div>
             </div>
@@ -4522,7 +4522,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <label
                       htmlFor="hold-fire-frames"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
-                    >{__t("Total Frames")}{' '}</label>
+                    >{__t("Total Frames")}</label>
                     <NumberInput
                       id="hold-fire-frames"
                       min={1}
@@ -4542,7 +4542,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       htmlFor="hold-fire-fps"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
                       title={__t("Frames per second for the firing strip. The export converts it to anim_speed = fps / (1.5 x frames).")}
-                    >{__t("FPS")}{' '}</label>
+                    >{"FPS"}</label>
                     <NumberInput
                       id="hold-fire-fps"
                       min={1}
@@ -4558,7 +4558,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     />
                   </div>
                   <div className="space-y-1 text-center">
-                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}{' '}</span>
+                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}</span>
                     <div className="w-full rounded-lg border border-stone-200 bg-stone-100 px-2 py-1.5 text-center font-mono text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                       {firePreviewFrame + 1} / {fireStripFrames}
                     </div>
@@ -4570,7 +4570,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <label
                       htmlFor="hold-buffer-frames"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
-                    >{__t("Total Frames")}{' '}</label>
+                    >{__t("Total Frames")}</label>
                     <NumberInput
                       id="hold-buffer-frames"
                       min={1}
@@ -4590,7 +4590,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       htmlFor="hold-buffer-fps"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
                       title={__t("Frames per second for the buffering strip.")}
-                    >{__t("FPS")}{' '}</label>
+                    >{"FPS"}</label>
                     <NumberInput
                       id="hold-buffer-fps"
                       min={1}
@@ -4606,7 +4606,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     />
                   </div>
                   <div className="space-y-1 text-center">
-                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}{' '}</span>
+                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}</span>
                     <div className="w-full rounded-lg border border-stone-200 bg-stone-100 px-2 py-1.5 text-center font-mono text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                       {bufferPreviewFrame + 1} / {bufferStripFrames}
                     </div>
@@ -4618,7 +4618,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <label
                       htmlFor="hold-total-frames"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
-                    >{__t("Total Frames")}{' '}</label>
+                    >{__t("Total Frames")}</label>
                     <NumberInput
                       id="hold-total-frames"
                       min={1}
@@ -4633,7 +4633,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       htmlFor="hold-fps"
                       className="block text-xs font-medium text-stone-600 dark:text-stone-400"
                       title={__t("In-game FPS: the engine advances 1.5 × frames × anim_speed frames per second")}
-                    >{__t("FPS")}{' '}</label>
+                    >{"FPS"}</label>
                     <NumberInput
                       id="hold-fps"
                       min={1}
@@ -4645,7 +4645,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     />
                   </div>
                   <div className="space-y-1 text-center">
-                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}{' '}</span>
+                    <span className="block text-xs font-medium text-stone-600 dark:text-stone-400">{__t("Current")}</span>
                     <div className="w-full rounded-lg border border-stone-200 bg-stone-100 px-2 py-1.5 text-center font-mono text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                       {currentFrame + 1} / {Math.max(1, hold.frames)}
                     </div>
@@ -4926,7 +4926,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Hide the held weapon while the firing sheet shows. Otherwise the held art is drawn under the firing sheet, the way PX overlays a muzzle flash on the gun.")}
                     className="flex h-10 cursor-pointer items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 dark:border-stone-700 dark:bg-stone-800"
                   >
-                    <span className="min-w-0 text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Hide Main Weapon While Firing")}{' '}</span>
+                    <span className="min-w-0 text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Hide Main Weapon While Firing")}</span>
                     <input
                       id="hold-fire-hide-main"
                       type="checkbox"
@@ -4943,7 +4943,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Follow the aiming tab's weapon and hand placement live (radius, rotation, scale, and offsets). Uncheck or tweak any firing placement control to customize independently.")}
                     className="flex cursor-pointer items-center justify-between gap-2"
                   >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Inherit aim placement")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Inherit aim placement")}</span>
                     <input
                       id="hold-fire-inherit-aim"
                       type="checkbox"
@@ -5022,7 +5022,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Hide the held weapon while the buffering/charge strip plays. Uncheck to layer a glowing charge effect directly over the aiming weapon.")}
                     className="flex h-10 cursor-pointer items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 dark:border-stone-700 dark:bg-stone-800"
                   >
-                    <span className="min-w-0 text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Hide Main Weapon While Buffering")}{' '}</span>
+                    <span className="min-w-0 text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Hide Main Weapon While Buffering")}</span>
                     <input
                       id="hold-buffer-hide-main"
                       type="checkbox"
@@ -5039,7 +5039,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Follow the aiming tab's weapon and hand placement live (radius, rotation, scale, and offsets). Uncheck or tweak any buffering placement control to customize independently.")}
                     className="flex cursor-pointer items-center justify-between gap-2"
                   >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Inherit aim placement")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">{__t("Inherit aim placement")}</span>
                     <input
                       id="hold-buffer-inherit-aim"
                       type="checkbox"
@@ -5130,7 +5130,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/40 ring-1 ring-forge-500 text-stone-900 dark:text-white font-bold shadow-xs'
                         : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium hover:bg-stone-50 dark:hover:bg-stone-750'
                     }`}
-                  >{__t("Launchable")}{' '}</button>
+                  >{__t("Launchable")}</button>
                   <button
                     type="button"
                     onClick={() =>
@@ -5143,7 +5143,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/40 ring-1 ring-forge-500 text-stone-900 dark:text-white font-bold shadow-xs'
                         : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium hover:bg-stone-50 dark:hover:bg-stone-750'
                     }`}
-                  >{__t("Throwable")}{' '}</button>
+                  >{__t("Throwable")}</button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -5161,7 +5161,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                         className={`text-xs font-semibold text-stone-800 dark:text-stone-200 select-none ${
                           hold.thrown ? 'cursor-not-allowed' : 'cursor-pointer'
                         }`}
-                      >{__t("Animate Put-Away")}{' '}</label>
+                      >{__t("Animate Put-Away")}</label>
                     </div>
                     <input
                       id="hold-put-away"
@@ -5180,7 +5180,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("The held art stays on WA's firing poses 0x6A & 0x6B (like Crossbows and Miniguns) (keep_while_firing = true). A burst keeps it there anyway because the engine drops it from the second shot, and a firing sheet replaces the art it would show while it plays.")}
                     className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
                   >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Keep While Firing")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Keep While Firing")}</span>
                     <input
                       id="hold-keep-firing"
                       type="checkbox"
@@ -5204,7 +5204,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Flame className="h-4 w-4 text-forge-500" />
-                <span className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">{__t("Muzzle Flash & Firing Particles")}{' '}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">{__t("Muzzle Flash & Firing Particles")}</span>
                 {muzzleEnabled ? (
                   <span className="rounded border border-forge-300 bg-forge-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forge-700 dark:border-forge-700 dark:bg-forge-950/50 dark:text-forge-300">
                     {muzzleCfg.mode === 'explosion'
@@ -5212,7 +5212,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       : `${muzzleCfg.count}x ${muzzleCfg.art}`}
                   </span>
                 ) : (
-                  <span className="rounded border border-stone-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">{__t("Off")}{' '}</span>
+                  <span className="rounded border border-stone-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">{__t("Off")}</span>
                 )}
               </div>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -5270,7 +5270,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               <span
                 className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100"
                 title={__t("What the held weapon does when the player presses Space. Each key is a pose on top of the engine's aim: an angle, a nudge in sheet pixels, a size, an optional strip frame and opacity, reached with its own easing. It needs the quad layer, so it also turns the aim poses over to sb.hold.")}
-              >{__t("Space Swing (`swing`)")}{' '}</span>
+              >{__t("Space Swing (`swing`)")}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label
@@ -5312,7 +5312,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 ) : (
                   <>
                     Space plays this clip and <span className="font-semibold">{__t("doesn't fire")}</span>:
-                    the claim carries <span className="font-mono">{__t("eat_fire = true")}</span>, so nothing
+                    the claim carries <span className="font-mono">{'eat_fire = true'}</span>, so nothing
                     leaves the worm while the game scheme owns turn ending.
                   </>
                 )}
@@ -5338,15 +5338,15 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <tr className="text-[10px] uppercase tracking-wide text-stone-500 dark:text-stone-400">
                       <th className="px-1 text-left font-semibold">{__t("Tick")}</th>
                       <th className="px-1 text-left font-semibold">{__t("Angle")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("dx")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("dy")}</th>
+                      <th className="px-1 text-left font-semibold">{"dx"}</th>
+                      <th className="px-1 text-left font-semibold">{"dy"}</th>
                       <th className="px-1 text-left font-semibold">{__t("Scale")}</th>
                       <th className="px-1 text-left font-semibold">{__t("Frame")}</th>
                       <th className="px-1 text-left font-semibold">{__t("Alpha")}</th>
                       <th
                         className="px-1 text-left font-semibold"
                         title={__t("Whether the opacity eases into this key. Off holds the previous key's alpha and steps at the key, so a pose that returns the weapon to the worm doesn't fade out on its way.")}
-                      >{__t("Fade")}{' '}</th>
+                      >{__t("Fade")}</th>
                       <th className="px-1 text-left font-semibold">{__t("Ease")}</th>
                       <th />
                     </tr>
@@ -5516,7 +5516,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     });
                   }}
                   className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                >{__t("Add key")}{' '}</button>
+                >{__t("Add key")}</button>
                 <button
                   type="button"
                   onClick={() => {
@@ -5533,7 +5533,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     });
                   }}
                   className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                >{__t("Add return key")}{' '}</button>
+                >{__t("Add return key")}</button>
                 <button
                   type="button"
                   onClick={() =>
@@ -5543,7 +5543,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     })
                   }
                   className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                >{__t("Reset shape")}{' '}</button>
+                >{__t("Reset shape")}</button>
                 <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                   {playerClip.ticks} ticks = {Math.round(playerClip.ticks * 20)} ms
                 </span>
@@ -5553,7 +5553,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">{__t("Ghost Trail")}{' '}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">{__t("Ghost Trail")}</span>
                     <p className="mt-0.5 max-w-2xl text-[11px] text-stone-500 dark:text-stone-400">
                       The blade a few ticks behind itself, each ghost fainter, drawn under the live
                       art. Nothing is recorded: the layer evaluates the same clip at an earlier tick,
@@ -5634,7 +5634,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       <label
                         htmlFor="hold-echo-blend"
                         className="text-xs font-semibold text-stone-700 dark:text-stone-300"
-                      >{__t("Blend")}{' '}</label>
+                      >{__t("Blend")}</label>
                       <select
                         id="hold-echo-blend"
                         value={clipEcho.blend}
@@ -6162,7 +6162,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       type="button"
                       onClick={isSecondaryRole ? removeCustomRoleSheet : removeCustomMissileSheet}
                       className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium shrink-0 ml-1 cursor-pointer"
-                    >{__t("Remove")}{' '}</button>
+                    >{__t("Remove")}</button>
                   )}
                 </div>
 
@@ -6234,7 +6234,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   }
                   className="rounded text-forge-600 focus:ring-forge-500 w-3.5 h-3.5 cursor-pointer"
                 />
-                <span className="text-xs font-medium text-stone-800 dark:text-stone-100 whitespace-nowrap">{__t("Enable Missile Flight Sprite")}{' '}</span>
+                <span className="text-xs font-medium text-stone-800 dark:text-stone-100 whitespace-nowrap">{__t("Enable Missile Flight Sprite")}</span>
               </label>
             </div>
 
@@ -6310,7 +6310,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       activeSheetLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-750'
                     }`}
                   >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Mirror Left")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Mirror Left")}</span>
                     <input
                       id="flight-mirror-left"
                       type="checkbox"
@@ -6326,7 +6326,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     title={__t("Logs one line per missile's first frames with id, m.sprite, and classified role (log = true).")}
                     className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
                   >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Log Debug")}{' '}</span>
+                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Log Debug")}</span>
                     <input
                       id="flight-log-identity"
                       type="checkbox"
@@ -6383,7 +6383,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <label
                       htmlFor="flight-global-size"
                       className="font-semibold text-stone-700 dark:text-stone-300"
-                    >{__t("Global Size (All Roles)")}{' '}</label>
+                    >{__t("Global Size (All Roles)")}</label>
                     <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
                       {(missile.size ?? 1).toFixed(2)}x
                     </span>
@@ -6409,7 +6409,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                     <label
                       htmlFor="flight-angle-offset"
                       className="font-semibold text-stone-700 dark:text-stone-300"
-                    >{__t("Angle Offset")}{' '}</label>
+                    >{__t("Angle Offset")}</label>
                     <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
                       {missile.angle ?? 0}°
                     </span>
@@ -6434,7 +6434,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Moves the art inside its own cell, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the art, turned with the drawn angle and mirrored with the side, so art whose pivot isn't its centre lines up with the flight path both ways round.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}{' '}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                     <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
                       {(missile.offsetX ?? 0).toFixed(0)}, {(missile.offsetY ?? 0).toFixed(0)} px
                     </span>
@@ -6474,7 +6474,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   title={__t("Preset for the Roam Tilt animation (anim = roam): the angle the walking art holds while WA walks the animal, and how far it may lean up or down as it steps. In the air the art tracks its heading instead.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Roam Tilt")}{' '}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Roam Tilt")}</span>
                     <code className="text-[10px] font-mono text-forge-600 dark:text-forge-400">
                       anim = roam
                     </code>
@@ -6606,7 +6606,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                           ? 'bg-forge-600 text-white font-bold'
                           : 'text-stone-400 hover:text-white'
                       }`}
-                    >{__t("Drum")}{' '}</button>
+                    >{__t("Drum")}</button>
                   </div>
                 </div>
 
@@ -6748,7 +6748,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 {/* 1. Role Overrides & Behavior */}
                 <div className="p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-200/70 dark:border-stone-700/70">
-                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide">{__t("Role Overrides & Behavior")}{' '}</span>
+                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide">{__t("Role Overrides & Behavior")}</span>
                     <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300">
                       wf-lib/wfws_sprite_builder
                     </span>
@@ -6775,7 +6775,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                             type="button"
                             onClick={() => setActiveFlightRole('dig')}
                             className="px-2 py-1 rounded text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 cursor-pointer shrink-0"
-                          >{__t("Open Dig Tab")}{' '}</button>
+                          >{__t("Open Dig Tab")}</button>
                         </div>
                       )}
                     </div>
@@ -6784,7 +6784,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   {activeFlightRole === 'homing' && (
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Primary Homing Art Mode")}{' '}</span>
+                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Primary Homing Art Mode")}</span>
                         <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
                           {(['native', 'builder', 'inherit'] as const).map((m) => (
                             <button
@@ -6825,7 +6825,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   {activeFlightRole === 'homing_bit' && (
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Homing Clustlet Art Mode")}{' '}</span>
+                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Homing Clustlet Art Mode")}</span>
                         <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
                           {(['native', 'builder', 'inherit'] as const).map((m) => (
                             <button
@@ -6872,7 +6872,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                             type="button"
                             onClick={() => updateBitFlight({ mode: 'builder' })}
                             className="px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer shrink-0"
-                          >{__t("Enable Bit Builder")}{' '}</button>
+                          >{__t("Enable Bit Builder")}</button>
                         </div>
                       )}
                     </div>
@@ -6881,7 +6881,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   {activeFlightRole === 'clusters' && (
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Cluster Bit Art Mode")}{' '}</span>
+                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Cluster Bit Art Mode")}</span>
                         <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
                           {(['native', 'builder', 'inherit'] as const).map((m) => (
                             <button
@@ -6918,7 +6918,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                             type="button"
                             onClick={() => setActiveFlightRole('dig')}
                             className="px-2 py-1 rounded text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 cursor-pointer shrink-0"
-                          >{__t("Open Dig Tab")}{' '}</button>
+                          >{__t("Open Dig Tab")}</button>
                         </div>
                       )}
 
@@ -6933,7 +6933,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   {activeFlightRole === 'dig' && (
                     <div className="space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Digging Terrain Probe")}{' '}</span>
+                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Digging Terrain Probe")}</span>
                         <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
                           <button
                             type="button"
@@ -6944,7 +6944,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 ? 'bg-forge-600 text-white shadow-2xs'
                                 : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                             }`}
-                          >{__t("Native")}{' '}</button>
+                          >{__t("Native")}</button>
                           <button
                             type="button"
                             disabled={!builderOn}
@@ -6954,7 +6954,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 ? 'bg-forge-600 text-white shadow-2xs'
                                 : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                             }`}
-                          >{__t("Probe")}{' '}</button>
+                          >{__t("Probe")}</button>
                         </div>
                       </div>
 
@@ -6976,12 +6976,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       {digRoleMode !== 'native' &&
                         digArtOverrideRows(behaviorArt.dig, '').length > 0 && (
                           <div className="flex items-center justify-between gap-2 pt-0.5">
-                            <span className="text-[11px] text-orange-700 dark:text-orange-300 font-medium">{__t("Custom underground animation overrides active")}{' '}</span>
+                            <span className="text-[11px] text-orange-700 dark:text-orange-300 font-medium">{__t("Custom underground animation overrides active")}</span>
                             <button
                               type="button"
                               onClick={() => updateBehaviorArt('dig', { ...DEFAULT_DIG_ROLE_ART })}
                               className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white underline cursor-pointer"
-                            >{__t("Reset to defaults")}{' '}</button>
+                            >{__t("Reset to defaults")}</button>
                           </div>
                         )}
 
@@ -6997,7 +6997,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                               type="button"
                               onClick={() => updateBitFlight({ mode: 'builder' })}
                               className="px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer shrink-0"
-                            >{__t("Enable Bit Builder")}{' '}</button>
+                            >{__t("Enable Bit Builder")}</button>
                           </div>
                         )}
                     </div>
@@ -7009,7 +7009,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                           role of its own. WA walks the animal until Space in
                           both cases (`roam = { walk, fly }`). */}
                       <div className="space-y-1">
-                        <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{__t("Flying art")}{' '}</span>
+                        <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{__t("Flying art")}</span>
                         <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
                           {(
                             [
@@ -7064,7 +7064,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                               }}
                               className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                             />
-                            <span className="text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Keep this animal on the ground (no Space takeoff)")}{' '}</span>
+                            <span className="text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Keep this animal on the ground (no Space takeoff)")}</span>
                           </label>
                         </div>
                       )}
@@ -7199,7 +7199,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wider">{__t("Flight Sheet Animation")}{' '}</span>
+                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wider">{__t("Flight Sheet Animation")}</span>
                     <span className="text-[10px] font-mono text-stone-400">{__t("50 Hz loop")}</span>
                   </div>
 
@@ -7208,7 +7208,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       <label
                         htmlFor="flight-num-frames"
                         className="block text-[11px] font-medium text-stone-600 dark:text-stone-400"
-                      >{__t("Total Frames")}{' '}</label>
+                      >{__t("Total Frames")}</label>
                       <NumberInput
                         id="flight-num-frames"
                         min={1}
@@ -7226,7 +7226,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       <label
                         htmlFor="flight-anim-speed"
                         className="block text-[11px] font-medium text-stone-600 dark:text-stone-400"
-                      >{__t("Anim Speed")}{' '}</label>
+                      >{__t("Anim Speed")}</label>
                       <NumberInput
                         id="flight-anim-speed"
                         step={0.1}
@@ -7247,7 +7247,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       <label
                         htmlFor="flight-spin-rate"
                         className="block text-[11px] font-medium text-stone-600 dark:text-stone-400"
-                      >{__t("Spin Rate")}{' '}</label>
+                      >{__t("Spin Rate")}</label>
                       <NumberInput
                         id="flight-spin-rate"
                         step={0.1}
@@ -7268,7 +7268,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       <label
                         htmlFor="flight-z-depth"
                         className="block text-[11px] font-medium text-stone-600 dark:text-stone-400"
-                      >{__t("Depth (z)")}{' '}</label>
+                      >{__t("Depth (z)")}</label>
                       <NumberInput
                         id="flight-z-depth"
                         step={0.5}
@@ -7307,12 +7307,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                       onChange={(e) => updateActiveRoleParams({ pingpong: e.target.checked })}
                       className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span className="text-[11px] font-medium text-stone-700 dark:text-stone-200">{__t("PingPong")}{' '}</span>
+                    <span className="text-[11px] font-medium text-stone-700 dark:text-stone-200">{__t("PingPong")}</span>
                     <span className="font-mono text-[10px] text-stone-400">
                       {activePingpong && activeFrames > 1 ? 'pingpong = true' : 'off'}
                     </span>
                     {activeFrames <= 1 && (
-                      <span className="ml-auto text-[10px] text-stone-400">{__t("needs 2+ frames")}{' '}</span>
+                      <span className="ml-auto text-[10px] text-stone-400">{__t("needs 2+ frames")}</span>
                     )}
                   </label>
                 </div>

@@ -179,13 +179,13 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         <div className="flex shrink-0 items-center gap-1.5 pr-0.5">
           <img
             src={assetUrl('assets/wormbench-sol-icon.png')}
-            alt={__t("WormBench Sol")}
+            alt={"WormBench Sol"}
             width={28}
             height={28}
             className="h-7 w-7 rounded-md shadow-xs"
             style={{ imageRendering: 'pixelated' }}
           />
-          <span className="hidden font-heading text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100 xl:inline whitespace-nowrap">{__t("WormBench Sol")}{' '}</span>
+          <span className="hidden font-heading text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100 xl:inline whitespace-nowrap">{"WormBench Sol"}</span>
         </div>
 
         <div className="hidden h-5 w-px bg-stone-200 dark:bg-stone-700/80 xl:block" aria-hidden="true" />
@@ -300,7 +300,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                           </div>
                         </div>
                         {isOpen && (
-                          <span className="shrink-0 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300">{__t("Open")}{' '}</span>
+                          <span className="shrink-0 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300">{__t("Open")}</span>
                         )}
                       </button>
                     );

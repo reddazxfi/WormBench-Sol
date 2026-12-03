@@ -642,7 +642,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               {usingFallback && !isFireDemoActive && (
                 <>
                   <span>·</span>
-                  <span className="text-amber-300">{__t("fallback")}</span>
+                  <span className="text-amber-300">{'fallback'}</span>
                 </>
               )}
               {hold.enabled && (
@@ -765,7 +765,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                   Animate Aim Strip (<span className="font-mono">worm_sprites_animate</span>)
                 </div>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Play <span className="font-mono">{__t("weaponlnk*")}</span> as a 25 Hz loop instead of indexing frames by aim angle.
+                  Play <span className="font-mono">{'weaponlnk*'}</span> as a 25 Hz loop instead of indexing frames by aim angle.
                 </p>
               </div>
             </label>
@@ -858,7 +858,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                             {slot.key}
                           </code>
                           {slot.slope !== 'level' && !asset && (
-                            <span className="text-[10px] text-stone-400 dark:text-stone-500">{__t("inherits level sheet if empty")}{' '}</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500">{__t("inherits level sheet if empty")}</span>
                           )}
                         </div>
 
@@ -904,7 +904,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                               <label
                                 htmlFor={`worm-pose-frames-${slot.key}`}
                                 className="text-[11px] font-semibold text-stone-600 dark:text-stone-400"
-                              >{__t("Frames")}{' '}</label>
+                              >{__t("Frames")}</label>
                               <NumberInput
                                 id={`worm-pose-frames-${slot.key}`}
                                 min={1}

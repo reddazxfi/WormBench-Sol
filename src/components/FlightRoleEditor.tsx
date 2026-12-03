@@ -203,7 +203,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               <label
                 htmlFor={`${uid}-anim`}
                 className="text-[11px] font-medium text-stone-600 dark:text-stone-400"
-              >{__t("Animation")}{' '}</label>
+              >{__t("Animation")}</label>
               <select
                 id={`${uid}-anim`}
                 value={role.anim}
@@ -264,7 +264,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
                 className="rounded text-forge-600 focus:ring-forge-500 mt-0.5"
               />
               <div>
-                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">{__t("Mirror when moving left")}{' '}</div>
+                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">{__t("Mirror when moving left")}</div>
                 <div className="text-[10px] text-stone-500">Flips on <code className="font-mono">vx &lt; 0</code>.</div>
               </div>
             </label>

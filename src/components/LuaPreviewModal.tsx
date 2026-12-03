@@ -173,7 +173,7 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
           {activeFile === 'mod_toml' && 'Mod manifest declaring components, dependencies & sprite animations.'}
           {activeFile === 'profile_toml' && 'Profile scheme placing the weapon alongside stock weapons for testing.'}
         </span>
-        <span className="font-mono text-stone-600 dark:text-stone-400 shrink-0">{__t("WormBench bundle")}{' '}</span>
+        <span className="font-mono text-stone-600 dark:text-stone-400 shrink-0">{__t("WormBench bundle")}</span>
       </div>
     </div>
   );

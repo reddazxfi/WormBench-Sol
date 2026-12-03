@@ -75,7 +75,7 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
         >
           {counts}
         </span>
-        <span className="text-[10px] text-stone-500 dark:text-stone-400">{__t("the same rules the compiler checks")}{' '}</span>
+        <span className="text-[10px] text-stone-500 dark:text-stone-400">{__t("the same rules the compiler checks")}</span>
       </div>
       <ul className="space-y-1">
         {shown.map((finding, index) => (
@@ -102,7 +102,7 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
                 <span
                   className="ml-1.5 whitespace-nowrap rounded-sm bg-stone-200 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-stone-600 dark:bg-stone-700 dark:text-stone-300"
                   title={__t("This line is custom Lua or a hook an imported bundle put there: the editor did not generate it, and nothing else in the file declares what it reads.")}
-                >{__t("custom")}{' '}</span>
+                >{__t("custom")}</span>
               )}
             </span>
             {onFix && finding.fix && (

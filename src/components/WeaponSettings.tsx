@@ -214,7 +214,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
       {/* Top Armory Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 bg-stone-50/70 px-4 py-2.5 dark:border-stone-800 dark:bg-stone-950/50">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Weapon Loadout")}{' '}</h2>
+          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Weapon Loadout")}</h2>
           <span className="text-stone-300 dark:text-stone-700" aria-hidden="true">
             ·
           </span>
@@ -286,7 +286,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               )}
             </div>
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Panel Icon")}{' '}</div>
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Panel Icon")}</div>
               <div className="flex items-center gap-1">
                 <input
                   ref={iconInputRef}
@@ -336,7 +336,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 type="text"
                 value={project.name}
                 onChange={(e) => onChange({ name: e.target.value })}
-                placeholder={__t("Moon Grenade")}
+                placeholder={"Moon Grenade"}
                 maxLength={40}
                 className={fieldInput}
               />
@@ -394,7 +394,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                     onChange({ id: slugId(raw) });
                   }}
                   onBlur={() => setIdDraft(null)}
-                  placeholder={__t("my_mod.moon_grenade")}
+                  placeholder={"my_mod.moon_grenade"}
                   maxLength={ID_MAX}
                   className={fieldInput}
                 />
@@ -606,17 +606,17 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs leading-snug">
-              <span className="font-semibold text-stone-800 dark:text-stone-100">{__t("Melee strike")}{' '}</span>
+              <span className="font-semibold text-stone-800 dark:text-stone-100">{__t("Melee strike")}</span>
               <span className="mx-1.5 text-stone-300 dark:text-stone-700" aria-hidden="true">
                 ·
               </span>
-              <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Custom swing claim (replaces fire with hold animation & scan box)")}{' '}</span>
+              <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Custom swing claim (replaces fire with hold animation & scan box)")}</span>
             </span>
           </label>
 
           {project.fireType === 'cursor' && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">{__t("Cursor Mode")}{' '}</span>
+              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">{__t("Cursor Mode")}</span>
               <div className="inline-flex items-center gap-0.5 rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900">
                 <button
                   type="button"
@@ -688,7 +688,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
         {/* Row 3: Match Rules Bar */}
         <div className="space-y-2.5 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
-          <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">{__t("Match Defaults")}{' '}</div>
+          <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">{__t("Match Defaults")}</div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div>
               <TooltipLabel
@@ -802,7 +802,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         {showHandling && (
           <div className="border-t border-stone-200/80 pt-3.5 dark:border-stone-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-heading text-xs font-semibold tracking-tight text-stone-800 dark:text-stone-200">{__t("Native Turn Handling Overrides")}{' '}</span>
+              <span className="font-heading text-xs font-semibold tracking-tight text-stone-800 dark:text-stone-200">{__t("Native Turn Handling Overrides")}</span>
               <span className="text-[11px] text-stone-500 dark:text-stone-400">
                 Written into <code className="font-mono">handling</code> when changed
               </span>

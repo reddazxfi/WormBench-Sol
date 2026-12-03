@@ -2796,7 +2796,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
         {dragHover && (
           <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-amber-400 bg-stone-950/70 backdrop-blur-xs">
-            <div className="rounded-xl bg-stone-900/95 px-5 py-3 text-center text-xs font-semibold text-amber-300 shadow-xl">{__t("Drop WA level.dir, theme folder, or PNG map to hot-swap stage backdrop")}{' '}</div>
+            <div className="rounded-xl bg-stone-900/95 px-5 py-3 text-center text-xs font-semibold text-amber-300 shadow-xl">{__t("Drop WA level.dir, theme folder, or PNG map to hot-swap stage backdrop")}</div>
           </div>
         )}
       </div>

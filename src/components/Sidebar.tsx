@@ -152,8 +152,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           style={{ imageRendering: 'pixelated' }}
         />
         <div className="min-w-0">
-          <div className="font-heading text-lg font-semibold leading-tight tracking-tight text-stone-900 dark:text-stone-100">{__t("WormBench Sol")}{' '}</div>
-          <div className="mt-0.5 text-[11px] font-medium text-stone-400 dark:text-stone-500">{__t("Weapon Studio")}{' '}</div>
+          <div className="font-heading text-lg font-semibold leading-tight tracking-tight text-stone-900 dark:text-stone-100">{"WormBench Sol"}</div>
+          <div className="mt-0.5 text-[11px] font-medium text-stone-400 dark:text-stone-500">{__t("Weapon Studio")}</div>
         </div>
       </div>
       <button
@@ -334,7 +334,7 @@ export const MobileBar: React.FC<MobileBarProps> = ({
           className="h-6 w-6 shrink-0 rounded-md"
           style={{ imageRendering: 'pixelated' }}
         />
-        <span className="font-heading shrink-0 text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("WormBench Sol")}{' '}</span>
+        <span className="font-heading shrink-0 text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">{"WormBench Sol"}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">{project.name}</div>

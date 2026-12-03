@@ -199,7 +199,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
           {libraries.length === 0 ? (
             <div className="flex h-56 flex-col items-center justify-center gap-2 text-center">
               <Library className="h-8 w-8 text-stone-400" />
-              <p className="text-xs font-semibold text-stone-700 dark:text-stone-200">{__t("No `.pxl` libraries loaded yet")}{' '}</p>
+              <p className="text-xs font-semibold text-stone-700 dark:text-stone-200">{__t("No `.pxl` libraries loaded yet")}</p>
               <p className="max-w-sm text-[11px] text-stone-500 dark:text-stone-400">
                 Open one or more `.pxl` files from your Project X `Libs/` folder to browse their
                 sprites and sounds.
@@ -223,7 +223,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
                   type="button"
                   onClick={() => setOnlyWeaponArt(false)}
                   className="text-xs font-semibold text-forge-600 hover:underline dark:text-forge-400"
-                >{__t("Show all art across loaded libraries")}{' '}</button>
+                >{__t("Show all art across loaded libraries")}</button>
               )}
             </div>
           ) : (

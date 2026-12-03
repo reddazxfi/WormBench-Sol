@@ -224,9 +224,9 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline decoration-stone-300 underline-offset-2 hover:text-forge-600 dark:decoration-stone-600 dark:hover:text-forge-300"
-              >{__t("Eule")}{' '}</a>
-              ; Sprite Builder by <strong className="font-semibold text-stone-800 dark:text-stone-100">{__t("PyroMan")}</strong>;
-              Terrain Stamp idea (Project X) by <strong className="font-semibold text-stone-800 dark:text-stone-100">{__t("Zed")}</strong>.
+              >{"Eule"}</a>
+              ; Sprite Builder by <strong className="font-semibold text-stone-800 dark:text-stone-100">{"PyroMan"}</strong>;
+              Terrain Stamp idea (Project X) by <strong className="font-semibold text-stone-800 dark:text-stone-100">{"Zed"}</strong>.
               All other studio features, previews, SDK extensions and ideas by the project author.
             </p>
             <p>

@@ -122,7 +122,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               onChange={(e) => updatePb({ enabled: e.target.checked })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Pre-Buffer Beam")}{' '}</span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Pre-Buffer Beam")}</span>
           </label>
         }
       />
@@ -133,7 +133,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <Clock className="h-4 w-4 shrink-0 text-forge-500" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Charge Buffer Duration")}{' '}</div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Charge Buffer Duration")}</div>
               <div className="text-[11px] text-stone-500 dark:text-stone-400">
                 50 Hz frames before discharge ({(beam.bufferFrames * 20)} ms). Applies to both direct{' '}
                 <code className="font-mono">firing.beam</code> and sequenced <code className="font-mono">firing.beam_buffer</code>.
@@ -178,7 +178,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               type="button"
               onClick={() => setBufferFrames(25)}
               className="shrink-0 cursor-pointer rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-            >{__t("Set 25f (0.5s)")}{' '}</button>
+            >{__t("Set 25f (0.5s)")}</button>
           </div>
         )}
       </div>
@@ -186,8 +186,8 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
       {/* Presets Strip */}
       <div className={cardBox}>
         <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Pre-Buffer Presets")}{' '}</div>
-          <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">{__t("one click enables + configures")}{' '}</span>
+          <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Pre-Buffer Presets")}</div>
+          <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">{__t("one click enables + configures")}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {BEAM_PRE_BUFFER_PRESETS.map((preset) => {
@@ -231,7 +231,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Eye className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Visibility & Muzzle Orb")}{' '}</div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Visibility & Muzzle Orb")}</div>
             </div>
             <div className="flex flex-wrap gap-4">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300 cursor-pointer">
@@ -300,7 +300,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Sliders className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Reach & Geometry")}{' '}</div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Reach & Geometry")}</div>
             </div>
 
             <div>
@@ -458,7 +458,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
 
           {/* 3. Width & Charge Taper */}
           <div className={cardBox}>
-            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Width & Charge Taper")}{' '}</div>
+            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Width & Charge Taper")}</div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <TooltipLabel
@@ -537,7 +537,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Layers className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Color, Dynamics & Texture Set")}{' '}</div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Color, Dynamics & Texture Set")}</div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">

@@ -376,7 +376,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
               onClick={onCascadeWindows}
               title={__t("Arrange floating windows")}
               className="rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 cursor-pointer"
-            >{__t("Cascade")}{' '}</button>
+            >{__t("Cascade")}</button>
             <button
               type="button"
               onClick={onHideAllWindows}

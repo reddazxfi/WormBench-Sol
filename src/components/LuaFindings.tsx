@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Info, XCircle, Wrench } from 'lucide-react';
 import type { LuaFinding } from '../utils/luaCheck';
+import { t as __t } from '../i18n';
 
 interface LuaFindingsProps {
   findings: LuaFinding[];
@@ -74,9 +75,7 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
         >
           {counts}
         </span>
-        <span className="text-[10px] text-stone-500 dark:text-stone-400">
-          the same rules the compiler checks
-        </span>
+        <span className="text-[10px] text-stone-500 dark:text-stone-400">{__t("the same rules the compiler checks")}{' '}</span>
       </div>
       <ul className="space-y-1">
         {shown.map((finding, index) => (
@@ -102,10 +101,8 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
               {finding.notGenerated && (
                 <span
                   className="ml-1.5 whitespace-nowrap rounded-sm bg-stone-200 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-stone-600 dark:bg-stone-700 dark:text-stone-300"
-                  title="This line is custom Lua or a hook an imported bundle put there: the editor did not generate it, and nothing else in the file declares what it reads."
-                >
-                  custom
-                </span>
+                  title={__t("This line is custom Lua or a hook an imported bundle put there: the editor did not generate it, and nothing else in the file declares what it reads.")}
+                >{__t("custom")}{' '}</span>
               )}
             </span>
             {onFix && finding.fix && (
@@ -129,7 +126,7 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
       )}
       {notGenerated > 0 && (
         <p className="text-[10px] leading-snug text-stone-600 dark:text-stone-300">
-          A finding marked <span className="font-mono">custom</span> is inside code the editor did
+          A finding marked <span className="font-mono">{__t("custom")}</span> is inside code the editor did
           not generate: your custom Lua, or a hook an imported bundle put there. Nothing in the file
           declares those names, so it fails when the hook runs. Edit the custom Lua before exporting.
         </p>

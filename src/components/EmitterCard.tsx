@@ -23,6 +23,7 @@ import {
 } from './RecordEditor';
 import { AlertTriangle, Orbit } from 'lucide-react';
 import { EmitterPreview } from './EmitterPreview';
+import { t as __t } from '../i18n';
 
 interface CardProps {
   project: WeaponProject;
@@ -185,10 +186,10 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Emitter"
+        title={__t("Emitter")}
         code="wf-lib/effects/px_effects (wf.sdk)"
         icon={<Orbit className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Live effects that follow the muzzle, a fired round, or a strike plane. Tap for placement, timing, and effect details."
+        desc={__t("Live effects that follow the muzzle, a fired round, or a strike plane. Tap for placement, timing, and effect details.")}
         right={
           <label
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
@@ -210,7 +211,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
               }
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">Enable Emitter</span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Emitter")}</span>
           </label>
         }
       />
@@ -230,7 +231,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           {/* Where it sits. */}
           <div>
             <TooltipLabel
-              label="Anchor"
+              label={__t("Anchor")}
               code={
                 planeOk
                   ? 'on_start / missile_frame / FRAME_FINISH'
@@ -296,9 +297,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       className="mt-0.5 h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                     />
                     <span className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
-                      <strong className="font-semibold text-stone-900 dark:text-white">
-                        Also attach to dropped missile rounds
-                      </strong>{' '}
+                      <strong className="font-semibold text-stone-900 dark:text-white">{__t("Also attach to dropped missile rounds")}{' '}</strong>{' '}
                       Each dropped bomb carries its own emitter too.
                     </span>
                   </label>
@@ -322,10 +321,8 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   <span className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
                     <strong
                       className="font-semibold text-stone-900 dark:text-white"
-                      title="Suppress the muzzle emitter while aiming. It appears only once a projectile launches."
-                    >
-                      Projectile Exclusive
-                    </strong>
+                      title={__t("Suppress the muzzle emitter while aiming. It appears only once a projectile launches.")}
+                    >{__t("Projectile Exclusive")}{' '}</strong>
                     {!roundOk && ' No projectile in this weapon family.'}
                   </span>
                 </label>
@@ -340,11 +337,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <span
                     className="text-[11px] leading-snug text-stone-700 dark:text-stone-300"
-                    title="Rotate the ring and ellipse with the worm's fire angle while aiming and at launch. Reach bolts stay in world directions."
+                    title={__t("Rotate the ring and ellipse with the worm's fire angle while aiming and at launch. Reach bolts stay in world directions.")}
                   >
-                    <strong className="font-semibold text-stone-900 dark:text-white">
-                      Follow Owner Fire Angle
-                    </strong>
+                    <strong className="font-semibold text-stone-900 dark:text-white">{__t("Follow Owner Fire Angle")}{' '}</strong>
                   </span>
                 </label>
 
@@ -365,20 +360,18 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       />
                       <span
                         className="text-[11px] leading-snug text-stone-700 dark:text-stone-300"
-                        title="When the trigger fires, move the muzzle effect onto each spawned missile. Turn this off to keep an aiming effect that ends when the worm stops aiming."
+                        title={__t("When the trigger fires, move the muzzle effect onto each spawned missile. Turn this off to keep an aiming effect that ends when the worm stops aiming.")}
                       >
-                        <strong className="font-semibold text-stone-900 dark:text-white">
-                          Hand to the round
-                        </strong>
+                        <strong className="font-semibold text-stone-900 dark:text-white">{__t("Hand to the round")}{' '}</strong>
                         {!roundOk && ' No projectile exists in this family.'}
                       </span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <NumField
                         id="emitter-offset-x"
-                        label="Muzzle Radius"
+                        label={__t("Muzzle Radius")}
                         code="offsetX"
-                        hint="Radial distance along the muzzle arm in pixels (PX's curDist). Railgun puts its ring 25 px out so it sits at the end of the barrel."
+                        hint={__t("Radial distance along the muzzle arm in pixels (PX's curDist). Railgun puts its ring 25 px out so it sits at the end of the barrel.")}
                         value={em.offsetX}
                         min={-120}
                         max={120}
@@ -387,9 +380,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       />
                       <NumField
                         id="emitter-radial-angle"
-                        label="Radial Angle"
+                        label={__t("Radial Angle")}
                         code="radialAngle"
-                        hint="Radial angle offset from the worm's fire angle in degrees (+ tilts above the aim line on both facings). Sweeps radially around the worm."
+                        hint={__t("Radial angle offset from the worm's fire angle in degrees (+ tilts above the aim line on both facings). Sweeps radially around the worm.")}
                         value={em.radialAngle ?? 0}
                         min={-180}
                         max={180}
@@ -399,9 +392,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       />
                       <NumField
                         id="emitter-offset-y"
-                        label="Muzzle Side"
+                        label={__t("Muzzle Side")}
                         code="offsetY"
-                        hint="Perpendicular offset across the radial arm in pixels (+ sits above the barrel on both facings)."
+                        hint={__t("Perpendicular offset across the radial arm in pixels (+ sits above the barrel on both facings).")}
                         value={em.offsetY}
                         min={-120}
                         max={120}
@@ -412,7 +405,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                     {!carryBlocked && (
                       <p
                         className="text-[11px] text-stone-500 dark:text-stone-400"
-                        title="The muzzle offset is measured from the worm, so the preview compares it with the held weapon."
+                        title={__t("The muzzle offset is measured from the worm, so the preview compares it with the held weapon.")}
                       >
                         Muzzle placement is shown against the held art.
                       </p>
@@ -486,29 +479,29 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           <div className="flex flex-wrap gap-1.5">
             <Toggle
               id="emitter-spark"
-              label="Spark"
-              hint="PX's crackling spark quad, ticking on its own cycle (rate and pause from the preset)."
+              label={__t("Spark")}
+              hint={__t("PX's crackling spark quad, ticking on its own cycle (rate and pause from the preset).")}
               checked={em.spark}
               onChange={(spark) => update({ spark })}
             />
             <Toggle
               id="emitter-glow"
-              label="Glow"
-              hint="A soft additive glow behind the emitter (three passes, PX's drawGlow)."
+              label={__t("Glow")}
+              hint={__t("A soft additive glow behind the emitter (three passes, PX's drawGlow).")}
               checked={em.glow}
               onChange={(glow) => update({ glow })}
             />
             <Toggle
               id="emitter-reach"
-              label="Reach Bolts"
-              hint="Short bolts that jump out of the emitter on a cooldown, along the preset's curve. This is the thunder, and the electric mine's rays."
+              label={__t("Reach Bolts")}
+              hint={__t("Short bolts that jump out of the emitter on a cooldown, along the preset's curve. This is the thunder, and the electric mine's rays.")}
               checked={em.reach}
               onChange={(reach) => update({ reach })}
             />
             <Toggle
               id="emitter-rainbow"
-              label="Rainbow"
-              hint="Colour every part from the hue clock, PX's SetRainbowMode."
+              label={__t("Rainbow")}
+              hint={__t("Colour every part from the hue clock, PX's SetRainbowMode.")}
               checked={em.rainbow}
               onChange={(rainbow) => update({ rainbow })}
             />
@@ -516,9 +509,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
 
           <ColourField
             id="emitter-color"
-            label="Emitter Colour"
+            label={__t("Emitter Colour")}
             code="r, g, b"
-            hint="Tint for the bolts, spark and glow. The ring and emitter ribbon have separate colours."
+            hint={__t("Tint for the bolts, spark and glow. The ring and emitter ribbon have separate colours.")}
             value={em.color}
             fallback="#82b4ff"
             onChange={(color) => update({ color })}
@@ -527,9 +520,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <TooltipLabel
-                label="Texture Style"
+                label={__t("Texture Style")}
                 code="style"
-                desc="Shared wf.sdk ribbon texture family for reach bolts, ring, and trail."
+                desc={__t("Shared wf.sdk ribbon texture family for reach bolts, ring, and trail.")}
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -557,9 +550,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
             {em.glow && (
               <div>
                 <TooltipLabel
-                  label="Glow Shape"
+                  label={__t("Glow Shape")}
                   code="glow.shape"
-                  desc="Orb uses the soft halo; Star and Spinning Star draw a glowing 4-point star flare."
+                  desc={__t("Orb uses the soft halo; Star and Spinning Star draw a glowing 4-point star flare.")}
                 />
                 <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                   {(
@@ -590,9 +583,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
             <div className="max-w-[180px]">
               <NumField
                 id="emitter-glow-spin"
-                label="Star Spin"
+                label={__t("Star Spin")}
                 code="glow.spin"
-                hint="Star rotation speed in radians per 50 Hz tick."
+                hint={__t("Star rotation speed in radians per 50 Hz tick.")}
                 value={em.glowSpin ?? 0.14}
                 min={-1}
                 max={1}
@@ -606,16 +599,16 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           {em.reach && (
             <>
               <SubSectionTitle
-                title="Reach"
+                title={__t("Reach")}
                 code="reach"
-                desc="The short bolts. Count is how many can be out at once, distance how far they reach, speed the fraction of the arc they cover per frame."
+                desc={__t("The short bolts. Count is how many can be out at once, distance how far they reach, speed the fraction of the arc they cover per frame.")}
               />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <NumField
                   id="emitter-reach-count"
-                  label="Bolts"
+                  label={__t("Bolts")}
                   code="count"
-                  hint="How many bolts may be in flight at once."
+                  hint={__t("How many bolts may be in flight at once.")}
                   value={em.reachCount}
                   min={0}
                   max={8}
@@ -623,9 +616,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-direction"
-                  label="Direction"
+                  label={__t("Direction")}
                   code="direction"
-                  hint="Centre direction in screen coordinates: 0 points right, 90 down, -90 up. 180 points left."
+                  hint={__t("Centre direction in screen coordinates: 0 points right, 90 down, -90 up. 180 points left.")}
                   value={em.reachDirection ?? 0}
                   min={-180}
                   max={180}
@@ -635,9 +628,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-spread"
-                  label="Spread"
+                  label={__t("Spread")}
                   code="spread"
-                  hint="Total angular range around Direction. 0 makes a straight bolt, 360 allows any direction."
+                  hint={__t("Total angular range around Direction. 0 makes a straight bolt, 360 allows any direction.")}
                   value={em.reachSpread ?? 360}
                   min={0}
                   max={360}
@@ -647,9 +640,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-distance"
-                  label="Reach"
+                  label={__t("Reach")}
                   code="distance"
-                  hint="How far a bolt may travel from the emitter, in pixels. 0 makes it a bolt in place (the thunder preset)."
+                  hint={__t("How far a bolt may travel from the emitter, in pixels. 0 makes it a bolt in place (the thunder preset).")}
                   value={em.reachDistance}
                   min={0}
                   max={200}
@@ -658,9 +651,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-speed"
-                  label="Bolt Speed"
+                  label={__t("Bolt Speed")}
                   code="speed"
-                  hint="Percent of the arc covered per game frame. 8 to 18 is a crackle, 50 is a strike."
+                  hint={__t("Percent of the arc covered per game frame. 8 to 18 is a crackle, 50 is a strike.")}
                   value={em.reachSpeed}
                   min={1}
                   max={100}
@@ -670,9 +663,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <div>
                   <TooltipLabel
-                    label="Curve"
+                    label={__t("Curve")}
                     code="curve"
-                    desc="How the bolt bends: arc sweeps a circular segment, bezier bows the midpoint, line is straight."
+                    desc={__t("How the bolt bends: arc sweeps a circular segment, bezier bows the midpoint, line is straight.")}
                     htmlFor="emitter-reach-curve"
                   />
                   <select
@@ -683,16 +676,16 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                     }
                     className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-forge-500 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
                   >
-                    <option value="arc">Arc</option>
-                    <option value="bezier">Bezier</option>
-                    <option value="line">Straight</option>
+                    <option value="arc">{__t("Arc")}</option>
+                    <option value="bezier">{__t("Bezier")}</option>
+                    <option value="line">{__t("Straight")}</option>
                   </select>
                 </div>
                 <NumField
                   id="emitter-reach-bulge"
-                  label="Bow"
+                  label={__t("Bow")}
                   code="bulge"
-                  hint="How far the curve bows away from the straight line, in pixels. Negative bows the other way."
+                  hint={__t("How far the curve bows away from the straight line, in pixels. Negative bows the other way.")}
                   value={em.reachBulge}
                   min={-200}
                   max={200}
@@ -701,9 +694,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-noise"
-                  label="Bolt Noise"
+                  label={__t("Bolt Noise")}
                   code="noise"
-                  hint="Radial jitter along the bolt. PX uses 4 for a crackle and 9 for thunder."
+                  hint={__t("Radial jitter along the bolt. PX uses 4 for a crackle and 9 for thunder.")}
                   value={em.reachNoise}
                   min={0}
                   max={24}
@@ -713,9 +706,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-segments"
-                  label="Points"
+                  label={__t("Points")}
                   code="segments"
-                  hint="Drawn points per bolt. More is smoother and costs more."
+                  hint={__t("Drawn points per bolt. More is smoother and costs more.")}
                   value={em.reachSegments}
                   min={2}
                   max={64}
@@ -723,9 +716,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-core"
-                  label="Core Width"
+                  label={__t("Core Width")}
                   code="core_w"
-                  hint="Sharp pass width in pixels."
+                  hint={__t("Sharp pass width in pixels.")}
                   value={em.reachCoreWidth}
                   min={0}
                   max={40}
@@ -735,9 +728,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 />
                 <NumField
                   id="emitter-reach-glow"
-                  label="Glow Width"
+                  label={__t("Glow Width")}
                   code="glow_w"
-                  hint="Halo pass width in pixels. 0 draws the core only."
+                  hint={__t("Halo pass width in pixels. 0 draws the core only.")}
                   value={em.reachGlowWidth}
                   min={0}
                   max={40}
@@ -753,14 +746,14 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           <div className="space-y-3 rounded-xl border border-stone-200/80 bg-stone-50/70 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SubSectionTitle
-                title="Ring"
+                title={__t("Ring")}
                 code="fx.ring"
-                desc="PX's type 2 effect manager around the emitter: a spinning, crackling ring. Bent into an ellipse it reads as a projectile travelling with the round (the railgun)."
+                desc={__t("PX's type 2 effect manager around the emitter: a spinning, crackling ring. Bent into an ellipse it reads as a projectile travelling with the round (the railgun).")}
               />
               <Toggle
                 id="emitter-ring-enable"
-                label="Ring"
-                hint="Draw a ring around the emitter's point."
+                label={__t("Ring")}
+                hint={__t("Draw a ring around the emitter's point.")}
                 checked={em.ring.enabled}
                 onChange={(enabled) => updateRing({ enabled })}
               />
@@ -770,9 +763,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField
                     id="emitter-ring-radius"
-                    label="Radius"
+                    label={__t("Radius")}
                     code="radius"
-                    hint="Ring radius in pixels. PX derives the pass widths from it (radius / 100 * 10, clamped 2.3 to 5.5)."
+                    hint={__t("Ring radius in pixels. PX derives the pass widths from it (radius / 100 * 10, clamped 2.3 to 5.5).")}
                     value={em.ring.radius}
                     min={2}
                     max={400}
@@ -781,9 +774,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-segments"
-                    label="Points"
+                    label={__t("Points")}
                     code="segments"
-                    hint="Points around the ring."
+                    hint={__t("Points around the ring.")}
                     value={em.ring.segments}
                     min={8}
                     max={64}
@@ -791,9 +784,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-noise"
-                    label="Noise"
+                    label={__t("Noise")}
                     code="noise"
-                    hint="Radial jitter in pixels: 0.67 is PX's calm ring, 5 is a live wire."
+                    hint={__t("Radial jitter in pixels: 0.67 is PX's calm ring, 5 is a live wire.")}
                     value={em.ring.noise}
                     min={0}
                     max={12}
@@ -803,9 +796,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-speed"
-                    label="Spin"
+                    label={__t("Spin")}
                     code="speed"
-                    hint="Degrees per game frame. 0 holds the ring still. Not used while the ring tracks the heading: the heading is written every frame, so a spin could not accumulate."
+                    hint={__t("Degrees per game frame. 0 holds the ring still. Not used while the ring tracks the heading: the heading is written every frame, so a spin could not accumulate.")}
                     value={em.ring.speed}
                     min={-30}
                     max={30}
@@ -816,7 +809,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-angle"
-                    label="Rotation Angle"
+                    label={__t("Rotation Angle")}
                     code="angle"
                     hint={
                       em.ring.track
@@ -832,9 +825,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-core"
-                    label="Core Width"
+                    label={__t("Core Width")}
                     code="core_w"
-                    hint="Sharp pass width in pixels. 0 lets the library derive it from the radius."
+                    hint={__t("Sharp pass width in pixels. 0 lets the library derive it from the radius.")}
                     value={em.ring.coreWidth}
                     min={0}
                     max={40}
@@ -844,9 +837,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-glow"
-                    label="Glow Width"
+                    label={__t("Glow Width")}
                     code="glow_w"
-                    hint="Halo pass width in pixels. 0 derives it, and a hairline ring sets it to 0 on purpose."
+                    hint={__t("Halo pass width in pixels. 0 derives it, and a hairline ring sets it to 0 on purpose.")}
                     value={em.ring.glowWidth}
                     min={0}
                     max={40}
@@ -856,9 +849,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-ellipse-x"
-                    label="Bend X"
+                    label={__t("Bend X")}
                     code="ellipse[1]"
-                    hint="Horizontal radius multiplier. 1 is a circle."
+                    hint={__t("Horizontal radius multiplier. 1 is a circle.")}
                     value={em.ring.ellipseX}
                     min={0.1}
                     max={3}
@@ -868,9 +861,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-ring-ellipse-y"
-                    label="Bend Y"
+                    label={__t("Bend Y")}
                     code="ellipse[2]"
-                    hint="Vertical radius multiplier. Below 1 squashes the ring into the lens PX's railgun fires."
+                    hint={__t("Vertical radius multiplier. Below 1 squashes the ring into the lens PX's railgun fires.")}
                     value={em.ring.ellipseY}
                     min={0.1}
                     max={3}
@@ -880,9 +873,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <div>
                     <TooltipLabel
-                      label="Ring Shape"
+                      label={__t("Ring Shape")}
                       code="ring.shape"
-                      desc="Circle/ellipse ring or spiked star ring."
+                      desc={__t("Circle/ellipse ring or spiked star ring.")}
                     />
                     <select
                       value={em.ring.shape ?? 'ring'}
@@ -891,16 +884,16 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       }
                       className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-forge-500 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
                     >
-                      <option value="ring">Ring</option>
-                      <option value="star">Star</option>
+                      <option value="ring">{__t("Ring")}</option>
+                      <option value="star">{__t("Star")}</option>
                     </select>
                   </div>
                   {em.ring.shape === 'star' && (
                     <NumField
                       id="emitter-ring-star-points"
-                      label="Star Points"
+                      label={__t("Star Points")}
                       code="star_points"
-                      hint="Number of spikes on the star ring (3 to 12)."
+                      hint={__t("Number of spikes on the star ring (3 to 12).")}
                       value={em.ring.starPoints ?? 5}
                       min={3}
                       max={12}
@@ -911,31 +904,31 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 <div className="flex flex-wrap gap-1.5">
                   <Toggle
                     id="emitter-ring-track"
-                    label="Track Heading"
-                    hint="Point the bend along the owner's direction of travel (the atan2 of its velocity) instead of a fixed angle, so a lens ring faces where the round is going. Spin isn't used while it tracks, and a muzzle emitter has no velocity, so it keeps its own angle while aiming."
+                    label={__t("Track Heading")}
+                    hint={__t("Point the bend along the owner's direction of travel (the atan2 of its velocity) instead of a fixed angle, so a lens ring faces where the round is going. Spin isn't used while it tracks, and a muzzle emitter has no velocity, so it keeps its own angle while aiming.")}
                     checked={em.ring.track}
                     onChange={(track) => updateRing({ track })}
                   />
                   <Toggle
                     id="emitter-ring-thin"
-                    label="Thin Spin"
-                    hint="Taper the pass to a point at both ends, PX's thin spin: a comet arc rather than a closed ring."
+                    label={__t("Thin Spin")}
+                    hint={__t("Taper the pass to a point at both ends, PX's thin spin: a comet arc rather than a closed ring.")}
                     checked={em.ring.thin}
                     onChange={(thin) => updateRing({ thin })}
                   />
                   <Toggle
                     id="emitter-ring-rainbow"
-                    label="Ring Rainbow"
-                    hint="Colour the ring from the hue clock (inherited from the emitter when it is on)."
+                    label={__t("Ring Rainbow")}
+                    hint={__t("Colour the ring from the hue clock (inherited from the emitter when it is on).")}
                     checked={em.ring.rainbow}
                     onChange={(rainbow) => updateRing({ rainbow })}
                   />
                 </div>
                 <ColourField
                   id="emitter-ring-color"
-                  label="Ring Colour"
+                  label={__t("Ring Colour")}
                   code="r, g, b"
-                  hint="Tint for the ring's core and halo."
+                  hint={__t("Tint for the ring's core and halo.")}
                   value={em.ring.color}
                   fallback="#82b4ff"
                   onChange={(color) => updateRing({ color })}
@@ -948,14 +941,14 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           <div className="space-y-3 rounded-xl border border-stone-200/80 bg-stone-50/70 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SubSectionTitle
-                title="Emitter Ribbon"
+                title={__t("Emitter Ribbon")}
                 code="fx.emitter{ trail }"
-                desc="The emitter's own ribbon, sampled from its path. The Ribbon Trail card is the round's, so a weapon can have one of each."
+                desc={__t("The emitter's own ribbon, sampled from its path. The Ribbon Trail card is the round's, so a weapon can have one of each.")}
               />
               <Toggle
                 id="emitter-trail-enable"
-                label="Ribbon"
-                hint="Sample the emitter's position and draw a tapering ribbon behind it."
+                label={__t("Ribbon")}
+                hint={__t("Sample the emitter's position and draw a tapering ribbon behind it.")}
                 checked={em.trail.enabled}
                 onChange={(enabled) => updateTrail({ enabled })}
               />
@@ -965,9 +958,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField
                     id="emitter-trail-max"
-                    label="Length"
+                    label={__t("Length")}
                     code="max"
-                    hint="Sampled points kept behind the emitter."
+                    hint={__t("Sampled points kept behind the emitter.")}
                     value={em.trail.max}
                     min={2}
                     max={64}
@@ -976,9 +969,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-trail-every"
-                    label="Sample"
+                    label={__t("Sample")}
                     code="every"
-                    hint="Game frames between samples."
+                    hint={__t("Game frames between samples.")}
                     value={em.trail.every}
                     min={1}
                     max={10}
@@ -987,9 +980,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-trail-noise"
-                    label="Noise"
+                    label={__t("Noise")}
                     code="noise"
-                    hint="Lateral jitter or wave amplitude in pixels."
+                    hint={__t("Lateral jitter or wave amplitude in pixels.")}
                     value={em.trail.noise}
                     min={0}
                     max={24}
@@ -999,9 +992,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <div>
                     <TooltipLabel
-                      label="Trail Mode"
+                      label={__t("Trail Mode")}
                       code="trail.mode"
-                      desc="Electric crackle, Straight, Wavy sine, or Twin Helix."
+                      desc={__t("Electric crackle, Straight, Wavy sine, or Twin Helix.")}
                     />
                     <select
                       value={em.trail.mode ?? 'electric'}
@@ -1012,17 +1005,17 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       }
                       className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-forge-500 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
                     >
-                      <option value="electric">Electric</option>
-                      <option value="straight">Straight</option>
-                      <option value="wavy">Wavy</option>
-                      <option value="helix">Helix</option>
+                      <option value="electric">{__t("Electric")}</option>
+                      <option value="straight">{__t("Straight")}</option>
+                      <option value="wavy">{__t("Wavy")}</option>
+                      <option value="helix">{__t("Helix")}</option>
                     </select>
                   </div>
                   <NumField
                     id="emitter-trail-core"
-                    label="Core Width"
+                    label={__t("Core Width")}
                     code="core_w"
-                    hint="Sharp pass width in pixels."
+                    hint={__t("Sharp pass width in pixels.")}
                     value={em.trail.coreWidth}
                     min={0}
                     max={40}
@@ -1032,9 +1025,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <NumField
                     id="emitter-trail-glow"
-                    label="Glow Width"
+                    label={__t("Glow Width")}
                     code="glow_w"
-                    hint="Halo pass width in pixels."
+                    hint={__t("Halo pass width in pixels.")}
                     value={em.trail.glowWidth}
                     min={0}
                     max={40}
@@ -1044,9 +1037,9 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                   />
                   <ColourField
                     id="emitter-trail-color"
-                    label="Ribbon Colour"
+                    label={__t("Ribbon Colour")}
                     code="r, g, b"
-                    hint="Tint for the emitter's own ribbon."
+                    hint={__t("Tint for the emitter's own ribbon.")}
                     value={em.trail.color}
                     fallback="#82b4ff"
                     onChange={(color) => updateTrail({ color })}
@@ -1054,8 +1047,8 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 </div>
                 <Toggle
                   id="emitter-trail-rainbow"
-                  label="Ribbon Rainbow"
-                  hint="Colour the ribbon from the hue clock along its length (inherited from the emitter when it is on)."
+                  label={__t("Ribbon Rainbow")}
+                  hint={__t("Colour the ribbon from the hue clock along its length (inherited from the emitter when it is on).")}
                   checked={em.trail.rainbow}
                   onChange={(rainbow) => updateTrail({ rainbow })}
                 />
@@ -1068,17 +1061,15 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
         {!hidePreview ? (
           <div className="space-y-2 xl:sticky xl:top-4">
             <SubSectionTitle
-              title="What It Draws"
+              title={__t("What It Draws")}
               code="fx.emitter"
-              desc="50 Hz playback of the muzzle emitter, launch, and round handoff."
+              desc={__t("50 Hz playback of the muzzle emitter, launch, and round handoff.")}
             />
             <EmitterPreview config={em} roundOk={roundOk || (anchor === 'plane' && planeOk)} />
             <p
               className="text-[10px] leading-snug text-stone-500 dark:text-stone-400"
-              title="Playback uses the SDK's beam and glow sheets, ten-frame spark and glow blob. Presets set bolt cooldowns and spark timing, so Thunder strikes once while Electric crackles."
-            >
-              SDK sheets and preset timing
-            </p>
+              title={__t("Playback uses the SDK's beam and glow sheets, ten-frame spark and glow blob. Presets set bolt cooldowns and spark timing, so Thunder strikes once while Electric crackles.")}
+            >{__t("SDK sheets and preset timing")}{' '}</p>
           </div>
         ) : onFocusStage ? (
           <div>
@@ -1088,7 +1079,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
             >
               <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Preview Emitter in Stage</span>
+              <span>{__t("Preview Emitter in Stage")}</span>
             </button>
           </div>
         ) : null}

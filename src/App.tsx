@@ -88,6 +88,7 @@ import {
   type FloatingWindowState,
 } from './components/workbench/WorkbenchWindowManager';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
+import { t as __t, useLocale } from './i18n';
 
 const StageReadoutPill: React.FC<{
   statusBus: StageStatusBus;
@@ -109,17 +110,15 @@ const StageReadoutPill: React.FC<{
         borderColor: 'var(--wb-border)',
       }}
     >
-      <span className="font-semibold">{status.label}</span>
+      <span className="font-semibold">{__t(status.label)}</span>
       <span className="text-stone-400" aria-hidden="true">·</span>
-      <span>Aim {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
+      <span>{__t('Aim')} {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
       <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
       <span className="hidden text-stone-500 dark:text-stone-400 xl:inline">
         {themeName}
       </span>
       <span className="hidden text-stone-400 2xl:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-400 2xl:inline">
-        Wheel: Zoom · Shift/Right-Drag: Pan
-      </span>
+      <span className="hidden text-stone-400 2xl:inline">{__t("Wheel: Zoom · Shift/Right-Drag: Pan")}{' '}</span>
     </div>
   );
 };
@@ -230,6 +229,11 @@ const INITIAL_PROJECT: WeaponProject = {
 };
 
 export default function App() {
+  const locale = useLocale();
+
+  useEffect(() => {
+    document.title = __t('WormBench Sol Weapon Studio');
+  }, [locale]);
   const [pack, setPack] = useState<PackProject>(() => ({
     id: INITIAL_PROJECT.id,
     name: INITIAL_PROJECT.name,
@@ -1214,7 +1218,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setImportWarnings([])}
-              aria-label="Dismiss import blockers"
+              aria-label={__t("Dismiss import blockers")}
               className="shrink-0 rounded px-1.5 text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900 cursor-pointer"
             >
               ✕
@@ -1324,7 +1328,7 @@ export default function App() {
             >
               <div
                 role="tablist"
-                aria-label="Mobile inspector sections"
+                aria-label={__t("Mobile inspector sections")}
                 className="grid grid-cols-3 shrink-0 border-b text-[11px] font-semibold"
                 style={{ borderColor: 'var(--wb-border)' }}
               >
@@ -1354,7 +1358,7 @@ export default function App() {
                   }`}
                 >
                   <Wrench className="h-3.5 w-3.5 shrink-0" />
-                  <span>Tools</span>
+                  <span>{__t("Tools")}</span>
                 </button>
                 <button
                   type="button"
@@ -1389,7 +1393,7 @@ export default function App() {
                         </span>
                       </div>
                       <select
-                        aria-label="Switch active tool panel"
+                        aria-label={__t("Switch active tool panel")}
                         value={activeToolMeta?.id ?? mobileActiveTool}
                         onChange={(e) => setMobileActiveTool(e.target.value as WorkbenchWindowId)}
                         className="rounded border border-stone-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
@@ -1540,8 +1544,8 @@ export default function App() {
                     <div
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label="Resize pinned panels dock width"
-                      title="Drag to resize pinned sidebar width"
+                      aria-label={__t("Resize pinned panels dock width")}
+                      title={__t("Drag to resize pinned sidebar width")}
                       onPointerDown={(e) => {
                         if ((e.target as HTMLElement).closest('button')) return;
                         e.stopPropagation();
@@ -1573,8 +1577,8 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setPinDockOpen(false)}
-                      title="Collapse pinned panels dock"
-                      aria-label="Collapse pinned panels dock"
+                      title={__t("Collapse pinned panels dock")}
+                      aria-label={__t("Collapse pinned panels dock")}
                       className="absolute -left-6 top-1/2 z-30 flex h-24 w-6 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
                     >
                       <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -1583,7 +1587,7 @@ export default function App() {
 
                     <aside
                       ref={pinDockRef}
-                      aria-label="Pinned workbench dock"
+                      aria-label={__t("Pinned workbench dock")}
                       className="flex h-full flex-col gap-2 overflow-y-auto border-l p-2"
                       style={{
                         width: `min(${pinDockWidth}px, 55vw)`,
@@ -1632,8 +1636,8 @@ export default function App() {
                     <div
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label="Resize bundle sidebar width"
-                      title="Drag to resize bundle sidebar width"
+                      aria-label={__t("Resize bundle sidebar width")}
+                      title={__t("Drag to resize bundle sidebar width")}
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         rightSidebarResizeRef.current = {
@@ -1833,7 +1837,7 @@ export default function App() {
                     <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
                       <span className="inline-flex items-center gap-1">
                         <FolderDown className="h-3 w-3" aria-hidden="true" />
-                        <span>Downloaded to</span>
+                        <span>{__t("Downloaded to")}</span>
                       </span>
                       <button
                         type="button"
@@ -1866,7 +1870,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setExportNotice(null)}
-                aria-label="Dismiss export notice"
+                aria-label={__t("Dismiss export notice")}
                 className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-white dark:text-stone-500 dark:hover:bg-stone-200 dark:hover:text-stone-900 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />

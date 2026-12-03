@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkbenchPanelDef, WorkbenchWindowId } from './workbenchPanels';
+import { t as __t } from '../../i18n';
 
 interface WorkbenchLeftRailProps {
   panels: WorkbenchPanelDef[];
@@ -25,7 +26,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
 }) => {
   return (
     <aside
-      aria-label="Weapon tool rail"
+      aria-label={__t("Weapon tool rail")}
       className={`z-20 hidden lg:flex shrink-0 flex-col border-r transition-[width] duration-150 ${
         expanded ? 'w-40' : 'w-[62px]'
       }`}
@@ -43,17 +44,15 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
         }}
       >
         {expanded ? (
-          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-            Tools
-          </span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Tools")}{' '}</span>
         ) : (
-          <span className="sr-only">Tools</span>
+          <span className="sr-only">{__t("Tools")}</span>
         )}
         <button
           type="button"
           onClick={onToggleExpanded}
-          title={expanded ? 'Compact icon rail' : 'Expand tool labels'}
-          aria-label={expanded ? 'Compact icon rail' : 'Expand tool labels'}
+          title={expanded ? __t('Compact icon rail') : __t('Expand tool labels')}
+          aria-label={expanded ? __t('Compact icon rail') : __t('Expand tool labels')}
           className="mx-auto rounded p-1 text-stone-500 hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 cursor-pointer"
         >
           {expanded ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -88,7 +87,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
                         type="button"
                         aria-pressed={isOpen}
                         onClick={() => onToggleWindow(item.id)}
-                        title={`${item.label}: ${item.hint}`}
+                        title={`${__t(item.label)}: ${__t(item.hint)}`}
                       className={`relative flex w-full items-center rounded-lg border transition-colors cursor-pointer ${
                         expanded ? 'gap-2 px-2 py-1 text-left' : 'h-10 flex-col justify-center px-0.5'
                       } ${
@@ -105,7 +104,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
                             : 'mt-0.5 max-w-full truncate text-[9px] font-medium leading-none'
                         }
                       >
-                        {expanded ? item.label : item.short}
+                        {expanded ? __t(item.label) : __t(item.short)}
                       </span>
 
                       {hasCodeErr ? (

@@ -50,6 +50,7 @@ import {
 } from '../utils/muzzlePreview';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
+import { t as __t } from '../i18n';
 
 interface MuzzleFlashModalProps {
   open: boolean;
@@ -504,7 +505,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Muzzle Flash FX"
+        aria-label={__t("Muzzle Flash FX")}
         className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-700 dark:bg-stone-900"
       >
         {/* Modal Header */}
@@ -512,9 +513,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Flame className="h-4 w-4 text-forge-500" />
-              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                Muzzle Flash & Firing Particles
-              </h2>
+              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">{__t("Muzzle Flash & Firing Particles")}{' '}</h2>
               <span className="rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
                 {mf.mode === 'explosion' ? 'wf.sdk fx.burst' : 'wfws_trail + wa.draw.brush'}
               </span>
@@ -541,7 +540,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close muzzle flash window"
+              aria-label={__t("Close muzzle flash window")}
               className="cursor-pointer rounded-lg p-1.5 text-stone-500 hover:bg-stone-200 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
             >
               <X className="h-4 w-4" />
@@ -579,7 +578,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
           </div>
 
           <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
-            <span className="font-semibold">Trigger Timing:</span>
+            <span className="font-semibold">{__t("Trigger Timing:")}</span>
             <select
               value={mf.trigger}
               onChange={(event) =>
@@ -588,9 +587,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
               className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
             >
               <option value="auto">{autoMsgLabel}</option>
-              <option value="fire">On Fire Press (FIRE_WEAPON)</option>
-              <option value="release">On Shot Release (WEAPON_RELEASED)</option>
-              <option value="space">Every Spacebar Press (lockstep)</option>
+              <option value="fire">{__t("On Fire Press (FIRE_WEAPON)")}</option>
+              <option value="release">{__t("On Shot Release (WEAPON_RELEASED)")}</option>
+              <option value="space">{__t("Every Spacebar Press (lockstep)")}</option>
             </select>
           </label>
         </div>
@@ -607,9 +606,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 className="block h-full w-full"
                 style={{ imageRendering: 'pixelated' }}
               />
-              <div className="pointer-events-none absolute top-2 left-2 rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] text-stone-200">
-                50 Hz Live Muzzle
-              </div>
+              <div className="pointer-events-none absolute top-2 left-2 rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] text-stone-200">{__t("50 Hz Live Muzzle")}{' '}</div>
               <div className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] text-amber-300">
                 ({mf.forward}, {mf.side}, {mf.lift}) px
               </div>
@@ -629,11 +626,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 onClick={() => {
                   liveStateRef.current = createMuzzleLiveState();
                 }}
-                title="Clear active preview particles"
+                title={__t("Clear active preview particles")}
                 className="cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-              >
-                Clear
-              </button>
+              >{__t("Clear")}{' '}</button>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -658,18 +653,18 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 <select
                   value={previewZoom}
                   onChange={(event) => setPreviewZoom(Number(event.target.value))}
-                  aria-label="Preview zoom"
+                  aria-label={__t("Preview zoom")}
                   className="rounded border border-stone-300 bg-white px-1.5 py-1 text-[11px] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                 >
                   <option value={1.5}>1.5x</option>
-                  <option value={2}>2x</option>
-                  <option value={3}>3x</option>
+                  <option value={2}>{__t("2x")}</option>
+                  <option value={3}>{__t("3x")}</option>
                 </select>
               </div>
             </div>
 
             <RangeField
-              label="Test Aim Angle"
+              label={__t("Test Aim Angle")}
               value={testAimIdx}
               min={0}
               max={31}
@@ -695,7 +690,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 </button>
               </div>
               <RangeField
-                label="Forward Along Barrel"
+                label={__t("Forward Along Barrel")}
                 value={mf.forward}
                 min={-32}
                 max={96}
@@ -704,7 +699,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 onChange={(v) => updateMuzzle({ forward: v, enabled: true })}
               />
               <RangeField
-                label="Perpendicular (Side)"
+                label={__t("Perpendicular (Side)")}
                 value={mf.side}
                 min={-48}
                 max={48}
@@ -713,7 +708,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 onChange={(v) => updateMuzzle({ side: v, enabled: true })}
               />
               <RangeField
-                label="Vertical Screen Lift"
+                label={__t("Vertical Screen Lift")}
                 value={mf.lift}
                 min={-48}
                 max={48}
@@ -772,9 +767,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       Particle Sprite ({artMeta.cellW}x{artMeta.cellH}, {artMeta.frames}f)
                     </span>
                     {muzzleArtNeedsEffectsSdk(mf.art) && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                        uses wf.sdk
-                      </span>
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">{__t("uses wf.sdk")}{' '}</span>
                     )}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
@@ -853,14 +846,12 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           {mf.sheetPreview ? (
                             <img
                               src={mf.sheetPreview}
-                              alt="Uploaded muzzle particle sheet"
+                              alt={__t("Uploaded muzzle particle sheet")}
                               className="h-full w-full object-contain p-1"
                               style={{ imageRendering: 'pixelated' }}
                             />
                           ) : (
-                            <span className="px-1 text-center text-[10px] text-stone-300">
-                              Drop PNG
-                            </span>
+                            <span className="px-1 text-center text-[10px] text-stone-300">{__t("Drop PNG")}{' '}</span>
                           )}
                         </div>
                         <div className="min-w-0 flex-1 space-y-1.5">
@@ -880,12 +871,10 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                               type="button"
                               onClick={() => fileRef.current?.click()}
                               className="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                            >
-                              Upload PNG / GIF
-                            </button>
+                            >{__t("Upload PNG / GIF")}{' '}</button>
                             <SpritePickButton
                               accept="image"
-                              label="Pick PXL Sprite"
+                              label={__t("Pick PXL Sprite")}
                               onPick={applyFile}
                             />
                             {mf.sheetPreview && (
@@ -912,7 +901,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       />
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <RangeField
-                          label="Cell Width"
+                          label={__t("Cell Width")}
                           value={mf.cellW}
                           min={4}
                           max={128}
@@ -921,7 +910,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           onChange={(v) => updateMuzzle({ cellW: v })}
                         />
                         <RangeField
-                          label="Cell Height"
+                          label={__t("Cell Height")}
                           value={mf.cellH}
                           min={4}
                           max={128}
@@ -930,7 +919,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           onChange={(v) => updateMuzzle({ cellH: v })}
                         />
                         <RangeField
-                          label="Frames"
+                          label={__t("Frames")}
                           value={mf.frames}
                           min={1}
                           max={64}
@@ -943,7 +932,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           }
                         />
                         <RangeField
-                          label="Start Frame"
+                          label={__t("Start Frame")}
                           value={mf.startFrame}
                           min={0}
                           max={Math.max(0, mf.frames - 1)}
@@ -954,7 +943,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       {mf.frames > 1 && (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                            <span>Frame Playback</span>
+                            <span>{__t("Frame Playback")}</span>
                             <select
                               value={mf.playMode}
                               onChange={(event) =>
@@ -964,14 +953,14 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                               }
                               className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                             >
-                              <option value="lifetime">Over Lifetime</option>
-                              <option value="loop">Loop at FPS</option>
-                              <option value="pingpong">Ping-Pong</option>
-                              <option value="random">Random Static Cell</option>
+                              <option value="lifetime">{__t("Over Lifetime")}</option>
+                              <option value="loop">{__t("Loop at FPS")}</option>
+                              <option value="pingpong">{__t("Ping-Pong")}</option>
+                              <option value="random">{__t("Random Static Cell")}</option>
                             </select>
                           </label>
                           <RangeField
-                            label="Strip FPS"
+                            label={__t("Strip FPS")}
                             value={mf.fps}
                             min={1}
                             max={60}
@@ -987,11 +976,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 {/* Emission & Kinematics */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Burst Emission
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Burst Emission")}{' '}</div>
                     <RangeField
-                      label="Particles per Burst"
+                      label={__t("Particles per Burst")}
                       value={mf.count}
                       min={1}
                       max={64}
@@ -999,7 +986,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ count: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Cone Spread"
+                      label={__t("Cone Spread")}
                       value={mf.spreadDeg}
                       min={0}
                       max={360}
@@ -1008,7 +995,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ spreadDeg: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Angle Offset"
+                      label={__t("Angle Offset")}
                       value={mf.angleOffsetDeg}
                       min={-180}
                       max={180}
@@ -1017,7 +1004,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ angleOffsetDeg: v })}
                     />
                     <RangeField
-                      label="Launch Speed"
+                      label={__t("Launch Speed")}
                       value={mf.speed}
                       min={0}
                       max={450}
@@ -1025,7 +1012,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ speed: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Spawn Jitter"
+                      label={__t("Spawn Jitter")}
                       value={mf.jitterPx}
                       min={0}
                       max={20}
@@ -1036,11 +1023,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   </div>
 
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Lifetime & Physics
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Lifetime & Physics")}{' '}</div>
                     <RangeField
-                      label="Lifetime"
+                      label={__t("Lifetime")}
                       value={mf.lifeFrames}
                       min={2}
                       max={120}
@@ -1049,7 +1034,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ lifeFrames: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Life Jitter"
+                      label={__t("Life Jitter")}
                       value={mf.lifeJitter}
                       min={0}
                       max={0.8}
@@ -1057,7 +1042,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ lifeJitter: v })}
                     />
                     <RangeField
-                      label="Gravity"
+                      label={__t("Gravity")}
                       value={mf.gravity}
                       min={-0.5}
                       max={0.5}
@@ -1065,7 +1050,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ gravity: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Drag"
+                      label={__t("Drag")}
                       value={mf.drag}
                       min={0.75}
                       max={1}
@@ -1073,7 +1058,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateMuzzle({ drag: v, preset: 'custom' })}
                     />
                     <RangeField
-                      label="Max Pool Size"
+                      label={__t("Max Pool Size")}
                       value={mf.maxParticles}
                       min={16}
                       max={256}
@@ -1086,12 +1071,10 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 {/* Size, Rotation & Color */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Scale, Alpha & Spin
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Scale, Alpha & Spin")}{' '}</div>
                     <div className="grid grid-cols-2 gap-3">
                       <RangeField
-                        label="Scale Start"
+                        label={__t("Scale Start")}
                         value={mf.scaleStart}
                         min={0.1}
                         max={4}
@@ -1100,7 +1083,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(v) => updateMuzzle({ scaleStart: v })}
                       />
                       <RangeField
-                        label="Scale End"
+                        label={__t("Scale End")}
                         value={mf.scaleEnd}
                         min={0}
                         max={4}
@@ -1111,7 +1094,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <RangeField
-                        label="Alpha Start"
+                        label={__t("Alpha Start")}
                         value={mf.alphaStart}
                         min={0}
                         max={1}
@@ -1119,7 +1102,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(v) => updateMuzzle({ alphaStart: v })}
                       />
                       <RangeField
-                        label="Alpha End"
+                        label={__t("Alpha End")}
                         value={mf.alphaEnd}
                         min={0}
                         max={1}
@@ -1128,7 +1111,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       />
                     </div>
                     <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                      <span>Rotation</span>
+                      <span>{__t("Rotation")}</span>
                       <select
                         value={mf.rotateMode}
                         onChange={(event) =>
@@ -1138,15 +1121,15 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         }
                         className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                       >
-                        <option value="random">Random Spin</option>
-                        <option value="align">Align to Particle Velocity</option>
-                        <option value="direction">Align to Barrel Heading</option>
-                        <option value="none">Upright (0 deg)</option>
+                        <option value="random">{__t("Random Spin")}</option>
+                        <option value="align">{__t("Align to Particle Velocity")}</option>
+                        <option value="direction">{__t("Align to Barrel Heading")}</option>
+                        <option value="none">{__t("Upright (0 deg)")}</option>
                       </select>
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       <RangeField
-                        label="Spin Min"
+                        label={__t("Spin Min")}
                         value={mf.spinMin}
                         min={-24}
                         max={24}
@@ -1154,7 +1137,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(v) => updateMuzzle({ spinMin: v })}
                       />
                       <RangeField
-                        label="Spin Max"
+                        label={__t("Spin Max")}
                         value={mf.spinMax}
                         min={-24}
                         max={24}
@@ -1165,12 +1148,10 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   </div>
 
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Color, Blend & Depth
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Color, Blend & Depth")}{' '}</div>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>Start Color</span>
+                        <span>{__t("Start Color")}</span>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -1186,7 +1167,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         </div>
                       </label>
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>End Color</span>
+                        <span>{__t("End Color")}</span>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -1201,11 +1182,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                               type="button"
                               onClick={() => updateMuzzle({ colorEnd: '' })}
                               className="cursor-pointer text-[11px] text-rose-600 hover:underline dark:text-rose-400"
-                            >
-                              Clear
-                            </button>
+                            >{__t("Clear")}{' '}</button>
                           ) : (
-                            <span className="text-[11px] text-stone-400">Same</span>
+                            <span className="text-[11px] text-stone-400">{__t("Same")}</span>
                           )}
                         </div>
                       </label>
@@ -1221,7 +1200,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>Blend Mode</span>
+                        <span>{__t("Blend Mode")}</span>
                         <select
                           value={mf.blend}
                           onChange={(event) =>
@@ -1229,12 +1208,12 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           }
                           className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                         >
-                          <option value="add">Additive Glow</option>
-                          <option value="alpha">Standard Alpha</option>
+                          <option value="add">{__t("Additive Glow")}</option>
+                          <option value="alpha">{__t("Standard Alpha")}</option>
                         </select>
                       </label>
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>Draw Depth</span>
+                        <span>{__t("Draw Depth")}</span>
                         <select
                           value={mf.depth}
                           onChange={(event) =>
@@ -1298,11 +1277,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 {/* Geometry & Timing */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Ring & Timing
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Ring & Timing")}{' '}</div>
                     <RangeField
-                      label="Radius"
+                      label={__t("Radius")}
                       value={mf.burst.radius}
                       min={2}
                       max={80}
@@ -1311,7 +1288,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateBurst({ radius: v })}
                     />
                     <RangeField
-                      label="Ring Thickness"
+                      label={__t("Ring Thickness")}
                       value={mf.burst.thickness}
                       min={0.5}
                       max={32}
@@ -1320,7 +1297,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateBurst({ thickness: v })}
                     />
                     <RangeField
-                      label="White Hot Core"
+                      label={__t("White Hot Core")}
                       value={mf.burst.core}
                       min={0}
                       max={24}
@@ -1329,7 +1306,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateBurst({ core: v })}
                     />
                     <RangeField
-                      label="Grow Multiplier"
+                      label={__t("Grow Multiplier")}
                       value={mf.burst.grow}
                       min={0}
                       max={6}
@@ -1338,7 +1315,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       onChange={(v) => updateBurst({ grow: v })}
                     />
                     <RangeField
-                      label="Duration / Live"
+                      label={__t("Duration / Live")}
                       value={mf.burst.live}
                       min={2}
                       max={60}
@@ -1349,7 +1326,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       }
                     />
                     <RangeField
-                      label="Expand Duration"
+                      label={__t("Expand Duration")}
                       value={mf.burst.duration}
                       min={1}
                       max={60}
@@ -1360,12 +1337,10 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   </div>
 
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Shape, Style & Color
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Shape, Style & Color")}{' '}</div>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>Art Style</span>
+                        <span>{__t("Art Style")}</span>
                         <select
                           value={mf.burst.style ?? 'classic'}
                           onChange={(event) =>
@@ -1373,13 +1348,13 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           }
                           className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                         >
-                          <option value="classic">Classic Beam</option>
-                          <option value="soft">Soft Glow</option>
-                          <option value="plasma">Plasma Core</option>
+                          <option value="classic">{__t("Classic Beam")}</option>
+                          <option value="soft">{__t("Soft Glow")}</option>
+                          <option value="plasma">{__t("Plasma Core")}</option>
                         </select>
                       </label>
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                        <span>Burst Shape</span>
+                        <span>{__t("Burst Shape")}</span>
                         <select
                           value={currentBurstShape}
                           onChange={(event) =>
@@ -1387,17 +1362,17 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           }
                           className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                         >
-                          <option value="ring">Ring</option>
-                          <option value="star">Star</option>
-                          <option value="spin_star">Spinning Star</option>
-                          <option value="none">No Ring (Glow Only)</option>
+                          <option value="ring">{__t("Ring")}</option>
+                          <option value="star">{__t("Star")}</option>
+                          <option value="spin_star">{__t("Spinning Star")}</option>
+                          <option value="none">{__t("No Ring (Glow Only)")}</option>
                         </select>
                       </label>
                     </div>
                     {(currentBurstShape === 'star' || currentBurstShape === 'spin_star') && (
                       <div className="grid grid-cols-2 gap-3">
                         <RangeField
-                          label="Star Points"
+                          label={__t("Star Points")}
                           value={mf.burst.starPoints ?? 5}
                           min={3}
                           max={12}
@@ -1406,7 +1381,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         />
                         {currentBurstShape === 'spin_star' && (
                           <RangeField
-                            label="Spin Speed"
+                            label={__t("Spin Speed")}
                             value={mf.burst.spin ?? 0.16}
                             min={-0.8}
                             max={0.8}
@@ -1418,7 +1393,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                     )}
                     <div className="grid grid-cols-2 gap-3">
                       <RangeField
-                        label="Ellipse X"
+                        label={__t("Ellipse X")}
                         value={mf.burst.ellipseX}
                         min={0.2}
                         max={2.5}
@@ -1426,7 +1401,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(v) => updateBurst({ ellipseX: v })}
                       />
                       <RangeField
-                        label="Ellipse Y"
+                        label={__t("Ellipse Y")}
                         value={mf.burst.ellipseY}
                         min={0.2}
                         max={2.5}
@@ -1436,7 +1411,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <RangeField
-                        label="Edge Noise"
+                        label={__t("Edge Noise")}
                         value={mf.burst.noise}
                         min={0}
                         max={4}
@@ -1444,7 +1419,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(v) => updateBurst({ noise: v })}
                       />
                       <RangeField
-                        label="Fade Rate"
+                        label={__t("Fade Rate")}
                         value={mf.burst.fade}
                         min={0.1}
                         max={3}
@@ -1462,7 +1437,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           }
                           className="h-7 w-9 cursor-pointer rounded border border-stone-300 bg-white p-0.5 dark:border-stone-700 dark:bg-stone-800"
                         />
-                        <span>Burst Color</span>
+                        <span>{__t("Burst Color")}</span>
                       </label>
                       <label className="flex cursor-pointer items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300">
                         <input
@@ -1489,11 +1464,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 {/* Center Glow + Rebuffer + Depth */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-2.5 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Center Glow Sprite
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Center Glow Sprite")}{' '}</div>
                     <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                      <span>Glow Shape</span>
+                      <span>{__t("Glow Shape")}</span>
                       <select
                         value={currentGlowShape}
                         onChange={(event) =>
@@ -1506,17 +1479,17 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         }
                         className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                       >
-                        <option value="spin_star">Spinning Star</option>
-                        <option value="star">Static Star</option>
-                        <option value="orb">Soft Halo Orb</option>
-                        <option value="none">Disabled</option>
+                        <option value="spin_star">{__t("Spinning Star")}</option>
+                        <option value="star">{__t("Static Star")}</option>
+                        <option value="orb">{__t("Soft Halo Orb")}</option>
+                        <option value="none">{__t("Disabled")}</option>
                       </select>
                     </label>
                     {currentGlowShape !== 'none' && (
                       <>
                         <div className="grid grid-cols-2 gap-3">
                           <RangeField
-                            label="Glow Scale"
+                            label={__t("Glow Scale")}
                             value={centerGlow.scale ?? 2}
                             min={0.3}
                             max={5}
@@ -1527,7 +1500,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                             }
                           />
                           <RangeField
-                            label="Glow Expand"
+                            label={__t("Glow Expand")}
                             value={centerGlow.expand ?? 1}
                             min={0}
                             max={3}
@@ -1569,11 +1542,9 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                                   updateBurst({ centerGlow: { ...centerGlow, color: '' } })
                                 }
                                 className="cursor-pointer text-[11px] text-rose-600 hover:underline dark:text-rose-400"
-                              >
-                                Match
-                              </button>
+                              >{__t("Match")}{' '}</button>
                             ) : (
-                              <span className="text-[11px] text-stone-400">Matches ring</span>
+                              <span className="text-[11px] text-stone-400">{__t("Matches ring")}</span>
                             )}
                           </div>
                         </div>
@@ -1582,9 +1553,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   </div>
 
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Rebuffer & Depth
-                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{__t("Rebuffer & Depth")}{' '}</div>
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
                       <input
                         type="checkbox"
@@ -1597,7 +1566,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                     {mf.burst.rebuffer && (
                       <div className="grid grid-cols-2 gap-3">
                         <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                          <span>Mode</span>
+                          <span>{__t("Mode")}</span>
                           <select
                             value={mf.burst.rebufferMode ?? 'px'}
                             onChange={(event) =>
@@ -1605,13 +1574,13 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                             }
                             className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                           >
-                            <option value="px">Implode (PX)</option>
-                            <option value="pulse">Pulse</option>
-                            <option value="flash">Flash</option>
+                            <option value="px">{__t("Implode (PX)")}</option>
+                            <option value="pulse">{__t("Pulse")}</option>
+                            <option value="flash">{__t("Flash")}</option>
                           </select>
                         </label>
                         <RangeField
-                          label="Trigger Tick"
+                          label={__t("Trigger Tick")}
                           value={mf.burst.rebufferAt ?? 5}
                           min={2}
                           max={40}
@@ -1621,7 +1590,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       </div>
                     )}
                     <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                      <span>Draw Depth</span>
+                      <span>{__t("Draw Depth")}</span>
                       <select
                         value={mf.burst.depth}
                         onChange={(event) =>
@@ -1652,9 +1621,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
             type="button"
             onClick={onClose}
             className="cursor-pointer rounded-lg bg-forge-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-forge-700"
-          >
-            Done
-          </button>
+          >{__t("Done")}{' '}</button>
         </div>
       </div>
     </div>

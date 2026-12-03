@@ -10,6 +10,7 @@ import {
   simulateAirstrikePreview,
   type SimPhase,
 } from '../utils/airstrikeSim';
+import { t as __t } from '../i18n';
 
 interface AirstrikePreviewProps {
   config: AirstrikeConfig;
@@ -603,9 +604,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
     <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-950 dark:border-stone-700">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 bg-stone-900/90 px-3 py-2 text-[11px] text-stone-300">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold uppercase tracking-wider text-stone-200">
-            50 Hz Flight &amp; Release Preview
-          </span>
+          <span className="font-bold uppercase tracking-wider text-stone-200">{__t("50 Hz Flight & Release Preview")}{' '}</span>
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${phaseMeta.badge}`}
           >
@@ -624,7 +623,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewDir((d) => (d > 0 ? -1 : 1))}
-                title="Flip preview flyover direction"
+                title={__t("Flip preview flyover direction")}
                 className="inline-flex items-center gap-1 rounded border border-stone-700 bg-stone-800 px-2 py-1 text-[10px] font-semibold text-stone-200 hover:bg-stone-700"
               >
                 {previewDir > 0 ? (
@@ -649,7 +648,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
           <button
             type="button"
             onClick={() => setFrameIdx(0)}
-            title="Restart flyover"
+            title={__t("Restart flyover")}
             className="inline-flex items-center gap-1 rounded border border-stone-700 bg-stone-800 px-2 py-1 text-[10px] font-semibold text-stone-200 hover:bg-stone-700"
           >
             <RotateCcw className="h-3 w-3" />
@@ -691,7 +690,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
               setPlaying(false);
               setFrameIdx(Number(e.target.value));
             }}
-            aria-label="Scrub airstrike preview frame"
+            aria-label={__t("Scrub airstrike preview frame")}
             className="h-1.5 flex-1 cursor-pointer accent-forge-500"
           />
           <span className="font-mono tabular-nums">
@@ -701,7 +700,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
 
         {sim.hasPlane && (
           <div className="flex items-center gap-2">
-            <span>Speed</span>
+            <span>{__t("Speed")}</span>
             <div className="h-1.5 w-20 overflow-hidden rounded-full bg-stone-800">
               <div
                 className="h-full rounded-full transition-[width] duration-75"

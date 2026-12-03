@@ -9,6 +9,7 @@ import {
   stockSpriteName,
 } from '../data/stockSprites';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
+import { t as __t } from '../i18n';
 
 
 /** Frame 0 of a resolved stock sprite, shown under any sprite field. */
@@ -22,7 +23,7 @@ export const StockSpriteThumb: React.FC<{ value: unknown }> = ({ value }) => {
     return (
       <p
         className="pt-1 text-[10px] text-stone-500 dark:text-stone-400"
-        title="Stock previews come from this install's Gfx.dir. Some sprites are not stored there."
+        title={__t("Stock previews come from this install's Gfx.dir. Some sprites are not stored there.")}
       >
         No Gfx.dir preview for {missing}; the editor falls back to its placeholder art.
       </p>

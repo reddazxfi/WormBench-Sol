@@ -8,6 +8,7 @@ import { NumberInput } from './NumberInput';
 import { PoisonDoseField } from './PoisonDoseField';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
+import { t as __t } from '../i18n';
 
 interface MeleeCardProps {
   project: WeaponProject;
@@ -63,10 +64,8 @@ const MeleeSoundField: React.FC<{
           <label
             htmlFor={`melee-${role}-sound`}
             className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500"
-            title="WA's own sample id, used while no WAV is loaded. 0 is silent."
-          >
-            Id
-          </label>
+            title={__t("WA's own sample id, used while no WAV is loaded. 0 is silent.")}
+          >{__t("Id")}{' '}</label>
           <NumberInput
             id={`melee-${role}-sound`}
             min={0}
@@ -85,10 +84,8 @@ const MeleeSoundField: React.FC<{
           <label
             htmlFor={`melee-${role}-priority`}
             className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500"
-            title="Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8."
-          >
-            Priority
-          </label>
+            title={__t("Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8.")}
+          >{__t("Priority")}{' '}</label>
           <select
             id={`melee-${role}-priority`}
             value={sound.priority}
@@ -128,7 +125,7 @@ const StrikeSoundCell: React.FC<{
         type="button"
         onClick={() => onChange({ id: 0, priority: fallbackPriority })}
         aria-label={`Strike ${index + 1} sound`}
-        title="Give this strike a sound of its own. Without one it plays the weapon's hit sound."
+        title={__t("Give this strike a sound of its own. Without one it plays the weapon's hit sound.")}
         className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold text-stone-500 hover:bg-stone-100 hover:text-forge-600 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-forge-400"
       >
         <Plus className="h-3 w-3" aria-hidden="true" />
@@ -183,7 +180,7 @@ const StrikeSoundCell: React.FC<{
         type="button"
         onClick={() => inputRef.current?.click()}
         aria-label={`Upload a WAV for strike ${index + 1}`}
-        title="Play a WAV of your own where this strike lands."
+        title={__t("Play a WAV of your own where this strike lands.")}
         className={`rounded p-0.5 hover:bg-sky-50 dark:hover:bg-sky-950/40 ${sound.file ? 'text-sky-600 dark:text-sky-400' : 'text-stone-400'}`}
       >
         <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -253,7 +250,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             the damage is the strike and not the record&apos;s shot, and the clip is its own
             clock. The red box in the Hold page&apos;s preview is this
             box, drawn at the aim you have set there, and it stops where the Hold page&apos;s
-            <span className="font-semibold"> Limit Aim</span> does.
+            <span className="font-semibold">{' '}{__t("Limit Aim")}</span> does.
           </p>
         </div>
         <label
@@ -321,23 +318,21 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               out of the shot and left the clip to end the turn itself. */}
           <p
             className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] leading-relaxed text-stone-600 dark:border-stone-800 dark:bg-stone-950/40 dark:text-stone-400"
-            title="A melee weapon fires a ghost: no art, no trail, no blast, no damage and no sound, so nothing leaves the worm a player can see. WA still builds the shot, which is what takes the ammo, plays the launch step and follows the scheme's turn and retreat options."
+            title={__t("A melee weapon fires a ghost: no art, no trail, no blast, no damage and no sound, so nothing leaves the worm a player can see. WA still builds the shot, which is what takes the ammo, plays the launch step and follows the scheme's turn and retreat options.")}
           >
             Space fires this weapon for real. The record&apos;s shot is a{' '}
-            <strong>ghost</strong>: no art, no trail, no blast, no damage, no sound, so nothing
+            <strong>{__t("ghost")}</strong>: no art, no trail, no blast, no damage, no sound, so nothing
             leaves the worm. WA takes the ammo, plays its own launch step, and the scheme&apos;s own
             retreat and turn options govern turn ending unless overridden in{' '}
-            <strong>Turn Handling</strong>.
+            <strong>{__t("Turn Handling")}</strong>.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="melee-radius"
                 className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                title="How far the strike reaches along the weapon, in pixels. The near edge starts at the worm's body, so a short reach is a punch and a long one is a spear."
-              >
-                Scan Reach (px)
-              </label>
+                title={__t("How far the strike reaches along the weapon, in pixels. The near edge starts at the worm's body, so a short reach is a punch and a long one is a spear.")}
+              >{__t("Scan Reach (px)")}{' '}</label>
               <NumberInput
                 id="melee-radius"
                 min={4}
@@ -355,10 +350,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               <label
                 htmlFor="melee-width"
                 className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                title="Half the arc's width, in pixels: how far to either side of the weapon the strike catches. A bat wants a wide one, a spear a narrow one."
-              >
-                Scan Width (px, each side)
-              </label>
+                title={__t("Half the arc's width, in pixels: how far to either side of the weapon the strike catches. A bat wants a wide one, a spear a narrow one.")}
+              >{__t("Scan Width (px, each side)")}{' '}</label>
               <NumberInput
                 id="melee-width"
                 min={2}
@@ -382,10 +375,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className="text-xs font-semibold text-stone-700 dark:text-stone-300"
-                title="Every strike the swing lands, in the order it lands. Each row is a hit of its own: a frame of the clip (20 ms each), its damage and how it throws. A frame past the end of the clip never lands, and the line below says so."
-              >
-                Strike Frames
-              </span>
+                title={__t("Every strike the swing lands, in the order it lands. Each row is a hit of its own: a frame of the clip (20 ms each), its damage and how it throws. A frame past the end of the clip never lands, and the line below says so.")}
+              >{__t("Strike Frames")}{' '}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -415,51 +406,37 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   <tr className="text-stone-500 dark:text-stone-400">
                     <th
                       className="px-1 pb-1 text-left font-semibold"
-                      title="The 50 Hz tick of the swing this strike lands on, 20 ms each. 0 lands on the press itself."
-                    >
-                      Frame
-                    </th>
+                      title={__t("The 50 Hz tick of the swing this strike lands on, 20 ms each. 0 lands on the press itself.")}
+                    >{__t("Frame")}{' '}</th>
                     <th
                       className="px-1 pb-1 text-left font-semibold"
-                      title="Damage handed to WA's own hit for this strike, so it goes through the normal health and knockback code."
-                    >
-                      Damage
-                    </th>
+                      title={__t("Damage handed to WA's own hit for this strike, so it goes through the normal health and knockback code.")}
+                    >{__t("Damage")}{' '}</th>
                     {melee.pushMode === 'aim' ? (
                       <th
                         className="px-1 pb-1 text-left font-semibold"
-                        title="This strike's shove along the aim, in WA's hurt speed (px per frame)."
-                      >
-                        Power
-                      </th>
+                        title={__t("This strike's shove along the aim, in WA's hurt speed (px per frame).")}
+                      >{__t("Power")}{' '}</th>
                     ) : (
                       <>
                         <th
                           className="px-1 pb-1 text-left font-semibold"
-                          title="This strike's literal horizontal throw. Blank uses the weapon's own vx."
-                        >
-                          vx
-                        </th>
+                          title={__t("This strike's literal horizontal throw. Blank uses the weapon's own vx.")}
+                        >{__t("vx")}{' '}</th>
                         <th
                           className="px-1 pb-1 text-left font-semibold"
-                          title="This strike's literal vertical throw. Blank uses the weapon's own vy."
-                        >
-                          vy
-                        </th>
+                          title={__t("This strike's literal vertical throw. Blank uses the weapon's own vy.")}
+                        >{__t("vy")}{' '}</th>
                       </>
                     )}
                     <th
                       className="px-1 pb-1 text-left font-semibold"
-                      title="Upward lift on this strike's throw, in px per frame (positive is up)."
-                    >
-                      Lift
-                    </th>
+                      title={__t("Upward lift on this strike's throw, in px per frame (positive is up).")}
+                    >{__t("Lift")}{' '}</th>
                     <th
                       className="px-1 pb-1 text-left font-semibold"
-                      title="This strike's own sound, played where it lands: a lighter jab before the heavy hit. A row with none plays the weapon's hit sound above."
-                    >
-                      Sound
-                    </th>
+                      title={__t("This strike's own sound, played where it lands: a lighter jab before the heavy hit. A row with none plays the weapon's hit sound above.")}
+                    >{__t("Sound")}{' '}</th>
                     <th className="w-6" />
                   </tr>
                 </thead>
@@ -598,7 +575,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
 
           <label
             htmlFor="melee-follow-swing"
-            title="Scan along the drawn swing angle at the hit frame instead of the aim pose. A cut through an arc then sweeps the box with the art, which is how an overhead swing reaches an overhead worm."
+            title={__t("Scan along the drawn swing angle at the hit frame instead of the aim pose. A cut through an arc then sweeps the box with the art, which is how an overhead swing reaches an overhead worm.")}
             className="flex cursor-pointer items-start gap-2 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800"
           >
             <input
@@ -609,7 +586,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               className="mt-0.5 h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs text-stone-700 dark:text-stone-300">
-              <span className="font-semibold">Follow the swing direction</span>
+              <span className="font-semibold">{__t("Follow the swing direction")}</span>
               <span className="block text-[11px] text-stone-500 dark:text-stone-400">
                 On: the box turns with the blade&apos;s angle at the hit frame. Off: it stays
                 straight along the aim, whatever the art is doing.
@@ -623,10 +600,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 <label
                   htmlFor="melee-push-mode"
                   className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                  title="How the victim is thrown: away along the weapon (the aim), or a fixed vx/vy of your own."
-                >
-                  Hit Direction
-                </label>
+                  title={__t("How the victim is thrown: away along the weapon (the aim), or a fixed vx/vy of your own.")}
+                >{__t("Hit Direction")}{' '}</label>
                 <select
                   id="melee-push-mode"
                   value={melee.pushMode}
@@ -635,26 +610,24 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   }
                   className={selectClass}
                 >
-                  <option value="aim">Along the aim (the weapon&apos;s direction)</option>
-                  <option value="fixed">Fixed vx / vy</option>
+                  <option value="aim">{__t("Along the aim (the weapon's direction)")}</option>
+                  <option value="fixed">{__t("Fixed vx / vy")}</option>
                 </select>
               </div>
               <div>
                 <label
                   htmlFor="melee-kind"
                   className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                  title="The hit kind. Electrical needs the weapon to declare px.electric, which the strike adds itself."
-                >
-                  Damage Type
-                </label>
+                  title={__t("The hit kind. Electrical needs the weapon to declare px.electric, which the strike adds itself.")}
+                >{__t("Damage Type")}{' '}</label>
                 <select
                   id="melee-kind"
                   value={melee.kind}
                   onChange={(event) => update({ kind: event.target.value as 'normal' | 'taze' })}
                   className={selectClass}
                 >
-                  <option value="normal">Normal</option>
-                  <option value="taze">Electrical (taze)</option>
+                  <option value="normal">{__t("Normal")}</option>
+                  <option value="taze">{__t("Electrical (taze)")}</option>
                 </select>
               </div>
             </div>
@@ -664,13 +637,13 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 id="melee-poison"
                 value={melee.poisonPower}
                 onChange={(poisonPower) => update({ poisonPower })}
-                hint="Each strike that lands also gives its worm `worm:poison(n)`, after the normal or taze hit. The dose is paid out as nonlethal health at turn boundaries."
+                hint={__t("Each strike that lands also gives its worm `worm:poison(n)`, after the normal or taze hit. The dose is paid out as nonlethal health at turn boundaries.")}
               />
             </div>
 
             {melee.kind === 'taze' && (
               <label
-                title="Electrify nearby mines into electric mines instead of detonating them during a taze melee swing (wf-lib/electric/taze_mine)."
+                title={__t("Electrify nearby mines into electric mines instead of detonating them during a taze melee swing (wf-lib/electric/taze_mine).")}
                 className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-semibold text-stone-700 dark:text-stone-300"
               >
                 <input
@@ -679,7 +652,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   onChange={(e) => onChange({ electricTazeMines: e.target.checked })}
                   className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span>Taze Mines Instead of Detonating (px.electric)</span>
+                <span>{__t("Taze Mines Instead of Detonating (px.electric)")}</span>
               </label>
             )}
 
@@ -689,10 +662,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   <label
                     htmlFor="melee-push-vx"
                     className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                    title="The weapon's own literal horizontal throw, used by any strike whose vx column is left on it. In WA's hurt units (px per frame); positive is to the right on screen."
-                  >
-                    Default vx
-                  </label>
+                    title={__t("The weapon's own literal horizontal throw, used by any strike whose vx column is left on it. In WA's hurt units (px per frame); positive is to the right on screen.")}
+                  >{__t("Default vx")}{' '}</label>
                   <NumberInput
                     id="melee-push-vx"
                     step={0.5}
@@ -711,10 +682,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   <label
                     htmlFor="melee-push-vy"
                     className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300"
-                    title="The weapon's own literal vertical throw, used by any strike whose vy column is left on it, in WA's hurt units (px per frame). Negative is up."
-                  >
-                    Default vy
-                  </label>
+                    title={__t("The weapon's own literal vertical throw, used by any strike whose vy column is left on it, in WA's hurt units (px per frame). Negative is up.")}
+                  >{__t("Default vy")}{' '}</label>
                   <NumberInput
                     id="melee-push-vy"
                     step={0.5}
@@ -747,26 +716,22 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className="text-xs font-semibold text-stone-700 dark:text-stone-300"
-                title="Played at the worm a strike lands on (the hit) or at the striker when a strike takes nobody (the whiff). Either can be one of WA's own sample ids or an uploaded PCM WAV; a WAV wins over the id and needs no stock sample slot. The default whiff is 96, the one WA plays for a grenade throw and for the baseball bat coming off nothing."
-              >
-                Strike Sounds
-              </span>
-              <span className="text-[10px] text-stone-400 dark:text-stone-500">
-                WA id or your own WAV
-              </span>
+                title={__t("Played at the worm a strike lands on (the hit) or at the striker when a strike takes nobody (the whiff). Either can be one of WA's own sample ids or an uploaded PCM WAV; a WAV wins over the id and needs no stock sample slot. The default whiff is 96, the one WA plays for a grenade throw and for the baseball bat coming off nothing.")}
+              >{__t("Strike Sounds")}{' '}</span>
+              <span className="text-[10px] text-stone-400 dark:text-stone-500">{__t("WA id or your own WAV")}{' '}</span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <MeleeSoundField
                 role="hit"
-                label="Hit Sound"
-                hint="Played where each strike lands, at the worm it took. Every strike plays it once, however many worms it takes, and a strike row in the table above can name a sample of its own instead: that is how a combo opens light and ends heavy."
+                label={__t("Hit Sound")}
+                hint={__t("Played where each strike lands, at the worm it took. Every strike plays it once, however many worms it takes, and a strike row in the table above can name a sample of its own instead: that is how a combo opens light and ends heavy.")}
                 sound={melee.hitSound}
                 onChange={(sound) => update({ hitSound: sound })}
               />
               <MeleeSoundField
                 role="miss"
-                label="Miss Sound"
-                hint="Played at the striker when a strike lands on nothing, which is the only way a whiff is heard: the claim eats WA's fire, so the record's own sound never plays. 96 is WA's grenade throw and the baseball bat's miss."
+                label={__t("Miss Sound")}
+                hint={__t("Played at the striker when a strike lands on nothing, which is the only way a whiff is heard: the claim eats WA's fire, so the record's own sound never plays. 96 is WA's grenade throw and the baseball bat's miss.")}
                 sound={melee.missSound}
                 onChange={(sound) => update({ missSound: sound })}
               />
@@ -783,7 +748,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
           <div className="grid gap-3 sm:grid-cols-2">
             <label
               htmlFor="melee-once"
-              title="Each strike hits a worm once. Off means a strike keeps hitting every frame its box overlaps, which drains health fast."
+              title={__t("Each strike hits a worm once. Off means a strike keeps hitting every frame its box overlaps, which drains health fast.")}
               className="flex cursor-pointer items-start gap-2 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800"
             >
               <input
@@ -794,7 +759,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 className="mt-0.5 h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
               />
               <span className="text-xs text-stone-700 dark:text-stone-300">
-                <span className="font-semibold">One hit per worm</span>
+                <span className="font-semibold">{__t("One hit per worm")}</span>
                 <span className="block text-[11px] text-stone-500 dark:text-stone-400">
                   Per strike, not per frame: a worm in the box for a three-hit combo takes all
                   three.
@@ -803,7 +768,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             </label>
             <label
               htmlFor="melee-spare-shooter"
-              title="Leave the worm holding the weapon out of its own strike, so a long reach can't hit the swinger."
+              title={__t("Leave the worm holding the weapon out of its own strike, so a long reach can't hit the swinger.")}
               className="flex cursor-pointer items-start gap-2 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800"
             >
               <input
@@ -814,7 +779,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 className="mt-0.5 h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
               />
               <span className="text-xs text-stone-700 dark:text-stone-300">
-                <span className="font-semibold">Spare the firing worm</span>
+                <span className="font-semibold">{__t("Spare the firing worm")}</span>
                 <span className="block text-[11px] text-stone-500 dark:text-stone-400">
                   Never hit the worm that swung.
                 </span>
@@ -824,7 +789,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
 
           <label
             htmlFor="melee-log"
-            title="Print the swing and the strike to WormBench's log: the hit tick, the scan vector and every worm the box took. It is the only way to tell a swing that never started from one that started and found nothing."
+            title={__t("Print the swing and the strike to WormBench's log: the hit tick, the scan vector and every worm the box took. It is the only way to tell a swing that never started from one that started and found nothing.")}
             className="flex cursor-pointer items-start gap-2 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800"
           >
             <input
@@ -835,10 +800,10 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               className="mt-0.5 h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs text-stone-700 dark:text-stone-300">
-              <span className="font-semibold">Log the strike</span>
+              <span className="font-semibold">{__t("Log the strike")}</span>
               <span className="block text-[11px] text-stone-500 dark:text-stone-400">
                 Print the hit tick, the scan direction and every worm it took ({' '}
-                <span className="font-mono">log = true</span>).
+                <span className="font-mono">{__t("log = true")}</span>).
               </span>
             </span>
           </label>

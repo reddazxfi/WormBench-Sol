@@ -20,6 +20,7 @@ import { DEFAULT_FIRE_SEQUENCE, mergeFireSequenceConfig } from '../data/fireSequ
 import { BeamPreview } from './BeamPreview';
 import { SectionHeader, TooltipLabel, UnitNumberInput } from './RecordEditor';
 import { AlertTriangle, Clock, Eye, Layers, Sparkles, Sliders } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 interface BeamPreBufferCardProps {
   project: WeaponProject;
@@ -103,10 +104,10 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Pre-Buffer Beam"
+        title={__t("Pre-Buffer Beam")}
         code="BEAM.pre_buffer = { ... } (wfws_firing)"
         icon={<Sparkles className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Custom charge-up ribbon, converging rails, and muzzle orb drawn during the pre-fire buffer before the main shot discharges."
+        desc={__t("Custom charge-up ribbon, converging rails, and muzzle orb drawn during the pre-fire buffer before the main shot discharges.")}
         right={
           <label
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
@@ -121,9 +122,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               onChange={(e) => updatePb({ enabled: e.target.checked })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              Enable Pre-Buffer Beam
-            </span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Pre-Buffer Beam")}{' '}</span>
           </label>
         }
       />
@@ -134,9 +133,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <Clock className="h-4 w-4 shrink-0 text-forge-500" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                Charge Buffer Duration
-              </div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Charge Buffer Duration")}{' '}</div>
               <div className="text-[11px] text-stone-500 dark:text-stone-400">
                 50 Hz frames before discharge ({(beam.bufferFrames * 20)} ms). Applies to both direct{' '}
                 <code className="font-mono">firing.beam</code> and sequenced <code className="font-mono">firing.beam_buffer</code>.
@@ -181,9 +178,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               type="button"
               onClick={() => setBufferFrames(25)}
               className="shrink-0 cursor-pointer rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-            >
-              Set 25f (0.5s)
-            </button>
+            >{__t("Set 25f (0.5s)")}{' '}</button>
           </div>
         )}
       </div>
@@ -191,12 +186,8 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
       {/* Presets Strip */}
       <div className={cardBox}>
         <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-            Pre-Buffer Presets
-          </div>
-          <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">
-            one click enables + configures
-          </span>
+          <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Pre-Buffer Presets")}{' '}</div>
+          <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">{__t("one click enables + configures")}{' '}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {BEAM_PRE_BUFFER_PRESETS.map((preset) => {
@@ -240,9 +231,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Eye className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                Visibility &amp; Muzzle Orb
-              </div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Visibility & Muzzle Orb")}{' '}</div>
             </div>
             <div className="flex flex-wrap gap-4">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300 cursor-pointer">
@@ -252,7 +241,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   onChange={(e) => updatePb({ showBeam: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Draw Pre-Buffer Ribbon</span>
+                <span>{__t("Draw Pre-Buffer Ribbon")}</span>
               </label>
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input
@@ -261,16 +250,16 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   onChange={(e) => updatePb({ showOrb: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Draw Muzzle Charge Orb</span>
+                <span>{__t("Draw Muzzle Charge Orb")}</span>
               </label>
             </div>
             {pb.showOrb && (
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
                   <TooltipLabel
-                    label="Orb Scale"
+                    label={__t("Orb Scale")}
                     code="orb_scale"
-                    desc="Size multiplier applied to the charging muzzle orb and orbiting motes."
+                    desc={__t("Size multiplier applied to the charging muzzle orb and orbiting motes.")}
                   />
                   <UnitNumberInput
                     min={0.25}
@@ -287,9 +276,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                 </div>
                 <div>
                   <TooltipLabel
-                    label="Orbiting Motes"
+                    label={__t("Orbiting Motes")}
                     code="orb_motes"
-                    desc="Number of swirling mini-orbs pulled into the muzzle during charge (0..12)."
+                    desc={__t("Number of swirling mini-orbs pulled into the muzzle during charge (0..12).")}
                   />
                   <UnitNumberInput
                     min={0}
@@ -311,16 +300,14 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Sliders className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                Reach &amp; Geometry
-              </div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Reach & Geometry")}{' '}</div>
             </div>
 
             <div>
               <TooltipLabel
-                label="Charge Reach Mode"
+                label={__t("Charge Reach Mode")}
                 code="reach"
-                desc="Extending grows outward with charge progress. Full-Length holds the whole laser sight immediately. Converging Twin Rails closes two outer rails inward onto the aim line."
+                desc={__t("Extending grows outward with charge progress. Full-Length holds the whole laser sight immediately. Converging Twin Rails closes two outer rails inward onto the aim line.")}
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -349,9 +336,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <TooltipLabel
-                  label="Buffer Range"
+                  label={__t("Buffer Range")}
                   code="range"
-                  desc="Maximum length of the pre-buffer beam in px. Set 0 to inherit the main beam's range."
+                  desc={__t("Maximum length of the pre-buffer beam in px. Set 0 to inherit the main beam's range.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -369,9 +356,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               {pb.reach === 'converge' && (
                 <div>
                   <TooltipLabel
-                    label="Rail Spread"
+                    label={__t("Rail Spread")}
                     code="converge_spread"
-                    desc="Starting lateral separation (px) between the twin converging rails before they lock together."
+                    desc={__t("Starting lateral separation (px) between the twin converging rails before they lock together.")}
                   />
                   <UnitNumberInput
                     min={4}
@@ -389,26 +376,26 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               )}
               <div>
                 <TooltipLabel
-                  label="Path Shape"
+                  label={__t("Path Shape")}
                   code="path"
-                  desc="Centerline shape of the pre-buffer beam: straight laser, bowed arc, or crackling lightning."
+                  desc={__t("Centerline shape of the pre-buffer beam: straight laser, bowed arc, or crackling lightning.")}
                 />
                 <select
                   value={pb.path}
                   onChange={(e) => updatePb({ path: e.target.value as BeamPathKind })}
                   className={selectClass}
                 >
-                  <option value="straight">Straight</option>
-                  <option value="arc">Curved Arc</option>
-                  <option value="jagged">Jagged Arc</option>
+                  <option value="straight">{__t("Straight")}</option>
+                  <option value="arc">{__t("Curved Arc")}</option>
+                  <option value="jagged">{__t("Jagged Arc")}</option>
                 </select>
               </div>
               {pb.path === 'arc' && (
                 <div>
                   <TooltipLabel
-                    label="Arc Bulge"
+                    label={__t("Arc Bulge")}
                     code="bulge"
-                    desc="Peak perpendicular bow at midpoint (px). Positive arches up."
+                    desc={__t("Peak perpendicular bow at midpoint (px). Positive arches up.")}
                   />
                   <UnitNumberInput
                     min={-160}
@@ -424,9 +411,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               {pb.path === 'jagged' && (
                 <div>
                   <TooltipLabel
-                    label="Arc Noise"
+                    label={__t("Arc Noise")}
                     code="noise"
-                    desc="Lateral crackling amplitude for jagged pre-buffer arcs (px)."
+                    desc={__t("Lateral crackling amplitude for jagged pre-buffer arcs (px).")}
                   />
                   <UnitNumberInput
                     min={0}
@@ -441,9 +428,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               )}
               <div>
                 <TooltipLabel
-                  label="Vertices"
+                  label={__t("Vertices")}
                   code="points"
-                  desc="Number of sample points along the pre-buffer beam (2..32)."
+                  desc={__t("Number of sample points along the pre-buffer beam (2..32).")}
                 />
                 <UnitNumberInput
                   min={2}
@@ -465,21 +452,19 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                 onChange={(e) => updatePb({ stopOnTerrain: e.target.checked })}
                 className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
               />
-              <span>Stop Pre-Buffer Beam at Solid Terrain (`wa.land.trace`)</span>
+              <span>{__t("Stop Pre-Buffer Beam at Solid Terrain (`wa.land.trace`)")}</span>
             </label>
           </div>
 
           {/* 3. Width & Charge Taper */}
           <div className={cardBox}>
-            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-              Width &amp; Charge Taper
-            </div>
+            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Width & Charge Taper")}{' '}</div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <TooltipLabel
-                  label="Muzzle Width"
+                  label={__t("Muzzle Width")}
                   code="core_width"
-                  desc="Core ribbon width at the muzzle (px)."
+                  desc={__t("Core ribbon width at the muzzle (px).")}
                 />
                 <UnitNumberInput
                   min={0.5}
@@ -494,9 +479,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Tip Width"
+                  label={__t("Tip Width")}
                   code="tip_width"
-                  desc="Core ribbon width at the far end (px)."
+                  desc={__t("Core ribbon width at the far end (px).")}
                 />
                 <UnitNumberInput
                   min={0.5}
@@ -511,9 +496,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Glow Width"
+                  label={__t("Glow Width")}
                   code="glow_width"
-                  desc="Outer additive halo width (0 disables halo pass)."
+                  desc={__t("Outer additive halo width (0 disables halo pass).")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -528,9 +513,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Full-Charge Scale"
+                  label={__t("Full-Charge Scale")}
                   code="end_width_scale"
-                  desc="Width multiplier reached at 100% buffer charge (e.g. 1.5 swells thicker right before discharge)."
+                  desc={__t("Width multiplier reached at 100% buffer charge (e.g. 1.5 swells thicker right before discharge).")}
                 />
                 <UnitNumberInput
                   min={0.1}
@@ -552,9 +537,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
           <div className={cardBox}>
             <div className="flex items-center gap-2">
               <Layers className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                Color, Dynamics &amp; Texture Set
-              </div>
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Color, Dynamics & Texture Set")}{' '}</div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -589,16 +572,16 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   onChange={(e) => updatePb({ rainbow: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Rainbow Hue Cycle</span>
+                <span>{__t("Rainbow Hue Cycle")}</span>
               </label>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <TooltipLabel
-                  label="Start Alpha"
+                  label={__t("Start Alpha")}
                   code="alpha_start"
-                  desc="Ribbon opacity at the beginning of charge (0..1)."
+                  desc={__t("Ribbon opacity at the beginning of charge (0..1).")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -612,9 +595,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="End Alpha"
+                  label={__t("End Alpha")}
                   code="alpha_end"
-                  desc="Ribbon opacity at full charge right before release (0..1)."
+                  desc={__t("Ribbon opacity at full charge right before release (0..1).")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -628,9 +611,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Pulse"
+                  label={__t("Pulse")}
                   code="pulse"
-                  desc="Smooth sinusoidal brightness ripple during charge (0..1)."
+                  desc={__t("Smooth sinusoidal brightness ripple during charge (0..1).")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -644,9 +627,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Flicker"
+                  label={__t("Flicker")}
                   code="flicker"
-                  desc="Per-frame electric flicker intensity during buffer (0..1)."
+                  desc={__t("Per-frame electric flicker intensity during buffer (0..1).")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -663,9 +646,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <TooltipLabel
-                  label="Texture Set"
+                  label={__t("Texture Set")}
                   code="sprite / glow_sprite / orb_sprite"
-                  desc="Choose a different wfws.sdk texture family just for the pre-buffer charge, or inherit the main beam's sheets."
+                  desc={__t("Choose a different wfws.sdk texture family just for the pre-buffer charge, or inherit the main beam's sheets.")}
                 />
                 <select
                   value={pb.artStyle}
@@ -684,9 +667,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Draw Layer"
+                  label={__t("Draw Layer")}
                   code="depth"
-                  desc="Override draw depth band during buffer or inherit main beam depth."
+                  desc={__t("Override draw depth band during buffer or inherit main beam depth.")}
                 />
                 <select
                   value={pb.depth}
@@ -696,9 +679,9 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   className={selectClass}
                 >
                   <option value="inherit">Inherit Main Beam ({beam.depth})</option>
-                  <option value="FRONT">Front (Above Worms &amp; Land)</option>
-                  <option value="EFFECTS">Effects Layer</option>
-                  <option value="OBJECTS">Objects / Midground Layer</option>
+                  <option value="FRONT">{__t("Front (Above Worms & Land)")}</option>
+                  <option value="EFFECTS">{__t("Effects Layer")}</option>
+                  <option value="OBJECTS">{__t("Objects / Midground Layer")}</option>
                 </select>
               </div>
             </div>
@@ -718,7 +701,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Inspect Pre-Buffer Charge in Stage</span>
+              <span>{__t("Inspect Pre-Buffer Charge in Stage")}</span>
             </button>
           </div>
         ) : null}

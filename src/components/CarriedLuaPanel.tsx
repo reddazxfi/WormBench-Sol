@@ -4,6 +4,7 @@ import { FileCode2, Power } from 'lucide-react';
 import { availableRequiresForCheck, generateLuaCode, weaponManifestPart } from '../utils/luaGenerator';
 import { checkLua } from '../utils/luaCheck';
 import { LuaFindings } from './LuaFindings';
+import { t as __t } from '../i18n';
 
 interface CarriedLuaPanelProps {
   project: WeaponProject;
@@ -245,9 +246,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                 </button>
               </div>
               <details className="mt-1.5">
-                <summary className="cursor-pointer text-[10px] font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100">
-                  Show the code
-                </summary>
+                <summary className="cursor-pointer text-[10px] font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100">{__t("Show the code")}{' '}</summary>
                 <pre className="mt-1.5 max-h-64 overflow-auto rounded-md bg-stone-950 p-2.5 font-mono text-[11px] leading-relaxed text-stone-100 select-text border border-stone-800">
                   {row.text}
                 </pre>

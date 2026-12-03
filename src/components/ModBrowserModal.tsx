@@ -17,6 +17,7 @@ import { readDroppedItems, readFileTexts, readZipTexts } from '../utils/modLib/l
 import { importBundleWeapon } from '../utils/modLib/importWeapon';
 import { importBundlePack } from '../utils/modLib/importPack';
 import type { PackProject, WeaponProject } from '../types/weapon';
+import { t as __t } from '../i18n';
 
 interface Props {
   onClose: () => void;
@@ -175,7 +176,7 @@ export function ModBrowserModal({
                 Bundles this editor writes (the WFWS format) map back into the panels and
                 re-export the same bytes. A Project X port can be read too, and its callbacks,
                 registrations and the sheets and WAVs they name are carried, but <strong
-                className="font-semibold">nothing guarantees the custom code stays put</strong>:
+                className="font-semibold">{__t("nothing guarantees the custom code stays put")}</strong>:
                 it is rebuilt from the editor's own Lua, so formatting, the placement of
                 helpers and anything the reader can't model can change or be left out. Read
                 the Carried Lua panel and the exported file before shipping the weapon.
@@ -185,7 +186,7 @@ export function ModBrowserModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={__t("Close")}
             className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
           >
             <X className="w-4 h-4" />
@@ -233,9 +234,7 @@ export function ModBrowserModal({
             </span>
           )}
           {phase === 'idle' && (
-            <span className="ml-auto text-[11px] text-stone-400">
-              folder or zip, read locally, nothing is uploaded
-            </span>
+            <span className="ml-auto text-[11px] text-stone-400">{__t("folder or zip, read locally, nothing is uploaded")}{' '}</span>
           )}
         </div>
 
@@ -262,9 +261,7 @@ export function ModBrowserModal({
           >
             <div className="space-y-1.5">
               <Package className="w-8 h-8 mx-auto text-stone-400" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Drop a mod folder or `.zip` here
-              </div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop a mod folder or `.zip` here")}{' '}</div>
               <p className="text-[11px] text-stone-500 max-w-sm">
                 `D:\Worms Armageddon\WormBench\Mods` works as a whole: nested bundles like
                 `wf-lib/px` are found by their own `mod.toml`.
@@ -274,7 +271,7 @@ export function ModBrowserModal({
         )}
 
         {phase === 'reading' && (
-          <div className="flex-1 grid place-items-center text-xs text-stone-500">Reading…</div>
+          <div className="flex-1 grid place-items-center text-xs text-stone-500">{__t("Reading…")}</div>
         )}
 
         {phase === 'error' && (
@@ -324,8 +321,8 @@ export function ModBrowserModal({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter weapons by id or name"
-                  aria-label="Filter weapons"
+                  placeholder={__t("Filter weapons by id or name")}
+                  aria-label={__t("Filter weapons")}
                   className="flex-1 bg-transparent text-xs text-stone-800 dark:text-stone-200 focus:outline-hidden"
                 />
               </div>

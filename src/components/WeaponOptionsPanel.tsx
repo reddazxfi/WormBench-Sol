@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, Settings2 } from 'lucide-react';
 import type { WeaponOptionConfig, WeaponProject } from '../types/weapon';
 import { NumberInput } from './NumberInput';
+import { t as __t } from '../i18n';
 
 interface WeaponOptionsPanelProps {
   project: WeaponProject;
@@ -79,7 +80,7 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
           className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-50/75 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition-colors hover:border-amber-400 hover:bg-amber-100/80 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100 dark:hover:bg-amber-900/40"
         >
           <Settings2 className="h-3 w-3" aria-hidden="true" />
-          <span>Weapon Options</span>
+          <span>{__t("Weapon Options")}</span>
           <span className="font-mono text-[10px] opacity-70">{options.length}</span>
           <ChevronDown
             className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -112,10 +113,8 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
                     {option.data && (
                       <span
                         className="ml-1.5 rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-800 dark:bg-sky-950/60 dark:text-sky-200"
-                        title="data = true: this option is also the weapon data field of the same key"
-                      >
-                        data
-                      </span>
+                        title={__t("data = true: this option is also the weapon data field of the same key")}
+                      >{__t("data")}{' '}</span>
                     )}
                   </label>
                   <span className="block truncate font-mono text-[10px] text-stone-400">

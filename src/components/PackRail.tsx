@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { PackProject } from '../types/weapon';
+import { t as __t } from '../i18n';
 
 const ARCHETYPE_BADGE: Record<string, string> = {
   power: 'Projectile',
@@ -70,8 +71,8 @@ export const PackRail: React.FC<PackRailProps> = ({
             type="button"
             onClick={onImportWeapon}
             className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
-            title="Read an installed mod and add its weapon to this bundle"
-            aria-label="Add a weapon from installed mods"
+            title={__t("Read an installed mod and add its weapon to this bundle")}
+            aria-label={__t("Add a weapon from installed mods")}
           >
             <Upload className="h-3 w-3" aria-hidden="true" />
           </button>
@@ -79,8 +80,8 @@ export const PackRail: React.FC<PackRailProps> = ({
             type="button"
             onClick={onAddWeapon}
             className="rounded-md border border-stone-200 bg-white p-1 text-stone-700 transition-colors hover:border-forge-400 hover:bg-forge-50/60 hover:text-forge-700 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-forge-500/60 dark:hover:text-forge-300 cursor-pointer"
-            title="Add a blank weapon (the stock Grenade record) to this bundle"
-            aria-label="Add a blank weapon"
+            title={__t("Add a blank weapon (the stock Grenade record) to this bundle")}
+            aria-label={__t("Add a blank weapon")}
           >
             <Plus className="h-3 w-3" aria-hidden="true" />
           </button>
@@ -90,7 +91,7 @@ export const PackRail: React.FC<PackRailProps> = ({
       {many ? (
         <div className="space-y-1.5">
           <label className="block">
-            <span className="sr-only">Active weapon in bundle</span>
+            <span className="sr-only">{__t("Active weapon in bundle")}</span>
             <select
               value={activeIndex}
               onChange={(event) => onSelect(Number(event.target.value))}
@@ -109,18 +110,18 @@ export const PackRail: React.FC<PackRailProps> = ({
               type="button"
               onClick={() => onDuplicate(activeIndex)}
               className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
-              title="Add a copy of this weapon to the bundle"
+              title={__t("Add a copy of this weapon to the bundle")}
             >
               <Copy className="h-3 w-3" aria-hidden="true" />
-              <span>Copy</span>
+              <span>{__t("Copy")}</span>
             </button>
             <button
               type="button"
               onClick={() => onMove(activeIndex, -1)}
               disabled={activeIndex === 0}
               className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:bg-stone-50 disabled:opacity-40 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer disabled:cursor-not-allowed"
-              title="Move up in the bundle"
-              aria-label="Move this weapon up"
+              title={__t("Move up in the bundle")}
+              aria-label={__t("Move this weapon up")}
             >
               <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -129,8 +130,8 @@ export const PackRail: React.FC<PackRailProps> = ({
               onClick={() => onMove(activeIndex, 1)}
               disabled={activeIndex === pack.weapons.length - 1}
               className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:bg-stone-50 disabled:opacity-40 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer disabled:cursor-not-allowed"
-              title="Move down in the bundle"
-              aria-label="Move this weapon down"
+              title={__t("Move down in the bundle")}
+              aria-label={__t("Move this weapon down")}
             >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -138,8 +139,8 @@ export const PackRail: React.FC<PackRailProps> = ({
               type="button"
               onClick={() => onRemove(activeIndex)}
               className="ml-auto rounded-md border border-stone-200 bg-white p-1 text-stone-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-400 dark:hover:border-rose-900/60 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 cursor-pointer"
-              title="Remove this weapon from the bundle"
-              aria-label="Remove this weapon from the bundle"
+              title={__t("Remove this weapon from the bundle")}
+              aria-label={__t("Remove this weapon from the bundle")}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -149,16 +150,16 @@ export const PackRail: React.FC<PackRailProps> = ({
         <div className="flex items-center justify-between gap-2 px-1 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
           <span className="flex items-center gap-1.5 min-w-0">
             <FolderPlus className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />
-            <span className="truncate">Add a weapon for a pack</span>
+            <span className="truncate">{__t("Add a weapon for a pack")}</span>
           </span>
           <button
             type="button"
             onClick={() => onDuplicate(0)}
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
-            title="Duplicate this weapon into a multi-weapon bundle"
+            title={__t("Duplicate this weapon into a multi-weapon bundle")}
           >
             <Copy className="h-3 w-3" aria-hidden="true" />
-            <span>Copy</span>
+            <span>{__t("Copy")}</span>
           </button>
         </div>
       )}
@@ -191,7 +192,7 @@ export const WeaponSwitcher: React.FC<WeaponSwitcherProps> = ({
     <span className="flex items-center gap-1">
       {many && (
         <label className="flex items-center gap-1.5">
-          <span className="sr-only">Weapon in this bundle</span>
+          <span className="sr-only">{__t("Weapon in this bundle")}</span>
           <select
             value={activeIndex}
             onChange={(event) => onSelect(Number(event.target.value))}
@@ -210,8 +211,8 @@ export const WeaponSwitcher: React.FC<WeaponSwitcherProps> = ({
           type="button"
           onClick={onAdd}
           className="rounded-md border border-forge-300/80 bg-forge-50/75 p-1 text-forge-700 dark:border-forge-700/60 dark:bg-forge-950/30 dark:text-forge-300"
-          aria-label="Add a weapon to this bundle"
-          title="Add a blank weapon to this bundle"
+          aria-label={__t("Add a weapon to this bundle")}
+          title={__t("Add a blank weapon to this bundle")}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
         </button>

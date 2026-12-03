@@ -8,6 +8,7 @@ import {
   loadDesktopWaLevel,
   type DesktopWaLevelEntry,
 } from '../../utils/waAssets/themeStore';
+import { t as __t } from '../../i18n';
 
 interface StageThemeModalProps {
   open: boolean;
@@ -214,7 +215,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Stage Level and Asset Backdrops"
+      aria-label={__t("Stage Level and Asset Backdrops")}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -238,9 +239,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-forge-600 dark:text-forge-400" aria-hidden="true" />
             <div>
-              <h2 className="font-heading text-sm font-bold text-stone-900 dark:text-stone-100">
-                Unified Stage Backdrops &amp; WA Level Loader
-              </h2>
+              <h2 className="font-heading text-sm font-bold text-stone-900 dark:text-stone-100">{__t("Unified Stage Backdrops & WA Level Loader")}{' '}</h2>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 Hot-swap the preview backdrop using built-in themes, WA level.dir folders, or waLV PNG maps. Preview only, never exported.
               </p>
@@ -250,7 +249,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            aria-label="Close stage theme modal"
+            aria-label={__t("Close stage theme modal")}
             className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200/70 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -318,7 +317,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                     )}
                     {isCustom && confirming && (
                       <div className="flex items-center justify-between gap-1 border-t border-rose-200 bg-rose-50/90 px-2 py-1 text-[10px] dark:border-rose-900 dark:bg-rose-950/60">
-                        <span className="font-semibold text-rose-800 dark:text-rose-200">Remove theme?</span>
+                        <span className="font-semibold text-rose-800 dark:text-rose-200">{__t("Remove theme?")}</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
@@ -327,16 +326,12 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                               onDeleteTheme(t.id);
                             }}
                             className="rounded bg-rose-600 px-1.5 py-0.5 font-semibold text-white hover:bg-rose-700 cursor-pointer"
-                          >
-                            Delete
-                          </button>
+                          >{__t("Delete")}{' '}</button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
                             className="rounded border border-stone-300 bg-white px-1.5 py-0.5 font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
+                          >{__t("Cancel")}{' '}</button>
                         </div>
                       </div>
                     )}
@@ -348,9 +343,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
 
           {/* Load WA Level / Map Controls */}
           <section className="space-y-2.5 rounded-xl border border-stone-200/90 bg-stone-50/60 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
-            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-              Load Worms Armageddon Level or Image Map
-            </div>
+            <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Load Worms Armageddon Level or Image Map")}{' '}</div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
               Pick a WA theme folder (containing <code className="font-mono">level.dir</code> and optional <code className="font-mono">water.dir</code>), a standalone <code className="font-mono">level.dir</code>, or a <code className="font-mono">.png</code> image map.
             </p>
@@ -387,7 +380,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-forge-400/60 bg-forge-500/15 px-3 py-1.5 text-xs font-semibold text-forge-700 hover:bg-forge-500/25 dark:text-forge-300 cursor-pointer"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
-                <span>Pick WA Theme Folder</span>
+                <span>{__t("Pick WA Theme Folder")}</span>
               </button>
               <button
                 type="button"
@@ -396,7 +389,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
-                <span>Pick level.dir / .png Map</span>
+                <span>{__t("Pick level.dir / .png Map")}</span>
               </button>
               {isDesktopBuild() && (
                 <button
@@ -406,7 +399,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-500/25 dark:text-amber-300 cursor-pointer"
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
-                  <span>Scan WA DATA\Level\</span>
+                  <span>{__t("Scan WA DATA\\Level\\")}</span>
                 </button>
               )}
             </div>
@@ -417,7 +410,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                   type="text"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Filter WA levels (e.g. Lowpoly, Space, Forest)..."
+                  placeholder={__t("Filter WA levels (e.g. Lowpoly, Space, Forest)...")}
                   className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
                 />
                 <div className="grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
@@ -451,9 +444,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
           <section className="space-y-2 rounded-xl border border-stone-200/90 bg-stone-50/60 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                  Preview-Only Local Weapon Icons
-                </div>
+                <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Preview-Only Local Weapon Icons")}{' '}</div>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
                   Load your local WA Weapon Icons PNG folder to show authentic 32x32 icons in the studio (auto strips solid corner background). Never exported.
                 </p>
@@ -484,7 +475,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer"
             >
               <ImageIcon className="h-3.5 w-3.5" />
-              <span>Load Local Weapon Icons Folder</span>
+              <span>{__t("Load Local Weapon Icons Folder")}</span>
             </button>
           </section>
         </div>

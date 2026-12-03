@@ -10,6 +10,7 @@ import {
 } from '../data/contactAura';
 import { UnitNumberInput } from './NumberInput';
 import { SectionHeader, SubSectionTitle, TooltipLabel } from './RecordEditor';
+import { t as __t } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -107,9 +108,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
   if (!supported) {
     return (
       <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-950/60 dark:text-stone-400">
-        <div className="font-semibold text-stone-900 dark:text-stone-100">
-          Contact Aura requires projectile flight
-        </div>
+        <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Contact Aura requires projectile flight")}{' '}</div>
         <p>
           Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.
         </p>
@@ -121,10 +120,10 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
     <div className="space-y-4">
       <div className="space-y-1">
         <SectionHeader
-          title="Contact Aura"
+          title={__t("Contact Aura")}
           icon={<Orbit className="h-4 w-4 text-amber-500" aria-hidden="true" />}
           code="scripts.contact_aura"
-          desc="Bulldozer-style per-tick proximity hit and knockback loop (worms, mines, crates, oil drums, magnets and turrets) without digging terrain."
+          desc={__t("Bulldozer-style per-tick proximity hit and knockback loop (worms, mines, crates, oil drums, magnets and turrets) without digging terrain.")}
           right={
             <div className="flex items-center gap-2">
               {cfg.enabled && (
@@ -147,11 +146,11 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                       spareShooter: true,
                     })
                   }
-                  title="Reset tuning parameters to PX Bulldozer defaults"
+                  title={__t("Reset tuning parameters to PX Bulldozer defaults")}
                   className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Bulldozer Defaults</span>
+                  <span>{__t("Bulldozer Defaults")}</span>
                 </button>
               )}
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100">
@@ -175,9 +174,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-stone-300/90 bg-stone-50/70 p-3.5 text-xs text-stone-600 dark:border-stone-700/80 dark:bg-stone-950/50 dark:text-stone-400">
           <Orbit className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
           <div className="space-y-1">
-            <div className="font-semibold text-stone-900 dark:text-stone-100">
-              Turns any flying projectile into a ramming / aura field
-            </div>
+            <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Turns any flying projectile into a ramming / aura field")}{' '}</div>
             <p>
               Runs the Bulldozer proximity loop on every active 50 Hz tick in flight via{' '}
               <code className="font-mono text-[11px]">wf-lib/wfws_scripts</code>, hitting and shoving nearby worms,
@@ -188,8 +185,8 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
       ) : (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <SubSectionTitle title="Applied To" code="scripts.contact_aura.target" />
-            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Contact aura target">
+            <SubSectionTitle title={__t("Applied To")} code="scripts.contact_aura.target" />
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={__t("Contact aura target")}>
               {CONTACT_AURA_TARGETS.map((opt) => {
                 const selected = cfg.target === opt.id;
                 return (
@@ -242,9 +239,9 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
 
           <div className="space-y-1">
             <TooltipLabel
-              label="Hit Kind"
+              label={__t("Hit Kind")}
               code="scripts.contact_aura.kind"
-              desc="WA hit classification sent to worms, objects, and actors. Select Taze to arm px.electric shocks."
+              desc={__t("WA hit classification sent to worms, objects, and actors. Select Taze to arm px.electric shocks.")}
               htmlFor="aura-hit-kind"
             />
             <select
@@ -262,7 +259,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
           </div>
 
           <div className="space-y-2">
-            <SubSectionTitle title="Targets Hit & Knocked Back" />
+            <SubSectionTitle title={__t("Targets Hit & Knocked Back")} />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(
                 [

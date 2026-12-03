@@ -5,6 +5,7 @@ import { EMITTER_PRESETS } from '../data/emitter';
 import { assetUrl } from '../utils/assetUrl';
 import { hexOf, parseHexColour, tintedSheet } from '../utils/sheetTint';
 import { emitterReachWidths, emitterTrailWidths } from '../utils/previewSettings';
+import { t as __t } from '../i18n';
 
 /**
  * 50 Hz preview of `fx.emitter` (`wf-lib/effects/px_effects`), PX's
@@ -963,7 +964,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
     <div className="space-y-2">
       <canvas
         ref={canvasRef}
-        aria-label="Live preview of the effect emitter on the muzzle and on the fired round"
+        aria-label={__t("Live preview of the effect emitter on the muzzle and on the fired round")}
         className="h-[260px] w-full rounded-xl border border-stone-300 bg-stone-950 dark:border-stone-700"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -985,13 +986,13 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
             className="inline-flex items-center gap-1 rounded-md border border-amber-300/80 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            <span>Replay</span>
+            <span>{__t("Replay")}</span>
           </button>
           <button
             type="button"
             onClick={() => setZoom((value) => (value === 'fit' ? '1x' : 'fit'))}
             aria-pressed={zoom === '1x'}
-            title="Fit fills the canvas; 1x is one canvas pixel per game pixel, which is how big it really is."
+            title={__t("Fit fills the canvas; 1x is one canvas pixel per game pixel, which is how big it really is.")}
             className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               zoom === '1x'
                 ? 'border-forge-600 bg-forge-600 text-white'
@@ -1004,15 +1005,13 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
             type="button"
             onClick={() => setShowWormRef((value) => !value)}
             aria-pressed={showWormRef}
-            title="Toggle the worm the muzzle is measured from, at the same pixel scale."
+            title={__t("Toggle the worm the muzzle is measured from, at the same pixel scale.")}
             className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showWormRef
                 ? 'border-forge-600 bg-forge-600 text-white'
                 : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300'
             }`}
-          >
-            Worm
-          </button>
+          >{__t("Worm")}{' '}</button>
         </div>
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
           {flies ? 'aim, fire, flight' : 'aiming loop'} · {frame} / {total} ticks · 50 Hz

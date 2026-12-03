@@ -57,6 +57,7 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 interface BeamCardProps {
   project: WeaponProject;
@@ -166,7 +167,7 @@ const SoundSlotRow: React.FC<{
             <button
               type="button"
               onClick={() => onUpdate({ id: spec.id, file: undefined })}
-              title="Remove uploaded WAV"
+              title={__t("Remove uploaded WAV")}
               className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/40 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -187,7 +188,7 @@ const SoundSlotRow: React.FC<{
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-stone-500 dark:text-stone-400">
-            Stock sample ID <span className="text-stone-400">(0 = silent)</span>
+            Stock sample ID <span className="text-stone-400">{__t("(0 = silent)")}</span>
           </span>
           <NumberInput
             min={0}
@@ -305,10 +306,10 @@ export const BeamCard: React.FC<BeamCardProps> = ({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Beam & Cone Weapon"
+        title={__t("Beam & Cone Weapon")}
         code="firing.beam(ev, BEAM)"
         icon={<Zap className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Backed by a zeroed hitscan shot with a custom ray/cone hurt layer, advancing reach, hit cooldowns, and self-contained ribbon textures."
+        desc={__t("Backed by a zeroed hitscan shot with a custom ray/cone hurt layer, advancing reach, hit cooldowns, and self-contained ribbon textures.")}
         right={
           onOpenHoldBuilder && (
             <button
@@ -317,7 +318,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-forge-300 bg-forge-50 px-3 py-1.5 text-xs font-semibold text-forge-800 transition-colors hover:bg-forge-100 dark:border-forge-700/70 dark:bg-forge-950/50 dark:text-forge-200 dark:hover:bg-forge-900/60 cursor-pointer"
             >
               <Layers className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" aria-hidden="true" />
-              <span>Open Sprite Builder</span>
+              <span>{__t("Open Sprite Builder")}</span>
             </button>
           )
         }
@@ -341,8 +342,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
           {/* 1. Quick Archetype Presets */}
           <div className={cardBox}>
             <SubSectionTitle
-              title="Beam Archetypes"
-              desc="Starting points for instant laser corridors, expanding cones, Tesla forks, advancing cannons, and sniper rails."
+              title={__t("Beam Archetypes")}
+              desc={__t("Starting points for instant laser corridors, expanding cones, Tesla forks, advancing cannons, and sniper rails.")}
             />
             <div className={hidePreview ? 'grid grid-cols-2 sm:grid-cols-3 gap-1.5' : 'grid grid-cols-2 sm:grid-cols-5 gap-1.5'}>
               {BEAM_PRESETS.map((preset) => (
@@ -372,7 +373,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
           {/* 2. Hurt Layer, Cone & Damage */}
           <CollapsibleCard
-            title="Hurt Layer & Damage"
+            title={__t("Hurt Layer & Damage")}
             code="hits / width / cone_deg / hit_cooldown"
             badge={
               <span className="font-mono text-[10px] font-semibold text-forge-700 dark:text-forge-300 tabular-nums">
@@ -416,9 +417,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     <>
                       <div>
                         <TooltipLabel
-                          label="Muzzle Half-Width"
+                          label={__t("Muzzle Half-Width")}
                           code="width0"
-                          desc="Half-width of the cone at distance 0 (the muzzle)."
+                          desc={__t("Half-width of the cone at distance 0 (the muzzle).")}
                         />
                         <UnitNumberInput
                           min={2}
@@ -430,9 +431,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       </div>
                       <div>
                         <TooltipLabel
-                          label="Cone Half-Angle"
+                          label={__t("Cone Half-Angle")}
                           code="cone_deg"
-                          desc="Half-angle of expansion in degrees (full cone is 2× this value)."
+                          desc={__t("Half-angle of expansion in degrees (full cone is 2× this value).")}
                         />
                         <UnitNumberInput
                           min={1}
@@ -449,7 +450,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       <TooltipLabel
                         label={beam.hurtMode === 'first' ? 'Ray Radius' : 'Corridor Half-Width'}
                         code="width"
-                        desc="Half-width of the hurt capsule around the beam centerline."
+                        desc={__t("Half-width of the hurt capsule around the beam centerline.")}
                       />
                       <UnitNumberInput
                         min={2}
@@ -463,9 +464,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
                   <div>
                     <TooltipLabel
-                      label="Hit Cooldown"
+                      label={__t("Hit Cooldown")}
                       code="hit_cooldown"
-                      desc="0 = hit each target once per beam. > 0 = re-hit every N frames (50 Hz) to avoid 50 hits/sec."
+                      desc={__t("0 = hit each target once per beam. > 0 = re-hit every N frames (50 Hz) to avoid 50 hits/sec.")}
                     />
                     <UnitNumberInput
                       min={0}
@@ -479,7 +480,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                   <div>
-                    <TooltipLabel label="Min Damage" code="damage[1]" desc="Minimum HP lost per hit." />
+                    <TooltipLabel label={__t("Min Damage")} code="damage[1]" desc={__t("Minimum HP lost per hit.")} />
                     <UnitNumberInput
                       min={0}
                       max={250}
@@ -492,7 +493,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     />
                   </div>
                   <div>
-                    <TooltipLabel label="Max Damage" code="damage[2]" desc="Maximum HP lost per hit." />
+                    <TooltipLabel label={__t("Max Damage")} code="damage[2]" desc={__t("Maximum HP lost per hit.")} />
                     <UnitNumberInput
                       min={0}
                       max={250}
@@ -506,32 +507,32 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Interaction"
+                      label={__t("Interaction")}
                       code="interact"
-                      desc="Hit uses o:hit (full knockback & flinch); Burn uses o:burn (damage without interrupting poses)."
+                      desc={__t("Hit uses o:hit (full knockback & flinch); Burn uses o:burn (damage without interrupting poses).")}
                     />
                     <select
                       value={beam.interact ? 'hit' : 'burn'}
                       onChange={(e) => update({ interact: e.target.value === 'hit' })}
                       className={selectClass}
                     >
-                      <option value="hit">Hit (Knockback)</option>
-                      <option value="burn">Burn (DoT + Final Push)</option>
+                      <option value="hit">{__t("Hit (Knockback)")}</option>
+                      <option value="burn">{__t("Burn (DoT + Final Push)")}</option>
                     </select>
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Targets"
+                      label={__t("Targets")}
                       code="targets"
-                      desc="Whether the hurt pass affects only worms or also mines, crates, barrels, and graves."
+                      desc={__t("Whether the hurt pass affects only worms or also mines, crates, barrels, and graves.")}
                     />
                     <select
                       value={targetsMode}
                       onChange={(e) => setTargetsMode(e.target.value as 'worms' | 'all')}
                       className={selectClass}
                     >
-                      <option value="all">All Objects</option>
-                      <option value="worms">Worms Only</option>
+                      <option value="all">{__t("All Objects")}</option>
+                      <option value="worms">{__t("Worms Only")}</option>
                     </select>
                   </div>
                 </div>
@@ -540,9 +541,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <TooltipLabel
-                        label="Push Impulse"
+                        label={__t("Push Impulse")}
                         code="push"
-                        desc="Knockback impulse applied along the beam direction."
+                        desc={__t("Knockback impulse applied along the beam direction.")}
                       />
                       <UnitNumberInput
                         min={0}
@@ -555,9 +556,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Hit Kind"
+                        label={__t("Hit Kind")}
                         code="kind"
-                        desc="WA damage classification passed to o:hit (controls hit reaction & sound)."
+                        desc={__t("WA damage classification passed to o:hit (controls hit reaction & sound).")}
                       />
                       <select
                         value={beam.kind}
@@ -576,9 +577,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <TooltipLabel
-                        label="DoT Push"
+                        label={__t("DoT Push")}
                         code="burn_push"
-                        desc="Subtle knockback impulse nudging worms on each burn tick (0 keeps worms in place until final hit)."
+                        desc={__t("Subtle knockback impulse nudging worms on each burn tick (0 keeps worms in place until final hit).")}
                       />
                       <UnitNumberInput
                         min={0}
@@ -591,9 +592,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Final Push"
+                        label={__t("Final Push")}
                         code="push"
-                        desc="Full knockback impulse applied via o:hit on the final active beam tick."
+                        desc={__t("Full knockback impulse applied via o:hit on the final active beam tick.")}
                       />
                       <UnitNumberInput
                         min={0}
@@ -606,9 +607,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Final Hit Kind"
+                        label={__t("Final Hit Kind")}
                         code="kind"
-                        desc="WA hit reaction applied with Final Push on the closing tick."
+                        desc={__t("WA hit reaction applied with Final Push on the closing tick.")}
                       />
                       <select
                         value={beam.kind}
@@ -630,7 +631,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     id="beam-poison"
                     value={beam.poisonPower}
                     onChange={(poisonPower) => update({ poisonPower })}
-                    hint="Each worm the beam actually damages gets `worm:poison(n)`; mines, crates and barrels never do. The dose is paid out as nonlethal health at turn boundaries."
+                    hint={__t("Each worm the beam actually damages gets `worm:poison(n)`; mines, crates and barrels never do. The dose is paid out as nonlethal health at turn boundaries.")}
                   />
                 </div>
 
@@ -642,7 +643,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       onChange={(e) => update({ spareShooter: e.target.checked })}
                       className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                     />
-                    <span>Spare Shooter</span>
+                    <span>{__t("Spare Shooter")}</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-300 cursor-pointer">
                     <input
@@ -651,7 +652,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       onChange={(e) => update({ electricTaze: e.target.checked })}
                       className="rounded border-stone-300 text-sky-600 focus:ring-sky-500"
                     />
-                    <span>Electric Taze Pose (px.electric)</span>
+                    <span>{__t("Electric Taze Pose (px.electric)")}</span>
                   </label>
                   {beam.electricTaze && (
                     <label className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-300 cursor-pointer">
@@ -661,7 +662,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         onChange={(e) => onChange({ electricTazeMines: e.target.checked })}
                         className="rounded border-stone-300 text-sky-600 focus:ring-sky-500"
                       />
-                      <span>Taze Mines Instead of Detonating</span>
+                      <span>{__t("Taze Mines Instead of Detonating")}</span>
                     </label>
                   )}
                 </div>
@@ -671,7 +672,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
           {/* 3. Timing, Advancing Reach & Burst Sequencing Sync */}
           <CollapsibleCard
-            title="Timing, Reach & Burst Sync"
+            title={__t("Timing, Reach & Burst Sync")}
             code="buffer / grow / hold / fade"
             icon={<Clock className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
           >
@@ -679,9 +680,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <TooltipLabel
-                  label="Charge Buffer"
+                  label={__t("Charge Buffer")}
                   code={seqActive ? 'first_delay_ms' : 'buffer'}
-                  desc="Frames before the first beam releases. Plays Sprite Builder's 'While Buffering' art and Charge WAV. Synced directly with Firing & Burst."
+                  desc={__t("Frames before the first beam releases. Plays Sprite Builder's 'While Buffering' art and Charge WAV. Synced directly with Firing & Burst.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -713,9 +714,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Advance (Grow)"
+                  label={__t("Advance (Grow)")}
                   code="grow"
-                  desc="0 = instant hitscan beam. > 0 = beam tip & hurt pass advance from muzzle to target over N frames."
+                  desc={__t("0 = instant hitscan beam. > 0 = beam tip & hurt pass advance from muzzle to target over N frames.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -727,9 +728,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Active Hold"
+                  label={__t("Active Hold")}
                   code="hold"
-                  desc="Frames the full-length beam stays active and deals hurt ticks."
+                  desc={__t("Frames the full-length beam stays active and deals hurt ticks.")}
                 />
                 <UnitNumberInput
                   min={1}
@@ -741,9 +742,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Fade Out"
+                  label={__t("Fade Out")}
                   code="fade"
-                  desc="Visual dissipation frames after the hurt pass ends."
+                  desc={__t("Visual dissipation frames after the hurt pass ends.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -757,7 +758,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
-                <TooltipLabel label="Max Range" code="range" desc="Maximum raycast distance in pixels." />
+                <TooltipLabel label={__t("Max Range")} code="range" desc={__t("Maximum raycast distance in pixels.")} />
                 <UnitNumberInput
                   min={40}
                   max={3000}
@@ -769,31 +770,31 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Dissipate Style"
+                  label={__t("Dissipate Style")}
                   code="dissipate"
-                  desc="How the beam leaves the screen during Fade Out."
+                  desc={__t("How the beam leaves the screen during Fade Out.")}
                 />
                 <select
                   value={beam.fadeMode}
                   onChange={(e) => update({ fadeMode: e.target.value as BeamFadeMode })}
                   className={selectClass}
                 >
-                  <option value="fade">Fade Alpha</option>
-                  <option value="retract">Retract Tail</option>
-                  <option value="dissolve">Dissolve &amp; Jitter</option>
+                  <option value="fade">{__t("Fade Alpha")}</option>
+                  <option value="retract">{__t("Retract Tail")}</option>
+                  <option value="dissolve">{__t("Dissolve & Jitter")}</option>
                 </select>
               </div>
               {beam.growFrames > 0 && (
                 <div>
-                  <TooltipLabel label="Advance Easing" code="grow_ease" desc="Tip velocity curve while advancing." />
+                  <TooltipLabel label={__t("Advance Easing")} code="grow_ease" desc={__t("Tip velocity curve while advancing.")} />
                   <select
                     value={beam.growEase}
                     onChange={(e) => update({ growEase: e.target.value as BeamGrowEase })}
                     className={selectClass}
                   >
-                    <option value="linear">Linear</option>
-                    <option value="out">Fast Start (Ease-Out)</option>
-                    <option value="in">Accelerate (Ease-In)</option>
+                    <option value="linear">{__t("Linear")}</option>
+                    <option value="out">{__t("Fast Start (Ease-Out)")}</option>
+                    <option value="in">{__t("Accelerate (Ease-In)")}</option>
                   </select>
                 </div>
               )}
@@ -807,7 +808,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   onChange={(e) => update({ stopOnTerrain: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Stop on Terrain</span>
+                <span>{__t("Stop on Terrain")}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input
@@ -816,7 +817,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   onChange={(e) => update({ followAim: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Track Live Aim While Sweeping</span>
+                <span>{__t("Track Live Aim While Sweeping")}</span>
               </label>
             </div>
 
@@ -825,9 +826,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <ListOrdered className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                  <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                    Multi-Shot Burst &amp; Wind-Up Sequence
-                  </span>
+                  <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Multi-Shot Burst & Wind-Up Sequence")}{' '}</span>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300">
                   <input
@@ -853,7 +852,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 <div className="space-y-2.5 pt-1">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div>
-                      <TooltipLabel label="Shots" code="count" desc="Total beam discharges in the burst." />
+                      <TooltipLabel label={__t("Shots")} code="count" desc={__t("Total beam discharges in the burst.")} />
                       <UnitNumberInput
                         min={1}
                         max={60}
@@ -863,9 +862,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Interval"
+                        label={__t("Interval")}
                         code="interval_ms"
-                        desc="Delay before the next shot (measured from the chosen timing anchor)."
+                        desc={__t("Delay before the next shot (measured from the chosen timing anchor).")}
                       />
                       <UnitNumberInput
                         min={20}
@@ -881,9 +880,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Beams / Shot"
+                        label={__t("Beams / Shot")}
                         code="burst_size"
-                        desc="Multiple simultaneous rays fanned across Spread Cone."
+                        desc={__t("Multiple simultaneous rays fanned across Spread Cone.")}
                       />
                       <UnitNumberInput
                         min={1}
@@ -894,9 +893,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Spread"
+                        label={__t("Spread")}
                         code="spread_deg"
-                        desc="Angular fan across multiple beams, or per-shot jitter when Beams/Shot = 1."
+                        desc={__t("Angular fan across multiple beams, or per-shot jitter when Beams/Shot = 1.")}
                       />
                       <UnitNumberInput
                         min={0}
@@ -912,8 +911,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <TooltipLabel
-                        label="Next-Shot Anchor"
-                        desc="On Ray Dispatch starts the next delay immediately when the beam leaves (allows overlapping beams & fast re-animation). After Beam Hold waits until grow + hold finish."
+                        label={__t("Next-Shot Anchor")}
+                        desc={__t("On Ray Dispatch starts the next delay immediately when the beam leaves (allows overlapping beams & fast re-animation). After Beam Hold waits until grow + hold finish.")}
                       />
                       <select
                         value={seq.beamSequenceAnchor ?? 'on_dispatch'}
@@ -924,15 +923,15 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         }
                         className={selectClass}
                       >
-                        <option value="on_dispatch">On Ray Dispatch (Allows Overlap)</option>
-                        <option value="after_hold">After Beam Hold (Sequential)</option>
+                        <option value="on_dispatch">{__t("On Ray Dispatch (Allows Overlap)")}</option>
+                        <option value="after_hold">{__t("After Beam Hold (Sequential)")}</option>
                       </select>
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Custom Wind-Up Ramp (ms)"
+                        label={__t("Custom Wind-Up Ramp (ms)")}
                         code="intervals_ms"
-                        desc="Optional comma-separated delays per shot (like 300, 180, 100, 40). Last value repeats."
+                        desc={__t("Optional comma-separated delays per shot (like 300, 180, 100, 40). Last value repeats.")}
                       />
                       <input
                         type="text"
@@ -964,16 +963,16 @@ export const BeamCard: React.FC<BeamCardProps> = ({
           {/* 4. Beam Visuals */}
           <div className={cardBox}>
             <SubSectionTitle
-              title="Beam Visuals"
+              title={__t("Beam Visuals")}
               code="path / core / glow / style"
               right={<Sparkles className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
             />
 
             <div className="space-y-1.5">
               <TooltipLabel
-                label="Beam Texture Set"
+                label={__t("Beam Texture Set")}
                 code="sprite / glow / end / orb"
-                desc="Shared wfws.sdk texture family for core, glow halo, end-caps, and tip/charge orbs (zero per-weapon atlas cost)."
+                desc={__t("Shared wfws.sdk texture family for core, glow halo, end-caps, and tip/charge orbs (zero per-weapon atlas cost).")}
               />
               <div className="grid grid-cols-3 gap-2">
                 {BEAM_ART_STYLES.map((style) => {
@@ -1002,23 +1001,23 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
-                <TooltipLabel label="Path Shape" code="path" desc="Straight line, curved arc, or jagged lightning." />
+                <TooltipLabel label={__t("Path Shape")} code="path" desc={__t("Straight line, curved arc, or jagged lightning.")} />
                 <select
                   value={beam.path}
                   onChange={(e) => update({ path: e.target.value as BeamPathKind })}
                   className={selectClass}
                 >
-                  <option value="straight">Straight</option>
-                  <option value="arc">Curved Arc</option>
-                  <option value="jagged">Jagged Lightning</option>
+                  <option value="straight">{__t("Straight")}</option>
+                  <option value="arc">{__t("Curved Arc")}</option>
+                  <option value="jagged">{__t("Jagged Lightning")}</option>
                 </select>
               </div>
               {beam.path === 'arc' && (
                 <div>
                   <TooltipLabel
-                    label="Arc Bulge"
+                    label={__t("Arc Bulge")}
                     code="bulge"
-                    desc="Midpoint curve height in pixels (+ arches upward regardless of worm facing, - dips down)."
+                    desc={__t("Midpoint curve height in pixels (+ arches upward regardless of worm facing, - dips down).")}
                   />
                   <UnitNumberInput
                     min={-160}
@@ -1031,7 +1030,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               )}
               {beam.path === 'jagged' && (
                 <div>
-                  <TooltipLabel label="Bolt Jitter" code="noise" desc="Random lateral deflection amplitude in pixels." />
+                  <TooltipLabel label={__t("Bolt Jitter")} code="noise" desc={__t("Random lateral deflection amplitude in pixels.")} />
                   <UnitNumberInput
                     min={2}
                     max={64}
@@ -1042,7 +1041,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 </div>
               )}
               <div>
-                <TooltipLabel label="Beam Color" code="r / g / b" desc="Additive tint applied to core and glow." />
+                <TooltipLabel label={__t("Beam Color")} code="r / g / b" desc={__t("Additive tint applied to core and glow.")} />
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
@@ -1062,7 +1061,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <TooltipLabel label="Core Width" code="core0" desc="Inner hot beam thickness at the muzzle." />
+                <TooltipLabel label={__t("Core Width")} code="core0" desc={__t("Inner hot beam thickness at the muzzle.")} />
                 <UnitNumberInput
                   min={4}
                   max={160}
@@ -1073,9 +1072,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               </div>
               <div>
                 <TooltipLabel
-                  label="Tip Width"
+                  label={__t("Tip Width")}
                   code="core1"
-                  desc="0 = uniform thickness. > 0 tapers or flares the beam toward its tip."
+                  desc={__t("0 = uniform thickness. > 0 tapers or flares the beam toward its tip.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -1086,7 +1085,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 />
               </div>
               <div>
-                <TooltipLabel label="Glow Width" code="glow0" desc="Outer additive halo thickness." />
+                <TooltipLabel label={__t("Glow Width")} code="glow0" desc={__t("Outer additive halo thickness.")} />
                 <UnitNumberInput
                   min={0}
                   max={240}
@@ -1105,7 +1104,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   onChange={(e) => update({ flicker: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Flicker Pulse</span>
+                <span>{__t("Flicker Pulse")}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input
@@ -1114,7 +1113,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   onChange={(e) => update({ rainbow: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Rainbow Cycle</span>
+                <span>{__t("Rainbow Cycle")}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input
@@ -1123,7 +1122,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   onChange={(e) => update({ impactSparks: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>Impact Sparks</span>
+                <span>{__t("Impact Sparks")}</span>
               </label>
             </div>
 
@@ -1139,28 +1138,28 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>Advanced Visuals (Look, Segments, Forks, Depth)</span>
+                <span>{__t("Advanced Visuals (Look, Segments, Forks, Depth)")}</span>
               </button>
 
               {showAdvancedVisuals && (
                 <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <TooltipLabel
-                      label="Draw Style"
+                      label={__t("Draw Style")}
                       code="look"
-                      desc="Both are the additive ribbon painter, the one the preview draws. A beam is a ray: the projectile trail widens as a point ages and sheds its tail, so it can't grow or retract. 'trail' is kept only so an older bundle still loads."
+                      desc={__t("Both are the additive ribbon painter, the one the preview draws. A beam is a ray: the projectile trail widens as a point ages and sheds its tail, so it can't grow or retract. 'trail' is kept only so an older bundle still loads.")}
                     />
                     <select
                       value={beam.look}
                       onChange={(e) => update({ look: e.target.value as BeamLookKind })}
                       className={selectClass}
                     >
-                      <option value="ribbon">Ribbon (Additive)</option>
-                      <option value="trail">Trail (drawn as ribbon)</option>
+                      <option value="ribbon">{__t("Ribbon (Additive)")}</option>
+                      <option value="trail">{__t("Trail (drawn as ribbon)")}</option>
                     </select>
                   </div>
                   <div>
-                    <TooltipLabel label="Segments" code="points" desc="Subdivision count along the beam." />
+                    <TooltipLabel label={__t("Segments")} code="points" desc={__t("Subdivision count along the beam.")} />
                     <NumberInput
                       min={2}
                       max={40}
@@ -1171,9 +1170,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Lightning Forks"
+                      label={__t("Lightning Forks")}
                       code="branches"
-                      desc="Secondary side arcs off the main ribbon."
+                      desc={__t("Secondary side arcs off the main ribbon.")}
                     />
                     <NumberInput
                       min={0}
@@ -1184,15 +1183,15 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     />
                   </div>
                   <div>
-                    <TooltipLabel label="Render Depth" code="depth" desc="WA layer band for drawing the beam." />
+                    <TooltipLabel label={__t("Render Depth")} code="depth" desc={__t("WA layer band for drawing the beam.")} />
                     <select
                       value={beam.depth}
                       onChange={(e) => update({ depth: e.target.value as BeamDepthBand })}
                       className={selectClass}
                     >
-                      <option value="FRONT">FRONT (Over All)</option>
-                      <option value="EFFECTS">EFFECTS (Standard)</option>
-                      <option value="OBJECTS">OBJECTS (Behind FX)</option>
+                      <option value="FRONT">{__t("FRONT (Over All)")}</option>
+                      <option value="EFFECTS">{__t("EFFECTS (Standard)")}</option>
+                      <option value="OBJECTS">{__t("OBJECTS (Behind FX)")}</option>
                     </select>
                   </div>
                 </div>
@@ -1202,7 +1201,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
           {/* 5. Impact Cut, Burst & Fire */}
           <CollapsibleCard
-            title="Impact Cut, Burst & Fire"
+            title={__t("Impact Cut, Burst & Fire")}
             code="cut / impact_burst / wa.fire.spawn"
             icon={<Flame className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
           >
@@ -1216,25 +1215,25 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
                 <Flame className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                <span>Carve Terrain at Impact</span>
+                <span>{__t("Carve Terrain at Impact")}</span>
               </label>
               {beam.terrainCut && (
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Cut Shape</span>
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Cut Shape")}</span>
                     <select
                       value={beam.cutShape ?? 'circle'}
                       onChange={(e) => update({ cutShape: e.target.value as BeamCutShape })}
                       className={selectClass}
                     >
-                      <option value="circle">Circle (Custom Radius)</option>
-                      <option value="torch">Blow Torch (Tunnel)</option>
-                      <option value="drill">Pneumatic Drill (Shaft)</option>
+                      <option value="circle">{__t("Circle (Custom Radius)")}</option>
+                      <option value="torch">{__t("Blow Torch (Tunnel)")}</option>
+                      <option value="drill">{__t("Pneumatic Drill (Shaft)")}</option>
                     </select>
                   </div>
                   {(beam.cutShape ?? 'circle') === 'circle' && (
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-stone-500 dark:text-stone-400">Cut Radius</span>
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Cut Radius")}</span>
                       <div className="w-24">
                         <UnitNumberInput
                           min={2}
@@ -1290,9 +1289,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                        <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                          Impact Explosion (Effect Manager)
-                        </span>
+                        <span className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Impact Explosion (Effect Manager)")}{' '}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             expFx.enabled
@@ -1345,9 +1342,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         type="button"
                         onClick={upgradeLegacyToEffectManager}
                         className="shrink-0 cursor-pointer rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-                      >
-                        Upgrade to Effect Manager Explosion
-                      </button>
+                      >{__t("Upgrade to Effect Manager Explosion")}{' '}</button>
                     </div>
                   )}
                 </div>
@@ -1369,24 +1364,24 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                     />
                     <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                    <span>Spawn Fire Along Beam / Impact (wa.fire.spawn)</span>
+                    <span>{__t("Spawn Fire Along Beam / Impact (wa.fire.spawn)")}</span>
                   </label>
                   {fire.enabled && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/40">
                       <div>
-                        <TooltipLabel label="Placement" code="fire.mode" desc="Spawn fire at terrain/target impact, along the beam path, or both." />
+                        <TooltipLabel label={__t("Placement")} code="fire.mode" desc={__t("Spawn fire at terrain/target impact, along the beam path, or both.")} />
                         <select
                           value={fire.mode}
                           onChange={(e) => updateFire({ mode: e.target.value as BeamFireConfig['mode'] })}
                           className={selectClass}
                         >
-                          <option value="impact">Impact Tip</option>
-                          <option value="trajectory">Along Trajectory</option>
-                          <option value="both">Trajectory &amp; Impact</option>
+                          <option value="impact">{__t("Impact Tip")}</option>
+                          <option value="trajectory">{__t("Along Trajectory")}</option>
+                          <option value="both">{__t("Trajectory & Impact")}</option>
                         </select>
                       </div>
                       <div>
-                        <TooltipLabel label="Count" code="fire.count" desc="Flames spawned per impact or sample step." />
+                        <TooltipLabel label={__t("Count")} code="fire.count" desc={__t("Flames spawned per impact or sample step.")} />
                         <UnitNumberInput
                           min={1}
                           max={20}
@@ -1395,7 +1390,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         />
                       </div>
                       <div>
-                        <TooltipLabel label="Lifetime" code="fire.durationMs" desc="Flame burn duration in milliseconds." />
+                        <TooltipLabel label={__t("Lifetime")} code="fire.durationMs" desc={__t("Flame burn duration in milliseconds.")} />
                         <UnitNumberInput
                           min={200}
                           max={15000}
@@ -1406,7 +1401,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         />
                       </div>
                       <div>
-                        <TooltipLabel label="Damage" code="fire.damage" desc="Damage dealt by spawned flames." />
+                        <TooltipLabel label={__t("Damage")} code="fire.damage" desc={__t("Damage dealt by spawned flames.")} />
                         <UnitNumberInput
                           min={0}
                           max={25}
@@ -1416,7 +1411,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       </div>
                       {fire.mode !== 'impact' && (
                         <div>
-                          <TooltipLabel label="Step" code="fire.step" desc="Advance distance in px between trajectory flame drops." />
+                          <TooltipLabel label={__t("Step")} code="fire.step" desc={__t("Advance distance in px between trajectory flame drops.")} />
                           <UnitNumberInput
                             min={16}
                             max={160}
@@ -1446,21 +1441,21 @@ export const BeamCard: React.FC<BeamCardProps> = ({
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
             >
               <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Focus Beam in Unified Stage</span>
+              <span>{__t("Focus Beam in Unified Stage")}</span>
             </button>
           ) : null}
 
           {/* Muzzle Alignment & Firing Pose (directly below the preview!) */}
           <div className={cardBox}>
             <SubSectionTitle
-              title="Muzzle Alignment & Firing Pose"
+              title={__t("Muzzle Alignment & Firing Pose")}
               code="standoff / offset / fire_subtype"
               right={<Crosshair className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
             />
 
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <TooltipLabel label="Standoff" code="standoff" desc="Forward pixels along aim from worm centre." />
+                <TooltipLabel label={__t("Standoff")} code="standoff" desc={__t("Forward pixels along aim from worm centre.")} />
                 <UnitNumberInput
                   min={0}
                   max={96}
@@ -1470,7 +1465,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 />
               </div>
               <div>
-                <TooltipLabel label="Offset X" code="offset.x" desc="Horizontal world nudge (mirrored by facing)." />
+                <TooltipLabel label={__t("Offset X")} code="offset.x" desc={__t("Horizontal world nudge (mirrored by facing).")} />
                 <UnitNumberInput
                   min={-80}
                   max={80}
@@ -1480,7 +1475,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 />
               </div>
               <div>
-                <TooltipLabel label="Offset Y" code="offset.y" desc="Vertical world nudge (negative = up)." />
+                <TooltipLabel label={__t("Offset Y")} code="offset.y" desc={__t("Vertical world nudge (negative = up).")} />
                 <UnitNumberInput
                   min={-80}
                   max={80}
@@ -1493,9 +1488,9 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
             <div>
               <TooltipLabel
-                label="WA Firing Pose"
+                label={__t("WA Firing Pose")}
                 code="fires.subtype"
-                desc="8 (Sheep Launcher) gives a clean silent pose so your beam WAV is the only voice."
+                desc={__t("8 (Sheep Launcher) gives a clean silent pose so your beam WAV is the only voice.")}
               />
               <select
                 value={firesSubtype}
@@ -1515,7 +1510,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
           </div>
 
           <CollapsibleCard
-            title="Beam Audio"
+            title={__t("Beam Audio")}
             code="charge_sound / sound / impact_sound"
             icon={<Volume2 className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
             badge={
@@ -1526,23 +1521,23 @@ export const BeamCard: React.FC<BeamCardProps> = ({
             defaultOpen={false}
           >
             <SoundSlotRow
-              label="Charge Sound"
+              label={__t("Charge Sound")}
               code="charge_sound"
-              desc="Played when Charge Buffer starts (buffer > 0)."
+              desc={__t("Played when Charge Buffer starts (buffer > 0).")}
               spec={beam.chargeSound}
               onUpdate={(chargeSound) => update({ chargeSound })}
             />
             <SoundSlotRow
-              label="Fire Sound"
+              label={__t("Fire Sound")}
               code="sound"
-              desc="Played when each beam releases."
+              desc={__t("Played when each beam releases.")}
               spec={beam.launchSound}
               onUpdate={(launchSound) => update({ launchSound })}
             />
             <SoundSlotRow
-              label="Impact Sound"
+              label={__t("Impact Sound")}
               code="impact_sound"
-              desc="Played when the beam strikes terrain."
+              desc={__t("Played when the beam strikes terrain.")}
               spec={beam.impactSound}
               onUpdate={(impactSound) => update({ impactSound })}
             />

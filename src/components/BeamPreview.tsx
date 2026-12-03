@@ -30,6 +30,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 interface BeamPreviewProps {
   project: WeaponProject;
@@ -1839,9 +1840,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-50/80 px-3 py-2 dark:border-stone-800 dark:bg-stone-950/60">
         <div className="flex items-center gap-1.5 min-w-0">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-forge-500" aria-hidden="true" />
-          <span className="font-heading text-xs font-semibold text-stone-900 dark:text-stone-100">
-            50 Hz Beam Preview
-          </span>
+          <span className="font-heading text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("50 Hz Beam Preview")}{' '}</span>
           <span className="font-mono text-[10px] text-stone-400 tabular-nums">
             {schedule.totalSequenceFrames * 20}ms
             {schedule.isSequenced ? ` · ${schedule.shotCount}×` : ''}
@@ -1871,12 +1870,12 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               {playing ? (
                 <>
                   <Pause className="h-3 w-3" aria-hidden="true" />
-                  <span>Pause</span>
+                  <span>{__t("Pause")}</span>
                 </>
               ) : (
                 <>
                   <Play className="h-3 w-3" aria-hidden="true" />
-                  <span>Play</span>
+                  <span>{__t("Play")}</span>
                 </>
               )}
             </button>
@@ -1887,11 +1886,11 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
                 setTick((t) => (t + 1) % cycleFrames);
                 setAmbientTick((a) => a + 1);
               }}
-              title="Step forward 1 game frame (20 ms)"
+              title={__t("Step forward 1 game frame (20 ms)")}
               className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
             >
               <SkipForward className="h-3 w-3" aria-hidden="true" />
-              <span>+1f</span>
+              <span>{__t("+1f")}</span>
             </button>
             <button
               type="button"
@@ -1899,11 +1898,11 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
                 setTick(READY_FRAMES);
                 setPlaying(true);
               }}
-              title="Replay shot from trigger frame"
+              title={__t("Replay shot from trigger frame")}
               className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Fire</span>
+              <span>{__t("Fire")}</span>
             </button>
           </div>
 
@@ -1918,7 +1917,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               }`}
             >
               <Target className="h-3 w-3" aria-hidden="true" />
-              <span>Hurt Zone</span>
+              <span>{__t("Hurt Zone")}</span>
             </button>
             <button
               type="button"
@@ -1930,7 +1929,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               }`}
             >
               <Shield className="h-3 w-3" aria-hidden="true" />
-              <span>Wall</span>
+              <span>{__t("Wall")}</span>
             </button>
           </div>
         </div>
@@ -1940,9 +1939,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
           <label
             htmlFor="beam-preview-aim"
             className="text-[11px] font-semibold text-stone-600 dark:text-stone-400 whitespace-nowrap"
-          >
-            Aim Angle
-          </label>
+          >{__t("Aim Angle")}{' '}</label>
           <input
             id="beam-preview-aim"
             type="range"

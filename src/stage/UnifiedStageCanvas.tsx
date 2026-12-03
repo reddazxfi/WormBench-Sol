@@ -100,6 +100,7 @@ import {
   stockWormPoseSubtype,
 } from '../data/stockWormPoses';
 import { ARMAGEDDON_SUBTYPE } from '../data/recordSchema';
+import { t as __t } from '../i18n';
 
 /**
  * Native record trails are engine particles, but the weapon can upload the
@@ -680,10 +681,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             const fired = projPlan.dispatchFrames.filter((df) => ff >= df).length;
             label =
               fired < projPlan.dispatchFrames.length
-                ? `Sequence ${fired}/${projPlan.dispatchFrames.length}`
-                : 'Impact & FX';
+                ? __t('Sequence {done}/{total}', { done: fired, total: projPlan.dispatchFrames.length })
+                : __t('Impact & FX');
           } else {
-            label = ff < projPlan.guide.impactIdx ? 'In Flight' : 'Impact & FX';
+            label = ff < projPlan.guide.impactIdx ? __t('In Flight') : __t('Impact & FX');
           }
         }
       }
@@ -2795,9 +2796,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
         {dragHover && (
           <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-amber-400 bg-stone-950/70 backdrop-blur-xs">
-            <div className="rounded-xl bg-stone-900/95 px-5 py-3 text-center text-xs font-semibold text-amber-300 shadow-xl">
-              Drop WA level.dir, theme folder, or PNG map to hot-swap stage backdrop
-            </div>
+            <div className="rounded-xl bg-stone-900/95 px-5 py-3 text-center text-xs font-semibold text-amber-300 shadow-xl">{__t("Drop WA level.dir, theme folder, or PNG map to hot-swap stage backdrop")}{' '}</div>
           </div>
         )}
       </div>

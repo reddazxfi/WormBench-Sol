@@ -28,6 +28,7 @@ import {
   buildTooltip,
 } from './RecordEditor';
 import { AlertTriangle, Sparkles, Volume2, Zap } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 const RIBBON_DEFAULT: RibbonTrailConfig = {
   enabled: false,
@@ -127,10 +128,10 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Ribbon Trail"
+        title={__t("Ribbon Trail")}
         code="wf-lib/effects/trail (wf.sdk)"
         icon={<Zap className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Samples the flying projectile and draws an additive tapered beam + glow ribbon trail. Automatically adds wf.sdk to mod dependencies."
+        desc={__t("Samples the flying projectile and draws an additive tapered beam + glow ribbon trail. Automatically adds wf.sdk to mod dependencies.")}
         right={
           <label
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
@@ -145,9 +146,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
               onChange={(e) => update({ enabled: e.target.checked })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              Enable Trail
-            </span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Trail")}{' '}</span>
           </label>
         }
       />
@@ -191,9 +190,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             <div>
               <TooltipLabel
-                label="Trail Colour"
+                label={__t("Trail Colour")}
                 code="r, g, b"
-                desc="RGB tint applied multiplicatively to the beam and glow sheets."
+                desc={__t("RGB tint applied multiplicatively to the beam and glow sheets.")}
                 htmlFor="ribbon-color"
               />
               <div className="flex items-center gap-1.5">
@@ -205,7 +204,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                   className="h-8 w-9 shrink-0 cursor-pointer rounded-lg border border-stone-200 bg-white p-0.5 dark:border-stone-700 dark:bg-stone-900"
                 />
                 <input
-                  aria-label="Ribbon colour hex"
+                  aria-label={__t("Ribbon colour hex")}
                   type="text"
                   value={ribbon.color}
                   onChange={(e) => update({ color: e.target.value })}
@@ -217,9 +216,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Core Width"
+                label={__t("Core Width")}
                 code="core_w"
-                desc="Sharp inner beam width in pixels."
+                desc={__t("Sharp inner beam width in pixels.")}
                 htmlFor="ribbon-core"
               />
               <UnitNumberInput
@@ -235,9 +234,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Glow Width"
+                label={__t("Glow Width")}
                 code="glow_w"
-                desc="Outer halo width in pixels using beam_glow.png. Set to 0 for core only."
+                desc={__t("Outer halo width in pixels using beam_glow.png. Set to 0 for core only.")}
                 htmlFor="ribbon-glow"
               />
               <UnitNumberInput
@@ -253,9 +252,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Trail Length"
+                label={__t("Trail Length")}
                 code="max"
-                desc="Maximum number of sampled points held in the ribbon buffer."
+                desc={__t("Maximum number of sampled points held in the ribbon buffer.")}
                 htmlFor="ribbon-max"
               />
               <UnitNumberInput
@@ -270,9 +269,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Sample Interval"
+                label={__t("Sample Interval")}
                 code="every"
-                desc="Game frames between position samples (50 Hz; 1 = every frame)."
+                desc={__t("Game frames between position samples (50 Hz; 1 = every frame).")}
                 htmlFor="ribbon-every"
               />
               <UnitNumberInput
@@ -287,9 +286,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Tail Fade Rate"
+                label={__t("Tail Fade Rate")}
                 code="vanish"
-                desc="Frames between shedding trailing points once flight ends."
+                desc={__t("Frames between shedding trailing points once flight ends.")}
                 htmlFor="ribbon-vanish"
               />
               <UnitNumberInput
@@ -304,9 +303,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
             <div>
               <TooltipLabel
-                label="Crackle Noise"
+                label={__t("Crackle Noise")}
                 code="noise"
-                desc="Lateral jitter in pixels: each point is pushed along the trail's normal by a fixed noise table, so the ribbon crackles like PX's reach arcs. 0 is a straight trail, 4 to 9 reads as electricity."
+                desc={__t("Lateral jitter in pixels: each point is pushed along the trail's normal by a fixed noise table, so the ribbon crackles like PX's reach arcs. 0 is a straight trail, 4 to 9 reads as electricity.")}
                 htmlFor="ribbon-noise"
               />
               <UnitNumberInput
@@ -325,9 +324,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <TooltipLabel
-                label="Texture Style"
+                label={__t("Texture Style")}
                 code="style"
-                desc="Shared wf.sdk beam and glow texture family."
+                desc={__t("Shared wf.sdk beam and glow texture family.")}
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -354,9 +353,9 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
             </div>
             <div>
               <TooltipLabel
-                label="Trail Algorithm"
+                label={__t("Trail Algorithm")}
                 code="mode"
-                desc="Electric jitters per point, Straight is clean, Wavy ripples a sine wave, Helix weaves twin strands."
+                desc={__t("Electric jitters per point, Straight is clean, Wavy ripples a sine wave, Helix weaves twin strands.")}
               />
               <div className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -399,17 +398,15 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
               onChange={(e) => update({ rainbow: e.target.checked })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">Rainbow</span>
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">
-              cycle the hue along the ribbon and with the clock (PX SetRainbowMode)
-            </span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Rainbow")}</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle the hue along the ribbon and with the clock (PX SetRainbowMode)")}{' '}</span>
           </label>
 
           <div>
             <TooltipLabel
-              label="Attach To"
+              label={__t("Attach To")}
               code="wa.on.missile_frame"
-              desc="Which missiles of the weapon get the ribbon. The flight builder decides which is the round and which are its cluster bits (sb.role); Cluster Bits needs that builder role, because nothing else can tell a frag from the round. Without the builder, Main skips a first-seen round that is born into a live ribbon, which is how a cluster bit is recognised."
+              desc={__t("Which missiles of the weapon get the ribbon. The flight builder decides which is the round and which are its cluster bits (sb.role); Cluster Bits needs that builder role, because nothing else can tell a frag from the round. Without the builder, Main skips a first-seen round that is born into a live ribbon, which is how a cluster bit is recognised.")}
             />
             <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
               {(
@@ -467,7 +464,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
             >
               <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Preview Ribbon Trail in Stage</span>
+              <span>{__t("Preview Ribbon Trail in Stage")}</span>
             </button>
           </div>
         ) : null}
@@ -578,7 +575,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
           {/* Blast Integration Mode */}
           <div>
             <TooltipLabel
-              label="Blast Mode"
+              label={__t("Blast Mode")}
               code={isBeam ? 'fx.burst / blast.explode' : 'custom_explosion / on_explode'}
               desc={
                 isBeam
@@ -618,9 +615,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
           {!isBeam && (
             <div>
               <TooltipLabel
-                label="Applies To"
+                label={__t("Applies To")}
                 code="sb.role / FRAME_FINISH"
-                desc="Which explosions get this burst: the main round, its cluster bits, or every part. Cluster-bit bursts work both with and without the flight builder, tracking each spawned bit until detonation."
+                desc={__t("Which explosions get this burst: the main round, its cluster bits, or every part. Cluster-bit bursts work both with and without the flight builder, tracking each spawned bit until detonation.")}
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -694,19 +691,17 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               onChange={(e) => update({ rainbow: e.target.checked, preset: 'custom' })}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">Rainbow</span>
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">
-              cycle every pass through the spectrum for the burst&apos;s life (PX CreateRainbowExplosion)
-            </span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Rainbow")}</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("cycle every pass through the spectrum for the burst's life (PX CreateRainbowExplosion)")}{' '}</span>
           </label>
 
           {/* Core Burst Geometry & Timing */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <TooltipLabel
-                label="Ring Colour"
+                label={__t("Ring Colour")}
                 code="r, g, b"
-                desc="RGB tint for the shockwave ring, lens flare, and optional smoke."
+                desc={__t("RGB tint for the shockwave ring, lens flare, and optional smoke.")}
                 htmlFor="explosion-color"
               />
               <div className="flex items-center gap-1.5">
@@ -718,7 +713,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                   className="h-8 w-9 shrink-0 cursor-pointer rounded-lg border border-stone-200 bg-white p-0.5 dark:border-stone-700 dark:bg-stone-900"
                 />
                 <input
-                  aria-label="Explosion colour hex"
+                  aria-label={__t("Explosion colour hex")}
                   type="text"
                   value={fx.color}
                   onChange={(e) => update({ color: e.target.value, preset: 'custom' })}
@@ -730,9 +725,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
 
             <BurstNumField
               id="explosion-radius"
-              label="Base Radius"
+              label={__t("Base Radius")}
               code="radius"
-              hint="Initial ring radius in game pixels before growth. PX custom blast formula is (damage + 2) × 2."
+              hint={__t("Initial ring radius in game pixels before growth. PX custom blast formula is (damage + 2) × 2.")}
               value={fx.radius}
               min={1}
               max={400}
@@ -742,9 +737,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-thickness"
-              label="Glow Thickness"
+              label={__t("Glow Thickness")}
               code="thickness"
-              hint="Width of the outer halo glow pass in pixels."
+              hint={__t("Width of the outer halo glow pass in pixels.")}
               value={fx.thickness}
               min={0.5}
               max={80}
@@ -754,9 +749,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-core"
-              label="Core Sharpness"
+              label={__t("Core Sharpness")}
               code="core"
-              hint="Inner bright core line width in pixels (0 derives 0.9× from thickness; 2.5px floor)."
+              hint={__t("Inner bright core line width in pixels (0 derives 0.9× from thickness; 2.5px floor).")}
               value={fx.core ?? 0}
               min={0}
               max={80}
@@ -766,9 +761,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-noise"
-              label="Jagged Noise"
+              label={__t("Jagged Noise")}
               code="noise"
-              hint="Vertex jitter intensity around the ring (0 = smooth circle)."
+              hint={__t("Vertex jitter intensity around the ring (0 = smooth circle).")}
               value={fx.noise}
               min={0}
               max={4}
@@ -777,9 +772,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-duration"
-              label="Fade Duration"
+              label={__t("Fade Duration")}
               code="duration"
-              hint="Target fade curve denominator in frames."
+              hint={__t("Target fade curve denominator in frames.")}
               value={fx.duration}
               min={1}
               max={120}
@@ -789,9 +784,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-fade"
-              label="Fade Step"
+              label={__t("Fade Step")}
               code="fade"
-              hint="Envelope step consumed each game frame."
+              hint={__t("Envelope step consumed each game frame.")}
               value={fx.fade}
               min={-2}
               max={2}
@@ -800,9 +795,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-grow"
-              label="Growth Scale"
+              label={__t("Growth Scale")}
               code="grow"
-              hint="Outward expansion multiplier across the fade duration."
+              hint={__t("Outward expansion multiplier across the fade duration.")}
               value={fx.grow}
               min={0}
               max={10}
@@ -812,9 +807,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-live"
-              label="Effect Lifetime"
+              label={__t("Effect Lifetime")}
               code="live"
-              hint="Total frames the shockwave exists at 50 Hz."
+              hint={__t("Total frames the shockwave exists at 50 Hz.")}
               value={fx.live}
               min={1}
               max={120}
@@ -824,9 +819,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-segments"
-              label="Polygon Sides"
+              label={__t("Polygon Sides")}
               code="segments"
-              hint="Number of ring polygon edges (0 auto-computes radius × 1.2)."
+              hint={__t("Number of ring polygon edges (0 auto-computes radius × 1.2).")}
               value={fx.segments}
               min={0}
               max={255}
@@ -835,9 +830,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-ellipse-x"
-              label="Lens Width Scale"
+              label={__t("Lens Width Scale")}
               code="ellipse[1]"
-              hint="Horizontal multiplier on the squashed inner lens flare."
+              hint={__t("Horizontal multiplier on the squashed inner lens flare.")}
               value={fx.ellipseX}
               min={0.1}
               max={4}
@@ -847,9 +842,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             />
             <BurstNumField
               id="explosion-ellipse-y"
-              label="Lens Height Scale"
+              label={__t("Lens Height Scale")}
               code="ellipse[2]"
-              hint="Vertical multiplier on the inner lens flare (1 / 1 is a circle)."
+              hint={__t("Vertical multiplier on the inner lens flare (1 / 1 is a circle).")}
               value={fx.ellipseY}
               min={0.1}
               max={4}
@@ -863,9 +858,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <TooltipLabel
-                label="Texture Style"
+                label={__t("Texture Style")}
                 code="style"
-                desc="Shared wf.sdk ribbon texture family."
+                desc={__t("Shared wf.sdk ribbon texture family.")}
               />
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -892,9 +887,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             </div>
             <div>
               <TooltipLabel
-                label="Burst Shape"
+                label={__t("Burst Shape")}
                 code="shape"
-                desc="Ring is the classic PX shockwave; Star and Spin Star draw spiked energy bursts; Glow Only omits the texbeam ribbons so only the center glow renders."
+                desc={__t("Ring is the classic PX shockwave; Star and Spin Star draw spiked energy bursts; Glow Only omits the texbeam ribbons so only the center glow renders.")}
               />
               <div className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -926,9 +921,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             <div className="grid grid-cols-2 gap-3">
               <BurstNumField
                 id="explosion-star-points"
-                label="Star Points"
+                label={__t("Star Points")}
                 code="points"
-                hint="Number of star spikes around the burst (3 to 12)."
+                hint={__t("Number of star spikes around the burst (3 to 12).")}
                 value={fx.starPoints ?? 5}
                 min={3}
                 max={12}
@@ -938,9 +933,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               {fx.shape === 'spin_star' && (
                 <BurstNumField
                   id="explosion-spin"
-                  label="Spin Speed"
+                  label={__t("Spin Speed")}
                   code="spin"
-                  hint="Angular rotation speed in radians per 50 Hz tick."
+                  hint={__t("Angular rotation speed in radians per 50 Hz tick.")}
                   value={fx.spin ?? 0.16}
                   min={-1}
                   max={1}
@@ -967,9 +962,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             return (
               <div className="space-y-2.5 rounded-xl border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/40">
                 <TooltipLabel
-                  label="Center Glow & Core Flare"
+                  label={__t("Center Glow & Core Flare")}
                   code="glow = { shape, scale, expand, spin, inner }"
-                  desc="Independent center orb or star sprite rendered at the blast core. Can run with Ring, Star, or Glow Only."
+                  desc={__t("Independent center orb or star sprite rendered at the blast core. Can run with Ring, Star, or Glow Only.")}
                 />
                 <div className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                   {(
@@ -999,9 +994,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       <BurstNumField
                         id="explosion-glow-scale"
-                        label="Glow Scale"
+                        label={__t("Glow Scale")}
                         code="glow.scale"
-                        hint="Sprite size multiplier relative to blast radius."
+                        hint={__t("Sprite size multiplier relative to blast radius.")}
                         value={glow.scale}
                         min={0.2}
                         max={6}
@@ -1011,9 +1006,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       />
                       <BurstNumField
                         id="explosion-glow-expand"
-                        label="Expand Factor"
+                        label={__t("Expand Factor")}
                         code="glow.expand"
-                        hint="How much the glow grows along the blast expansion curve (0 stays fixed size)."
+                        hint={__t("How much the glow grows along the blast expansion curve (0 stays fixed size).")}
                         value={glow.expand}
                         min={0}
                         max={3}
@@ -1024,9 +1019,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       {glow.shape === 'spin_star' && (
                         <BurstNumField
                           id="explosion-glow-spin"
-                          label="Glow Spin"
+                          label={__t("Glow Spin")}
                           code="glow.spin"
-                          hint="Rotation speed in radians per 50 Hz tick."
+                          hint={__t("Rotation speed in radians per 50 Hz tick.")}
                           value={glow.spin}
                           min={-1}
                           max={1}
@@ -1044,12 +1039,10 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                           onChange={(e) => updateGlow({ inner: e.target.checked })}
                           className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                         />
-                        <span>White Hot Inner Core</span>
+                        <span>{__t("White Hot Inner Core")}</span>
                       </label>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400">
-                          Glow Color:
-                        </span>
+                        <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400">{__t("Glow Color:")}{' '}</span>
                         <input
                           type="color"
                           value={glow.color && glow.color.trim() ? glow.color : fx.color}
@@ -1061,9 +1054,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                             type="button"
                             onClick={() => updateGlow({ color: undefined })}
                             className="text-[11px] font-semibold text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
-                          >
-                            Inherit
-                          </button>
+                          >{__t("Inherit")}{' '}</button>
                         )}
                       </div>
                     </div>
@@ -1085,15 +1076,15 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                 onChange={(e) => update({ smoke: e.target.checked, preset: 'custom' })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span>Add Smoke Cloud</span>
+              <span>{__t("Add Smoke Cloud")}</span>
             </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
               <div className="sm:col-span-2">
                 <TooltipLabel
-                  label="Rebuffer Algorithm"
+                  label={__t("Rebuffer Algorithm")}
                   code="rebuffer.mode"
-                  desc="PX Rewind reverses fade back inward; Pulse launches a clean second expanding wave; Flash adds a smooth brightness surge without snapping."
+                  desc={__t("PX Rewind reverses fade back inward; Pulse launches a clean second expanding wave; Flash adds a smooth brightness surge without snapping.")}
                 />
                 <div className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                   {(
@@ -1131,9 +1122,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               {fx.rebuffer && (fx.rebufferMode ?? 'px') !== 'none' && (
                 <BurstNumField
                   id="explosion-rebuffer-at"
-                  label="At Frame"
+                  label={__t("At Frame")}
                   code="rebuffer.at"
-                  hint="Game frame (50 Hz) when the rebuffer triggers (was hardcoded to 16)."
+                  hint={__t("Game frame (50 Hz) when the rebuffer triggers (was hardcoded to 16).")}
                   value={fx.rebufferAt ?? 16}
                   min={2}
                   max={60}
@@ -1157,7 +1148,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-forge-400/50 bg-forge-500/10 px-3 py-2 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-500/20 dark:text-forge-300 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Preview Explosion in Stage</span>
+              <span>{__t("Preview Explosion in Stage")}</span>
             </button>
           ) : null}
 
@@ -1169,16 +1160,16 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             {fx.mode === 'blast' && (
               <>
                 <SubSectionTitle
-                  title="Custom Explosion Hit Values"
+                  title={__t("Custom Explosion Hit Values")}
                   code="custom_explosion"
-                  desc="Applied directly when Replace Game Blast mode is active."
+                  desc={__t("Applied directly when Replace Game Blast mode is active.")}
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <BurstNumField
                     id="explosion-damage"
-                    label="Blast Damage"
+                    label={__t("Blast Damage")}
                     code="damage"
-                    hint="Maximum damage dealt by custom_explosion."
+                    hint={__t("Maximum damage dealt by custom_explosion.")}
                     value={fx.damage}
                     min={0}
                     max={200}
@@ -1188,9 +1179,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                   />
                   <BurstNumField
                     id="explosion-push"
-                    label="Knockback"
+                    label={__t("Knockback")}
                     code="push"
-                    hint="Push force percentage applied to nearby worms."
+                    hint={__t("Push force percentage applied to nearby worms.")}
                     value={fx.push}
                     min={0}
                     max={400}
@@ -1200,9 +1191,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                   />
                   <BurstNumField
                     id="explosion-hole"
-                    label="Crater Radius"
+                    label={__t("Crater Radius")}
                     code="hole"
-                    hint="Terrain crater cut radius in pixels (0 leaves terrain intact)."
+                    hint={__t("Terrain crater cut radius in pixels (0 leaves terrain intact).")}
                     value={fx.hole}
                     min={0}
                     max={200}
@@ -1212,9 +1203,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                   />
                   <div className="space-y-1">
                     <TooltipLabel
-                      label="Blast Sound"
+                      label={__t("Blast Sound")}
                       code="sound"
-                      desc="Native sound played by custom_explosion unless overridden by a custom WAV."
+                      desc={__t("Native sound played by custom_explosion unless overridden by a custom WAV.")}
                       htmlFor="explosion-sound"
                     />
                     <select
@@ -1227,13 +1218,13 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       }}
                       className={selectClass}
                     >
-                      <option value="default">PX Random 69–71</option>
-                      <option value="none">Silent</option>
-                      <option value="id">Sound ID…</option>
+                      <option value="default">{__t("PX Random 69–71")}</option>
+                      <option value="none">{__t("Silent")}</option>
+                      <option value="id">{__t("Sound ID…")}</option>
                     </select>
                     {soundMode === 'id' && (
                       <NumberInput
-                        aria-label="Explosion sound id"
+                        aria-label={__t("Explosion sound id")}
                         min={0}
                         value={typeof fx.sound === 'number' ? fx.sound : 69}
                         onChange={(e) => update({ sound: Number(e.target.value) })}
@@ -1248,7 +1239,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                     id="explosion-poison"
                     value={fx.poisonPower}
                     onChange={(poisonPower) => update({ poisonPower, preset: 'custom' })}
-                    hint="Every live worm inside the custom blast's radius gets `worm:poison(n)`, even one the damage falloff left at 0. The dose is paid out as nonlethal health at turn boundaries. This only runs in Replace Game Blast mode; the Poison preset switches to it for you."
+                    hint={__t("Every live worm inside the custom blast's radius gets `worm:poison(n)`, even one the damage falloff left at 0. The dose is paid out as nonlethal health at turn boundaries. This only runs in Replace Game Blast mode; the Poison preset switches to it for you.")}
                   />
                 </div>
               </>
@@ -1258,7 +1249,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               <p className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Poison needs <strong>Replace Game Blast</strong>. The overlay mode leaves WA's own
+                  Poison needs <strong>{__t("Replace Game Blast")}</strong>. The overlay mode leaves WA's own
                   blast to fire after the hook, so there is no reliable list of worms to poison. The
                   Poison preset selects Replace Game Blast; switch the mode to make the dose land.
                 </span>
@@ -1271,9 +1262,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                 hurt before the blast, so it works on WA's own blast too. */}
             <div>
               <TooltipLabel
-                label="Damage Type"
+                label={__t("Damage Type")}
                 code="kind"
-                desc="Explosive is a plain blast hit. Electrical tazes: the hurt from this blast is armed first, and every worm that loses health is held in the sparking pose for 20 frames and then thrown with the knockback it would have had, as Project X's electric mine does. Project X's electric library does the hold, so the bundle depends on px.electric (the damage itself is unchanged, and WA's own blast can stay)."
+                desc={__t("Explosive is a plain blast hit. Electrical tazes: the hurt from this blast is armed first, and every worm that loses health is held in the sparking pose for 20 frames and then thrown with the knockback it would have had, as Project X's electric mine does. Project X's electric library does the hold, so the bundle depends on px.electric (the damage itself is unchanged, and WA's own blast can stay).")}
               />
               <div className="grid grid-cols-2 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                 {(
@@ -1310,7 +1301,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                     onChange={(e) => onChange({ electricTazeMines: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span>Taze Mines Instead of Detonating (px.electric)</span>
+                  <span>{__t("Taze Mines Instead of Detonating (px.electric)")}</span>
                 </label>
               )}
             </div>
@@ -1342,15 +1333,15 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       onChange={(e) => updateFire({ enabled: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span>Spawn Fire Particles on Detonation (wa.fire.spawn)</span>
+                    <span>{__t("Spawn Fire Particles on Detonation (wa.fire.spawn)")}</span>
                   </label>
                   {fire.enabled && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       <BurstNumField
                         id="explosion-fire-count"
-                        label="Flame Count"
+                        label={__t("Flame Count")}
                         code="count"
-                        hint="Number of flames spawned at impact."
+                        hint={__t("Number of flames spawned at impact.")}
                         value={fire.count}
                         min={1}
                         max={30}
@@ -1359,9 +1350,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       />
                       <BurstNumField
                         id="explosion-fire-duration"
-                        label="Flame Lifetime"
+                        label={__t("Flame Lifetime")}
                         code="durationMs"
-                        hint="How long spawned flames burn in milliseconds."
+                        hint={__t("How long spawned flames burn in milliseconds.")}
                         value={fire.durationMs}
                         min={200}
                         max={15000}
@@ -1371,9 +1362,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       />
                       <BurstNumField
                         id="explosion-fire-damage"
-                        label="Flame Damage"
+                        label={__t("Flame Damage")}
                         code="damage"
-                        hint="Damage dealt by each flame touch."
+                        hint={__t("Damage dealt by each flame touch.")}
                         value={fire.damage}
                         min={0}
                         max={25}
@@ -1382,9 +1373,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       />
                       <BurstNumField
                         id="explosion-fire-uppower"
-                        label="Upward Scatter"
+                        label={__t("Upward Scatter")}
                         code="upPower"
-                        hint="Random upward/sideways spread multiplier passed to wa.fire.spawn."
+                        hint={__t("Random upward/sideways spread multiplier passed to wa.fire.spawn.")}
                         value={fire.upPower}
                         min={0}
                         max={20}
@@ -1393,9 +1384,9 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       />
                       <BurstNumField
                         id="explosion-fire-vy"
-                        label="Vertical Launch"
+                        label={__t("Vertical Launch")}
                         code="vy"
-                        hint="Initial vertical flame velocity in px/f (negative shoots upward)."
+                        hint={__t("Initial vertical flame velocity in px/f (negative shoots upward).")}
                         value={fire.vy}
                         min={-20}
                         max={10}
@@ -1481,7 +1472,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
           type="button"
           disabled={disabled}
           onClick={() => inputRef.current?.click()}
-          title="Mono or stereo 8/16-bit PCM WAV exported under sounds/<mod_folder>/."
+          title={__t("Mono or stereo 8/16-bit PCM WAV exported under sounds/<mod_folder>/.")}
           className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Volume2 className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" aria-hidden="true" />
@@ -1489,7 +1480,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
         </button>
         <SpritePickButton
           accept="sound"
-          label="Pick WAV from .pxl Library"
+          label={__t("Pick WAV from .pxl Library")}
           disabled={disabled}
           onPick={(file) => pickFile(file)}
         />
@@ -1503,9 +1494,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
               type="button"
               onClick={remove}
               className="text-[11px] font-semibold text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-            >
-              Remove
-            </button>
+            >{__t("Remove")}{' '}</button>
           </>
         )}
       </div>
@@ -1541,10 +1530,10 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Custom WAV Audio"
+        title={__t("Custom WAV Audio")}
         code="sounds / wa.sound.play"
         icon={<Volume2 className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Import custom PCM WAV files declared in the mod's sounds list and played via wa.sound.play without using native WA sample slots."
+        desc={__t("Import custom PCM WAV files declared in the mod's sounds list and played via wa.sound.play without using native WA sample slots.")}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -1552,9 +1541,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
         <div className="space-y-3.5 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-2.5 dark:border-stone-800">
             <SubSectionTitle
-              title="On Launch"
+              title={__t("On Launch")}
               code="on_fire"
-              desc="Plays once where WA fires the weapon, on the firing worm's voice emitter. The stock half of the same idea is the record's own launch sound (a native sample id, set in Physics and Blast); WA plays that one itself, so both can run."
+              desc={__t("Plays once where WA fires the weapon, on the firing worm's voice emitter. The stock half of the same idea is the record's own launch sound (a native sample id, set in Physics and Blast); WA plays that one itself, so both can run.")}
             />
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -1565,9 +1554,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ launchEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Enable
-              </span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
             </label>
           </div>
 
@@ -1587,9 +1574,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
               />
               <div>
                 <TooltipLabel
-                  label="Voice Priority"
+                  label={__t("Voice Priority")}
                   code="priority"
-                  desc="Higher priorities interrupt lower-priority sounds if the engine voice pool is full."
+                  desc={__t("Higher priorities interrupt lower-priority sounds if the engine voice pool is full.")}
                   htmlFor="sound-launch-priority"
                 />
                 <select
@@ -1625,9 +1612,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
         <div className="space-y-3.5 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-2.5 dark:border-stone-800">
             <SubSectionTitle
-              title="On Detonation"
+              title={__t("On Detonation")}
               code="on_explode"
-              desc="Plays on the firing worm right before blast execution. Silences random PX blast sound when Replace Game Blast is active."
+              desc={__t("Plays on the firing worm right before blast execution. Silences random PX blast sound when Replace Game Blast is active.")}
             />
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -1637,9 +1624,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ explosionEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Enable
-              </span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
             </label>
           </div>
 
@@ -1658,9 +1643,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
               />
               <div>
                 <TooltipLabel
-                  label="Voice Priority"
+                  label={__t("Voice Priority")}
                   code="priority"
-                  desc="Higher priorities interrupt lower-priority sounds if the engine voice pool is full."
+                  desc={__t("Higher priorities interrupt lower-priority sounds if the engine voice pool is full.")}
                   htmlFor="sound-explosion-priority"
                 />
                 <select
@@ -1689,9 +1674,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
         <div className="space-y-3.5 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-2.5 dark:border-stone-800">
             <SubSectionTitle
-              title="In-Flight Repeat"
+              title={__t("In-Flight Repeat")}
               code="wa.on.missile_frame"
-              desc="Plays a repeating WAV while airborne on the firing worm's voice emitter. Placed proximity mines have no flight frames."
+              desc={__t("Plays a repeating WAV while airborne on the firing worm's voice emitter. Placed proximity mines have no flight frames.")}
             />
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -1701,9 +1686,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 onChange={(e) => update({ intervalEnabled: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Enable
-              </span>
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
             </label>
           </div>
 
@@ -1746,7 +1729,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <TooltipLabel
-                    label="Repeat Interval"
+                    label={__t("Repeat Interval")}
                     code="every"
                     desc={`${Math.max(1, Math.round(sounds.intervalMs / 20))} game frames at 50 Hz between sound plays.`}
                     htmlFor="sound-interval-ms"
@@ -1763,9 +1746,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 </div>
                 <div>
                   <TooltipLabel
-                    label="Initial Delay"
+                    label={__t("Initial Delay")}
                     code="delay"
-                    desc="Milliseconds after launch before the first repeat plays."
+                    desc={__t("Milliseconds after launch before the first repeat plays.")}
                     htmlFor="sound-interval-delay"
                   />
                   <UnitNumberInput
@@ -1780,9 +1763,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 </div>
                 <div>
                   <TooltipLabel
-                    label="Max Plays"
+                    label={__t("Max Plays")}
                     code="limit"
-                    desc="Maximum repeat count (0 plays continuously while airborne)."
+                    desc={__t("Maximum repeat count (0 plays continuously while airborne).")}
                     htmlFor="sound-interval-limit"
                   />
                   <NumberInput
@@ -1796,9 +1779,9 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 </div>
                 <div>
                   <TooltipLabel
-                    label="Voice Priority"
+                    label={__t("Voice Priority")}
                     code="priority"
-                    desc="Higher priorities interrupt lower-priority sounds if the engine voice pool is full."
+                    desc={__t("Higher priorities interrupt lower-priority sounds if the engine voice pool is full.")}
                     htmlFor="sound-interval-priority"
                   />
                   <select

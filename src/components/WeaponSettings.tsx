@@ -18,6 +18,7 @@ import {
   Plane,
   Navigation,
 } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 interface WeaponSettingsProps {
   project: WeaponProject;
@@ -207,15 +208,13 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
   return (
     <section
-      aria-label="Weapon Loadout"
+      aria-label={__t("Weapon Loadout")}
       className="overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900"
     >
       {/* Top Armory Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 bg-stone-50/70 px-4 py-2.5 dark:border-stone-800 dark:bg-stone-950/50">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">
-            Weapon Loadout
-          </h2>
+          <h2 className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("Weapon Loadout")}{' '}</h2>
           <span className="text-stone-300 dark:text-stone-700" aria-hidden="true">
             ·
           </span>
@@ -252,7 +251,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             className={`h-3 w-3 ${showHandling ? 'text-forge-600 dark:text-forge-400' : 'text-stone-500 dark:text-stone-400'}`}
             aria-hidden="true"
           />
-          <span>Turn Handling</span>
+          <span>{__t("Turn Handling")}</span>
           <ChevronDown
             className={`h-3 w-3 transition-transform ${showHandling ? 'rotate-180 text-forge-600 dark:text-forge-400' : 'text-stone-400'}`}
             aria-hidden="true"
@@ -276,7 +275,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               {project.customIconPreview ? (
                 <img
                   src={project.customIconPreview}
-                  alt="Custom weapon icon"
+                  alt={__t("Custom weapon icon")}
                   className="h-8 w-8 object-contain"
                   style={{ imageRendering: 'pixelated' }}
                 />
@@ -287,9 +286,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               )}
             </div>
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">
-                Panel Icon
-              </div>
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Panel Icon")}{' '}</div>
               <div className="flex items-center gap-1">
                 <input
                   ref={iconInputRef}
@@ -308,7 +305,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 </button>
                 <SpritePickButton
                   accept="image"
-                  label="Pick Panel Icon"
+                  label={__t("Pick Panel Icon")}
                   onPick={(file) => applyIconFile(file)}
                 />
                 {project.customIconFile && (
@@ -316,8 +313,8 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                     type="button"
                     onClick={removeCustomIcon}
                     className="rounded-md p-1 text-stone-400 transition-colors hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400 cursor-pointer"
-                    title="Revert to stock slot icon"
-                    aria-label="Revert to stock slot icon"
+                    title={__t("Revert to stock slot icon")}
+                    aria-label={__t("Revert to stock slot icon")}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -330,8 +327,8 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           <div className="grid flex-1 min-w-[280px] grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <TooltipLabel
-                label="Display Name"
-                desc="Weapon name shown in the inventory panel and game HUD."
+                label={__t("Display Name")}
+                desc={__t("Weapon name shown in the inventory panel and game HUD.")}
                 htmlFor="ws-display-name"
               />
               <input
@@ -339,7 +336,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 type="text"
                 value={project.name}
                 onChange={(e) => onChange({ name: e.target.value })}
-                placeholder="Moon Grenade"
+                placeholder={__t("Moon Grenade")}
                 maxLength={40}
                 className={fieldInput}
               />
@@ -347,7 +344,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
             <div>
               <TooltipLabel
-                label="Weapon ID"
+                label={__t("Weapon ID")}
                 code="id"
                 desc={
                   idLocked
@@ -367,7 +364,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   <input
                     id="ws-component-id"
                     type="text"
-                    aria-label="Weapon id, the part after the bundle id"
+                    aria-label={__t("Weapon id, the part after the bundle id")}
                     value={idLeafDraft ?? idLeaf}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -397,7 +394,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                     onChange({ id: slugId(raw) });
                   }}
                   onBlur={() => setIdDraft(null)}
-                  placeholder="my_mod.moon_grenade"
+                  placeholder={__t("my_mod.moon_grenade")}
                   maxLength={ID_MAX}
                   className={fieldInput}
                 />
@@ -416,8 +413,8 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
             <div>
               <TooltipLabel
-                label="Author"
-                desc="Creator or team name written into mod.toml."
+                label={__t("Author")}
+                desc={__t("Creator or team name written into mod.toml.")}
                 htmlFor="ws-author"
               />
               <input
@@ -425,7 +422,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 type="text"
                 value={project.author}
                 onChange={(e) => onChange({ author: e.target.value })}
-                placeholder="Your name"
+                placeholder={__t("Your name")}
                 maxLength={40}
                 className={fieldInput}
               />
@@ -436,8 +433,8 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         {/* Description (1 clean line) */}
         <div>
           <TooltipLabel
-            label="Description"
-            desc="One plain sentence on what the weapon does for the player, shown in the mod loader. No credits, version requirements or implementation details."
+            label={__t("Description")}
+            desc={__t("One plain sentence on what the weapon does for the player, shown in the mod loader. No credits, version requirements or implementation details.")}
             htmlFor="ws-description"
           />
           <input
@@ -445,7 +442,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             type="text"
             value={project.description}
             onChange={(e) => onChange({ description: e.target.value })}
-            placeholder="Short description shown in the mod loader..."
+            placeholder={__t("Short description shown in the mod loader...")}
             maxLength={160}
             className={fieldInput}
           />
@@ -456,7 +453,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           {/* Fire Archetype Dropdown */}
           <div>
             <TooltipLabel
-              label="Weapon Type"
+              label={__t("Weapon Type")}
               code="fires.type / method"
               desc={
                 activeFireOption?.desc ??
@@ -514,7 +511,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           {/* Based On Donor Dropdown */}
           <div>
             <TooltipLabel
-              label="Base Template"
+              label={__t("Base Template")}
               code="copy_from"
               desc={
                 project.useWepFile
@@ -545,9 +542,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           {/* Inventory Slot Dropdown */}
           <div>
             <TooltipLabel
-              label="Inventory Slot"
+              label={__t("Inventory Slot")}
               code="slot"
-              desc="Stock weapon slot replaced in the game's weapon panel (doesn't copy physics)."
+              desc={__t("Stock weapon slot replaced in the game's weapon panel (doesn't copy physics).")}
               htmlFor="ws-slot"
             />
             <select
@@ -609,23 +606,17 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs leading-snug">
-              <span className="font-semibold text-stone-800 dark:text-stone-100">
-                Melee strike
-              </span>
+              <span className="font-semibold text-stone-800 dark:text-stone-100">{__t("Melee strike")}{' '}</span>
               <span className="mx-1.5 text-stone-300 dark:text-stone-700" aria-hidden="true">
                 ·
               </span>
-              <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                Custom swing claim (replaces fire with hold animation &amp; scan box)
-              </span>
+              <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Custom swing claim (replaces fire with hold animation & scan box)")}{' '}</span>
             </span>
           </label>
 
           {project.fireType === 'cursor' && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                Cursor Mode
-              </span>
+              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">{__t("Cursor Mode")}{' '}</span>
               <div className="inline-flex items-center gap-0.5 rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900">
                 <button
                   type="button"
@@ -637,7 +628,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   }`}
                 >
                   <Plane className={`h-3 w-3 ${!project.teleport ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-                  <span>Air Strike</span>
+                  <span>{__t("Air Strike")}</span>
                 </button>
                 <button
                   type="button"
@@ -649,7 +640,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   }`}
                 >
                   <Navigation className={`h-3 w-3 ${project.teleport ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-                  <span>Teleport</span>
+                  <span>{__t("Teleport")}</span>
                 </button>
               </div>
             </div>
@@ -697,15 +688,13 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
         {/* Row 3: Match Rules Bar */}
         <div className="space-y-2.5 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
-          <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-            Match Defaults
-          </div>
+          <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">{__t("Match Defaults")}{' '}</div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div>
               <TooltipLabel
-                label="Start Ammo"
+                label={__t("Start Ammo")}
                 code="defaults.ammo"
-                desc="Starting round ammunition (-1 = infinite)."
+                desc={__t("Starting round ammunition (-1 = infinite).")}
               />
               <NumberInput
                 value={project.defaults.ammo}
@@ -720,9 +709,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
             <div>
               <TooltipLabel
-                label="Turn Delay"
+                label={__t("Turn Delay")}
                 code="defaults.delay"
-                desc="Turns elapsed before this weapon unlocks."
+                desc={__t("Turns elapsed before this weapon unlocks.")}
               />
               <NumberInput
                 min={0}
@@ -741,9 +730,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
             <div>
               <TooltipLabel
-                label="Crate Chance"
+                label={__t("Crate Chance")}
                 code="defaults.crate.chance_pct"
-                desc="Chance this weapon appears in a weapon crate (0–100%)."
+                desc={__t("Chance this weapon appears in a weapon crate (0–100%).")}
               />
               <UnitNumberInput
                 min={0}
@@ -763,9 +752,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
             <div>
               <TooltipLabel
-                label="Crate Pool"
+                label={__t("Crate Pool")}
                 code="defaults.crate.type"
-                desc="Which crate category can drop this weapon."
+                desc={__t("Which crate category can drop this weapon.")}
               />
               <select
                 value={project.defaults.crateType}
@@ -776,17 +765,17 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 }
                 className={selectInput}
               >
-                <option value="weapon">Weapon Crate</option>
-                <option value="utility">Utility Crate</option>
-                <option value="super">Super Weapon</option>
+                <option value="weapon">{__t("Weapon Crate")}</option>
+                <option value="utility">{__t("Utility Crate")}</option>
+                <option value="super">{__t("Super Weapon")}</option>
               </select>
             </div>
 
             <div>
               <TooltipLabel
-                label="After Firing"
+                label={__t("After Firing")}
                 code="defaults.after_use"
-                desc="Turn action taken after firing completes."
+                desc={__t("Turn action taken after firing completes.")}
               />
               <select
                 value={project.defaults.afterUse}
@@ -797,10 +786,10 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 }
                 className={selectInput}
               >
-                <option value="">Inherit Base</option>
-                <option value="end">End Turn</option>
-                <option value="retreat">Retreat Timer</option>
-                <option value="continue">Continue Turn</option>
+                <option value="">{__t("Inherit Base")}</option>
+                <option value="end">{__t("End Turn")}</option>
+                <option value="retreat">{__t("Retreat Timer")}</option>
+                <option value="continue">{__t("Continue Turn")}</option>
               </select>
             </div>
           </div>
@@ -813,9 +802,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         {showHandling && (
           <div className="border-t border-stone-200/80 pt-3.5 dark:border-stone-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-heading text-xs font-semibold tracking-tight text-stone-800 dark:text-stone-200">
-                Native Turn Handling Overrides
-              </span>
+              <span className="font-heading text-xs font-semibold tracking-tight text-stone-800 dark:text-stone-200">{__t("Native Turn Handling Overrides")}{' '}</span>
               <span className="text-[11px] text-stone-500 dark:text-stone-400">
                 Written into <code className="font-mono">handling</code> when changed
               </span>
@@ -824,9 +811,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
               <div>
                 <TooltipLabel
-                  label="Shots per Turn"
+                  label={__t("Shots per Turn")}
                   code="handling.shots"
-                  desc="How many times the weapon fires before ending use (like Shotgun = 2)."
+                  desc={__t("How many times the weapon fires before ending use (like Shotgun = 2).")}
                 />
                 <NumberInput
                   min={1}
@@ -839,9 +826,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Retreat Time"
+                  label={__t("Retreat Time")}
                   code="handling.retreat"
-                  desc="Retreat countdown in milliseconds after firing."
+                  desc={__t("Retreat countdown in milliseconds after firing.")}
                 />
                 <UnitNumberInput
                   min={0}
@@ -862,7 +849,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   onChange={(e) => setOverride('handling.ends_turn', e.target.checked)}
                   className="rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="truncate">Ends Turn</span>
+                <span className="truncate">{__t("Ends Turn")}</span>
               </label>
 
               <label
@@ -875,7 +862,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   onChange={(e) => setOverride('handling.available_in_caves', e.target.checked)}
                   className="rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="truncate">Usable in Caves</span>
+                <span className="truncate">{__t("Usable in Caves")}</span>
               </label>
 
               <label
@@ -888,7 +875,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   onChange={(e) => setOverride('handling.remember_selection', e.target.checked)}
                   className="rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="truncate">Keep Selected</span>
+                <span className="truncate">{__t("Keep Selected")}</span>
               </label>
             </div>
           </div>

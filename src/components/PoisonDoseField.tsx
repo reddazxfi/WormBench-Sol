@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { POISON_DEFAULT, POISON_MAX, clampPoisonPower } from '../data/poison';
 import { TooltipLabel, UnitNumberInput } from './RecordEditor';
+import { t as __t } from '../i18n';
 
 interface Props {
   id: string;
@@ -21,7 +22,7 @@ export const PoisonDoseField: FC<Props> = ({ id, value, onChange, hint }) => {
   return (
     <div className="space-y-1">
       <TooltipLabel
-        label="Poison"
+        label={__t("Poison")}
         code="poison"
         desc={
           hint ??

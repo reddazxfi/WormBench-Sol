@@ -3,6 +3,7 @@ import { Image as ImageIcon, Trash2 } from 'lucide-react';
 import type { PackProject } from '../../types/weapon';
 import { SpritePickButton } from '../SpritePickButton';
 import { resolvePreviewWeaponIcon } from './WeaponIconThumb';
+import { t as __t } from '../../i18n';
 
 export interface BundleIconThumbProps {
   pack: PackProject;
@@ -30,10 +31,10 @@ export const BundleIconThumb: React.FC<BundleIconThumbProps> = ({
     : undefined;
   const preview = pack.iconPreview ?? fallbackPreview;
   const sourceLabel = pack.iconFile
-    ? 'Custom bundle icon'
+    ? __t('Custom bundle icon')
     : fallbackWeapon?.customIconPreview
-      ? `Using ${fallbackWeapon.name || 'weapon'} icon`
-      : 'Initials shown in Mod Loader';
+      ? __t('Using {name} icon', { name: fallbackWeapon.name || __t('weapon') })
+      : __t('Initials shown in Mod Loader');
 
   const applyFile = (file: File) => {
     const reader = new FileReader();
@@ -54,7 +55,7 @@ export const BundleIconThumb: React.FC<BundleIconThumbProps> = ({
         {preview ? (
           <img
             src={preview}
-            alt="Bundle icon"
+            alt={__t("Bundle icon")}
             className="h-8 w-8 object-contain"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -82,10 +83,10 @@ export const BundleIconThumb: React.FC<BundleIconThumbProps> = ({
             type="button"
             onClick={() => inputRef.current?.click()}
             className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
-            title="Upload PNG for sprites/<bundle>/icon.png (mod_icon)"
+            title={__t("Upload PNG for sprites/<bundle>/icon.png (mod_icon)")}
           >
             <ImageIcon className="h-3 w-3 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-            <span>{pack.iconFile ? 'Replace' : 'Icon PNG'}</span>
+            <span>{pack.iconFile ? __t('Replace') : __t('Icon PNG')}</span>
           </button>
           <SpritePickButton
             accept="image"
@@ -97,8 +98,8 @@ export const BundleIconThumb: React.FC<BundleIconThumbProps> = ({
               type="button"
               onClick={onClearIcon}
               className="rounded-md p-1 text-stone-400 transition-colors hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400 cursor-pointer"
-              title="Clear bundle icon"
-              aria-label="Clear bundle icon"
+              title={__t("Clear bundle icon")}
+              aria-label={__t("Clear bundle icon")}
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
             </button>

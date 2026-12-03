@@ -16,6 +16,7 @@ import {
 import { WeaponProject } from '../types/weapon';
 import { hasProjectileBody, type RecordTabId } from '../data/recordTabs';
 import { assetUrl } from '../utils/assetUrl';
+import { t as __t } from '../i18n';
 
 type WorkspaceTab = 'editor' | 'hold' | 'effects' | 'code';
 
@@ -97,7 +98,7 @@ const ProjectCard: React.FC<{ project: WeaponProject; onCopyId: () => void }> = 
             type="button"
             onClick={onCopyId}
             className="mt-0.5 block max-w-full truncate font-mono text-[11px] text-stone-500 transition-colors hover:text-forge-600 dark:text-stone-400 dark:hover:text-forge-400 cursor-pointer"
-            title="Copy unique weapon ID"
+            title={__t("Copy unique weapon ID")}
           >
             {project.id}
           </button>
@@ -151,12 +152,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           style={{ imageRendering: 'pixelated' }}
         />
         <div className="min-w-0">
-          <div className="font-heading text-lg font-semibold leading-tight tracking-tight text-stone-900 dark:text-stone-100">
-            WormBench Sol
-          </div>
-          <div className="mt-0.5 text-[11px] font-medium text-stone-400 dark:text-stone-500">
-            Weapon Studio
-          </div>
+          <div className="font-heading text-lg font-semibold leading-tight tracking-tight text-stone-900 dark:text-stone-100">{__t("WormBench Sol")}{' '}</div>
+          <div className="mt-0.5 text-[11px] font-medium text-stone-400 dark:text-stone-500">{__t("Weapon Studio")}{' '}</div>
         </div>
       </div>
       <button
@@ -172,7 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
     {/* Workspace tabs stay pinned near the top so they never get pushed off-screen
         on shorter monitors regardless of how many weapons a bundle contains. */}
-    <nav className="shrink-0 border-b border-stone-200/80 px-3 py-3 dark:border-stone-800" aria-label="Workspace">
+    <nav className="shrink-0 border-b border-stone-200/80 px-3 py-3 dark:border-stone-800" aria-label={__t("Workspace")}>
       <div className="space-y-1">
         {WORKSPACE.map(({ id, label, hint, icon: Icon, key }) => {
           const active = activeTab === id;
@@ -230,19 +227,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={onImportWep}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800/70 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
-          title="Read a Project X .wep weapon file"
+          title={__t("Read a Project X .wep weapon file")}
         >
           <Upload className="h-3.5 w-3.5 shrink-0 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-          <span className="truncate">Read .wep</span>
+          <span className="truncate">{__t("Read .wep")}</span>
         </button>
         <button
           type="button"
           onClick={onBrowsePxl}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800/70 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
-          title="Read Project X .pxl sprite libraries"
+          title={__t("Read Project X .pxl sprite libraries")}
         >
           <Library className="h-3.5 w-3.5 shrink-0 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-          <span className="truncate">Read .pxl</span>
+          <span className="truncate">{__t("Read .pxl")}</span>
           {pxlLibraryCount > 0 && (
             <span className="rounded bg-forge-500/15 px-1 font-mono text-[10px] font-semibold tabular-nums text-forge-600 dark:text-forge-400">
               {pxlLibraryCount}
@@ -254,10 +251,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         type="button"
         onClick={onBrowseMods}
         className="flex w-full items-center justify-center gap-2 rounded-lg border border-sky-300/90 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-500/25 dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30 cursor-pointer whitespace-nowrap"
-        title="Read installed WormBench mods"
+        title={__t("Read installed WormBench mods")}
       >
         <FolderSearch className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>Read mods</span>
+        <span>{__t("Read mods")}</span>
       </button>
       <button
         type="button"
@@ -279,12 +276,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ) : justExported ? (
           <>
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Exported!</span>
+            <span>{__t("Exported!")}</span>
           </>
         ) : (
           <>
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Export Mod (.zip)</span>
+            <span>{__t("Export Mod (.zip)")}</span>
           </>
         )}
       </button>
@@ -337,9 +334,7 @@ export const MobileBar: React.FC<MobileBarProps> = ({
           className="h-6 w-6 shrink-0 rounded-md"
           style={{ imageRendering: 'pixelated' }}
         />
-        <span className="font-heading shrink-0 text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">
-          WormBench Sol
-        </span>
+        <span className="font-heading shrink-0 text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">{__t("WormBench Sol")}{' '}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">{project.name}</div>
@@ -349,8 +344,8 @@ export const MobileBar: React.FC<MobileBarProps> = ({
         type="button"
         onClick={onImportWep}
         className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
-        aria-label="Read .wep"
-        title="Read .wep"
+        aria-label={__t("Read .wep")}
+        title={__t("Read .wep")}
       >
         <Upload className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -358,8 +353,8 @@ export const MobileBar: React.FC<MobileBarProps> = ({
         type="button"
         onClick={onBrowsePxl}
         className="relative rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
-        aria-label="Read .pxl"
-        title="Read .pxl sprite libraries"
+        aria-label={__t("Read .pxl")}
+        title={__t("Read .pxl sprite libraries")}
       >
         <Library className="h-4 w-4" aria-hidden="true" />
         {pxlLibraryCount > 0 && (
@@ -372,8 +367,8 @@ export const MobileBar: React.FC<MobileBarProps> = ({
         type="button"
         onClick={onBrowseMods}
         className="rounded-lg border border-sky-300/90 bg-sky-500/15 p-1.5 text-sky-700 hover:bg-sky-500/25 dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-sky-300 dark:hover:bg-sky-500/30"
-        aria-label="Read mods"
-        title="Read installed WormBench mods"
+        aria-label={__t("Read mods")}
+        title={__t("Read installed WormBench mods")}
       >
         <FolderSearch className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -388,8 +383,8 @@ export const MobileBar: React.FC<MobileBarProps> = ({
               ? 'bg-emerald-600 dark:bg-emerald-500'
               : 'bg-forge-600 dark:bg-forge-500'
         }`}
-        aria-label="Export mod zip"
-        title="Export mod zip"
+        aria-label={__t("Export mod zip")}
+        title={__t("Export mod zip")}
       >
         {isExporting ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

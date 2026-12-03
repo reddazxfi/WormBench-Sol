@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WeaponProject } from '../types/weapon';
 import { Boxes, Plus, X } from 'lucide-react';
 import { autoDependenciesForProject } from '../utils/luaGenerator';
+import { t as __t } from '../i18n';
 
 interface BundleDependenciesProps {
   project: WeaponProject;
@@ -55,9 +56,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
           <Boxes className="w-4 h-4 text-forge-500" />
           Bundle SDKs &amp; Dependencies
         </span>
-        <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-          mod.toml · dependencies
-        </span>
+        <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{__t("mod.toml · dependencies")}{' '}</span>
       </div>
 
       <div className="p-4 space-y-4">
@@ -69,9 +68,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
         </p>
 
         <div className="space-y-2">
-          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
-            Required by this bundle
-          </span>
+          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{__t("Required by this bundle")}{' '}</span>
           {autoById.size === 0 ? (
             <p className="text-xs text-stone-500 dark:text-stone-400">
               None, the exported weapon stands alone.
@@ -95,9 +92,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
         </div>
 
         <div className="space-y-2">
-          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
-            Additional libraries
-          </span>
+          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{__t("Additional libraries")}{' '}</span>
           {manual.length === 0 ? (
             <p className="text-xs text-stone-500 dark:text-stone-400">None added by hand.</p>
           ) : (
@@ -126,15 +121,13 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
               <label
                 htmlFor="bundle-dependency"
                 className="text-[11px] font-medium text-stone-600 dark:text-stone-400"
-              >
-                Bundle id
-              </label>
+              >{__t("Bundle id")}{' '}</label>
               <input
                 id="bundle-dependency"
                 type="text"
                 value={draft}
                 spellCheck={false}
-                placeholder="wf.sdk"
+                placeholder={__t("wf.sdk")}
                 onChange={(e) => {
                   setDraft(e.target.value);
                   setError(null);

@@ -14,6 +14,7 @@ import type { PackProject } from '../../types/weapon';
 import type { StageTheme } from '../../stage/types';
 import { assetUrl } from '../../utils/assetUrl';
 import { sanitizeModFolder } from '../../utils/luaGenerator';
+import { t as __t } from '../../i18n';
 
 interface WorkbenchBottomBarProps {
   pack: PackProject;
@@ -76,12 +77,12 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           ) : justExported ? (
             <>
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Exported!</span>
+              <span>{__t("Exported!")}</span>
             </>
           ) : (
             <>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export Mod (.zip)</span>
+              <span>{__t("Export Mod (.zip)")}</span>
             </>
           )}
         </button>
@@ -89,21 +90,21 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
         <button
           type="button"
           onClick={onImportWep}
-          title="Read a Project X .wep weapon file"
+          title={__t("Read a Project X .wep weapon file")}
           className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Upload className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-          <span>Read .wep</span>
+          <span>{__t("Read .wep")}</span>
         </button>
 
         <button
           type="button"
           onClick={onBrowsePxl}
-          title="Read Project X .pxl sprite libraries"
+          title={__t("Read Project X .pxl sprite libraries")}
           className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Library className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-          <span>Read .pxl</span>
+          <span>{__t("Read .pxl")}</span>
           {pxlLibraryCount > 0 && (
             <span className="rounded bg-forge-500/15 px-1 font-mono text-[10px] font-bold text-forge-600 dark:text-forge-300 tabular-nums">
               {pxlLibraryCount}
@@ -114,11 +115,11 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
         <button
           type="button"
           onClick={onBrowseMods}
-          title="Read installed WormBench mods"
+          title={__t("Read installed WormBench mods")}
           className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/90 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-500/25 dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30 cursor-pointer whitespace-nowrap shrink-0"
         >
           <FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Read Mods</span>
+          <span>{__t("Read Mods")}</span>
         </button>
 
         {/* Hot-Swap Level Backdrop & Map / Theme Selector */}
@@ -127,7 +128,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           style={{ borderColor: 'var(--wb-border)' }}
         >
           <select
-            aria-label="Stage level backdrop"
+            aria-label={__t("Stage level backdrop")}
             value={activeTheme.id}
             onChange={(e) => onSelectTheme(e.target.value)}
             className="max-w-32 truncate rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
@@ -141,11 +142,11 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           <button
             type="button"
             onClick={onOpenThemeModal}
-            title="Hot-swap WA level.dir, PNG map, or local weapon icons"
+            title={__t("Hot-swap WA level.dir, PNG map, or local weapon icons")}
             className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/12 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-500/22 dark:text-sky-300 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Map / Theme</span>
+            <span>{__t("Map / Theme")}</span>
           </button>
         </div>
       </div>
@@ -178,15 +179,15 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           }`}
         >
           <Info className="h-3 w-3" aria-hidden="true" />
-          <span className="hidden sm:inline">Credits &amp; Disclaimer</span>
-          <span className="sm:hidden">Info</span>
+          <span className="hidden sm:inline">{__t("Credits & Disclaimer")}</span>
+          <span className="sm:hidden">{__t("Info")}</span>
         </button>
       </div>
 
       {creditsOpen && (
         <div
           role="dialog"
-          aria-label="Unofficial fan tool, credits and disclaimer"
+          aria-label={__t("Unofficial fan tool, credits and disclaimer")}
           className="absolute bottom-11 right-2.5 z-50 w-full max-w-lg rounded-xl border p-4 text-[11px] leading-relaxed text-stone-600 shadow-2xl backdrop-blur-md dark:text-stone-300"
           style={{
             backgroundColor: 'var(--wb-panel)',
@@ -203,12 +204,12 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
                 className="h-4.5 w-4.5 object-contain"
                 style={{ imageRendering: 'pixelated' }}
               />
-              <span>Unofficial fan tool, credits and disclaimer</span>
+              <span>{__t("Unofficial fan tool, credits and disclaimer")}</span>
             </div>
             <button
               type="button"
               onClick={() => setCreditsOpen(false)}
-              aria-label="Close disclaimer"
+              aria-label={__t("Close disclaimer")}
               className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -223,11 +224,9 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline decoration-stone-300 underline-offset-2 hover:text-forge-600 dark:decoration-stone-600 dark:hover:text-forge-300"
-              >
-                Eule
-              </a>
-              ; Sprite Builder by <strong className="font-semibold text-stone-800 dark:text-stone-100">PyroMan</strong>;
-              Terrain Stamp idea (Project X) by <strong className="font-semibold text-stone-800 dark:text-stone-100">Zed</strong>.
+              >{__t("Eule")}{' '}</a>
+              ; Sprite Builder by <strong className="font-semibold text-stone-800 dark:text-stone-100">{__t("PyroMan")}</strong>;
+              Terrain Stamp idea (Project X) by <strong className="font-semibold text-stone-800 dark:text-stone-100">{__t("Zed")}</strong>.
               All other studio features, previews, SDK extensions and ideas by the project author.
             </p>
             <p>

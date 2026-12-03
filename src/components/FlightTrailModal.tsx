@@ -5,6 +5,7 @@ import { FLIGHT_TRAIL_PRESETS, mergeFlightTrailConfig } from '../data/flightTrai
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
+import { t as __t } from '../i18n';
 
 interface FlightTrailModalProps {
   open: boolean;
@@ -205,7 +206,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close trail editor"
+              aria-label={__t("Close trail editor")}
               className="cursor-pointer rounded-lg p-1.5 text-stone-500 hover:bg-stone-200 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
             >
               <X className="h-4 w-4" />
@@ -267,14 +268,12 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 {t.sheetPreview ? (
                   <img
                     src={t.sheetPreview}
-                    alt="Trail sprite sheet"
+                    alt={__t("Trail sprite sheet")}
                     className="h-full w-full object-contain p-1"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 ) : (
-                  <span className="px-1 text-center text-[10px] leading-tight text-stone-500 dark:text-stone-400">
-                    Drop PNG
-                  </span>
+                  <span className="px-1 text-center text-[10px] leading-tight text-stone-500 dark:text-stone-400">{__t("Drop PNG")}{' '}</span>
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -294,10 +293,8 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                  >
-                    Upload PNG
-                  </button>
-                  <SpritePickButton accept="image" label="Pick Trail Sprite" onPick={applyFile} />
+                  >{__t("Upload PNG")}{' '}</button>
+                  <SpritePickButton accept="image" label={__t("Pick Trail Sprite")} onPick={applyFile} />
                   {t.sheetPreview && (
                     <button
                       type="button"
@@ -320,7 +317,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Frames</span>
+                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("Frames")}</span>
                 <input
                   type="number"
                   min={1}
@@ -330,14 +327,14 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                   className="h-8 w-full rounded-lg border border-stone-300 bg-white px-2 font-mono text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                 />
               </label>
-              <SelectField label="Play Mode" value={t.playMode} onChange={(value) => onChange({ playMode: value as FlightTrailPlayMode })}>
-                <option value="lifetime">Match Lifetime</option>
-                <option value="loop">Loop</option>
-                <option value="pingpong">Ping-Pong</option>
-                <option value="random">Random Frame</option>
+              <SelectField label={__t("Play Mode")} value={t.playMode} onChange={(value) => onChange({ playMode: value as FlightTrailPlayMode })}>
+                <option value="lifetime">{__t("Match Lifetime")}</option>
+                <option value="loop">{__t("Loop")}</option>
+                <option value="pingpong">{__t("Ping-Pong")}</option>
+                <option value="random">{__t("Random Frame")}</option>
               </SelectField>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">FPS</span>
+                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("FPS")}</span>
                 <input
                   type="number"
                   min={1}
@@ -348,7 +345,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Cell W x H</span>
+                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("Cell W x H")}</span>
                 <div className="flex h-8 items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2 font-mono text-xs text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-300">
                   <input
                     type="number"
@@ -374,7 +371,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             {t.frames > 1 && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 dark:border-stone-700 dark:bg-stone-950/40">
                 <label className="flex items-center gap-2 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                  <span>Start Frame</span>
+                  <span>{__t("Start Frame")}</span>
                   <input
                     type="number"
                     min={0}
@@ -404,9 +401,9 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
               Original Game Trail Controls
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <RangeField label="Density" value={t.power} min={0} max={100} step={1} onChange={(power) => onChange({ power })} />
-              <RangeField label="Ejection Speed" value={t.speed} min={0} max={500} step={5} onChange={(speed) => onChange({ speed })} />
-              <RangeField label="Bubbles / sec" value={t.bubblesPerSecond} min={0} max={16} step={0.25} onChange={(bubblesPerSecond) => onChange({ bubblesPerSecond })} />
+              <RangeField label={__t("Density")} value={t.power} min={0} max={100} step={1} onChange={(power) => onChange({ power })} />
+              <RangeField label={__t("Ejection Speed")} value={t.speed} min={0} max={500} step={5} onChange={(speed) => onChange({ speed })} />
+              <RangeField label={__t("Bubbles / sec")} value={t.bubblesPerSecond} min={0} max={16} step={0.25} onChange={(bubblesPerSecond) => onChange({ bubblesPerSecond })} />
             </div>
             <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] text-stone-600 dark:text-stone-300">
               <input
@@ -449,29 +446,29 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
           {tab === 'shape' ? (
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <RangeField label="Lifetime" value={t.lifeFrames} min={4} max={180} step={1} suffix=" ticks" onChange={(lifeFrames) => onChange({ lifeFrames })} />
-                <RangeField label="Lifetime Jitter" value={t.lifeJitter} min={0} max={0.8} step={0.05} onChange={(lifeJitter) => onChange({ lifeJitter })} />
-                <RangeField label="Start Scale" value={t.scaleStart} min={0.1} max={6} step={0.05} suffix="x" onChange={(scaleStart) => onChange({ scaleStart })} />
-                <RangeField label="End Scale" value={t.scaleEnd} min={0} max={6} step={0.05} suffix="x" onChange={(scaleEnd) => onChange({ scaleEnd })} />
-                <RangeField label="Start Alpha" value={t.alphaStart} min={0} max={1} step={0.01} onChange={(alphaStart) => onChange({ alphaStart })} />
-                <RangeField label="End Alpha" value={t.alphaEnd} min={0} max={1} step={0.01} onChange={(alphaEnd) => onChange({ alphaEnd })} />
+                <RangeField label={__t("Lifetime")} value={t.lifeFrames} min={4} max={180} step={1} suffix=" ticks" onChange={(lifeFrames) => onChange({ lifeFrames })} />
+                <RangeField label={__t("Lifetime Jitter")} value={t.lifeJitter} min={0} max={0.8} step={0.05} onChange={(lifeJitter) => onChange({ lifeJitter })} />
+                <RangeField label={__t("Start Scale")} value={t.scaleStart} min={0.1} max={6} step={0.05} suffix="x" onChange={(scaleStart) => onChange({ scaleStart })} />
+                <RangeField label={__t("End Scale")} value={t.scaleEnd} min={0} max={6} step={0.05} suffix="x" onChange={(scaleEnd) => onChange({ scaleEnd })} />
+                <RangeField label={__t("Start Alpha")} value={t.alphaStart} min={0} max={1} step={0.01} onChange={(alphaStart) => onChange({ alphaStart })} />
+                <RangeField label={__t("End Alpha")} value={t.alphaEnd} min={0} max={1} step={0.01} onChange={(alphaEnd) => onChange({ alphaEnd })} />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <SelectField label="Rotation" value={t.rotateMode} onChange={(value) => onChange({ rotateMode: value as FlightTrailRotateMode })}>
-                  <option value="none">None</option>
-                  <option value="random">Random</option>
-                  <option value="align">Align Velocity</option>
-                  <option value="missile">Match Missile</option>
+                <SelectField label={__t("Rotation")} value={t.rotateMode} onChange={(value) => onChange({ rotateMode: value as FlightTrailRotateMode })}>
+                  <option value="none">{__t("None")}</option>
+                  <option value="random">{__t("Random")}</option>
+                  <option value="align">{__t("Align Velocity")}</option>
+                  <option value="missile">{__t("Match Missile")}</option>
                 </SelectField>
                 <div className="grid grid-cols-2 gap-2">
-                  <RangeField label="Spin Min" value={t.spinMin} min={-30} max={30} step={0.5} onChange={(spinMin) => onChange({ spinMin })} />
-                  <RangeField label="Spin Max" value={t.spinMax} min={-30} max={30} step={0.5} onChange={(spinMax) => onChange({ spinMax })} />
+                  <RangeField label={__t("Spin Min")} value={t.spinMin} min={-30} max={30} step={0.5} onChange={(spinMin) => onChange({ spinMin })} />
+                  <RangeField label={__t("Spin Max")} value={t.spinMax} min={-30} max={30} step={0.5} onChange={(spinMax) => onChange({ spinMax })} />
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex items-end gap-2">
                   <label className="flex-1 space-y-1">
-                    <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">Start Tint</span>
+                    <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("Start Tint")}</span>
                     <input
                       type="color"
                       value={t.color}
@@ -490,7 +487,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                   </label>
                 </div>
                 <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">End Tint</span>
+                  <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">{__t("End Tint")}</span>
                   <input
                     type="color"
                     disabled={!t.colorEnd || t.rainbow}
@@ -501,14 +498,14 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <SelectField label="Blend" value={t.blend} onChange={(value) => onChange({ blend: value as 'alpha' | 'add' })}>
-                  <option value="add">Additive</option>
-                  <option value="alpha">Alpha</option>
+                <SelectField label={__t("Blend")} value={t.blend} onChange={(value) => onChange({ blend: value as 'alpha' | 'add' })}>
+                  <option value="add">{__t("Additive")}</option>
+                  <option value="alpha">{__t("Alpha")}</option>
                 </SelectField>
-                <SelectField label="Depth" value={t.depth} onChange={(value) => onChange({ depth: value as FlightTrailDepth })}>
-                  <option value="BEHIND">Behind</option>
-                  <option value="EFFECTS">Effects</option>
-                  <option value="FRONT">Front</option>
+                <SelectField label={__t("Depth")} value={t.depth} onChange={(value) => onChange({ depth: value as FlightTrailDepth })}>
+                  <option value="BEHIND">{__t("Behind")}</option>
+                  <option value="EFFECTS">{__t("Effects")}</option>
+                  <option value="FRONT">{__t("Front")}</option>
                 </SelectField>
                 <label className="flex items-center gap-1.5 pt-5 text-[11px] text-stone-600 dark:text-stone-300">
                   <input
@@ -524,16 +521,16 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
           ) : (
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <RangeField label="Gravity" value={t.gravity} min={-2} max={2} step={0.01} onChange={(gravity) => onChange({ gravity })} />
-                <RangeField label="Drag" value={t.drag} min={0.75} max={1} step={0.005} onChange={(drag) => onChange({ drag })} />
-                <RangeField label="Cone Spread" value={t.spreadDeg} min={0} max={360} step={1} suffix=" deg" onChange={(spreadDeg) => onChange({ spreadDeg })} />
-                <RangeField label="Spawn Jitter" value={t.jitterPx} min={0} max={24} step={0.5} suffix=" px" onChange={(jitterPx) => onChange({ jitterPx })} />
-                <RangeField label="Inherit Velocity" value={t.inheritVel} min={-0.5} max={1} step={0.01} onChange={(inheritVel) => onChange({ inheritVel })} />
-                <RangeField label="Max Particles" value={t.maxParticles} min={16} max={512} step={1} onChange={(maxParticles) => onChange({ maxParticles })} />
+                <RangeField label={__t("Gravity")} value={t.gravity} min={-2} max={2} step={0.01} onChange={(gravity) => onChange({ gravity })} />
+                <RangeField label={__t("Drag")} value={t.drag} min={0.75} max={1} step={0.005} onChange={(drag) => onChange({ drag })} />
+                <RangeField label={__t("Cone Spread")} value={t.spreadDeg} min={0} max={360} step={1} suffix=" deg" onChange={(spreadDeg) => onChange({ spreadDeg })} />
+                <RangeField label={__t("Spawn Jitter")} value={t.jitterPx} min={0} max={24} step={0.5} suffix=" px" onChange={(jitterPx) => onChange({ jitterPx })} />
+                <RangeField label={__t("Inherit Velocity")} value={t.inheritVel} min={-0.5} max={1} step={0.01} onChange={(inheritVel) => onChange({ inheritVel })} />
+                <RangeField label={__t("Max Particles")} value={t.maxParticles} min={16} max={512} step={1} onChange={(maxParticles) => onChange({ maxParticles })} />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <RangeField label="Nozzle Offset X" value={t.offsetX} min={-128} max={128} step={1} suffix=" px" onChange={(offsetX) => onChange({ offsetX })} />
-                <RangeField label="Nozzle Offset Y" value={t.offsetY} min={-128} max={128} step={1} suffix=" px" onChange={(offsetY) => onChange({ offsetY })} />
+                <RangeField label={__t("Nozzle Offset X")} value={t.offsetX} min={-128} max={128} step={1} suffix=" px" onChange={(offsetX) => onChange({ offsetX })} />
+                <RangeField label={__t("Nozzle Offset Y")} value={t.offsetY} min={-128} max={128} step={1} suffix=" px" onChange={(offsetY) => onChange({ offsetY })} />
               </div>
               <p className="rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-[10px] leading-snug text-stone-500 dark:border-stone-700 dark:bg-stone-950/40 dark:text-stone-400">
                 Offset is in sheet pixels, rotated with the missile heading. A positive Y pushes the
@@ -551,9 +548,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             type="button"
             onClick={onClose}
             className="cursor-pointer rounded-lg bg-forge-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forge-500"
-          >
-            Done
-          </button>
+          >{__t("Done")}{' '}</button>
         </div>
       </div>
     </div>

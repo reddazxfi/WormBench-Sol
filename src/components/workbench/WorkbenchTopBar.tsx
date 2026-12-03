@@ -14,7 +14,9 @@ import type { WeaponProject } from '../../types/weapon';
 import { assetUrl } from '../../utils/assetUrl';
 import { weaponKindLabel } from '../PackRail';
 import { WeaponIconThumb } from './WeaponIconThumb';
+import { LanguagePicker } from '../LanguagePicker';
 import type { WorkbenchPanelDef, WorkbenchSubTabDef, WorkbenchWindowId } from './workbenchPanels';
+import { t as __t } from '../../i18n';
 
 interface WorkbenchTopBarProps {
   project: WeaponProject;
@@ -177,15 +179,13 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         <div className="flex shrink-0 items-center gap-1.5 pr-0.5">
           <img
             src={assetUrl('assets/wormbench-sol-icon.png')}
-            alt="WormBench Sol"
+            alt={__t("WormBench Sol")}
             width={28}
             height={28}
             className="h-7 w-7 rounded-md shadow-xs"
             style={{ imageRendering: 'pixelated' }}
           />
-          <span className="hidden font-heading text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100 xl:inline whitespace-nowrap">
-            WormBench Sol
-          </span>
+          <span className="hidden font-heading text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100 xl:inline whitespace-nowrap">{__t("WormBench Sol")}{' '}</span>
         </div>
 
         <div className="hidden h-5 w-px bg-stone-200 dark:bg-stone-700/80 xl:block" aria-hidden="true" />
@@ -193,7 +193,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         <button
           type="button"
           onClick={() => onOpenWindow('loadout')}
-          title="Open Weapon Loadout window"
+          title={__t("Open Weapon Loadout window")}
           className="flex min-w-0 shrink overflow-hidden max-w-[150px] sm:max-w-[190px] lg:max-w-[230px] items-center gap-1.5 rounded-lg border border-stone-200/90 bg-stone-50/80 px-2 py-1 text-left transition-colors hover:border-forge-400 dark:border-stone-700/80 dark:bg-stone-950/70 dark:hover:border-forge-500 cursor-pointer"
         >
           <WeaponIconThumb project={project} size="xs" waIconMap={waIconMap} />
@@ -220,7 +220,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                   ? `qf-opt-${results[safeActiveIdx].key}`
                   : undefined
               }
-              aria-label="Quick-Find workbench tool or setting"
+              aria-label={__t("Quick-Find workbench tool or setting")}
               value={query}
               onFocus={() => {
                 setSearchOpen(true);
@@ -233,7 +233,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                 setActiveIdx(0);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Quick-Find knob or tool (Ctrl+K)"
+              placeholder={__t("Quick-Find knob or tool (Ctrl+K)")}
               className="w-32 lg:w-44 xl:w-56 bg-transparent text-[11px] text-stone-900 placeholder:text-stone-400 focus-visible:outline-none dark:text-stone-100 dark:placeholder:text-stone-500"
             />
             {query && (
@@ -241,7 +241,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                 type="button"
                 onClick={() => setQuery('')}
                 className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-                aria-label="Clear search"
+                aria-label={__t("Clear search")}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -252,7 +252,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
             <div
               id="workbench-quickfind-list"
               role="listbox"
-              aria-label="Quick-Find results"
+              aria-label={__t("Quick-Find results")}
               className="absolute left-0 top-full z-50 mt-1.5 w-80 overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
               style={{
                 backgroundColor: 'var(--wb-panel)',
@@ -300,9 +300,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                           </div>
                         </div>
                         {isOpen && (
-                          <span className="shrink-0 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300">
-                            Open
-                          </span>
+                          <span className="shrink-0 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300">{__t("Open")}{' '}</span>
                         )}
                       </button>
                     );
@@ -322,8 +320,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
             window.requestAnimationFrame(() => mobileInputRef.current?.focus());
           }}
           aria-expanded={mobileSearchOpen}
-          aria-label="Quick-Find tool or setting"
-          title="Quick-Find tool or setting (Ctrl+K)"
+          aria-label={__t("Quick-Find tool or setting")}
+          title={__t("Quick-Find tool or setting (Ctrl+K)")}
           className="md:hidden shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
         >
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
@@ -345,13 +343,15 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           }`}
         >
           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden xl:inline">Pins</span>
+          <span className="hidden xl:inline">{__t("Pins")}</span>
           {pinnedCount > 0 && (
             <span className="rounded bg-forge-500/20 px-1 font-mono text-[10px] font-bold text-forge-700 tabular-nums dark:text-forge-300">
               {pinnedCount}
             </span>
           )}
         </button>
+
+        <LanguagePicker className="hidden sm:block" />
 
         <button
           type="button"
@@ -392,20 +392,20 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
               role="combobox"
               aria-expanded={true}
               aria-controls="workbench-mobile-qf-list"
-              aria-label="Quick-Find workbench tool or setting"
+              aria-label={__t("Quick-Find workbench tool or setting")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActiveIdx(0);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Jump to tool, sub-tab, or setting..."
+              placeholder={__t("Jump to tool, sub-tab, or setting...")}
               className="min-w-0 flex-1 bg-transparent text-xs text-stone-900 placeholder:text-stone-400 focus-visible:outline-none dark:text-stone-100"
             />
             <button
               type="button"
               onClick={() => setMobileSearchOpen(false)}
-              aria-label="Close Quick-Find"
+              aria-label={__t("Close Quick-Find")}
               className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

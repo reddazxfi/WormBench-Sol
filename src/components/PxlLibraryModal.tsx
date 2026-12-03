@@ -21,6 +21,7 @@ import { missingLibraryRequires, resolvePxlArt } from '../utils/pxl/loadPxl';
 import { importPxlWeapon } from '../utils/pxl/importPxlWeapon';
 import { basenameOfAsset } from '../utils/pxl/readSpriteScripts';
 import { PxlArtTile } from './PxlArtTile';
+import { t as __t } from '../i18n';
 
 interface PxlLibraryModalProps {
   libraries: PxlLibrary[];
@@ -312,7 +313,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={__t("Close")}
             className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
           >
             <X className="h-4 w-4" />
@@ -404,9 +405,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 type="button"
                 onClick={() => setPendingFolder(null)}
                 className="text-[11px] font-semibold underline"
-              >
-                Cancel
-              </button>
+              >{__t("Cancel")}{' '}</button>
             </div>
           </div>
         )}
@@ -418,10 +417,8 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
             className="mx-5 mt-3 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200"
           >
             <div className="flex items-center justify-between gap-2 font-semibold">
-              <span>Could not open `.pxl` library</span>
-              <button type="button" onClick={() => setErrors([])} className="text-[11px] underline">
-                Dismiss
-              </button>
+              <span>{__t("Could not open `.pxl` library")}</span>
+              <button type="button" onClick={() => setErrors([])} className="text-[11px] underline">{__t("Dismiss")}{' '}</button>
             </div>
             <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
               {errors.map((err) => (
@@ -452,9 +449,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
           >
             <div className="space-y-1.5">
               <Library className="mx-auto h-8 w-8 text-stone-400" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Drop one or more `.pxl` files here
-              </div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop one or more `.pxl` files here")}{' '}</div>
               <p className="max-w-md text-[11px] text-stone-500 dark:text-stone-400">
                 Each library stays local in memory and is never copied into the repository. Open
                 paired libraries such as `cweps.pxl` + `cweps_gfx.pxl` together so icons and hold
@@ -515,7 +510,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                         if (selectedKey === lib.key) setSelectedWeapon(null);
                       }}
                       aria-label={`Close ${lib.fileName}`}
-                      title="Unload library from memory"
+                      title={__t("Unload library from memory")}
                       className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-rose-600 dark:hover:bg-stone-800"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -537,9 +532,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="shrink-0 rounded border border-amber-400/70 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
-                  >
-                    Open .pxl
-                  </button>
+                  >{__t("Open .pxl")}{' '}</button>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 dark:border-stone-800">
@@ -587,7 +580,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                     placeholder={
                       viewTab === 'weapons' ? 'Filter weapons...' : 'Filter sprites or WAVs...'
                     }
-                    aria-label="Filter library contents"
+                    aria-label={__t("Filter library contents")}
                     className="w-full rounded-md border border-stone-200 bg-stone-50 py-1 pl-7 pr-2 text-xs text-stone-800 focus:outline-hidden dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
                   />
                 </div>
@@ -595,7 +588,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 {viewTab === 'art' && (
                   <>
                     <select
-                      aria-label="Asset type filter"
+                      aria-label={__t("Asset type filter")}
                       value={artFilter}
                       onChange={(e) => {
                         setArtFilter(e.target.value as 'all' | 'image' | 'sound');
@@ -603,21 +596,21 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                       }}
                       className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                     >
-                      <option value="all">All types</option>
-                      <option value="image">Images</option>
-                      <option value="sound">WAVs</option>
+                      <option value="all">{__t("All types")}</option>
+                      <option value="image">{__t("Images")}</option>
+                      <option value="sound">{__t("WAVs")}</option>
                     </select>
                     <select
-                      aria-label="Sort assets"
+                      aria-label={__t("Sort assets")}
                       value={artSort}
                       onChange={(e) =>
                         setArtSort(e.target.value as 'name' | 'size' | 'frames')
                       }
                       className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                     >
-                      <option value="name">Sort: Name</option>
-                      <option value="size">Sort: Size</option>
-                      <option value="frames">Sort: Frames</option>
+                      <option value="name">{__t("Sort: Name")}</option>
+                      <option value="size">{__t("Sort: Size")}</option>
+                      <option value="frames">{__t("Sort: Frames")}</option>
                     </select>
                     {libraries.length > 1 && (
                       <label className="flex cursor-pointer items-center gap-1 text-[11px] text-stone-600 dark:text-stone-300">

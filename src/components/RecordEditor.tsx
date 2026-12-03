@@ -48,6 +48,7 @@ import { ExplosionEffectCard } from './EffectsCards';
 import { LuaFindings } from './LuaFindings';
 import { checkLua, fixLockstepRng } from '../utils/luaCheck';
 import { recordField } from '../utils/recordField';
+import { t as __t } from '../i18n';
 
 type CollisionTargetKey = Exclude<keyof CollisionMask, 'extra_bits'>;
 
@@ -567,7 +568,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         )}
         {MISSILE_ANIM_TYPES.map((type) => (
           <option key={type.value} value={type.value}>
-            {type.value}, {type.label}
+            {type.value}, {__t(type.label)}
           </option>
         ))}
       </select>
@@ -600,9 +601,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
   const firingSubtypeField = (idPrefix: string) => (
     <div>
       <TooltipLabel
-        label="Firing Animation"
+        label={__t("Firing Animation")}
         code="fires.subtype"
-        desc="Selects the stock worm firing animation and sound (like a Minigun firing loop or Shotgun pump). Doesn't change projectile physics or custom held art."
+        desc={__t("Selects the stock worm firing animation and sound (like a Minigun firing loop or Shotgun pump). Doesn't change projectile physics or custom held art.")}
         htmlFor={`${idPrefix}-subtype`}
       />
       <select
@@ -622,7 +623,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         )}
         {FIRE_SUBTYPES.map((entry) => (
           <option key={entry.value} value={entry.value}>
-            {entry.label}
+            {__t(entry.label)}
           </option>
         ))}
       </select>
@@ -690,7 +691,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               onChange={() => onToggle(flag.id)}
               className="h-3.5 w-3.5 shrink-0 rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="truncate text-[11px]">{flag.label}</span>
+            <span className="truncate text-[11px]">{__t(flag.label)}</span>
           </label>
         );
       })}
@@ -847,7 +848,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
   return (
     <section
-      aria-label="Weapon Mechanics Workbench"
+      aria-label={__t("Weapon Mechanics Workbench")}
       className={
         hideToolbar
           ? 'overflow-hidden bg-transparent'
@@ -860,7 +861,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         <div
           className="flex flex-wrap items-center gap-1"
           role="tablist"
-          aria-label="Weapon mechanics sections"
+          aria-label={__t("Weapon mechanics sections")}
         >
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
@@ -888,7 +889,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   }`}
                   aria-hidden="true"
                 />
-                <span>{tab.label}</span>
+                <span>{__t(tab.label)}</span>
                 {whisper && (
                   <span className="font-mono text-[10px] font-medium capitalize text-forge-600 dark:text-forge-400">
                     · {whisper}
@@ -918,7 +919,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }`}
             >
               <CircleDot className={`h-3 w-3 ${!body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-              <span>Proximity Mine</span>
+              <span>{__t("Proximity Mine")}</span>
             </button>
             <button
               type="button"
@@ -935,7 +936,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }`}
             >
               <Clock className={`h-3 w-3 ${body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-              <span>Timed Dynamite</span>
+              <span>{__t("Timed Dynamite")}</span>
             </button>
           </div>
         )}
@@ -945,9 +946,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {/* Compact Dropped Weapon Mode Switcher when hosted without outer toolbar */}
       {hideToolbar && project.fireType === 'drop' && (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-stone-200/80 bg-stone-50/70 px-3 py-1.5 dark:border-stone-800 dark:bg-stone-950/40">
-          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-            Dropped Mode
-          </span>
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">{__t("Dropped Mode")}{' '}</span>
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900">
             <button
               type="button"
@@ -959,7 +958,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }`}
             >
               <CircleDot className={`h-3 w-3 ${!body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-              <span>Proximity Mine</span>
+              <span>{__t("Proximity Mine")}</span>
             </button>
             <button
               type="button"
@@ -976,7 +975,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }`}
             >
               <Clock className={`h-3 w-3 ${body.fuse ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-              <span>Timed Dynamite</span>
+              <span>{__t("Timed Dynamite")}</span>
             </button>
           </div>
         </div>
@@ -1038,7 +1037,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {isStrike && project.airstrike?.enabled ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-forge-200 bg-forge-50/70 px-3.5 py-2.5 text-xs text-forge-900 dark:border-forge-800/60 dark:bg-forge-950/30 dark:text-forge-200">
               <span>
-                <strong>Lua Airstrike Takeover</strong> owns the flyover, aircraft art, and drop
+                <strong>{__t("Lua Airstrike Takeover")}</strong> owns the flyover, aircraft art, and drop
                 cadence.{' '}
                 {isWormStrike
                   ? 'The native Worm Strike body is ignored; configure the takeover payload on the Airstrike tab.'
@@ -1050,34 +1049,32 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 type="button"
                 onClick={() => onSelectSubTab('airstrike')}
                 className="shrink-0 cursor-pointer rounded-md border border-forge-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-forge-700 hover:bg-forge-50 dark:border-forge-700 dark:bg-stone-900 dark:text-forge-300"
-              >
-                Open Airstrike
-              </button>
+              >{__t("Open Airstrike")}{' '}</button>
             </div>
           ) : isStrike ? (
             <div className="space-y-3.5 border-b border-stone-200/80 pb-5 dark:border-stone-800">
               <SectionHeader
-                title="Air Strike Flyover"
+                title={__t("Air Strike Flyover")}
                 code="strike"
                 icon={<Plane className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-                desc="Native WA aircraft pass and drop pattern. For custom speed curves, strafing, multi-part planes, or full missile effects, switch to the Airstrike tab."
+                desc={__t("Native WA aircraft pass and drop pattern. For custom speed curves, strafing, multi-part planes, or full missile effects, switch to the Airstrike tab.")}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {numField('strike.count', 'Munitions Dropped', 5, 'Number of bombs, mines, or worms released across the flyover.', { min: 0, max: 50 })}
                 <div>
                   <TooltipLabel
-                    label="Munition Type"
+                    label={__t("Munition Type")}
                     code="strike.munition"
-                    desc="Whether the aircraft drops proximity Mines, live Worms, or falling Missiles (PX calls the last one General)."
+                    desc={__t("Whether the aircraft drops proximity Mines, live Worms, or falling Missiles (PX calls the last one General).")}
                   />
                   <select
                     value={String(strikeMunition)}
                     onChange={(e) => updateOverride('strike.munition', Number(e.target.value))}
                     className={selectClass}
                   >
-                    <option value="0">Mines</option>
-                    <option value="1">Worms</option>
-                    <option value="2">Missiles</option>
+                    <option value="0">{__t("Mines")}</option>
+                    <option value="1">{__t("Worms")}</option>
+                    <option value="2">{__t("Missiles")}</option>
                   </select>
                 </div>
                 {numField('strike.plane', 'Plane Sprite ID', 86, 'Stock sprite ID or name of the aircraft (default 86).')}
@@ -1089,9 +1086,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 project={project}
                 onChange={onChange}
                 slot="strike_plane"
-                label="Aircraft Plane Sheet"
+                label={__t("Aircraft Plane Sheet")}
                 code="plane"
-                hint="Optional pack PNG replacing the flyover plane (top-level plane claim key, as in PX SetSpriteOverride 704 / Banana Express)."
+                hint={__t("Optional pack PNG replacing the flyover plane (top-level plane claim key, as in PX SetSpriteOverride 704 / Banana Express).")}
               />
               {isWormStrike && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
@@ -1112,7 +1109,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <SectionHeader
               title={isStrike ? 'Dropped Bomb Physics & Blast' : 'Physics & Blast'}
               code="missile"
-              desc="Core ballistic physics, fuse timers, blast damage, knockback, and launch settings."
+              desc={__t("Core ballistic physics, fuse timers, blast damage, knockback, and launch settings.")}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1121,9 +1118,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               {(project.fireType === 'power' || project.fireType === 'drop') && (
                 <div>
                   <TooltipLabel
-                    label="Launch Power"
+                    label={__t("Launch Power")}
                     code="fires.launch_power_pct"
-                    desc="Preset launch speed multiplier. Set to 0 to charge power manually with Space (Bazooka style); values above 100% are allowed."
+                    desc={__t("Preset launch speed multiplier. Set to 0 to charge power manually with Space (Bazooka style); values above 100% are allowed.")}
                     htmlFor="fire-launch-power"
                   />
                   <UnitNumberInput
@@ -1145,9 +1142,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Blast Power"
+                  label={__t("Blast Power")}
                   code="missile.explosion.power"
-                  desc="Controls both maximum damage and terrain crater radius."
+                  desc={__t("Controls both maximum damage and terrain crater radius.")}
                   htmlFor="missile-blast-power"
                 />
                 <UnitNumberInput
@@ -1163,9 +1160,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Knockback Force"
+                  label={__t("Knockback Force")}
                   code="missile.explosion.push_pct"
-                  desc="Explosion push force percentage. 100% is normal knockback; 0% removes push while keeping damage."
+                  desc={__t("Explosion push force percentage. 100% is normal knockback; 0% removes push while keeping damage.")}
                   htmlFor="missile-push-pct"
                 />
                 <UnitNumberInput
@@ -1181,9 +1178,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Gravity"
+                  label={__t("Gravity")}
                   code="missile.gravity_pct"
-                  desc="Downward gravity multiplier during flight. 100% is normal WA gravity; Moon Grenade uses 35%."
+                  desc={__t("Downward gravity multiplier during flight. 100% is normal WA gravity; Moon Grenade uses 35%.")}
                   htmlFor="missile-gravity-pct"
                 />
                 <UnitNumberInput
@@ -1199,9 +1196,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Wind Sensitivity"
+                  label={__t("Wind Sensitivity")}
                   code="missile.wind_pct"
-                  desc="How strongly wind drifts the projectile. Bazooka uses 100%, Grenade uses 0%."
+                  desc={__t("How strongly wind drifts the projectile. Bazooka uses 100%, Grenade uses 0%.")}
                   htmlFor="missile-wind-pct"
                 />
                 <UnitNumberInput
@@ -1217,9 +1214,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Fuse Timer"
+                  label={__t("Fuse Timer")}
                   code="missile.fuse"
-                  desc="Milliseconds until detonation. Set to 0 for impact detonation."
+                  desc={__t("Milliseconds until detonation. Set to 0 for impact detonation.")}
                   htmlFor="missile-fuse"
                 />
                 <UnitNumberInput
@@ -1237,9 +1234,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Visible Countdown"
+                  label={__t("Visible Countdown")}
                   code="missile.countdown"
-                  desc="Separate countdown shown above the projectile; interaction with Fuse Timer depends on the base weapon."
+                  desc={__t("Separate countdown shown above the projectile; interaction with Fuse Timer depends on the base weapon.")}
                   htmlFor="missile-countdown"
                 />
                 <UnitNumberInput
@@ -1255,9 +1252,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Flight Speed"
+                  label={__t("Flight Speed")}
                   code="missile.speed_pct"
-                  desc="Initial projectile launch speed percentage (100% is default)."
+                  desc={__t("Initial projectile launch speed percentage (100% is default).")}
                   htmlFor="missile-speed-pct"
                 />
                 <UnitNumberInput
@@ -1278,24 +1275,24 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               <CheckboxCard
                 checked={!!field('missile.explode_on_space', false)}
                 onChange={(v) => updateOverride('missile.explode_on_space', v)}
-                label="Detonate on Space"
+                label={__t("Detonate on Space")}
                 code="missile.explode_on_space"
-                desc="Allows triggering detonation mid-flight by pressing Space (Super Banana Bomb style)."
+                desc={__t("Allows triggering detonation mid-flight by pressing Space (Super Banana Bomb style).")}
               />
               <CheckboxCard
                 checked={!!field('missile.alarm_worms', false)}
                 onChange={(v) => updateOverride('missile.alarm_worms', v)}
-                label="Panic Nearby Worms"
+                label={__t("Panic Nearby Worms")}
                 code="missile.alarm_worms"
-                desc="Nearby worms gasp and cower shortly before the timed explosion goes off."
+                desc={__t("Nearby worms gasp and cower shortly before the timed explosion goes off.")}
               />
             </div>
           </div>
 
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <SubSectionTitle
-              title="Blast Shaping &amp; Random Motion"
-              desc="Less common native fields. Left alone they keep the value the template or .wep already carries."
+              title={__t("Blast Shaping & Random Motion")}
+              desc={__t("Less common native fields. Left alone they keep the value the template or .wep already carries.")}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {numField('missile.explosion.bias', 'Blast Bias', 0, 'Vertical elevation bias of the main explosion.')}
@@ -1306,14 +1303,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           </div>
 
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
-            <SubSectionTitle title="Pre-Explosion Warning Sound" code="missile.explosion_sound" />
+            <SubSectionTitle title={__t("Pre-Explosion Warning Sound")} code="missile.explosion_sound" />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
               <CheckboxCard
                 checked={!!field('missile.explosion_sound.enabled', false)}
                 onChange={(v) => updateOverride('missile.explosion_sound.enabled', v)}
-                label="Play Warning Sound"
+                label={__t("Play Warning Sound")}
                 code="missile.explosion_sound.enabled"
-                desc="Plays a sound shortly before a timed explosion goes off."
+                desc={__t("Plays a sound shortly before a timed explosion goes off.")}
               />
               {numField('missile.explosion_sound.sound', 'Sound ID', 0, 'Native sound ID (0 = none).')}
               {numField('missile.explosion_sound.before', 'Lead Time', 0, 'Milliseconds before detonation to play the sound.', { step: 50, unit: 'ms' })}
@@ -1329,9 +1326,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         <div className="p-4 sm:p-5 space-y-5">
           <div className="space-y-3.5">
             <SectionHeader
-              title="Flight Behaviour"
+              title={__t("Flight Behaviour")}
               code="missile.action"
-              desc="Controls how the projectile moves during flight. Only one action can be active at a time."
+              desc={__t("Controls how the projectile moves during flight. Only one action can be active at a time.")}
             />
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
@@ -1357,7 +1354,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {act.label}
+                    {__t(act.label)}
                   </button>
                 );
               })}
@@ -1371,14 +1368,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
             {project.action === 'bounce' && (
               <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                <SubSectionTitle title="Bounce Settings" code="missile.bounce" />
+                <SubSectionTitle title={__t("Bounce Settings")} code="missile.bounce" />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <TooltipLabel
-                        label="Bounciness"
+                        label={__t("Bounciness")}
                         code="missile.bounce.bounciness"
-                        desc="Extra elasticity above a standard Grenade (0 = Grenade, 60 = Banana Bomb, 80 = Super Banana)."
+                        desc={__t("Extra elasticity above a standard Grenade (0 = Grenade, 60 = Banana Bomb, 80 = Super Banana).")}
                       />
                       <span className="mb-1 font-mono font-bold tabular-nums text-forge-600 dark:text-forge-400">
                         {body.bounce_pct}
@@ -1397,9 +1394,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <TooltipLabel
-                        label="Speed Kept on Bounce"
+                        label={__t("Speed Kept on Bounce")}
                         code="missile.bounce.terrain_keep_speed_pct"
-                        desc="Percentage of velocity preserved when bouncing off terrain."
+                        desc={__t("Percentage of velocity preserved when bouncing off terrain.")}
                       />
                       <span className="mb-1 font-mono font-bold tabular-nums text-forge-600 dark:text-forge-400">
                         {field('missile.bounce.terrain_keep_speed_pct', 75)}%
@@ -1419,9 +1416,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   <div>
                     <TooltipLabel
-                      label="Max Bounces"
+                      label={__t("Max Bounces")}
                       code="missile.bounce.max_bounces"
-                      desc="Detonate after this many bounces. 0 keeps the normal fuse timer."
+                      desc={__t("Detonate after this many bounces. 0 keeps the normal fuse timer.")}
                     />
                     <NumberInput
                       min={0}
@@ -1458,9 +1455,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         : 0
                     )
                   }
-                  label="Explode on Each Bounce"
+                  label={__t("Explode on Each Bounce")}
                   code="missile.bounce.explosion"
-                  desc="Triggers a contact blast every time the projectile bounces. Power 0 disables it."
+                  desc={__t("Triggers a contact blast every time the projectile bounces. Power 0 disables it.")}
                 />
 
                 {(field('missile.bounce.explosion.power', 0) ?? 0) > 0 && (
@@ -1476,29 +1473,29 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
             {project.action === 'homing' && (
               <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                <SubSectionTitle title="Homing Settings" code="missile.homing" />
+                <SubSectionTitle title={__t("Homing Settings")} code="missile.homing" />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <TooltipLabel
-                      label="Guidance Mode"
+                      label={__t("Guidance Mode")}
                       code="missile.homing.kind"
-                      desc="How the projectile tracks the cursor target once armed."
+                      desc={__t("How the projectile tracks the cursor target once armed.")}
                     />
                     <select
                       value={body.homing === 'off' ? 'lock' : body.homing}
                       onChange={(e) => updateBody({ homing: e.target.value as HomingKind })}
                       className={selectClass}
                     >
-                      <option value="lock">Lock-On (Direct tracking)</option>
-                      <option value="dodge">Dodge (Weaves toward target)</option>
+                      <option value="lock">{__t("Lock-On (Direct tracking)")}</option>
+                      <option value="dodge">{__t("Dodge (Weaves toward target)")}</option>
                     </select>
                   </div>
 
                   <div>
                     <TooltipLabel
-                      label="Arming Delay"
+                      label={__t("Arming Delay")}
                       code="missile.homing.arm"
-                      desc="Free-flight delay in milliseconds before homing propulsion kicks in."
+                      desc={__t("Free-flight delay in milliseconds before homing propulsion kicks in.")}
                     />
                     <UnitNumberInput
                       min={0}
@@ -1511,9 +1508,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   <div>
                     <TooltipLabel
-                      label="Guidance Duration"
+                      label={__t("Guidance Duration")}
                       code="missile.homing.time"
-                      desc="Total active homing time in milliseconds (2000–5000 ms is typical; 0 leaves it unguided)."
+                      desc={__t("Total active homing time in milliseconds (2000–5000 ms is typical; 0 leaves it unguided).")}
                     />
                     <UnitNumberInput
                       min={0}
@@ -1527,27 +1524,27 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
                   <SubSectionTitle
-                    title="Homing Art &amp; Trail"
-                    desc="Stock art WA draws while the round is guiding. The WFWS builder draws its own sheet when it owns this role, and then these ids are not needed."
+                    title={__t("Homing Art & Trail")}
+                    desc={__t("Stock art WA draws while the round is guiding. The WFWS builder draws its own sheet when it owns this role, and then these ids are not needed.")}
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     <StockSpriteInput
                       id="homing-sprite"
-                      label="Homing Sprite"
+                      label={__t("Homing Sprite")}
                       code="missile.homing.sprite"
                       value={field('missile.homing.sprite', '')}
                       onChange={(v) => updateOverride('missile.homing.sprite', v)}
-                      desc="Stock sprite shown while homing."
+                      desc={__t("Stock sprite shown while homing.")}
                     />
                     {animField('missile.homing.animation', 'Homing Animation Mode', 0)}
                     <StockSpriteInput
                       id="homing-trail-sprite"
-                      label="Homing Trail Sprite"
+                      label={__t("Homing Trail Sprite")}
                       code="missile.homing.trail.sprite"
                       value={field('missile.homing.trail.sprite', '')}
                       onChange={(v) => updateOverride('missile.homing.trail.sprite', v)}
                       options={TRAIL_SPRITES}
-                      desc="Stock trail sprite emitted while homing (0 or blank disables it)."
+                      desc={__t("Stock trail sprite emitted while homing (0 or blank disables it).")}
                     />
                     {numField('missile.homing.trail.power', 'Homing Trail Density', 0, 'Particle density while homing.')}
                     {numField('missile.homing.trail.speed', 'Homing Trail Speed', 0, 'Particle ejection speed while homing.')}
@@ -1559,7 +1556,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
             {project.action === 'roam' && (
               <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                <SubSectionTitle title="Roaming Animal Settings" code="missile.roam" />
+                <SubSectionTitle title={__t("Roaming Animal Settings")} code="missile.roam" />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {roamNum('walk_speed', 'Walk Speed', 'walk_speed', 'Grounded walk speed in pixels/frame (PX 100 = 2.0 px/f).', { min: 0, max: 10, step: 0.02, unit: 'px/f' })}
                   {roamNum('step_height', 'Climb Step Height', 'step_height', 'Maximum vertical terrain step climbed while walking (can be negative).', { step: 1, unit: 'px' })}
@@ -1567,7 +1564,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
 
                 <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Edge Jump" code="roam.edge_jump" />
+                  <SubSectionTitle title={__t("Edge Jump")} code="roam.edge_jump" />
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {roamNum('edge_jump_angle_deg', 'Edge Jump Angle', 'roam.edge_jump.angle_deg', 'Launch angle when leaping off a ledge (negative values can detonate).', { step: 1, unit: 'deg' })}
                     {roamNum('edge_jump_speed', 'Edge Jump Speed', 'roam.edge_jump.speed', 'Nominal edge-jump speed in px/frame (~1/6 variation).', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
@@ -1576,7 +1573,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
 
                 <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Hop / Jump" code="roam.jump" />
+                  <SubSectionTitle title={__t("Hop / Jump")} code="roam.jump" />
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {roamNum('jump_angle_deg', 'Jump Angle', 'roam.jump.angle_deg', 'Launch angle for regular hops (negative values can detonate).', { step: 1, unit: 'deg' })}
                     {roamNum('jump_speed', 'Jump Speed', 'roam.jump.speed', 'Nominal jump speed in px/frame (~1/6 variation).', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
@@ -1585,13 +1582,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
 
                 <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Gas / Fart" code="roam.gas" />
+                  <SubSectionTitle title={__t("Gas / Fart")} code="roam.gas" />
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {roamNum('gas_start_delay_ms', 'Gas Start Delay', 'roam.gas.start_delay_ms', 'Delay before emitting poison gas (0 leaves gas disabled).', { min: 0, step: 100, unit: 'ms' })}
                     {roamNum('gas_poison_power', 'Poison Strength', 'roam.gas.poison_power', 'Poison strength applied by emitted clouds.', { min: 0 })}
                     <StockSpriteInput
                       id="roam-gas-sprite"
-                      label="Gas Pose Sprite"
+                      label={__t("Gas Pose Sprite")}
                       code="roam.gas.animal_sprite"
                       numeric
                       placeholder="0"
@@ -1606,17 +1603,17 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           },
                         })
                       }
-                      desc="Stock sprite pose shown while emitting gas (Skunk uses skunk2 / 174). 0 draws nothing new."
+                      desc={__t("Stock sprite pose shown while emitting gas (Skunk uses skunk2 / 174). 0 draws nothing new.")}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Sheep Flight Sprites" code="sheep" />
+                  <SubSectionTitle title={__t("Sheep Flight Sprites")} code="sheep" />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <StockSpriteInput
                       id="roam-flight-1"
-                      label="Flying Sprite 1"
+                      label={__t("Flying Sprite 1")}
                       code="sheep.flight_1"
                       numeric
                       placeholder="0"
@@ -1637,11 +1634,11 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           },
                         });
                       }}
-                      desc="Alternates with Flying Sprite 2 every 5 frames while steering. Replaced by custom sheets uploaded on Hold & Sprite Builder. Setting both flight sprites to 0 grounds the animal (no Space takeoff)."
+                      desc={__t("Alternates with Flying Sprite 2 every 5 frames while steering. Replaced by custom sheets uploaded on Hold & Sprite Builder. Setting both flight sprites to 0 grounds the animal (no Space takeoff).")}
                     />
                     <StockSpriteInput
                       id="roam-flight-2"
-                      label="Flying Sprite 2"
+                      label={__t("Flying Sprite 2")}
                       code="sheep.flight_2"
                       numeric
                       placeholder="0"
@@ -1662,7 +1659,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           },
                         });
                       }}
-                      desc="Second flying rotation strip (Super Sheep uses 154/155, Aqua Sheep 156/157). Setting both flight sprites to 0 grounds the animal (no Space takeoff)."
+                      desc={__t("Second flying rotation strip (Super Sheep uses 154/155, Aqua Sheep 156/157). Setting both flight sprites to 0 grounds the animal (no Space takeoff).")}
                     />
                   </div>
                   <CheckboxCard
@@ -1670,19 +1667,19 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     onChange={(grounded) =>
                       onChange({ roamConfig: { ...project.roamConfig, grounded } })
                     }
-                    label="Stays on the ground (no Space takeoff)"
+                    label={__t("Stays on the ground (no Space takeoff)")}
                     code="roamConfig.grounded"
-                    desc="Writes 0 to sheep.flight_1/2 and drops roam from the flight builder, so WA never takes off. Turn this off to fly with the builder's sentinel art or the two native sheets."
+                    desc={__t("Writes 0 to sheep.flight_1/2 and drops roam from the flight builder, so WA never takes off. Turn this off to fly with the builder's sentinel art or the two native sheets.")}
                   />
                 </div>
 
                 <div className="space-y-2 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Walking Collision Targets" code="roam.hits" />
+                  <SubSectionTitle title={__t("Walking Collision Targets")} code="roam.hits" />
                   {roamMaskGrid('hits', project.roamConfig.hits)}
                 </div>
 
                 <div className="space-y-2 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                  <SubSectionTitle title="Steered Flight Collision Targets" code="roam.flight_hits" />
+                  <SubSectionTitle title={__t("Steered Flight Collision Targets")} code="roam.flight_hits" />
                   {roamMaskGrid('flight_hits', project.roamConfig.flight_hits)}
                 </div>
               </div>
@@ -1690,10 +1687,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
             {project.action === 'dig' && (
               <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                <SubSectionTitle title="Burrowing Settings" code="missile.dig" />
+                <SubSectionTitle title={__t("Burrowing Settings")} code="missile.dig" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                   <div>
-                    <TooltipLabel label="Dig Sound" code="missile.dig.sound" desc="Native sound ID played while burrowing underground." />
+                    <TooltipLabel label={__t("Dig Sound")} code="missile.dig.sound" desc={__t("Native sound ID played while burrowing underground.")} />
                     <NumberInput
                       value={project.digConfig.sound}
                       onChange={(e) =>
@@ -1704,7 +1701,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   </div>
 
                   <div>
-                    <TooltipLabel label="Dive Sprite" code="missile.dig.dive_sprite" desc="Stock sprite ID shown while diving into terrain." />
+                    <TooltipLabel label={__t("Dive Sprite")} code="missile.dig.dive_sprite" desc={__t("Stock sprite ID shown while diving into terrain.")} />
                     <NumberInput
                       value={project.digConfig.dive_sprite}
                       onChange={(e) =>
@@ -1743,9 +1740,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {/* Collision Targets (integrated directly below Action) */}
           <div className="space-y-3 border-t border-stone-200/80 pt-5 dark:border-stone-800">
             <SubSectionTitle
-              title="Detonates On Contact"
+              title={__t("Detonates On Contact")}
               code="missile.ends_on_contact"
-              desc="Targets whose contact immediately ends flight and triggers the payload."
+              desc={__t("Targets whose contact immediately ends flight and triggers the payload.")}
             />
             {maskGrid('missile.ends_on_contact', endsOnContactMask)}
           </div>
@@ -1753,9 +1750,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {project.action === 'bounce' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <SubSectionTitle
-                title="Bounces Off"
+                title={__t("Bounces Off")}
                 code="missile.bounce.hits"
-                desc="Targets the projectile physically bounces off instead of exploding."
+                desc={__t("Targets the projectile physically bounces off instead of exploding.")}
               />
               {maskGrid('missile.bounce.hits', bounceHitsMask)}
             </div>
@@ -1767,9 +1764,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'burst' && (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
-            title="Explodes Into"
+            title={__t("Explodes Into")}
             code="missile.burst"
-            desc="What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire."
+            desc={__t("What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire.")}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
@@ -1795,7 +1792,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   }`}
                 >
                   <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-forge-500' : ''}`} aria-hidden="true" />
-                  <span>{b.label}</span>
+                  <span>{__t(b.label)}</span>
                 </button>
               );
             })}
@@ -1822,7 +1819,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }`}
                   >
                     <Sparkles className={`h-3 w-3 ${clusterView === 'physics' ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-                    <span>Ejection &amp; Bit Physics</span>
+                    <span>{__t("Ejection & Bit Physics")}</span>
                   </button>
                   <button
                     type="button"
@@ -1834,7 +1831,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }`}
                   >
                     <Target className={`h-3 w-3 ${clusterView === 'targets' ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-                    <span>Bit Targets</span>
+                    <span>{__t("Bit Targets")}</span>
                   </button>
                   <button
                     type="button"
@@ -1855,10 +1852,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 <div className="space-y-5">
                   {/* Ejection parameters */}
                   <div className="space-y-3">
-                    <SubSectionTitle title="Cluster Ejection" code="clusters" />
+                    <SubSectionTitle title={__t("Cluster Ejection")} code="clusters" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div>
-                        <TooltipLabel label="Cluster Count" code="clusters.count" desc="Number of child projectiles spawned on detonation." />
+                        <TooltipLabel label={__t("Cluster Count")} code="clusters.count" desc={__t("Number of child projectiles spawned on detonation.")} />
                         <NumberInput
                           min={1}
                           max={20}
@@ -1869,7 +1866,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div>
-                        <TooltipLabel label="Spread Fan Angle" code="clusters.spread" desc="Angular fan width in degrees across which bits scatter." />
+                        <TooltipLabel label={__t("Spread Fan Angle")} code="clusters.spread" desc={__t("Angular fan width in degrees across which bits scatter.")} />
                         <UnitNumberInput
                           min={10}
                           max={180}
@@ -1880,7 +1877,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div>
-                        <TooltipLabel label="Ejection Power" code="clusters.launch_power_pct" desc="Launch speed of ejected cluster bits relative to 24 px/frame." />
+                        <TooltipLabel label={__t("Ejection Power")} code="clusters.launch_power_pct" desc={__t("Launch speed of ejected cluster bits relative to 24 px/frame.")} />
                         <UnitNumberInput
                           min={0}
                           max={200}
@@ -1891,7 +1888,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div>
-                        <TooltipLabel label="Speed Randomness" code="clusters.power_variation_pct" desc="Random reduction in launch strength per bit." />
+                        <TooltipLabel label={__t("Speed Randomness")} code="clusters.power_variation_pct" desc={__t("Random reduction in launch strength per bit.")} />
                         <UnitNumberInput
                           min={0}
                           max={100}
@@ -1902,7 +1899,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div>
-                        <TooltipLabel label="Emission Angle" code="clusters.angle" desc="Native center ejection angle; keep base value unless tuning scatter bias." />
+                        <TooltipLabel label={__t("Emission Angle")} code="clusters.angle" desc={__t("Native center ejection angle; keep base value unless tuning scatter bias.")} />
                         <UnitNumberInput
                           value={clustlet.angle}
                           onChange={(e) => updateClustlet({ angle: Number(e.target.value) })}
@@ -1912,9 +1909,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                       <div>
                         <TooltipLabel
-                          label="Sprite ID Stride"
+                          label={__t("Sprite ID Stride")}
                           code="clusters.bit.sprite_count"
-                          desc="Consecutive stock sprite IDs cycled across bits. Use 1 with an uploaded pack sheet."
+                          desc={__t("Consecutive stock sprite IDs cycled across bits. Use 1 with an uploaded pack sheet.")}
                         />
                         <NumberInput
                           min={0}
@@ -1928,10 +1925,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {/* Child bit physics & blast */}
                   <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
-                    <SubSectionTitle title="Child Bit Physics &amp; Blast" code="clusters.bit" />
+                    <SubSectionTitle title={__t("Child Bit Physics & Blast")} code="clusters.bit" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div>
-                        <TooltipLabel label="Bit Blast Power" code="clusters.bit.explosion.power" desc="Damage and crater radius of each cluster bit." />
+                        <TooltipLabel label={__t("Bit Blast Power")} code="clusters.bit.explosion.power" desc={__t("Damage and crater radius of each cluster bit.")} />
                         <UnitNumberInput
                           min={5}
                           max={150}
@@ -1944,7 +1941,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       {bitNum('explosion_push_pct', 'Bit Knockback', 'clusters.bit.explosion.push_pct', 100, 'Knockback percentage of child blasts.', { min: 0, max: 400, unit: '%' })}
 
                       <div>
-                        <TooltipLabel label="Bit Gravity" code="clusters.bit.gravity_pct" desc="Gravity multiplier applied to cluster bits." />
+                        <TooltipLabel label={__t("Bit Gravity")} code="clusters.bit.gravity_pct" desc={__t("Gravity multiplier applied to cluster bits.")} />
                         <UnitNumberInput
                           min={0}
                           max={200}
@@ -1957,7 +1954,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       {bitNum('wind_pct', 'Bit Wind Sensitivity', 'clusters.bit.wind_pct', 100, 'Wind response percentage.', { min: 0, max: 300, unit: '%' })}
 
                       <div>
-                        <TooltipLabel label="Bit Fuse Timer" code="clusters.bit.fuse" desc="Milliseconds before each bit detonates (0 = impact)." />
+                        <TooltipLabel label={__t("Bit Fuse Timer")} code="clusters.bit.fuse" desc={__t("Milliseconds before each bit detonates (0 = impact).")} />
                         <UnitNumberInput
                           min={0}
                           step={250}
@@ -1975,36 +1972,36 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                       <div>
                         <TooltipLabel
-                          label="Bit Sprite"
+                          label={__t("Bit Sprite")}
                           code="clusters.bit.sprite"
-                          desc="Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded."
+                          desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
                         />
                         <input
                           type="text"
                           value={clustlet.sprite}
                           onChange={(e) => updateClustlet({ sprite: e.target.value })}
-                          placeholder="clustlet / 54"
+                          placeholder={__t("clustlet / 54")}
                           className={inputClass}
                         />
                       </div>
 
                       <div>
                         <TooltipLabel
-                          label="Bit Smoke Trail"
+                          label={__t("Bit Smoke Trail")}
                           code="clusters.bit.trail.sprite"
-                          desc="Stock particle smoke trail emitted behind each cluster bit."
+                          desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
                         />
                         <select
                           value={clustlet.trail}
                           onChange={(e) => updateClustlet({ trail: e.target.value })}
                           className={selectClass}
                         >
-                          <option value="">None</option>
-                          <option value="smklt25">Light Smoke</option>
-                          <option value="smklt50">Medium Smoke</option>
-                          <option value="smklt75">Dense Smoke</option>
-                          <option value="smklt100">Heavy Smoke</option>
-                          <option value="skdsmoke">Skid Smoke</option>
+                          <option value="">{__t("None")}</option>
+                          <option value="smklt25">{__t("Light Smoke")}</option>
+                          <option value="smklt50">{__t("Medium Smoke")}</option>
+                          <option value="smklt75">{__t("Dense Smoke")}</option>
+                          <option value="smklt100">{__t("Heavy Smoke")}</option>
+                          <option value="skdsmoke">{__t("Skid Smoke")}</option>
                           {!['', 'smklt25', 'smklt50', 'smklt75', 'smklt100', 'skdsmoke'].includes(clustlet.trail) && (
                             <option value={clustlet.trail}>{clustlet.trail}</option>
                           )}
@@ -2025,9 +2022,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         project={project}
                         onChange={onChange}
                         slot="cluster_sprite"
-                        label="Bit Sprite Sheet"
+                        label={__t("Bit Sprite Sheet")}
                         code="cluster.sprite"
-                        hint="Loaded as custom cluster bit art at install (replaces stock sprite)."
+                        hint={__t("Loaded as custom cluster bit art at install (replaces stock sprite).")}
                         warning={
                           bitBuilderMode(project) === 'builder'
                             ? 'WFWS bit builder owns the cluster bits: edit bit art in Hold & Sprite Builder.'
@@ -2044,9 +2041,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         project={project}
                         onChange={onChange}
                         slot="cluster_trail"
-                        label="Bit Trail Sheet"
+                        label={__t("Bit Trail Sheet")}
                         code="clusters.bit.trail.sprite"
-                        hint="Custom trail particle sheet for this weapon's bits; power, speed, and bubbles still apply."
+                        hint={__t("Custom trail particle sheet for this weapon's bits; power, speed, and bubbles still apply.")}
                       />
                     </div>
 
@@ -2054,16 +2051,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       <CheckboxCard
                         checked={!!clustlet.explode_on_space}
                         onChange={(v) => updateClustlet({ explode_on_space: v })}
-                        label="Detonate Bits on Space"
+                        label={__t("Detonate Bits on Space")}
                         code="clusters.bit.explode_on_space"
-                        desc="Allows detonating airborne cluster bits by pressing Space."
+                        desc={__t("Allows detonating airborne cluster bits by pressing Space.")}
                       />
                       <CheckboxCard
                         checked={!!clustlet.explosion_sound_enabled}
                         onChange={(v) => updateClustlet({ explosion_sound_enabled: v })}
-                        label="Pre-Blast Warning Sound"
+                        label={__t("Pre-Blast Warning Sound")}
                         code="clusters.bit.explosion_sound"
-                        desc="Plays a native sound shortly before a cluster bit's timed explosion."
+                        desc={__t("Plays a native sound shortly before a cluster bit's timed explosion.")}
                       />
                     </div>
 
@@ -2081,9 +2078,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 <div className="space-y-4">
                   <div className="space-y-2.5">
                     <SubSectionTitle
-                      title="Bit Detonates On Contact"
+                      title={__t("Bit Detonates On Contact")}
                       code="clusters.bit.ends_on_contact"
-                      desc="Targets whose contact immediately ends the bit and triggers its blast."
+                      desc={__t("Targets whose contact immediately ends the bit and triggers its blast.")}
                     />
                     {bitMaskGrid('ends_on_contact', clustlet.ends_on_contact)}
                   </div>
@@ -2091,9 +2088,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   {bitAction === 'bounce' && (
                     <div className="space-y-2.5 border-t border-stone-200/80 pt-4 dark:border-stone-800">
                       <SubSectionTitle
-                        title="Bit Bounces Off"
+                        title={__t("Bit Bounces Off")}
                         code="clusters.bit.bounce.hits"
-                        desc="Targets the bit physically bounces off instead of exploding."
+                        desc={__t("Targets the bit physically bounces off instead of exploding.")}
                       />
                       {bitMaskGrid('bounce_hits', clustlet.bounce_hits)}
                     </div>
@@ -2105,9 +2102,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 <div className="space-y-4">
                   <div>
                     <TooltipLabel
-                      label="Bit Flight Behaviour"
+                      label={__t("Bit Flight Behaviour")}
                       code="clusters.bit.action"
-                      desc="Flight behaviour of each spawned cluster bit."
+                      desc={__t("Flight behaviour of each spawned cluster bit.")}
                     />
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                       {(
@@ -2146,7 +2143,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                               : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                           }`}
                         >
-                          {act.label}
+                          {__t(act.label)}
                         </button>
                       ))}
                     </div>
@@ -2160,7 +2157,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {bitAction === 'bounce' && (
                     <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                      <SubSectionTitle title="Bit Bounce Settings" code="clusters.bit.bounce" />
+                      <SubSectionTitle title={__t("Bit Bounce Settings")} code="clusters.bit.bounce" />
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         {bitNum('bounciness', 'Bit Bounciness', 'clusters.bit.bounce.bounciness', 0, '0 matches standard grenade bounciness.', { min: 0, max: 100 })}
                         {bitNum('bounce_terrain_keep_speed_pct', 'Speed Kept on Bounce', 'clusters.bit.bounce.terrain_keep_speed_pct', 75, 'Velocity preserved when bouncing off terrain.', { min: 0, max: 100, unit: '%' })}
@@ -2180,9 +2177,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                               : {}),
                           })
                         }
-                        label="Explode on Each Bounce"
+                        label={__t("Explode on Each Bounce")}
                         code="clusters.bit.bounce.explosion"
-                        desc="Adds a contact blast whenever the cluster bit bounces."
+                        desc={__t("Adds a contact blast whenever the cluster bit bounces.")}
                       />
 
                       {clustlet.bounce_explode && (
@@ -2198,10 +2195,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {bitAction === 'homing' && (
                     <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                      <SubSectionTitle title="Bit Homing Settings" code="clusters.bit.homing" />
+                      <SubSectionTitle title={__t("Bit Homing Settings")} code="clusters.bit.homing" />
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         <div>
-                          <TooltipLabel label="Guidance Mode" code="clusters.bit.homing.kind" desc="Homing steering style for cluster bits." />
+                          <TooltipLabel label={__t("Guidance Mode")} code="clusters.bit.homing.kind" desc={__t("Homing steering style for cluster bits.")} />
                           <select
                             value={clustlet.homing === 'off' ? 'lock' : clustlet.homing}
                             onChange={(e) =>
@@ -2209,8 +2206,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                             }
                             className={selectClass}
                           >
-                            <option value="lock">Lock-On</option>
-                            <option value="dodge">Dodge</option>
+                            <option value="lock">{__t("Lock-On")}</option>
+                            <option value="dodge">{__t("Dodge")}</option>
                           </select>
                         </div>
                         {bitNum('homing_arm_ms', 'Arming Delay', 'clusters.bit.homing.arm', 1000, 'Milliseconds before homing steering begins.', { min: 0, step: 250, unit: 'ms' })}
@@ -2231,9 +2228,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                           project={project}
                           onChange={onChange}
                           slot="cluster_homing_sprite"
-                          label="Homing Bit Sheet"
+                          label={__t("Homing Bit Sheet")}
                           code="cluster.homing_sprite"
-                          hint="Custom sprite sheet drawn while cluster bits are homing."
+                          hint={__t("Custom sprite sheet drawn while cluster bits are homing.")}
                           warning={
                             bitBuilderMode(project) === 'builder'
                               ? 'WFWS bit builder owns the bits: edit homing bit art in Hold & Sprite Builder.'
@@ -2246,7 +2243,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {bitAction === 'roam' && (
                     <div className="space-y-4 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                      <SubSectionTitle title="Bit Roaming Settings" code="clusters.bit.roam" />
+                      <SubSectionTitle title={__t("Bit Roaming Settings")} code="clusters.bit.roam" />
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         {bitRoamNum('walk_speed', 'Walk Speed', 'clusters.bit.roam.walk_speed', 'Grounded walk speed in pixels/frame (PX 100 = 2.0 px/f).', { min: 0, max: 10, step: 0.02, unit: 'px/f' })}
                         {bitRoamNum('step_height', 'Climb Step Height', 'clusters.bit.roam.step_height', 'Maximum vertical terrain step climbed while walking.', { step: 1, unit: 'px' })}
@@ -2254,7 +2251,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                        <SubSectionTitle title="Edge Jump" code="clusters.bit.roam.edge_jump" />
+                        <SubSectionTitle title={__t("Edge Jump")} code="clusters.bit.roam.edge_jump" />
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           {bitRoamNum('edge_jump_angle_deg', 'Edge Jump Angle', 'clusters.bit.roam.edge_jump.angle_deg', 'Launch angle when leaping off a ledge.', { step: 1, unit: 'deg' })}
                           {bitRoamNum('edge_jump_speed', 'Edge Jump Speed', 'clusters.bit.roam.edge_jump.speed', 'Nominal edge-jump speed in px/frame.', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
@@ -2263,7 +2260,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                        <SubSectionTitle title="Hop / Jump" code="clusters.bit.roam.jump" />
+                        <SubSectionTitle title={__t("Hop / Jump")} code="clusters.bit.roam.jump" />
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           {bitRoamNum('jump_angle_deg', 'Jump Angle', 'clusters.bit.roam.jump.angle_deg', 'Launch angle for regular hops.', { step: 1, unit: 'deg' })}
                           {bitRoamNum('jump_speed', 'Jump Speed', 'clusters.bit.roam.jump.speed', 'Nominal jump speed in px/frame.', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
@@ -2272,13 +2269,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
 
                       <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                        <SubSectionTitle title="Gas / Fart" code="clusters.bit.roam.gas" />
+                        <SubSectionTitle title={__t("Gas / Fart")} code="clusters.bit.roam.gas" />
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           {bitRoamNum('gas_start_delay_ms', 'Gas Start Delay', 'clusters.bit.roam.gas.start_delay_ms', 'Delay before emitting poison gas (0 leaves gas disabled).', { min: 0, step: 100, unit: 'ms' })}
                           {bitRoamNum('gas_poison_power', 'Poison Strength', 'clusters.bit.roam.gas.poison_power', 'Poison strength applied by emitted clouds.', { min: 0 })}
                           <StockSpriteInput
                             id="bit-roam-gas-sprite"
-                            label="Gas Pose Sprite"
+                            label={__t("Gas Pose Sprite")}
                             code="clusters.bit.roam.gas.animal_sprite"
                             numeric
                             placeholder="0"
@@ -2292,18 +2289,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                                 },
                               })
                             }
-                            desc="Stock sprite pose shown while emitting gas (used by Skunk cluster bits)."
+                            desc={__t("Stock sprite pose shown while emitting gas (used by Skunk cluster bits).")}
                           />
                         </div>
                       </div>
 
                       <div className="space-y-2 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                        <SubSectionTitle title="Walking Collision Targets" code="clusters.bit.roam.hits" />
+                        <SubSectionTitle title={__t("Walking Collision Targets")} code="clusters.bit.roam.hits" />
                         {bitRoamMaskGrid('hits')}
                       </div>
 
                       <div className="space-y-2 border-t border-stone-200/80 pt-3 dark:border-stone-800">
-                        <SubSectionTitle title="Steered Flight Collision Targets" code="clusters.bit.roam.flight_hits" />
+                        <SubSectionTitle title={__t("Steered Flight Collision Targets")} code="clusters.bit.roam.flight_hits" />
                         {bitRoamMaskGrid('flight_hits')}
                       </div>
                     </div>
@@ -2311,7 +2308,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {bitAction === 'dig' && (
                     <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                      <SubSectionTitle title="Bit Digging Settings" code="clusters.bit.dig" />
+                      <SubSectionTitle title={__t("Bit Digging Settings")} code="clusters.bit.dig" />
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                         {bitDigNum('sound', 'Dig Sound', 'clusters.bit.dig.sound', 'Native digging sound ID.')}
                         {bitDigNum('dive_sprite', 'Dive Sprite', 'clusters.bit.dig.dive_sprite', 'Stock sprite ID shown while diving into terrain.')}
@@ -2328,13 +2325,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
           {project.burst === 'fire' && (
             <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-              <SubSectionTitle title="Spreading Fire Settings" code="missile.fire" />
+              <SubSectionTitle title={__t("Spreading Fire Settings")} code="missile.fire" />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div>
                   <TooltipLabel
-                    label="Spread Delay"
+                    label={__t("Spread Delay")}
                     code="missile.fire.spread_delay_ms"
-                    desc="Milliseconds before a flame spawns the next spreading generation."
+                    desc={__t("Milliseconds before a flame spawns the next spreading generation.")}
                   />
                   <UnitNumberInput
                     value={project.fireConfig.spread_delay_ms}
@@ -2347,9 +2344,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div>
                   <TooltipLabel
-                    label="Burn Duration"
+                    label={__t("Burn Duration")}
                     code="missile.fire.burn_time_ms"
-                    desc="Nominal settled burn time before flames go out."
+                    desc={__t("Nominal settled burn time before flames go out.")}
                   />
                   <UnitNumberInput
                     value={project.fireConfig.burn_time_ms}
@@ -2362,9 +2359,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div>
                   <TooltipLabel
-                    label="Spread Generations"
+                    label={__t("Spread Generations")}
                     code="missile.fire.spread_generations"
-                    desc="How many times flames can branch outward (0 keeps initial flames only)."
+                    desc={__t("How many times flames can branch outward (0 keeps initial flames only).")}
                   />
                   <NumberInput
                     min={0}
@@ -2379,9 +2376,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div>
                   <TooltipLabel
-                    label="Fuel Burn Mode"
+                    label={__t("Fuel Burn Mode")}
                     code="missile.fire.decay_mode"
-                    desc="Controls whether flames decay immediately while burning or hold until the next turn start."
+                    desc={__t("Controls whether flames decay immediately while burning or hold until the next turn start.")}
                   />
                   <select
                     value={
@@ -2395,8 +2392,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="instant">Instant (Drains immediately while burning)</option>
-                    <option value="at_turn_start">At Turn Start (Holds until turn start)</option>
+                    <option value="instant">{__t("Instant (Drains immediately while burning)")}</option>
+                    <option value="at_turn_start">{__t("At Turn Start (Holds until turn start)")}</option>
                   </select>
                 </div>
               </div>
@@ -2409,10 +2406,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'sprite' && (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
-            title="Sprites, Trail &amp; Native Audio"
+            title={__t("Sprites, Trail & Native Audio")}
             code="missile.sprite / trail / sounds"
             icon={<Sliders className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-            desc="Built-in stock sprite IDs, particle smoke trails, impact debris, and native sound IDs. Custom PNG missile flight sheets live in Hold & Sprites."
+            desc={__t("Built-in stock sprite IDs, particle smoke trails, impact debris, and native sound IDs. Custom PNG missile flight sheets live in Hold & Sprites.")}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2420,16 +2417,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <div className="space-y-4">
               <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
                 <SubSectionTitle
-                  title="Stock Missile Sprite"
+                  title={__t("Stock Missile Sprite")}
                   code="missile.sprite (Record 0x14)"
-                  desc="Built-in WA projectile art. Choose Hidden when using custom sheets in Hold & Sprites."
+                  desc={__t("Built-in WA projectile art. Choose Hidden when using custom sheets in Hold & Sprites.")}
                 />
                 <div className="space-y-3">
                   <div>
                     <TooltipLabel
-                      label="Stock Sprite Preset"
+                      label={__t("Stock Sprite Preset")}
                       code="missile.sprite"
-                      desc="Choose built-in WA weapon art, or Hidden when drawing custom Sprite Builder frames."
+                      desc={__t("Choose built-in WA weapon art, or Hidden when drawing custom Sprite Builder frames.")}
                     />
                     <select
                       value={
@@ -2473,13 +2470,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <TooltipLabel
-                        label="Raw Sprite Name or ID"
+                        label={__t("Raw Sprite Name or ID")}
                         code="missile.sprite"
-                        desc="Optional numeric sprite ID or internal name override. Leave blank to use the preset above."
+                        desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
                       />
                       <input
                         type="text"
-                        placeholder="0 or bazooka"
+                        placeholder={__t("0 or bazooka")}
                         value={
                           project.recordOverrides['missile.sprite'] !== undefined
                             ? String(project.recordOverrides['missile.sprite'])
@@ -2550,9 +2547,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <div className="space-y-3.5 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SubSectionTitle
-                  title="Particle Trail &amp; Debris"
+                  title={__t("Particle Trail & Debris")}
                   code="missile.trail"
-                  desc="Stock smoke, sparks, underwater bubbles, and impact particles."
+                  desc={__t("Stock smoke, sparks, underwater bubbles, and impact particles.")}
                 />
                 <label className="flex cursor-pointer items-center gap-1.5">
                   <input
@@ -2576,9 +2573,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                    Enable Trail
-                  </span>
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable Trail")}{' '}</span>
                 </label>
               </div>
 
@@ -2597,9 +2592,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Smoke
-                </button>
+                >{__t("Smoke")}{' '}</button>
                 <button
                   type="button"
                   onClick={() =>
@@ -2611,9 +2604,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Sparks
-                </button>
+                >{__t("Sparks")}{' '}</button>
                 <button
                   type="button"
                   onClick={() =>
@@ -2625,21 +2616,17 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     })
                   }
                   className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Heavy Smoke
-                </button>
+                >{__t("Heavy Smoke")}{' '}</button>
                 <button
                   type="button"
                   onClick={() => updateOverride('missile.trail.enabled', false)}
                   className="rounded-md px-2 py-1 text-[11px] font-medium text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Clear
-                </button>
+                >{__t("Clear")}{' '}</button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <TooltipLabel label="Trail Density" code="missile.trail.power" desc="Emission density of trail particles." />
+                  <TooltipLabel label={__t("Trail Density")} code="missile.trail.power" desc={__t("Emission density of trail particles.")} />
                   <NumberInput
                     min={1}
                     max={100}
@@ -2651,7 +2638,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
 
                 <div>
-                  <TooltipLabel label="Ejection Speed" code="missile.trail.speed" desc="Initial ejection speed of trail particles." />
+                  <TooltipLabel label={__t("Ejection Speed")} code="missile.trail.speed" desc={__t("Initial ejection speed of trail particles.")} />
                   <NumberInput
                     min={0}
                     max={1000}
@@ -2665,20 +2652,20 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <StockSpriteInput
                   id="trail-sprite"
-                  label="Trail Particle Sprite"
+                  label={__t("Trail Particle Sprite")}
                   code="missile.trail.sprite"
                   value={field('missile.trail.sprite', 'smklt25')}
                   onChange={(v) => updateOverride('missile.trail.sprite', v)}
                   options={TRAIL_SPRITES}
                   disabled={!field('missile.trail.enabled', false)}
-                  desc="Stock sprite name or ID; replaced if a custom trail sheet is uploaded. 0 disables the trail."
+                  desc={__t("Stock sprite name or ID; replaced if a custom trail sheet is uploaded. 0 disables the trail.")}
                 />
 
                 <div>
                   <TooltipLabel
-                    label="Underwater Bubbles / sec"
+                    label={__t("Underwater Bubbles / sec")}
                     code="missile.trail.bubbles_per_second"
-                    desc="Bubble emission rate when travelling underwater (0 disables bubbles)."
+                    desc={__t("Bubble emission rate when travelling underwater (0 disables bubbles).")}
                   />
                   <NumberInput
                     min={0}
@@ -2698,9 +2685,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 project={project}
                 onChange={onChange}
                 slot="missile_trail"
-                label="Custom Trail Sheet"
+                label={__t("Custom Trail Sheet")}
                 code="missile.trail.sprite"
-                hint="Replaces the stock trail sprite for this weapon; density and speed above still apply."
+                hint={__t("Replaces the stock trail sprite for this weapon; density and speed above still apply.")}
                 onUpload={() => {
                   const updated = { ...project.recordOverrides };
                   updated['missile.trail.enabled'] = true;
@@ -2717,9 +2704,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               <CheckboxCard
                 checked={!!field('missile.impact_particles', false)}
                 onChange={(v) => updateOverride('missile.impact_particles', v)}
-                label="Holy Impact Particles"
+                label={__t("Holy Impact Particles")}
                 code="missile.impact_particles"
-                desc="Adds a lingering sparkle particle burst on impact and detonation (Holy Hand Grenade style)."
+                desc={__t("Adds a lingering sparkle particle burst on impact and detonation (Holy Hand Grenade style).")}
               />
             </div>
           </div>
@@ -2727,22 +2714,22 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {/* Native Sound & Dive Indices */}
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <SubSectionTitle
-              title="Native Sound &amp; Dive Indices"
+              title={__t("Native Sound & Dive Indices")}
               code="flight_sound, launch_sound, bounce.sound, dig.dive_sprite"
-              desc="Built-in WA sound IDs for launch, flight loops, bounces, and terrain dive sprite."
+              desc={__t("Built-in WA sound IDs for launch, flight loops, bounces, and terrain dive sprite.")}
               right={<Volume2 className="h-4 w-4 text-forge-500" aria-hidden="true" />}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div>
                 <TooltipLabel
-                  label="In-Flight Loop Sound"
+                  label={__t("In-Flight Loop Sound")}
                   code="missile.flight_sound"
-                  desc="Continuous sound ID looped during flight (95 for a rocket hum, 0 = silent)."
+                  desc={__t("Continuous sound ID looped during flight (95 for a rocket hum, 0 = silent).")}
                 />
                 <input
                   type="number"
                   min={0}
-                  placeholder="95 (0 = silent)"
+                  placeholder={__t("95 (0 = silent)")}
                   value={field('missile.flight_sound', '')}
                   onChange={(e) => {
                     const val = e.target.value.trim();
@@ -2754,14 +2741,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Launch Sound"
+                  label={__t("Launch Sound")}
                   code="missile.launch_sound"
-                  desc="Sound ID played once when the projectile fires (0 = none)."
+                  desc={__t("Sound ID played once when the projectile fires (0 = none).")}
                 />
                 <input
                   type="number"
                   min={0}
-                  placeholder="42 (0 = none)"
+                  placeholder={__t("42 (0 = none)")}
                   value={field('missile.launch_sound', '')}
                   onChange={(e) => {
                     const val = e.target.value.trim();
@@ -2773,9 +2760,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Bounce Sound"
+                  label={__t("Bounce Sound")}
                   code="missile.bounce.sound"
-                  desc="Sound ID played when bouncing off terrain."
+                  desc={__t("Sound ID played when bouncing off terrain.")}
                 />
                 <input
                   type="number"
@@ -2792,9 +2779,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div>
                 <TooltipLabel
-                  label="Dive Sprite ID"
+                  label={__t("Dive Sprite ID")}
                   code="missile.dig.dive_sprite"
-                  desc="Stock sprite ID shown while diving or drilling into landscape."
+                  desc={__t("Stock sprite ID shown while diving or drilling into landscape.")}
                 />
                 <NumberInput
                   min={0}
@@ -2819,10 +2806,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'flame' && (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
-            title="Flame Thrower"
+            title={__t("Flame Thrower")}
             code="flame_thrower"
             icon={<Flame className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-            desc="Spray settings: how many flames one use releases, how each flame spreads and burns, and how the fire decays."
+            desc={__t("Spray settings: how many flames one use releases, how each flame spreads and burns, and how the fire decays.")}
           />
           <p className="rounded-lg bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
             A spray is WA's own family (fire type 1, method 1). It shares only the flame count
@@ -2837,9 +2824,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             {numField('flame_thrower.burn_time_ms', 'Burn Time', 2000, 'How long each flame stays alight.', { min: 0, max: 20000, step: 100, unit: 'ms' })}
             <div>
               <TooltipLabel
-                label="Fire Decay Mode"
+                label={__t("Fire Decay Mode")}
                 code="flame_thrower.decay_mode"
-                desc="Instant drains while burning; at_turn_start holds until the next turn start."
+                desc={__t("Instant drains while burning; at_turn_start holds until the next turn start.")}
                 htmlFor="flame-decay"
               />
               <select
@@ -2848,8 +2835,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 onChange={(e) => updateOverride('flame_thrower.decay_mode', Number(e.target.value))}
                 className={selectClass}
               >
-                <option value="0">Instant (0)</option>
-                <option value="1">At Turn Start (1)</option>
+                <option value="0">{__t("Instant (0)")}</option>
+                <option value="1">{__t("At Turn Start (1)")}</option>
               </select>
             </div>
           </div>
@@ -2860,34 +2847,34 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'armageddon' && (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
-            title="Armageddon Meteor"
+            title={__t("Armageddon Meteor")}
             code={`${MP}meteor`}
             icon={<Flame className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-            desc="Special subtype 24 keeps the falling meteor in its own record group, four bytes before a missile body. WA reads it only for this subtype."
+            desc={__t("Special subtype 24 keeps the falling meteor in its own record group, four bytes before a missile body. WA reads it only for this subtype.")}
           />
           <p className="rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
             The stock meteor falls, bounces off the ground, then explodes. Fire subtype 24 is what makes WA read this body, so keep it set on the Special Tool tab.
           </p>
 
           <SubSectionTitle
-            title="Meteor Art &amp; Outline"
-            desc="Stock art the engine draws for the falling meteor and its collision outline clearance."
+            title={__t("Meteor Art & Outline")}
+            desc={__t("Stock art the engine draws for the falling meteor and its collision outline clearance.")}
             code={`${MP}sprite`}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <StockSpriteInput
               id="meteor-sprite"
-              label="Meteor Sprite"
+              label={__t("Meteor Sprite")}
               code={`${MP}sprite`}
               value={field(`${MP}sprite`, '')}
               onChange={(v) => updateOverride(`${MP}sprite`, v)}
-              desc="Stock sprite the engine draws for the meteor."
+              desc={__t("Stock sprite the engine draws for the meteor.")}
             />
             {animField(`${MP}animation`, 'Meteor Animation Mode', 0)}
             {numField(`${MP}collision_shape`, 'Collision Outline Preset', 0, 'Native numeric collision outline clearance preset.', { min: 0, max: 8 })}
           </div>
 
-          <SubSectionTitle title="Flight" desc="Launch speed, gravity and the fuse that ends the fall." />
+          <SubSectionTitle title={__t("Flight")} desc={__t("Launch speed, gravity and the fuse that ends the fall.")} />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {numField(`${MP}speed_pct`, 'Initial Speed (%)', 100, 'Multiplier for the meteor launch velocity (100 = normal).', { min: 0, max: 500, unit: '%' })}
             {numField(`${MP}gravity_pct`, 'Gravity (%)', 100, 'Downward acceleration multiplier (100 = normal WA gravity).', { min: 0, max: 500, unit: '%' })}
@@ -2903,36 +2890,36 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <CheckboxCard
               checked={Boolean(field(`${MP}alarm_worms`, false))}
               onChange={(v) => updateOverride(`${MP}alarm_worms`, v)}
-              label="Alarm Worms Nearby"
+              label={__t("Alarm Worms Nearby")}
               code={`${MP}alarm_worms`}
-              desc="Nearby worms gasp shortly before the meteor detonates."
+              desc={__t("Nearby worms gasp shortly before the meteor detonates.")}
             />
             <CheckboxCard
               checked={Boolean(field(`${MP}impact_particles`, false))}
               onChange={(v) => updateOverride(`${MP}impact_particles`, v)}
-              label="Holy Impact Particles"
+              label={__t("Holy Impact Particles")}
               code={`${MP}impact_particles`}
-              desc="Brief particle trail after impact (Holy Hand Grenade style)."
+              desc={__t("Brief particle trail after impact (Holy Hand Grenade style).")}
             />
             <CheckboxCard
               checked={Boolean(field(`${MP}explode_on_space`, false))}
               onChange={(v) => updateOverride(`${MP}explode_on_space`, v)}
-              label="Detonate on Space"
+              label={__t("Detonate on Space")}
               code={`${MP}explode_on_space`}
-              desc="Lets the player press Space mid-flight to detonate."
+              desc={__t("Lets the player press Space mid-flight to detonate.")}
             />
             <CheckboxCard
               checked={Boolean(field(`${MP}explosion_sound.enabled`, false))}
               onChange={(v) => updateOverride(`${MP}explosion_sound.enabled`, v)}
-              label="Play Explosion Sound"
+              label={__t("Play Explosion Sound")}
               code={`${MP}explosion_sound.enabled`}
-              desc="Whether WA plays a native sound when the meteor explodes."
+              desc={__t("Whether WA plays a native sound when the meteor explodes.")}
             />
           </div>
 
           <SubSectionTitle
-            title="Detonate On Contact With"
-            desc="Which entities end the flight and detonate the meteor."
+            title={__t("Detonate On Contact With")}
+            desc={__t("Which entities end the flight and detonate the meteor.")}
             code={`${MP}ends_on_contact`}
           />
           {maskGrid(
@@ -2947,8 +2934,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           )}
 
           <SubSectionTitle
-            title="Explosion"
-            desc="Blast power, knockback and the blast sound."
+            title={__t("Explosion")}
+            desc={__t("Blast power, knockback and the blast sound.")}
             code={`${MP}explosion.power`}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -2959,27 +2946,27 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           </div>
 
           <SubSectionTitle
-            title="Meteor Trail"
-            desc="Stock particle trail behind the falling meteor."
+            title={__t("Meteor Trail")}
+            desc={__t("Stock particle trail behind the falling meteor.")}
             code={`${MP}trail.sprite`}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <CheckboxCard
               checked={meteorTrailOn}
               onChange={(v) => updateOverride(`${MP}trail.enabled`, v)}
-              label="Enable Visual Trail"
+              label={__t("Enable Visual Trail")}
               code={`${MP}trail.enabled`}
-              desc="Writes the trail block when on; leaves the donor trail alone when off."
+              desc={__t("Writes the trail block when on; leaves the donor trail alone when off.")}
             />
             <StockSpriteInput
               id="meteor-trail-sprite"
-              label="Trail Particle Sprite"
+              label={__t("Trail Particle Sprite")}
               code={`${MP}trail.sprite`}
               value={field(`${MP}trail.sprite`, '')}
               onChange={(v) => updateOverride(`${MP}trail.sprite`, v)}
               options={TRAIL_SPRITES}
               disabled={!meteorTrailOn}
-              desc="Stock trail sprite; 0 disables the trail."
+              desc={__t("Stock trail sprite; 0 disables the trail.")}
             />
             {numField(`${MP}trail.power`, 'Trail Density', 0, 'Emission density of trail particles.', { min: 0, max: 100, step: 5 })}
             {numField(`${MP}trail.speed`, 'Trail Speed', 0, 'Initial ejection speed of trail particles.', { min: 0, max: 1000, step: 10 })}
@@ -2987,16 +2974,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           </div>
 
           <SubSectionTitle
-            title="Flight Action"
-            desc="Meteor behaviour in flight. The stock Armageddon bounces."
+            title={__t("Flight Action")}
+            desc={__t("Meteor behaviour in flight. The stock Armageddon bounces.")}
             code={`${MP}action`}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <div>
               <TooltipLabel
-                label="Meteor Action"
+                label={__t("Meteor Action")}
                 code={`${MP}action`}
-                desc="None flies straight, Bounce rebounds off terrain, Homing steers at the target."
+                desc={__t("None flies straight, Bounce rebounds off terrain, Homing steers at the target.")}
                 htmlFor="meteor-action"
               />
               <select
@@ -3005,11 +2992,11 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 onChange={(e) => setMeteorAction(e.target.value as MissileAction)}
                 className={selectClass}
               >
-                <option value="none">None (0)</option>
-                <option value="bounce">Bounce (2)</option>
-                <option value="homing">Homing (1)</option>
-                {meteorAction === 'roam' && <option value="roam">Roam (3, kept from the record)</option>}
-                {meteorAction === 'dig' && <option value="dig">Dig (4, kept from the record)</option>}
+                <option value="none">{__t("None (0)")}</option>
+                <option value="bounce">{__t("Bounce (2)")}</option>
+                <option value="homing">{__t("Homing (1)")}</option>
+                {meteorAction === 'roam' && <option value="roam">{__t("Roam (3, kept from the record)")}</option>}
+                {meteorAction === 'dig' && <option value="dig">{__t("Dig (4, kept from the record)")}</option>}
               </select>
             </div>
           </div>
@@ -3017,8 +3004,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {meteorAction === 'bounce' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
               <SubSectionTitle
-                title="Bounce"
-                desc="How the meteor rebounds, and the small blast a bounce can spawn."
+                title={__t("Bounce")}
+                desc={__t("How the meteor rebounds, and the small blast a bounce can spawn.")}
                 code={`${MP}bounce.hits`}
               />
               {maskGrid(`${MP}bounce.hits`, (field(`${MP}bounce.hits`, undefined) || {}) as CollisionMask)}
@@ -3040,16 +3027,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {meteorAction === 'homing' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
               <SubSectionTitle
-                title="Homing"
-                desc="Steering, arming and the art WA draws while the meteor homes in."
+                title={__t("Homing")}
+                desc={__t("Steering, arming and the art WA draws while the meteor homes in.")}
                 code={`${MP}homing.kind`}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <TooltipLabel
-                    label="Homing Kind"
+                    label={__t("Homing Kind")}
                     code={`${MP}homing.kind`}
-                    desc="How the meteor steers once armed."
+                    desc={__t("How the meteor steers once armed.")}
                     htmlFor="meteor-homing-kind"
                   />
                   <select
@@ -3058,9 +3045,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     onChange={(e) => updateOverride(`${MP}homing.kind`, Number(e.target.value))}
                     className={selectClass}
                   >
-                    <option value="0">Off (0)</option>
-                    <option value="1">Lock-on (1)</option>
-                    <option value="2">Dodge (2)</option>
+                    <option value="0">{__t("Off (0)")}</option>
+                    <option value="1">{__t("Lock-on (1)")}</option>
+                    <option value="2">{__t("Dodge (2)")}</option>
                   </select>
                 </div>
                 {numField(`${MP}homing.arm`, 'Arming Delay (ms)', 0, 'Free flight drift before homing propulsion activates.', { min: 0, max: 60000, step: 50, unit: 'ms' })}
@@ -3069,21 +3056,21 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <StockSpriteInput
                   id="meteor-homing-sprite"
-                  label="Homing Sprite"
+                  label={__t("Homing Sprite")}
                   code={`${MP}homing.sprite`}
                   value={field(`${MP}homing.sprite`, '')}
                   onChange={(v) => updateOverride(`${MP}homing.sprite`, v)}
-                  desc="Stock sprite shown while homing."
+                  desc={__t("Stock sprite shown while homing.")}
                 />
                 {animField(`${MP}homing.animation`, 'Homing Animation Mode', 0)}
                 <StockSpriteInput
                   id="meteor-homing-trail-sprite"
-                  label="Homing Trail Sprite"
+                  label={__t("Homing Trail Sprite")}
                   code={`${MP}homing.trail.sprite`}
                   value={field(`${MP}homing.trail.sprite`, '')}
                   onChange={(v) => updateOverride(`${MP}homing.trail.sprite`, v)}
                   options={TRAIL_SPRITES}
-                  desc="Stock trail sprite emitted while homing (0 or blank disables it)."
+                  desc={__t("Stock trail sprite emitted while homing (0 or blank disables it).")}
                 />
                 {numField(`${MP}homing.trail.power`, 'Homing Trail Density', 0, 'Particle density while homing.', { min: 0, max: 100, step: 5 })}
                 {numField(`${MP}homing.trail.speed`, 'Homing Trail Speed', 0, 'Particle ejection speed while homing.', { min: 0, max: 1000, step: 10 })}
@@ -3098,19 +3085,19 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'gun' && (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
-            title="Firearm Specs"
+            title={__t("Firearm Specs")}
             code="gun"
             icon={<Crosshair className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-            desc="Instant-hit raycast firearm settings: damage, shots fired, spread cones, multi-pellet bursts, and hit targets."
+            desc={__t("Instant-hit raycast firearm settings: damage, shots fired, spread cones, multi-pellet bursts, and hit targets.")}
           />
 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
               <TooltipLabel
-                label="Damage per Projectile"
+                label={__t("Damage per Projectile")}
                 code="gun.damage"
-                desc="Damage dealt per raycast hit (offset 0x5c)."
+                desc={__t("Damage dealt per raycast hit (offset 0x5c).")}
                 htmlFor="gun-damage"
               />
               <UnitNumberInput
@@ -3137,9 +3124,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
           <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <SubSectionTitle
-              title="Bullet Hit Targets"
+              title={__t("Bullet Hit Targets")}
               code="gun.hits"
-              desc="Entities and terrain that raycast bullets collide with."
+              desc={__t("Entities and terrain that raycast bullets collide with.")}
             />
             {maskGrid('gun.hits', (field('gun.hits', undefined) || {}) as CollisionMask)}
           </div>
@@ -3152,15 +3139,15 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {project.fireType === 'drop' && !body.fuse && (
             <>
               <SectionHeader
-                title="Proximity Mine Setup"
+                title={__t("Proximity Mine Setup")}
                 code="mine"
                 icon={<Wrench className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-                desc="Detection radius, arming timer, trigger fuse, blast power, and sensor targets for dropped proximity mines."
+                desc={__t("Detection radius, arming timer, trigger fuse, blast power, and sensor targets for dropped proximity mines.")}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div>
-                  <TooltipLabel label="Detection Radius" code="mine.proximity" desc="Trigger radius in pixels around the armed mine." />
+                  <TooltipLabel label={__t("Detection Radius")} code="mine.proximity" desc={__t("Trigger radius in pixels around the armed mine.")} />
                   <UnitNumberInput
                     min={0}
                     max={150}
@@ -3170,7 +3157,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   />
                 </div>
                 <div>
-                  <TooltipLabel label="Arming Delay" code="mine.arm" desc="Safety delay after placement before the mine arms." />
+                  <TooltipLabel label={__t("Arming Delay")} code="mine.arm" desc={__t("Safety delay after placement before the mine arms.")} />
                   <UnitNumberInput
                     min={0}
                     step={250}
@@ -3180,7 +3167,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   />
                 </div>
                 <div>
-                  <TooltipLabel label="Trigger Fuse" code="mine.fuse" desc="Countdown beep duration after tripping before detonation." />
+                  <TooltipLabel label={__t("Trigger Fuse")} code="mine.fuse" desc={__t("Countdown beep duration after tripping before detonation.")} />
                   <UnitNumberInput
                     min={0}
                     step={250}
@@ -3190,7 +3177,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   />
                 </div>
                 <div>
-                  <TooltipLabel label="Blast Power" code="mine.explosion.power" desc="Maximum damage and terrain crater radius." />
+                  <TooltipLabel label={__t("Blast Power")} code="mine.explosion.power" desc={__t("Maximum damage and terrain crater radius.")} />
                   <UnitNumberInput
                     min={0}
                     max={500}
@@ -3206,9 +3193,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">
                 <SubSectionTitle
-                  title="Sensor Triggers On"
+                  title={__t("Sensor Triggers On")}
                   code="mine.detects"
-                  desc="Entities that trip the mine's proximity sensor."
+                  desc={__t("Entities that trip the mine's proximity sensor.")}
                 />
                 {maskGrid('mine.detects', (field('mine.detects', undefined) || {}) as CollisionMask)}
               </div>
@@ -3218,10 +3205,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {project.fireType === 'cursor' && project.teleport && (
             <>
               <SectionHeader
-                title="Cursor Teleport Setup"
+                title={__t("Cursor Teleport Setup")}
                 code="on_select = { cursor = true }"
                 icon={<Navigation className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-                desc="Cursor-targeted placement tool without falling strike munitions."
+                desc={__t("Cursor-targeted placement tool without falling strike munitions.")}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 {firingSubtypeField('teleport')}
@@ -3235,10 +3222,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {project.fireType === 'arrow' && (
             <>
               <SectionHeader
-                title="Bow &amp; Arrow Specs"
+                title={__t("Bow & Arrow Specs")}
                 code="arrow"
                 icon={<Wrench className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-                desc="Direct-hit arrow damage (Longbow family)."
+                desc={__t("Direct-hit arrow damage (Longbow family).")}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {numField('arrow.damage', 'Arrow Damage', 0, 'Damage dealt per direct arrow hit.', { min: 0, max: 200, unit: 'dmg' })}
@@ -3250,17 +3237,17 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {project.fireType === 'special' && (
             <>
               <SectionHeader
-                title="Special &amp; Utility Tool"
+                title={__t("Special & Utility Tool")}
                 code="fires.subtype / special"
                 icon={<Wrench className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-                desc="Selects the native special tool or utility behaviour and its parameters."
+                desc={__t("Selects the native special tool or utility behaviour and its parameters.")}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <TooltipLabel
-                    label="Special Behaviour"
+                    label={__t("Special Behaviour")}
                     code="fires.subtype"
-                    desc="Selects which native special tool or utility behaviour runs."
+                    desc={__t("Selects which native special tool or utility behaviour runs.")}
                     htmlFor="special-subtype"
                   />
                   <select
@@ -3277,7 +3264,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         project.specialSubtype === ARMAGEDDON_SUBTYPE
                     ).map((entry) => (
                       <option key={entry.value} value={entry.value}>
-                        {entry.label}
+                        {__t(entry.label)}
                       </option>
                     ))}
                   </select>
@@ -3318,9 +3305,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 {project.specialSubtype === 19 && (
                   <div>
                     <TooltipLabel
-                      label="Utility Effect"
+                      label={__t("Utility Effect")}
                       code="utility.effect"
-                      desc="Team effect toggled when used. Choose Custom Scripted when Lua implements the effect."
+                      desc={__t("Team effect toggled when used. Choose Custom Scripted when Lua implements the effect.")}
                       htmlFor="utility-effect"
                     />
                     <select
@@ -3331,7 +3318,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     >
                       {UTILITY_EFFECTS.map((effect) => (
                         <option key={effect.value} value={effect.value}>
-                          {effect.label}
+                          {__t(effect.label)}
                         </option>
                       ))}
                     </select>
@@ -3353,9 +3340,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       {normalizedTab === 'callbacks' && (
         <div className="p-4 sm:p-5 space-y-4">
           <SectionHeader
-            title="Custom Lua Script"
+            title={__t("Custom Lua Script")}
             code="on_explode, simulation hooks"
-            desc="Run custom Lua logic during game events inside wa.weapons.replace{ ... } (like cutting craters or spawning extra missiles)."
+            desc={__t("Run custom Lua logic during game events inside wa.weapons.replace{ ... } (like cutting craters or spawning extra missiles).")}
             right={
               <label
                 className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
@@ -3370,9 +3357,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   onChange={(e) => onChange({ enableCustomLua: e.target.checked })}
                   className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                  Enable Custom Lua
-                </span>
+                <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Custom Lua")}{' '}</span>
               </label>
             }
           />
@@ -3380,9 +3365,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {!project.enableCustomLua ? (
             <div className="space-y-1.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-5 text-center dark:border-stone-700 dark:bg-stone-950/30">
               <Code2 className="mx-auto h-6 w-6 text-stone-400" aria-hidden="true" />
-              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Custom Lua Callbacks Disabled
-              </div>
+              <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Custom Lua Callbacks Disabled")}{' '}</div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -3412,9 +3395,7 @@ end,`,
                       })
                     }
                     className="font-mono text-[11px] font-medium text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-                  >
-                    Template: Moon Grenade
-                  </button>
+                  >{__t("Template: Moon Grenade")}{' '}</button>
                   <span aria-hidden="true">·</span>
                   <button
                     type="button"
@@ -3436,9 +3417,7 @@ end,`,
                       })
                     }
                     className="font-mono text-[11px] font-medium text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
-                  >
-                    Template: Chilli Bomb
-                  </button>
+                  >{__t("Template: Chilli Bomb")}{' '}</button>
                 </div>
               </div>
 
@@ -3447,7 +3426,7 @@ end,`,
                 value={project.customLuaSnippet || ''}
                 onChange={(e) => onChange({ customLuaSnippet: e.target.value })}
                 className="w-full resize-y select-text rounded-xl border border-stone-800 bg-stone-950 p-4 font-mono text-xs leading-relaxed text-stone-100 placeholder:text-stone-500 focus:outline-hidden focus:ring-2 focus:ring-forge-500"
-                placeholder="on_explode = function(ev) ... end,"
+                placeholder={__t("on_explode = function(ev) ... end,")}
               />
 
               {/* The rules the engine and the compiler both enforce, read off

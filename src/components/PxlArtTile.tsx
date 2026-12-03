@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FileQuestion, Film, Music, Pause, Play } from 'lucide-react';
 import type { PxlArt } from '../types/pxl';
 import { basenameOfAsset } from '../utils/pxl/readSpriteScripts';
+import { t as __t } from '../i18n';
 
 interface PxlArtTileProps {
   art: PxlArt;
@@ -134,7 +135,7 @@ export const PxlArtTile: React.FC<PxlArtTileProps> = ({
 
         {art.frames !== undefined && art.frames > 1 && (
           <span
-            title="Frame count from LoadSprite script"
+            title={__t("Frame count from LoadSprite script")}
             className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white shadow-2xs"
           >
             <Film className="h-2.5 w-2.5" />

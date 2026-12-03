@@ -8,6 +8,7 @@ import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
+import { t as __t } from '../i18n';
 
 interface PackSpriteUploadProps {
   project: WeaponProject;
@@ -186,10 +187,10 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
             type="button"
             onClick={removeArt}
             className="flex items-center gap-1 text-[11px] text-rose-500 hover:text-rose-600 font-medium shrink-0"
-            title="Remove this pack image and go back to the stock sprite"
+            title={__t("Remove this pack image and go back to the stock sprite")}
           >
             <Trash2 className="w-3 h-3" />
-            <span>Use stock</span>
+            <span>{__t("Use stock")}</span>
           </button>
         )}
       </div>
@@ -270,9 +271,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                     ? 'GIF files use their built-in frame timing.'
                     : 'Number of vertical frames in the PNG sheet (1 = still image).'
                 }
-              >
-                Frames
-              </label>
+              >{__t("Frames")}{' '}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={
@@ -299,13 +298,11 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
               <label
                 htmlFor={fpsId}
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
-                title="Playback rate written to mod.toml."
-              >
-                FPS
-              </label>
+                title={__t("Playback rate written to mod.toml.")}
+              >{__t("FPS")}{' '}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
-                title="Playback rate written to mod.toml."
+                title={__t("Playback rate written to mod.toml.")}
               >
                 <HelpCircle className="w-3 h-3" />
               </span>
@@ -332,9 +329,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 htmlFor={rotateId}
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
                 title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
-              >
-                Rotation sheet
-              </label>
+              >{__t("Rotation sheet")}{' '}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
@@ -348,9 +343,9 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
               onChange={(e) => setRotateFrames(Number(e.target.value))}
               className="text-[11px] px-2 py-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-white"
             >
-              <option value={16}>16 frames</option>
-              <option value={32}>32 frames</option>
-              <option value={64}>64 frames</option>
+              <option value={16}>{__t("16 frames")}</option>
+              <option value={32}>{__t("32 frames")}</option>
+              <option value={64}>{__t("64 frames")}</option>
             </select>
           </div>
 
@@ -374,9 +369,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 type="button"
                 onClick={restoreOriginal}
                 className="text-[11px] text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 font-medium underline"
-              >
-                Use original frame
-              </button>
+              >{__t("Use original frame")}{' '}</button>
             )}
           </div>
 

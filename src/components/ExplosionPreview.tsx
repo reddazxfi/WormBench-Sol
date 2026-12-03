@@ -4,6 +4,7 @@ import { assetUrl } from '../utils/assetUrl';
 import { tintedSheet } from '../utils/sheetTint';
 import { burstFade } from '../utils/previewSettings';
 import frozenWormSrc from '../../spec/wicestnd.png';
+import { t as __t } from '../i18n';
 
 /**
  * 50 Hz playback of the effects SDK's `px_effects` burst, which is what the
@@ -514,7 +515,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
     <div className="space-y-2">
       <canvas
         ref={canvasRef}
-        aria-label="Preview of the effects SDK explosion burst"
+        aria-label={__t("Preview of the effects SDK explosion burst")}
         className="w-full h-[240px] rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-950"
         style={{ imageRendering: 'auto' }}
       />
@@ -534,14 +535,12 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
               setPlaying(true);
             }}
             className="px-2.5 py-1 text-[11px] font-semibold rounded bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700"
-          >
-            Replay
-          </button>
+          >{__t("Replay")}{' '}</button>
           <button
             type="button"
             onClick={() => setZoom((value) => (value === 'fit' ? '1x' : 'fit'))}
             aria-pressed={zoom === '1x'}
-            title="Fit sizes the canvas to the starting ring; 1× is one canvas pixel per game pixel."
+            title={__t("Fit sizes the canvas to the starting ring; 1× is one canvas pixel per game pixel.")}
             className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
               zoom === '1x'
                 ? 'bg-forge-600 text-white border-forge-600'
@@ -554,15 +553,13 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
             type="button"
             onClick={() => setShowWormRef((value) => !value)}
             aria-pressed={showWormRef}
-            title="Toggle frozen worm sprite in the corner for 1:1 explosion scale reference."
+            title={__t("Toggle frozen worm sprite in the corner for 1:1 explosion scale reference.")}
             className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
               showWormRef
                 ? 'bg-forge-600 text-white border-forge-600'
                 : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700'
             }`}
-          >
-            Worm
-          </button>
+          >{__t("Worm")}{' '}</button>
           <span className="text-[10px] font-mono text-stone-400">
             {String(Math.min(frame, live)).padStart(2, '0')} / {live} frames · 50 Hz
           </span>

@@ -45,6 +45,7 @@ import { NumberInput } from './NumberInput';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
 import { recordField } from '../utils/recordField';
+import { t as __t } from '../i18n';
 
 interface AirstrikeCardProps {
   project: WeaponProject;
@@ -181,9 +182,7 @@ const SoundRow: React.FC<{
       <label
         htmlFor={`${id}-wa`}
         className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500"
-      >
-        WA Sample ID
-      </label>
+      >{__t("WA Sample ID")}{' '}</label>
       <NumberInput
         id={`${id}-wa`}
         min={0}
@@ -379,7 +378,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
             >
               <Plane className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Frame Sky + Targets in Unified Stage</span>
+              <span>{__t("Frame Sky + Targets in Unified Stage")}</span>
             </button>
           )}
         </div>
@@ -427,40 +426,34 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
             >
               <Plane className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Frame Sky + Targets in Unified Stage</span>
+              <span>{__t("Frame Sky + Targets in Unified Stage")}</span>
             </button>
           ) : null}
 
           {/* SECTION 1: Entry & Direction */}
           <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-stone-700 dark:bg-stone-800/70">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
-                Entry &amp; Direction
-              </span>
-              <span className="font-mono text-[10px] text-stone-400">entry · direction</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">{__t("Entry & Direction")}{' '}</span>
+              <span className="font-mono text-[10px] text-stone-400">{__t("entry · direction")}</span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label htmlFor="air-entry-mode" className={labelClass}>
-                  Entry Mode
-                </label>
+                <label htmlFor="air-entry-mode" className={labelClass}>{__t("Entry Mode")}{' '}</label>
                 <select
                   id="air-entry-mode"
                   value={air.entry.mode}
                   onChange={(e) => updateEntry({ mode: e.target.value as AirstrikeEntryMode })}
                   className={selectClass}
                 >
-                  <option value="offmap">Fly In From Map Side (offmap)</option>
-                  <option value="above">Spawn Above Drop Window (above)</option>
-                  <option value="payload">Direct Payload: No Plane (payload)</option>
+                  <option value="offmap">{__t("Fly In From Map Side (offmap)")}</option>
+                  <option value="above">{__t("Spawn Above Drop Window (above)")}</option>
+                  <option value="payload">{__t("Direct Payload: No Plane (payload)")}</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="air-direction" className={labelClass}>
-                  Direction Source
-                </label>
+                <label htmlFor="air-direction" className={labelClass}>{__t("Direction Source")}{' '}</label>
                 <select
                   id="air-direction"
                   value={air.direction}
@@ -469,11 +462,11 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="arrows">Player Arrow Keys (L / R)</option>
-                  <option value="cursor_side">Cursor Side of Map</option>
-                  <option value="right">Always Left → Right</option>
-                  <option value="left">Always Right → Left</option>
-                  <option value="none">No Direction (cursor only)</option>
+                  <option value="arrows">{__t("Player Arrow Keys (L / R)")}</option>
+                  <option value="cursor_side">{__t("Cursor Side of Map")}</option>
+                  <option value="right">{__t("Always Left → Right")}</option>
+                  <option value="left">{__t("Always Right → Left")}</option>
+                  <option value="none">{__t("No Direction (cursor only)")}</option>
                 </select>
               </div>
 
@@ -481,16 +474,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 <>
                   <NullableNumberField
                     id="air-entry-y"
-                    label="Sky Altitude Y (px)"
-                    hint="Explicit Y coordinate in WA world pixels (negative is above top of map). Leave blank to use the map's sky height (ev.sky)."
-                    placeholder="ev.sky"
+                    label={__t("Sky Altitude Y (px)")}
+                    hint={__t("Explicit Y coordinate in WA world pixels (negative is above top of map). Leave blank to use the map's sky height (ev.sky).")}
+                    placeholder={__t("ev.sky")}
                     value={air.entry.y}
                     onChange={(v) => updateEntry({ y: v })}
                   />
                   <div>
-                    <label htmlFor="air-entry-side" className={labelClass}>
-                      Off-Map Entry Margin (px)
-                    </label>
+                    <label htmlFor="air-entry-side" className={labelClass}>{__t("Off-Map Entry Margin (px)")}{' '}</label>
                     <NumberInput
                       id="air-entry-side"
                       min={0}
@@ -504,9 +495,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               ) : (
                 <>
                   <div>
-                    <label htmlFor="air-spawn-at" className={labelClass}>
-                      Spawn Origin
-                    </label>
+                    <label htmlFor="air-spawn-at" className={labelClass}>{__t("Spawn Origin")}{' '}</label>
                     <select
                       id="air-spawn-at"
                       value={air.entry.spawnAt}
@@ -515,15 +504,15 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       }
                       className={selectClass}
                     >
-                      <option value="sky">Sky Above Target (sky)</option>
-                      <option value="cursor">At Clicked Cursor (cursor)</option>
+                      <option value="sky">{__t("Sky Above Target (sky)")}</option>
+                      <option value="cursor">{__t("At Clicked Cursor (cursor)")}</option>
                     </select>
                   </div>
                   <NullableNumberField
                     id="air-entry-y"
-                    label="Sky Y Override (px)"
-                    hint="Used when Spawn Origin is Sky. Leave blank for WA's ev.sky."
-                    placeholder="ev.sky"
+                    label={__t("Sky Y Override (px)")}
+                    hint={__t("Used when Spawn Origin is Sky. Leave blank for WA's ev.sky.")}
+                    placeholder={__t("ev.sky")}
                     value={air.entry.y}
                     onChange={(v) => updateEntry({ y: v })}
                   />
@@ -533,9 +522,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label htmlFor="air-drop-offset-x" className={labelClass}>
-                  Drop Center Offset X (px)
-                </label>
+                <label htmlFor="air-drop-offset-x" className={labelClass}>{__t("Drop Center Offset X (px)")}{' '}</label>
                 <NumberInput
                   id="air-drop-offset-x"
                   min={-600}
@@ -546,17 +533,15 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-default-dir" className={labelClass}>
-                  Fallback Direction
-                </label>
+                <label htmlFor="air-default-dir" className={labelClass}>{__t("Fallback Direction")}{' '}</label>
                 <select
                   id="air-default-dir"
                   value={String(air.defaultDir)}
                   onChange={(e) => update({ defaultDir: Number(e.target.value) < 0 ? -1 : 1 })}
                   className={selectClass}
                 >
-                  <option value="1">Right (+1)</option>
-                  <option value="-1">Left (-1)</option>
+                  <option value="1">{__t("Right (+1)")}</option>
+                  <option value="-1">{__t("Left (-1)")}</option>
                 </select>
               </div>
               <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-300">
@@ -574,17 +559,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
           {/* SECTION 2: Release Pattern & Cadence */}
           <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-stone-700 dark:bg-stone-800/70">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
-                Release Pattern &amp; Cadence
-              </span>
-              <span className="font-mono text-[10px] text-stone-400">release</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">{__t("Release Pattern & Cadence")}{' '}</span>
+              <span className="font-mono text-[10px] text-stone-400">{__t("release")}</span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label htmlFor="air-rel-mode" className={labelClass}>
-                  Delivery Mode
-                </label>
+                <label htmlFor="air-rel-mode" className={labelClass}>{__t("Delivery Mode")}{' '}</label>
                 <select
                   id="air-rel-mode"
                   value={air.release.mode}
@@ -598,15 +579,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   }}
                   className={selectClass}
                 >
-                  <option value="drop">Ballistic Drop (drop)</option>
-                  <option value="strafe">Aimed Strafe Fire (strafe)</option>
+                  <option value="drop">{__t("Ballistic Drop (drop)")}</option>
+                  <option value="strafe">{__t("Aimed Strafe Fire (strafe)")}</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="air-rel-pattern" className={labelClass}>
-                  Pattern
-                </label>
+                <label htmlFor="air-rel-pattern" className={labelClass}>{__t("Pattern")}{' '}</label>
                 <select
                   id="air-rel-pattern"
                   value={air.release.pattern}
@@ -615,20 +594,18 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="sequential">Sequential Line</option>
-                  <option value="carpet">Carpet Window</option>
-                  <option value="burst">Simultaneous Burst</option>
-                  <option value="pairs">Tight Pairs</option>
-                  <option value="ripple">Ripple Groups</option>
-                  <option value="random_window">Random Window</option>
-                  <option value="offsets">Custom X Offsets</option>
+                  <option value="sequential">{__t("Sequential Line")}</option>
+                  <option value="carpet">{__t("Carpet Window")}</option>
+                  <option value="burst">{__t("Simultaneous Burst")}</option>
+                  <option value="pairs">{__t("Tight Pairs")}</option>
+                  <option value="ripple">{__t("Ripple Groups")}</option>
+                  <option value="random_window">{__t("Random Window")}</option>
+                  <option value="offsets">{__t("Custom X Offsets")}</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="air-rel-count" className={labelClass}>
-                  Total Count
-                </label>
+                <label htmlFor="air-rel-count" className={labelClass}>{__t("Total Count")}{' '}</label>
                 <NumberInput
                   id="air-rel-count"
                   min={0}
@@ -644,9 +621,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               </div>
 
               <div>
-                <label htmlFor="air-rel-cadence" className={labelClass}>
-                  Cadence Driver
-                </label>
+                <label htmlFor="air-rel-cadence" className={labelClass}>{__t("Cadence Driver")}{' '}</label>
                 <select
                   id="air-rel-cadence"
                   value={air.release.cadenceUnit}
@@ -655,8 +630,8 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="distance">Plane X Distance (distance)</option>
-                  <option value="frames">50 Hz Tick Timer (frames)</option>
+                  <option value="distance">{__t("Plane X Distance (distance)")}</option>
+                  <option value="frames">{__t("50 Hz Tick Timer (frames)")}</option>
                 </select>
               </div>
             </div>
@@ -666,9 +641,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 air.release.pattern === 'pairs' ||
                 air.release.pattern === 'ripple') && (
                 <div>
-                  <label htmlFor="air-rel-spacing" className={labelClass}>
-                    Drop Spacing (px)
-                  </label>
+                  <label htmlFor="air-rel-spacing" className={labelClass}>{__t("Drop Spacing (px)")}{' '}</label>
                   <NumberInput
                     id="air-rel-spacing"
                     min={0}
@@ -682,9 +655,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               {(air.release.pattern === 'carpet' || air.release.pattern === 'random_window') && (
                 <div>
-                  <label htmlFor="air-rel-window" className={labelClass}>
-                    Window Width (px)
-                  </label>
+                  <label htmlFor="air-rel-window" className={labelClass}>{__t("Window Width (px)")}{' '}</label>
                   <NumberInput
                     id="air-rel-window"
                     min={0}
@@ -698,9 +669,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               {air.release.pattern === 'burst' && (
                 <div>
-                  <label htmlFor="air-rel-burst" className={labelClass}>
-                    Burst Size
-                  </label>
+                  <label htmlFor="air-rel-burst" className={labelClass}>{__t("Burst Size")}{' '}</label>
                   <NumberInput
                     id="air-rel-burst"
                     min={1}
@@ -717,9 +686,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               {(air.release.pattern === 'ripple' || air.release.pattern === 'carpet') && (
                 <div>
-                  <label htmlFor="air-rel-pertick" className={labelClass}>
-                    Rounds Per Tick
-                  </label>
+                  <label htmlFor="air-rel-pertick" className={labelClass}>{__t("Rounds Per Tick")}{' '}</label>
                   <NumberInput
                     id="air-rel-pertick"
                     min={1}
@@ -735,9 +702,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               )}
 
               <div>
-                <label htmlFor="air-rel-frames" className={labelClass}>
-                  Frames Between (50 Hz)
-                </label>
+                <label htmlFor="air-rel-frames" className={labelClass}>{__t("Frames Between (50 Hz)")}{' '}</label>
                 <NumberInput
                   id="air-rel-frames"
                   min={0}
@@ -752,9 +717,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               </div>
 
               <div>
-                <label htmlFor="air-rel-windup" className={labelClass}>
-                  Windup Delay (frames)
-                </label>
+                <label htmlFor="air-rel-windup" className={labelClass}>{__t("Windup Delay (frames)")}{' '}</label>
                 <NumberInput
                   id="air-rel-windup"
                   min={0}
@@ -770,9 +733,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               {air.release.cadenceUnit === 'distance' && (
                 <div>
-                  <label htmlFor="air-rel-minframes" className={labelClass}>
-                    Min Frames Gap
-                  </label>
+                  <label htmlFor="air-rel-minframes" className={labelClass}>{__t("Min Frames Gap")}{' '}</label>
                   <NumberInput
                     id="air-rel-minframes"
                     min={0}
@@ -790,9 +751,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
             {air.release.pattern === 'offsets' && (
               <div>
-                <label htmlFor="air-rel-offsets" className={labelClass}>
-                  Custom X Offsets (comma-separated px)
-                </label>
+                <label htmlFor="air-rel-offsets" className={labelClass}>{__t("Custom X Offsets (comma-separated px)")}{' '}</label>
                 <input
                   id="air-rel-offsets"
                   type="text"
@@ -823,9 +782,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 </label>
               )}
               <div>
-                <label htmlFor="air-jit-x" className={labelClass}>
-                  Jitter X (px)
-                </label>
+                <label htmlFor="air-jit-x" className={labelClass}>{__t("Jitter X (px)")}{' '}</label>
                 <NumberInput
                   id="air-jit-x"
                   min={0}
@@ -836,9 +793,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-jit-vx" className={labelClass}>
-                  Jitter Vx (×0.01)
-                </label>
+                <label htmlFor="air-jit-vx" className={labelClass}>{__t("Jitter Vx (×0.01)")}{' '}</label>
                 <NumberInput
                   id="air-jit-vx"
                   min={0}
@@ -849,9 +804,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-jit-vy" className={labelClass}>
-                  Jitter Vy (×0.01)
-                </label>
+                <label htmlFor="air-jit-vy" className={labelClass}>{__t("Jitter Vy (×0.01)")}{' '}</label>
                 <NumberInput
                   id="air-jit-vy"
                   min={0}
@@ -866,15 +819,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <SoundRow
                 id="air-rel-sound"
-                label="Release Sound"
-                hint="Played on each drop/shot (optional WAV or WA sample id)."
+                label={__t("Release Sound")}
+                hint={__t("Played on each drop/shot (optional WAV or WA sample id).")}
                 sound={air.release.sound}
                 onChange={(sound) => updateRelease({ sound })}
               />
               <div>
-                <label htmlFor="air-rel-snd-cd" className={labelClass}>
-                  Release Sound Cooldown (frames)
-                </label>
+                <label htmlFor="air-rel-snd-cd" className={labelClass}>{__t("Release Sound Cooldown (frames)")}{' '}</label>
                 <NumberInput
                   id="air-rel-snd-cd"
                   min={0}
@@ -898,16 +849,12 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   <Gauge className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
                   Speed &amp; Flight Curve
                 </span>
-                <span className="font-mono text-[10px] text-stone-400">
-                  approach → slow → release → recover → exit
-                </span>
+                <span className="font-mono text-[10px] text-stone-400">{__t("approach → slow → release → recover → exit")}{' '}</span>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="air-spd-cruise" className={labelClass}>
-                    Cruise Speed (px/f)
-                  </label>
+                  <label htmlFor="air-spd-cruise" className={labelClass}>{__t("Cruise Speed (px/f)")}{' '}</label>
                   <NumberInput
                     id="air-spd-cruise"
                     min={0.5}
@@ -920,9 +867,9 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 </div>
                 <NullableNumberField
                   id="air-spd-release"
-                  label="Release Speed (px/f)"
-                  hint="Target horizontal speed during slow/release. Leave blank to stay at cruise speed."
-                  placeholder="cruise"
+                  label={__t("Release Speed (px/f)")}
+                  hint={__t("Target horizontal speed during slow/release. Leave blank to stay at cruise speed.")}
+                  placeholder={__t("cruise")}
                   step={0.5}
                   min={0}
                   max={60}
@@ -930,9 +877,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   onChange={(release) => updateSpeed({ release })}
                 />
                 <div>
-                  <label htmlFor="air-spd-min" className={labelClass}>
-                    Min Speed Floor (px/f)
-                  </label>
+                  <label htmlFor="air-spd-min" className={labelClass}>{__t("Min Speed Floor (px/f)")}{' '}</label>
                   <NumberInput
                     id="air-spd-min"
                     min={0}
@@ -945,9 +890,9 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 </div>
                 <NullableNumberField
                   id="air-spd-exit"
-                  label="Exit Speed (px/f)"
-                  hint="Target speed after recovery. Leave blank to return to cruise speed."
-                  placeholder="cruise"
+                  label={__t("Exit Speed (px/f)")}
+                  hint={__t("Target speed after recovery. Leave blank to return to cruise speed.")}
+                  placeholder={__t("cruise")}
                   step={0.5}
                   min={0}
                   max={80}
@@ -958,9 +903,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="air-spd-slowdist" className={labelClass}>
-                    Slow-In Distance (px)
-                  </label>
+                  <label htmlFor="air-spd-slowdist" className={labelClass}>{__t("Slow-In Distance (px)")}{' '}</label>
                   <NumberInput
                     id="air-spd-slowdist"
                     min={0}
@@ -973,9 +916,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-engage" className={labelClass}>
-                    Engage Range (px)
-                  </label>
+                  <label htmlFor="air-spd-engage" className={labelClass}>{__t("Engage Range (px)")}{' '}</label>
                   <NumberInput
                     id="air-spd-engage"
                     min={0}
@@ -986,9 +927,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-decel" className={labelClass}>
-                    Linear Decel (px/f²)
-                  </label>
+                  <label htmlFor="air-spd-decel" className={labelClass}>{__t("Linear Decel (px/f²)")}{' '}</label>
                   <NumberInput
                     id="air-spd-decel"
                     min={0}
@@ -1000,9 +939,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-damp" className={labelClass}>
-                    Slow Damping (×/f)
-                  </label>
+                  <label htmlFor="air-spd-damp" className={labelClass}>{__t("Slow Damping (×/f)")}{' '}</label>
                   <NumberInput
                     id="air-spd-damp"
                     min={0.5}
@@ -1017,9 +954,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="air-spd-rec-mode" className={labelClass}>
-                    Recover Mode
-                  </label>
+                  <label htmlFor="air-spd-rec-mode" className={labelClass}>{__t("Recover Mode")}{' '}</label>
                   <select
                     id="air-spd-rec-mode"
                     value={air.speed.recoverMode}
@@ -1028,15 +963,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="ramp">Ramp Back Up (ramp)</option>
-                    <option value="snap">Snap Immediately (snap)</option>
-                    <option value="hold">Hold Release Speed (hold)</option>
+                    <option value="ramp">{__t("Ramp Back Up (ramp)")}</option>
+                    <option value="snap">{__t("Snap Immediately (snap)")}</option>
+                    <option value="hold">{__t("Hold Release Speed (hold)")}</option>
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="air-spd-rec-delay" className={labelClass}>
-                    Recover Delay (frames)
-                  </label>
+                  <label htmlFor="air-spd-rec-delay" className={labelClass}>{__t("Recover Delay (frames)")}{' '}</label>
                   <NumberInput
                     id="air-spd-rec-delay"
                     min={0}
@@ -1050,9 +983,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-accel" className={labelClass}>
-                    Recover Accel (px/f²)
-                  </label>
+                  <label htmlFor="air-spd-accel" className={labelClass}>{__t("Recover Accel (px/f²)")}{' '}</label>
                   <NumberInput
                     id="air-spd-accel"
                     min={0}
@@ -1064,9 +995,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-growth" className={labelClass}>
-                    Recover Growth (×/f)
-                  </label>
+                  <label htmlFor="air-spd-growth" className={labelClass}>{__t("Recover Growth (×/f)")}{' '}</label>
                   <NumberInput
                     id="air-spd-growth"
                     min={1}
@@ -1081,9 +1010,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="air-spd-reldamp" className={labelClass}>
-                    Release Damping (×/f)
-                  </label>
+                  <label htmlFor="air-spd-reldamp" className={labelClass}>{__t("Release Damping (×/f)")}{' '}</label>
                   <NumberInput
                     id="air-spd-reldamp"
                     min={0.5}
@@ -1098,9 +1025,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="air-spd-alt" className={labelClass}>
-                    Altitude Profile
-                  </label>
+                  <label htmlFor="air-spd-alt" className={labelClass}>{__t("Altitude Profile")}{' '}</label>
                   <select
                     id="air-spd-alt"
                     value={air.speed.altitudeMode}
@@ -1113,10 +1038,10 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }}
                     className={selectClass}
                   >
-                    <option value="level">Level Flight</option>
-                    <option value="dive">Dive During Release</option>
-                    <option value="climb">Climb During Release</option>
-                    <option value="crash_dive">Crash Dive into Terrain (crash_dive)</option>
+                    <option value="level">{__t("Level Flight")}</option>
+                    <option value="dive">{__t("Dive During Release")}</option>
+                    <option value="climb">{__t("Climb During Release")}</option>
+                    <option value="crash_dive">{__t("Crash Dive into Terrain (crash_dive)")}</option>
                   </select>
                 </div>
                 <div>
@@ -1152,14 +1077,12 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 <Package className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
                 Payload &amp; Launch Velocity
               </span>
-              <span className="font-mono text-[10px] text-stone-400">payload</span>
+              <span className="font-mono text-[10px] text-stone-400">{__t("payload")}</span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label htmlFor="air-pay-kind" className={labelClass}>
-                  Payload Kind
-                </label>
+                <label htmlFor="air-pay-kind" className={labelClass}>{__t("Payload Kind")}{' '}</label>
                 <select
                   id="air-pay-kind"
                   value={air.payload.kind}
@@ -1168,22 +1091,18 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="missile">Missile / Bomb (full record + effects)</option>
-                  <option value="mine">Proximity Mine (wa.mines.spawn)</option>
-                  <option value="crate" disabled>
-                    Crate Drop (unavailable)
-                  </option>
-                  <option value="fire">Napalm / Fire (wa.fire.spawn)</option>
-                  <option value="bullet">Hitscan Bullet (wa.weapons.fire_bullet)</option>
-                  <option value="actor">Custom Actor (wa.actors.spawn)</option>
+                  <option value="missile">{__t("Missile / Bomb (full record + effects)")}</option>
+                  <option value="mine">{__t("Proximity Mine (wa.mines.spawn)")}</option>
+                  <option value="crate" disabled>{__t("Crate Drop (unavailable)")}{' '}</option>
+                  <option value="fire">{__t("Napalm / Fire (wa.fire.spawn)")}</option>
+                  <option value="bullet">{__t("Hitscan Bullet (wa.weapons.fire_bullet)")}</option>
+                  <option value="actor">{__t("Custom Actor (wa.actors.spawn)")}</option>
                 </select>
               </div>
 
               {isMissilePayload && (
                 <div className="sm:col-span-2">
-                  <label htmlFor="air-pay-donor" className={labelClass}>
-                    Projectile Base Donor (projectile.copy_from)
-                  </label>
+                  <label htmlFor="air-pay-donor" className={labelClass}>{__t("Projectile Base Donor (projectile.copy_from)")}{' '}</label>
                   <select
                     id="air-pay-donor"
                     value={air.payload.projectileDonor}
@@ -1202,9 +1121,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <label htmlFor="air-pay-inherit" className={labelClass}>
-                  Inherit Plane Vx
-                </label>
+                <label htmlFor="air-pay-inherit" className={labelClass}>{__t("Inherit Plane Vx")}{' '}</label>
                 <NumberInput
                   id="air-pay-inherit"
                   min={-2}
@@ -1216,9 +1133,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-pay-vx" className={labelClass}>
-                  Added Vx (px/f)
-                </label>
+                <label htmlFor="air-pay-vx" className={labelClass}>{__t("Added Vx (px/f)")}{' '}</label>
                 <NumberInput
                   id="air-pay-vx"
                   min={-40}
@@ -1230,9 +1145,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-pay-vy" className={labelClass}>
-                  Added Vy (px/f)
-                </label>
+                <label htmlFor="air-pay-vy" className={labelClass}>{__t("Added Vy (px/f)")}{' '}</label>
                 <NumberInput
                   id="air-pay-vy"
                   min={-40}
@@ -1244,9 +1157,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-pay-svx" className={labelClass}>
-                  Fan Spread Vx
-                </label>
+                <label htmlFor="air-pay-svx" className={labelClass}>{__t("Fan Spread Vx")}{' '}</label>
                 <NumberInput
                   id="air-pay-svx"
                   min={-10}
@@ -1258,9 +1169,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="air-pay-svy" className={labelClass}>
-                  Fan Spread Vy
-                </label>
+                <label htmlFor="air-pay-svy" className={labelClass}>{__t("Fan Spread Vy")}{' '}</label>
                 <NumberInput
                   id="air-pay-svy"
                   min={-10}
@@ -1284,7 +1193,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             {air.payload.kind === 'mine' && (
               <div className="grid gap-3 border-t border-stone-200 pt-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-stone-700">
                 <div>
-                  <label className={labelClass}>Fuse (ms)</label>
+                  <label className={labelClass}>{__t("Fuse (ms)")}</label>
                   <NumberInput
                     min={0}
                     max={10000}
@@ -1298,7 +1207,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Arm Delay (ms)</label>
+                  <label className={labelClass}>{__t("Arm Delay (ms)")}</label>
                   <NumberInput
                     min={0}
                     max={10000}
@@ -1312,7 +1221,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Damage</label>
+                  <label className={labelClass}>{__t("Damage")}</label>
                   <NumberInput
                     min={0}
                     max={300}
@@ -1325,7 +1234,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Blast Radius</label>
+                  <label className={labelClass}>{__t("Blast Radius")}</label>
                   <NumberInput
                     min={0}
                     max={300}
@@ -1354,7 +1263,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             {air.payload.kind === 'crate' && (
               <div className="grid gap-3 border-t border-stone-200 pt-3 sm:grid-cols-2 lg:grid-cols-4 dark:border-stone-700">
                 <div>
-                  <label className={labelClass}>Crate Kind</label>
+                  <label className={labelClass}>{__t("Crate Kind")}</label>
                   <select
                     value={air.payload.crate.kind}
                     onChange={(e) =>
@@ -1367,13 +1276,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="weapon">Weapon Crate</option>
-                    <option value="utility">Utility Crate</option>
-                    <option value="health">Health Crate</option>
+                    <option value="weapon">{__t("Weapon Crate")}</option>
+                    <option value="utility">{__t("Utility Crate")}</option>
+                    <option value="health">{__t("Health Crate")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Descent</label>
+                  <label className={labelClass}>{__t("Descent")}</label>
                   <select
                     value={air.payload.crate.drop}
                     onChange={(e) =>
@@ -1386,12 +1295,12 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="chute">Parachute (chute)</option>
-                    <option value="fall">Free Fall (fall)</option>
+                    <option value="chute">{__t("Parachute (chute)")}</option>
+                    <option value="fall">{__t("Free Fall (fall)")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Health / Value</label>
+                  <label className={labelClass}>{__t("Health / Value")}</label>
                   <NumberInput
                     min={1}
                     max={250}
@@ -1404,11 +1313,11 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Contents (optional)</label>
+                  <label className={labelClass}>{__t("Contents (optional)")}</label>
                   <input
                     type="text"
                     value={air.payload.crate.contents}
-                    placeholder="stock.banana"
+                    placeholder={__t("stock.banana")}
                     onChange={(e) =>
                       updatePayload({ crate: { ...air.payload.crate, contents: e.target.value } })
                     }
@@ -1421,7 +1330,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             {air.payload.kind === 'fire' && (
               <div className="grid gap-3 border-t border-stone-200 pt-3 sm:grid-cols-2 lg:grid-cols-4 dark:border-stone-700">
                 <div>
-                  <label className={labelClass}>Flamelets per Drop</label>
+                  <label className={labelClass}>{__t("Flamelets per Drop")}</label>
                   <NumberInput
                     min={1}
                     max={40}
@@ -1434,7 +1343,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Burn Duration (ms)</label>
+                  <label className={labelClass}>{__t("Burn Duration (ms)")}</label>
                   <NumberInput
                     min={100}
                     max={30000}
@@ -1448,7 +1357,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Up Power</label>
+                  <label className={labelClass}>{__t("Up Power")}</label>
                   <NumberInput
                     min={0}
                     max={300}
@@ -1461,7 +1370,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Damage</label>
+                  <label className={labelClass}>{__t("Damage")}</label>
                   <NumberInput
                     min={0}
                     max={150}
@@ -1479,7 +1388,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             {air.payload.kind === 'bullet' && (
               <div className="grid gap-3 border-t border-stone-200 pt-3 sm:grid-cols-3 dark:border-stone-700">
                 <div>
-                  <label className={labelClass}>Bullet Profile</label>
+                  <label className={labelClass}>{__t("Bullet Profile")}</label>
                   <select
                     value={air.payload.bullet.weapon}
                     onChange={(e) =>
@@ -1487,17 +1396,17 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="stock.handgun">Handgun (stock.handgun)</option>
-                    <option value="stock.shotgun">Shotgun (stock.shotgun)</option>
-                    <option value="stock.uzi">Uzi (stock.uzi)</option>
-                    <option value="stock.minigun">Minigun (stock.minigun)</option>
+                    <option value="stock.handgun">{__t("Handgun (stock.handgun)")}</option>
+                    <option value="stock.shotgun">{__t("Shotgun (stock.shotgun)")}</option>
+                    <option value="stock.uzi">{__t("Uzi (stock.uzi)")}</option>
+                    <option value="stock.minigun">{__t("Minigun (stock.minigun)")}</option>
                   </select>
                 </div>
                 <NullableNumberField
                   id="air-bul-dmg"
-                  label="Damage Override"
-                  hint="Leave blank to use stock bullet damage."
-                  placeholder="stock"
+                  label={__t("Damage Override")}
+                  hint={__t("Leave blank to use stock bullet damage.")}
+                  placeholder={__t("stock")}
                   min={0}
                   max={250}
                   value={air.payload.bullet.damage}
@@ -1505,9 +1414,9 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 />
                 <NullableNumberField
                   id="air-bul-push"
-                  label="Push % Override"
-                  hint="Leave blank to use stock bullet knockback."
-                  placeholder="stock"
+                  label={__t("Push % Override")}
+                  hint={__t("Leave blank to use stock bullet knockback.")}
+                  placeholder={__t("stock")}
                   min={0}
                   max={500}
                   value={air.payload.bullet.pushPct}
@@ -1527,12 +1436,12 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   <Crosshair className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
                   Strafe Aim, Trails &amp; Casings
                 </span>
-                <span className="font-mono text-[10px] text-stone-400">strafe</span>
+                <span className="font-mono text-[10px] text-stone-400">{__t("strafe")}</span>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label className={labelClass}>Aim Mode</label>
+                  <label className={labelClass}>{__t("Aim Mode")}</label>
                   <select
                     value={air.strafe.aimMode}
                     onChange={(e) =>
@@ -1540,13 +1449,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className={selectClass}
                   >
-                    <option value="target">Track Target (target)</option>
-                    <option value="fixed">Fixed Angle (fixed)</option>
+                    <option value="target">{__t("Track Target (target)")}</option>
+                    <option value="fixed">{__t("Fixed Angle (fixed)")}</option>
                   </select>
                 </div>
                 {air.strafe.aimMode === 'fixed' ? (
                   <div>
-                    <label className={labelClass}>Fixed Angle (deg)</label>
+                    <label className={labelClass}>{__t("Fixed Angle (deg)")}</label>
                     <NumberInput
                       min={-90}
                       max={180}
@@ -1557,7 +1466,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <label className={labelClass}>Aim Turn Smoothing (0..1)</label>
+                    <label className={labelClass}>{__t("Aim Turn Smoothing (0..1)")}</label>
                     <NumberInput
                       min={0.05}
                       max={1}
@@ -1572,7 +1481,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   </div>
                 )}
                 <div>
-                  <label className={labelClass}>Round Speed (px/f)</label>
+                  <label className={labelClass}>{__t("Round Speed (px/f)")}</label>
                   <NumberInput
                     min={1}
                     max={120}
@@ -1582,7 +1491,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Steer Frames</label>
+                  <label className={labelClass}>{__t("Steer Frames")}</label>
                   <NumberInput
                     min={0}
                     max={20}
@@ -1598,7 +1507,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label className={labelClass}>Muzzle Offset X</label>
+                  <label className={labelClass}>{__t("Muzzle Offset X")}</label>
                   <NumberInput
                     min={-150}
                     max={150}
@@ -1608,7 +1517,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Muzzle Offset Y</label>
+                  <label className={labelClass}>{__t("Muzzle Offset Y")}</label>
                   <NumberInput
                     min={-150}
                     max={150}
@@ -1618,7 +1527,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Barrel Length (px)</label>
+                  <label className={labelClass}>{__t("Barrel Length (px)")}</label>
                   <NumberInput
                     min={0}
                     max={150}
@@ -1630,7 +1539,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Max Fuse (ms)</label>
+                  <label className={labelClass}>{__t("Max Fuse (ms)")}</label>
                   <NumberInput
                     min={0}
                     max={15000}
@@ -1680,7 +1589,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               {air.strafe.trailEnabled && (
                 <div className="grid gap-3 rounded-lg border border-sky-200/70 bg-sky-50/40 p-2.5 sm:grid-cols-4 dark:border-sky-800/50 dark:bg-sky-950/20">
                   <div>
-                    <label className={labelClass}>Tracer Color</label>
+                    <label className={labelClass}>{__t("Tracer Color")}</label>
                     <input
                       type="color"
                       value={air.strafe.trailColor}
@@ -1689,7 +1598,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Samples (max)</label>
+                    <label className={labelClass}>{__t("Samples (max)")}</label>
                     <NumberInput
                       min={2}
                       max={32}
@@ -1702,7 +1611,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Core Width</label>
+                    <label className={labelClass}>{__t("Core Width")}</label>
                     <NumberInput
                       min={1}
                       max={30}
@@ -1714,7 +1623,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Glow Width</label>
+                    <label className={labelClass}>{__t("Glow Width")}</label>
                     <NumberInput
                       min={1}
                       max={40}
@@ -1732,14 +1641,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/50 p-2.5 dark:border-stone-700 dark:bg-stone-950/30">
                   <SheetUploadRow
                     id="air-casing-sheet"
-                    label="Shell Casing Sheet"
+                    label={__t("Shell Casing Sheet")}
                     asset={air.strafe.casingSheet}
                     onPick={(casingSheet) => updateStrafe({ casingSheet })}
                     onRemove={() => updateStrafe({ casingSheet: undefined })}
                   />
                   <div className="grid gap-2.5 sm:grid-cols-3">
                     <div>
-                      <label className={labelClass}>Casing Frames</label>
+                      <label className={labelClass}>{__t("Casing Frames")}</label>
                       <NumberInput
                         min={1}
                         max={64}
@@ -1752,7 +1661,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>Draw Half-Size (px)</label>
+                      <label className={labelClass}>{__t("Draw Half-Size (px)")}</label>
                       <NumberInput
                         min={2}
                         max={64}
@@ -1764,7 +1673,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>Lifetime (frames)</label>
+                      <label className={labelClass}>{__t("Lifetime (frames)")}</label>
                       <NumberInput
                         min={10}
                         max={300}
@@ -1794,14 +1703,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/50 p-2.5 dark:border-stone-700 dark:bg-stone-950/30">
                     <SheetUploadRow
                       id="air-strafe-art"
-                      label="Strafe Bullet Sheet"
+                      label={__t("Strafe Bullet Sheet")}
                       asset={air.strafe.artSheet}
                       onPick={(artSheet) => updateStrafe({ artSheet })}
                       onRemove={() => updateStrafe({ artSheet: undefined })}
                     />
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className={labelClass}>Half-Size (px)</label>
+                        <label className={labelClass}>{__t("Half-Size (px)")}</label>
                         <NumberInput
                           min={2}
                           max={64}
@@ -1811,7 +1720,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         />
                       </div>
                       <div>
-                        <label className={labelClass}>Frames</label>
+                        <label className={labelClass}>{__t("Frames")}</label>
                         <NumberInput
                           min={1}
                           max={64}
@@ -1850,7 +1759,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               <div className="space-y-4 border-t border-stone-200 px-3.5 py-3.5 dark:border-stone-700">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label className={labelClass}>Aircraft Sprite Source</label>
+                    <label className={labelClass}>{__t("Aircraft Sprite Source")}</label>
                     <select
                       value={air.plane.spriteMode}
                       onChange={(e) =>
@@ -1858,14 +1767,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       }
                       className={selectClass}
                     >
-                      <option value="stock">Stock WA Sprite</option>
-                      <option value="custom">Custom PNG Sheet</option>
+                      <option value="stock">{__t("Stock WA Sprite")}</option>
+                      <option value="custom">{__t("Custom PNG Sheet")}</option>
                     </select>
                   </div>
 
                   {air.plane.spriteMode === 'stock' ? (
                     <div className="sm:col-span-2">
-                      <label className={labelClass}>Stock Carrier</label>
+                      <label className={labelClass}>{__t("Stock Carrier")}</label>
                       <select
                         value={air.plane.stockSprite}
                         onChange={(e) => updatePlane({ stockSprite: e.target.value })}
@@ -1882,7 +1791,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     <div className="sm:col-span-3">
                       <SheetUploadRow
                         id="air-plane-sheet"
-                        label="Aircraft Sheet"
+                        label={__t("Aircraft Sheet")}
                         asset={air.plane.sheet}
                         onPick={(sheet) => updatePlane({ sheet })}
                         onRemove={() => updatePlane({ sheet: undefined })}
@@ -1892,7 +1801,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
                   {air.plane.spriteMode === 'stock' && (
                     <div>
-                      <label className={labelClass}>Scale</label>
+                      <label className={labelClass}>{__t("Scale")}</label>
                       <NumberInput
                         min={0.25}
                         max={4}
@@ -1908,7 +1817,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 {air.plane.spriteMode === 'custom' && (
                   <div className="grid gap-3 sm:grid-cols-4">
                     <div>
-                      <label className={labelClass}>Frames</label>
+                      <label className={labelClass}>{__t("Frames")}</label>
                       <NumberInput
                         min={1}
                         max={64}
@@ -1921,7 +1830,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>FPS</label>
+                      <label className={labelClass}>{__t("FPS")}</label>
                       <NumberInput
                         min={0}
                         max={50}
@@ -1931,7 +1840,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>Play Mode</label>
+                      <label className={labelClass}>{__t("Play Mode")}</label>
                       <select
                         value={air.plane.play}
                         onChange={(e) =>
@@ -1939,13 +1848,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         }
                         className={selectClass}
                       >
-                        <option value="loop">Loop</option>
-                        <option value="pingpong">Ping-Pong</option>
-                        <option value="once">Play Once</option>
+                        <option value="loop">{__t("Loop")}</option>
+                        <option value="pingpong">{__t("Ping-Pong")}</option>
+                        <option value="once">{__t("Play Once")}</option>
                       </select>
                     </div>
                     <div>
-                      <label className={labelClass}>Scale</label>
+                      <label className={labelClass}>{__t("Scale")}</label>
                       <NumberInput
                         min={0.25}
                         max={4}
@@ -1960,7 +1869,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label className={labelClass}>Approach Bank Angle (°)</label>
+                    <label className={labelClass}>{__t("Approach Bank Angle (°)")}</label>
                     <NumberInput
                       min={-45}
                       max={45}
@@ -1972,7 +1881,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Release Bank Angle (°)</label>
+                    <label className={labelClass}>{__t("Release Bank Angle (°)")}</label>
                     <NumberInput
                       min={-45}
                       max={45}
@@ -1982,7 +1891,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Bank Rate (°/frame)</label>
+                    <label className={labelClass}>{__t("Bank Rate (°/frame)")}</label>
                     <NumberInput
                       min={0}
                       max={20}
@@ -1993,7 +1902,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Exit Fade-Out (frames)</label>
+                    <label className={labelClass}>{__t("Exit Fade-Out (frames)")}</label>
                     <NumberInput
                       min={0}
                       max={150}
@@ -2009,7 +1918,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className={labelClass}>Exit Margin (px)</label>
+                    <label className={labelClass}>{__t("Exit Margin (px)")}</label>
                     <NumberInput
                       min={0}
                       max={600}
@@ -2022,7 +1931,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Hard Timeout (frames)</label>
+                    <label className={labelClass}>{__t("Hard Timeout (frames)")}</label>
                     <NumberInput
                       min={50}
                       max={3000}
@@ -2052,9 +1961,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       <Flame className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
                       Hull, Terrain Crash &amp; Explosion
                     </span>
-                    <span className="font-mono text-[10px] text-stone-400">
-                      crash_on_terrain / boom_*
-                    </span>
+                    <span className="font-mono text-[10px] text-stone-400">{__t("crash_on_terrain / boom_*")}{' '}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -2095,7 +2002,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   {air.plane.collide && (
                     <div className="grid gap-3 border-t border-stone-200/80 pt-2.5 sm:grid-cols-2 dark:border-stone-800">
                       <div>
-                        <label className={labelClass}>Hull HP (0 = threshold)</label>
+                        <label className={labelClass}>{__t("Hull HP (0 = threshold)")}</label>
                         <NumberInput
                           min={0}
                           max={500}
@@ -2105,7 +2012,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         />
                       </div>
                       <div>
-                        <label className={labelClass}>One-Hit Threshold (dead_damage)</label>
+                        <label className={labelClass}>{__t("One-Hit Threshold (dead_damage)")}</label>
                         <NumberInput
                           min={0}
                           max={300}
@@ -2124,9 +2031,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     <div className="space-y-3 border-t border-stone-200/80 pt-3 dark:border-stone-800">
                       <div className="grid gap-3 sm:grid-cols-3">
                         <div>
-                          <label htmlFor="air-boom-mode" className={labelClass}>
-                            Crash Explosion Mode
-                          </label>
+                          <label htmlFor="air-boom-mode" className={labelClass}>{__t("Crash Explosion Mode")}{' '}</label>
                           <select
                             id="air-boom-mode"
                             value={air.plane.boomMode}
@@ -2135,14 +2040,12 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             }
                             className={selectClass}
                           >
-                            <option value="native">WA Native Explosion (hull:explode)</option>
-                            <option value="custom">Custom Radial Blast (wa.world.blast)</option>
+                            <option value="native">{__t("WA Native Explosion (hull:explode)")}</option>
+                            <option value="custom">{__t("Custom Radial Blast (wa.world.blast)")}</option>
                           </select>
                         </div>
                         <div>
-                          <label htmlFor="air-boom-dmg" className={labelClass}>
-                            Crash Damage
-                          </label>
+                          <label htmlFor="air-boom-dmg" className={labelClass}>{__t("Crash Damage")}{' '}</label>
                           <NumberInput
                             id="air-boom-dmg"
                             min={0}
@@ -2157,9 +2060,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                           />
                         </div>
                         <div>
-                          <label htmlFor="air-boom-fires" className={labelClass}>
-                            Crash Fires (0..3)
-                          </label>
+                          <label htmlFor="air-boom-fires" className={labelClass}>{__t("Crash Fires (0..3)")}{' '}</label>
                           <NumberInput
                             id="air-boom-fires"
                             min={0}
@@ -2178,9 +2079,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       {air.plane.boomMode === 'custom' && (
                         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
                           <div>
-                            <label htmlFor="air-boom-rad" className={labelClass}>
-                              Blast Radius (px)
-                            </label>
+                            <label htmlFor="air-boom-rad" className={labelClass}>{__t("Blast Radius (px)")}{' '}</label>
                             <NumberInput
                               id="air-boom-rad"
                               min={1}
@@ -2195,9 +2094,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             />
                           </div>
                           <div>
-                            <label htmlFor="air-boom-push" className={labelClass}>
-                              Push / Knockback (%)
-                            </label>
+                            <label htmlFor="air-boom-push" className={labelClass}>{__t("Push / Knockback (%)")}{' '}</label>
                             <NumberInput
                               id="air-boom-push"
                               min={0}
@@ -2212,9 +2109,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             />
                           </div>
                           <div>
-                            <label htmlFor="air-boom-crater" className={labelClass}>
-                              Crater Radius (px)
-                            </label>
+                            <label htmlFor="air-boom-crater" className={labelClass}>{__t("Crater Radius (px)")}{' '}</label>
                             <NumberInput
                               id="air-boom-crater"
                               min={0}
@@ -2228,9 +2123,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             />
                           </div>
                           <div>
-                            <label htmlFor="air-boom-hitkind" className={labelClass}>
-                              Damage Kind
-                            </label>
+                            <label htmlFor="air-boom-hitkind" className={labelClass}>{__t("Damage Kind")}{' '}</label>
                             <select
                               id="air-boom-hitkind"
                               value={air.plane.boomHitKind}
@@ -2241,16 +2134,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               }
                               className={selectClass}
                             >
-                              <option value="blast">Standard Blast</option>
-                              <option value="taze">Electric Taze (px.electric)</option>
-                              <option value="fire">Fire Blast</option>
-                              <option value="kamikaze">Kamikaze</option>
+                              <option value="blast">{__t("Standard Blast")}</option>
+                              <option value="taze">{__t("Electric Taze (px.electric)")}</option>
+                              <option value="fire">{__t("Fire Blast")}</option>
+                              <option value="kamikaze">{__t("Kamikaze")}</option>
                             </select>
                           </div>
                           <div>
-                            <label htmlFor="air-boom-visual" className={labelClass}>
-                              Blast Visual
-                            </label>
+                            <label htmlFor="air-boom-visual" className={labelClass}>{__t("Blast Visual")}{' '}</label>
                             <select
                               id="air-boom-visual"
                               value={air.plane.boomVisual}
@@ -2261,10 +2152,10 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               }
                               className={selectClass}
                             >
-                              <option value="native">WA Native Explosion</option>
-                              <option value="fx">PX Effects Burst</option>
-                              <option value="both">Both (Native + FX)</option>
-                              <option value="none">None (Blast Only)</option>
+                              <option value="native">{__t("WA Native Explosion")}</option>
+                              <option value="fx">{__t("PX Effects Burst")}</option>
+                              <option value="both">{__t("Both (Native + FX)")}</option>
+                              <option value="none">{__t("None (Blast Only)")}</option>
                             </select>
                           </div>
                         </div>
@@ -2272,7 +2163,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
                       {air.plane.boomMode === 'custom' && air.plane.boomHitKind === 'taze' && (
                         <label
-                          title="Electrify nearby mines into electric mines instead of detonating them when the aircraft strikes with taze damage (wf-lib/electric/taze_mine)."
+                          title={__t("Electrify nearby mines into electric mines instead of detonating them when the aircraft strikes with taze damage (wf-lib/electric/taze_mine).")}
                           className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
                         >
                           <input
@@ -2281,7 +2172,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             onChange={(e) => onChange({ electricTazeMines: e.target.checked })}
                             className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                           />
-                          <span>Taze Mines Instead of Detonating (px.electric)</span>
+                          <span>{__t("Taze Mines Instead of Detonating (px.electric)")}</span>
                         </label>
                       )}
 
@@ -2290,9 +2181,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         air.plane.boomVisual === 'both') && (
                         <div className="grid gap-3 sm:grid-cols-3">
                           <div>
-                            <label htmlFor="air-boom-kind" className={labelClass}>
-                              WA Explosion Style ID (0..5)
-                            </label>
+                            <label htmlFor="air-boom-kind" className={labelClass}>{__t("WA Explosion Style ID (0..5)")}{' '}</label>
                             <NumberInput
                               id="air-boom-kind"
                               min={0}
@@ -2341,9 +2230,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         (air.plane.boomMode === 'native' && air.plane.boomFxBurst.enabled)) && (
                         <div className="grid gap-3 rounded-lg border border-orange-200/70 bg-orange-50/40 p-2.5 sm:grid-cols-3 dark:border-orange-900/50 dark:bg-orange-950/20">
                           <div>
-                            <label htmlFor="air-boom-fx-color" className={labelClass}>
-                              FX Burst Color
-                            </label>
+                            <label htmlFor="air-boom-fx-color" className={labelClass}>{__t("FX Burst Color")}{' '}</label>
                             <div className="flex items-center gap-2">
                               <input
                                 id="air-boom-fx-color"
@@ -2365,9 +2252,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             </div>
                           </div>
                           <div>
-                            <label htmlFor="air-boom-fx-rad" className={labelClass}>
-                              FX Burst Radius (px)
-                            </label>
+                            <label htmlFor="air-boom-fx-rad" className={labelClass}>{__t("FX Burst Radius (px)")}{' '}</label>
                             <NumberInput
                               id="air-boom-fx-rad"
                               min={8}
@@ -2404,8 +2289,8 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
                       <SoundRow
                         id="air-snd-boom"
-                        label="Crash Explosion Sound"
-                        hint="Optional sound played on aircraft crash/destruction (leave None for WA default)."
+                        label={__t("Crash Explosion Sound")}
+                        hint={__t("Optional sound played on aircraft crash/destruction (leave None for WA default).")}
                         sound={air.plane.boomSound}
                         onChange={(boomSound) => updatePlane({ boomSound })}
                       />
@@ -2443,9 +2328,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     </label>
                     <p className="pl-5 text-[11px] text-stone-500 dark:text-stone-400">
                       Rides the aircraft hull with facing-mirrored offsets and cleans up on exit or crash. Tune bolts, rings, ribbons, and offsets in{' '}
-                      <span className="font-semibold text-stone-700 dark:text-stone-300">
-                        Effects &amp; Libraries → Emitter
-                      </span>
+                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Effects & Libraries → Emitter")}{' '}</span>
                       .
                     </p>
                   </div>
@@ -2460,23 +2343,21 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 <div className="grid gap-3 sm:grid-cols-3">
                   <SoundRow
                     id="air-snd-enter"
-                    label="Enter Sound"
-                    hint="Played once when the aircraft enters the map."
+                    label={__t("Enter Sound")}
+                    hint={__t("Played once when the aircraft enters the map.")}
                     sound={air.plane.soundEnter}
                     onChange={(soundEnter) => updatePlane({ soundEnter })}
                   />
                   <div className="space-y-2">
                     <SoundRow
                       id="air-snd-loop"
-                      label="Engine Loop Sound"
-                      hint="Replayed every N ticks while flying."
+                      label={__t("Engine Loop Sound")}
+                      hint={__t("Replayed every N ticks while flying.")}
                       sound={air.plane.soundLoop}
                       onChange={(soundLoop) => updatePlane({ soundLoop })}
                     />
                     <div className="flex items-center gap-2 px-1">
-                      <label className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-                        Loop Period (ticks)
-                      </label>
+                      <label className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">{__t("Loop Period (ticks)")}{' '}</label>
                       <NumberInput
                         min={1}
                         max={300}
@@ -2491,8 +2372,8 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   </div>
                   <SoundRow
                     id="air-snd-exit"
-                    label="Exit Sound"
-                    hint="Played when the aircraft accelerates into exit."
+                    label={__t("Exit Sound")}
+                    hint={__t("Played when the aircraft accelerates into exit.")}
                     sound={air.plane.soundExit}
                     onChange={(soundExit) => updatePlane({ soundExit })}
                   />
@@ -2501,9 +2382,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 {/* Multi-Part Child Actors (rotors, turrets, engine glow) */}
                 <div className="space-y-2 border-t border-stone-200 pt-3 dark:border-stone-700">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Attached Vehicle Parts (rotors, turrets, glow)
-                    </span>
+                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Attached Vehicle Parts (rotors, turrets, glow)")}{' '}</span>
                     <button
                       type="button"
                       onClick={addPlanePart}
@@ -2546,9 +2425,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                           />
                           <div className="grid gap-2 sm:grid-cols-5">
                             <div>
-                              <label className="block text-[10px] font-semibold text-stone-500">
-                                Offset X
-                              </label>
+                              <label className="block text-[10px] font-semibold text-stone-500">{__t("Offset X")}{' '}</label>
                               <NumberInput
                                 value={part.ox}
                                 onChange={numChange((ox) => patchPart(idx, { ox }))}
@@ -2556,9 +2433,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-semibold text-stone-500">
-                                Offset Y
-                              </label>
+                              <label className="block text-[10px] font-semibold text-stone-500">{__t("Offset Y")}{' '}</label>
                               <NumberInput
                                 value={part.oy}
                                 onChange={numChange((oy) => patchPart(idx, { oy }))}
@@ -2566,9 +2441,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-semibold text-stone-500">
-                                Frames
-                              </label>
+                              <label className="block text-[10px] font-semibold text-stone-500">{__t("Frames")}{' '}</label>
                               <NumberInput
                                 min={1}
                                 max={64}
@@ -2581,9 +2454,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-semibold text-stone-500">
-                                FPS
-                              </label>
+                              <label className="block text-[10px] font-semibold text-stone-500">{__t("FPS")}{' '}</label>
                               <NumberInput
                                 min={0}
                                 max={50}
@@ -2593,9 +2464,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-semibold text-stone-500">
-                                Depth Off
-                              </label>
+                              <label className="block text-[10px] font-semibold text-stone-500">{__t("Depth Off")}{' '}</label>
                               <NumberInput
                                 min={-10}
                                 max={10}

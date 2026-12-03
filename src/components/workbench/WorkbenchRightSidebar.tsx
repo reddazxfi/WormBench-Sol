@@ -18,6 +18,7 @@ import { BundleIconThumb } from './BundleIconThumb';
 import { WeaponIconThumb } from './WeaponIconThumb';
 import { CONTACT_AURA_UI_ENABLED } from '../../data/contactAura';
 import type { WorkbenchWindowId } from './workbenchPanels';
+import { t as __t } from '../../i18n';
 
 interface WorkbenchRightSidebarProps {
   pack: PackProject;
@@ -102,7 +103,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
 
   return (
     <aside
-      aria-label="Bundle and weapon manager"
+      aria-label={__t("Bundle and weapon manager")}
       className={`z-20 flex shrink-0 flex-col border-l ${width ? '' : 'w-full lg:w-[276px]'}`}
       style={{
         width: width ? `${width}px` : undefined,
@@ -118,9 +119,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           borderColor: 'var(--wb-border)',
         }}
       >
-        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-          Bundle &amp; Weapons
-        </span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">{__t("Bundle & Weapons")}{' '}</span>
         <span className="font-mono text-[10px] text-stone-600 tabular-nums dark:text-stone-400">
           {activeIndex + 1}/{pack.weapons.length}
         </span>
@@ -146,9 +145,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
           {many ? (
             <div className="space-y-2">
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  Bundle ID (Namespace)
-                </label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle ID (Namespace)")}{' '}</label>
                 <input
                   type="text"
                   value={bundleIdDraft ?? pack.id}
@@ -164,9 +161,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  Bundle Name
-                </label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Bundle Name")}{' '}</label>
                 <input
                   type="text"
                   value={pack.name}
@@ -176,9 +171,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                    Author
-                  </label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}{' '}</label>
                   <input
                     type="text"
                     value={pack.author}
@@ -187,9 +180,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                    Version
-                  </label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}{' '}</label>
                   <input
                     type="text"
                     value={pack.version}
@@ -203,14 +194,14 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             <div className="space-y-2">
               <div>
                 <div className="mb-0.5 flex items-center justify-between text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  <span>Weapon &amp; Bundle ID</span>
+                  <span>{__t("Weapon & Bundle ID")}</span>
                   <button
                     type="button"
                     onClick={onCopyId}
                     className="inline-flex items-center gap-0.5 text-forge-600 hover:underline dark:text-forge-400 cursor-pointer"
                   >
                     <Copy className="h-2.5 w-2.5" />
-                    <span>Copy</span>
+                    <span>{__t("Copy")}</span>
                   </button>
                 </div>
                 <input
@@ -222,9 +213,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                    Author
-                  </label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Author")}{' '}</label>
                   <input
                     type="text"
                     value={project.author}
@@ -233,9 +222,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                    Version
-                  </label>
+                  <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Version")}{' '}</label>
                   <input
                     type="text"
                     value={project.version}
@@ -252,16 +239,14 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             onClick={() => setProfileExpanded((v) => !v)}
             className="flex w-full items-center justify-between rounded-md border border-stone-200/80 bg-stone-50/70 px-2 py-1 text-[10px] font-semibold text-stone-600 hover:text-stone-900 dark:border-stone-800 dark:bg-stone-950/50 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
           >
-            <span>Profile, Replaces &amp; Meta</span>
+            <span>{__t("Profile, Replaces & Meta")}</span>
             {profileExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
 
           {profileExpanded && (
             <div className="space-y-2 rounded-lg border border-stone-200/80 bg-stone-50/60 p-2 dark:border-stone-800 dark:bg-stone-950/40">
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  Profile Name
-                </label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Name")}{' '}</label>
                 <input
                   type="text"
                   value={pack.profileName ?? ''}
@@ -271,13 +256,11 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  Replaces Bundles
-                </label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Replaces Bundles")}{' '}</label>
                 <input
                   type="text"
                   value={replacesText}
-                  placeholder="px.ports, other.bundle"
+                  placeholder={__t("px.ports, other.bundle")}
                   onChange={(e) => {
                     setReplacesDraft(e.target.value);
                     onUpdatePack({ replaces: parseReplaces(e.target.value) });
@@ -287,9 +270,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                  Profile Description
-                </label>
+                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Description")}{' '}</label>
                 <input
                   type="text"
                   value={pack.description ?? ''}
@@ -306,13 +287,13 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
         <section className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Weapons ({pack.weapons.length})
+              {__t("Weapons")} ({pack.weapons.length})
             </span>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={onImportWeapon}
-                title="Import weapon from installed mod into this bundle"
+                title={__t("Import weapon from installed mod into this bundle")}
                 className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 hover:border-forge-400 hover:text-forge-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:text-forge-300 cursor-pointer"
               >
                 <FolderPlus className="h-3 w-3" />
@@ -320,11 +301,11 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               <button
                 type="button"
                 onClick={onAddWeapon}
-                title="Add blank weapon to bundle"
+                title={__t("Add blank weapon to bundle")}
                 className="inline-flex items-center gap-0.5 rounded-md border border-forge-400/60 bg-forge-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-forge-700 hover:bg-forge-500/25 dark:text-forge-300 cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
-                <span>Add</span>
+                <span>{__t("Add")}</span>
               </button>
             </div>
           </div>
@@ -361,17 +342,17 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             <button
               type="button"
               onClick={() => onDuplicateWeapon(activeIndex)}
-              title="Duplicate active weapon"
+              title={__t("Duplicate active weapon")}
               className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-stone-200 bg-white py-1 text-[10px] font-semibold text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
             >
               <Copy className="h-3 w-3" />
-              <span>Duplicate</span>
+              <span>{__t("Duplicate")}</span>
             </button>
             <button
               type="button"
               onClick={() => onMoveWeapon(activeIndex, -1)}
               disabled={!many || activeIndex === 0}
-              title="Move up"
+              title={__t("Move up")}
               className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 disabled:opacity-35 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 cursor-pointer disabled:cursor-not-allowed"
             >
               <ArrowUp className="h-3 w-3" />
@@ -380,7 +361,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               type="button"
               onClick={() => onMoveWeapon(activeIndex, 1)}
               disabled={!many || activeIndex >= pack.weapons.length - 1}
-              title="Move down"
+              title={__t("Move down")}
               className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 disabled:opacity-35 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 cursor-pointer disabled:cursor-not-allowed"
             >
               <ArrowDown className="h-3 w-3" />
@@ -389,7 +370,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               type="button"
               onClick={() => onRemoveWeapon(activeIndex)}
               disabled={!many}
-              title="Remove active weapon"
+              title={__t("Remove active weapon")}
               className="rounded-md border border-stone-200 bg-white p-1 text-stone-600 hover:border-rose-400 hover:text-rose-600 disabled:opacity-35 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:text-rose-400 cursor-pointer disabled:cursor-not-allowed"
             >
               <Trash2 className="h-3 w-3" />
@@ -399,16 +380,14 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
 
         {/* 3. CLICKABLE ACTIVE WEAPON TELEMETRY */}
         <section className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-            Active Snapshot
-          </span>
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">{__t("Active Snapshot")}{' '}</span>
           <div className="divide-y divide-stone-200/70 rounded-lg border border-stone-200/80 bg-stone-50/70 text-[11px] dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-950/60">
             <button
               type="button"
               onClick={() => onOpenWindow('loadout', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
-              <span className="text-stone-500 dark:text-stone-400">Kind / Donor</span>
+              <span className="text-stone-500 dark:text-stone-400">{__t("Kind / Donor")}</span>
               <span className="font-mono text-stone-900 dark:text-stone-100">
                 {weaponKindLabel(project)} · {project.based_on}
               </span>
@@ -429,7 +408,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               }
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
-              <span className="text-stone-500 dark:text-stone-400">Primary Record</span>
+              <span className="text-stone-500 dark:text-stone-400">{__t("Primary Record")}</span>
               <span className="font-mono text-stone-900 capitalize dark:text-stone-100">
                 {project.fireType === 'beam'
                   ? `${project.beam?.hurtMode ?? 'corridor'} · ${project.beam?.damageMin ?? 14} HP`
@@ -443,7 +422,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               onClick={() => onOpenWindow('effects', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
-              <span className="text-stone-500 dark:text-stone-400">Active FX</span>
+              <span className="text-stone-500 dark:text-stone-400">{__t("Active FX")}</span>
               <span className={`font-mono ${fxCount > 0 ? 'text-amber-600 dark:text-amber-300 font-semibold' : 'text-stone-400'}`}>
                 {fxCount > 0 ? `${fxCount} active` : 'None'}
               </span>
@@ -453,7 +432,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
               onClick={() => onOpenWindow('code', { focusCamera: true })}
               className="flex w-full items-center justify-between px-2.5 py-1.5 text-left hover:bg-forge-500/8 cursor-pointer"
             >
-              <span className="text-stone-500 dark:text-stone-400">Lua Check</span>
+              <span className="text-stone-500 dark:text-stone-400">{__t("Lua Check")}</span>
               <span
                 className={`font-mono font-semibold ${
                   luaErrorCount > 0
@@ -467,7 +446,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
                   ? `${luaErrorCount} error(s)`
                   : luaWarningCount > 0
                     ? `${luaWarningCount} warn`
-                    : 'Clean'}
+                    : __t('Clean')}
               </span>
             </button>
           </div>

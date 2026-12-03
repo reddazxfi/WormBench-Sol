@@ -8,6 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { FlightRoleArt, MissileAnimType } from '../types/weapon';
+import { t as __t } from '../i18n';
 
 const ANIM_OPTIONS: { id: MissileAnimType; label: string }[] = [
   { id: 'track', label: 'Track trajectory' },
@@ -101,7 +102,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
         {sig && sig.length > 0 && (
           <span
             className="font-mono text-[10px] px-2 py-0.5 rounded bg-forge-50 dark:bg-forge-950/60 text-forge-700 dark:text-forge-300 border border-forge-200 dark:border-forge-900/60 shrink-0"
-            title="The record sprite id(s) this state matches (m.sprite signal)."
+            title={__t("The record sprite id(s) this state matches (m.sprite signal).")}
           >
             sig {sig.join(', ')}
           </span>
@@ -179,7 +180,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
                 className="text-[11px] text-rose-500 hover:text-rose-600 font-medium flex items-center gap-1 disabled:opacity-50"
               >
                 <Trash2 className="w-3 h-3" />
-                <span>Remove</span>
+                <span>{__t("Remove")}</span>
               </button>
             )}
             <div className="flex items-center gap-2 min-w-0 text-[11px] text-stone-500 dark:text-stone-400">
@@ -193,7 +194,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               <span className="font-mono text-forge-600 dark:text-forge-400 truncate" title={path}>
                 {path}
               </span>
-              {!role.sheetFile && <span className="text-stone-400">(default art)</span>}
+              {!role.sheetFile && <span className="text-stone-400">{__t("(default art)")}</span>}
             </div>
           </div>
 
@@ -202,9 +203,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               <label
                 htmlFor={`${uid}-anim`}
                 className="text-[11px] font-medium text-stone-600 dark:text-stone-400"
-              >
-                Animation
-              </label>
+              >{__t("Animation")}{' '}</label>
               <select
                 id={`${uid}-anim`}
                 value={role.anim}
@@ -265,9 +264,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
                 className="rounded text-forge-600 focus:ring-forge-500 mt-0.5"
               />
               <div>
-                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">
-                  Mirror when moving left
-                </div>
+                <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">{__t("Mirror when moving left")}{' '}</div>
                 <div className="text-[10px] text-stone-500">Flips on <code className="font-mono">vx &lt; 0</code>.</div>
               </div>
             </label>

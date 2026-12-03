@@ -29,6 +29,7 @@ import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
 import mapBackgroundSrc from '../../spec/pre_weapon_preview.png';
+import { t as __t } from '../i18n';
 
 const AIM_ZOOM_MIN = 0.5;
 const AIM_ZOOM_MAX = 3;
@@ -148,7 +149,7 @@ const PoseFrameThumb: React.FC<{
       ref={canvasRef}
       width={56}
       height={56}
-      aria-label="Pose frame 0 thumbnail"
+      aria-label={__t("Pose frame 0 thumbnail")}
       className="h-14 w-14 shrink-0 rounded-lg border border-stone-200 bg-stone-900/90 dark:border-stone-700"
       style={{ imageRendering: 'pixelated' }}
     />
@@ -641,13 +642,13 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               {usingFallback && !isFireDemoActive && (
                 <>
                   <span>·</span>
-                  <span className="text-amber-300">fallback</span>
+                  <span className="text-amber-300">{__t("fallback")}</span>
                 </>
               )}
               {hold.enabled && (
                 <>
                   <span>·</span>
-                  <span className="text-sky-300">+ Hold</span>
+                  <span className="text-sky-300">{__t("+ Hold")}</span>
                 </>
               )}
             </div>
@@ -655,7 +656,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
             <div className="absolute top-2 right-2 flex items-center gap-0.5 rounded border border-white/10 bg-black/70 p-0.5 backdrop-blur-xs">
               <button
                 type="button"
-                aria-label="Zoom preview out"
+                aria-label={__t("Zoom preview out")}
                 disabled={aimZoom <= AIM_ZOOM_MIN}
                 onClick={() =>
                   setAimZoom((z) => Math.max(AIM_ZOOM_MIN, Math.round((z - AIM_ZOOM_STEP) * 100) / 100))
@@ -666,7 +667,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Reset zoom"
+                aria-label={__t("Reset zoom")}
                 onClick={() => setAimZoom(1)}
                 className="min-w-[38px] cursor-pointer rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-200 hover:bg-white/10"
               >
@@ -674,7 +675,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Zoom preview in"
+                aria-label={__t("Zoom preview in")}
                 disabled={aimZoom >= AIM_ZOOM_MAX}
                 onClick={() =>
                   setAimZoom((z) => Math.min(AIM_ZOOM_MAX, Math.round((z + AIM_ZOOM_STEP) * 100) / 100))
@@ -764,7 +765,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                   Animate Aim Strip (<span className="font-mono">worm_sprites_animate</span>)
                 </div>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Play <span className="font-mono">weaponlnk*</span> as a 25 Hz loop instead of indexing frames by aim angle.
+                  Play <span className="font-mono">{__t("weaponlnk*")}</span> as a 25 Hz loop instead of indexing frames by aim angle.
                 </p>
               </div>
             </label>
@@ -776,14 +777,14 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
 
           {!wormSprites.enabled && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-              Worm Pose Sheets are currently turned off. Toggle <strong>Enable Worm Pose Sheets</strong> above or upload any PNG below to include custom <code className="font-mono">worm_sprites</code> paths in the export.
+              Worm Pose Sheets are currently turned off. Toggle <strong>{__t("Enable Worm Pose Sheets")}</strong> above or upload any PNG below to include custom <code className="font-mono">worm_sprites</code> paths in the export.
             </div>
           )}
 
           <div
             className="flex flex-wrap items-center gap-2"
             role="tablist"
-            aria-label="Worm pose replacement groups"
+            aria-label={__t("Worm pose replacement groups")}
           >
             {POSE_GROUPS.map((group) => {
               const count = group.slots.filter((s) => !!poses[s.key]?.file).length;
@@ -857,9 +858,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                             {slot.key}
                           </code>
                           {slot.slope !== 'level' && !asset && (
-                            <span className="text-[10px] text-stone-400 dark:text-stone-500">
-                              inherits level sheet if empty
-                            </span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500">{__t("inherits level sheet if empty")}{' '}</span>
                           )}
                         </div>
 
@@ -905,9 +904,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                               <label
                                 htmlFor={`worm-pose-frames-${slot.key}`}
                                 className="text-[11px] font-semibold text-stone-600 dark:text-stone-400"
-                              >
-                                Frames
-                              </label>
+                              >{__t("Frames")}{' '}</label>
                               <NumberInput
                                 id={`worm-pose-frames-${slot.key}`}
                                 min={1}

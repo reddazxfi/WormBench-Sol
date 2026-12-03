@@ -1,6 +1,7 @@
 import React from 'react';
 import { Grid3X3, Maximize2, Minus, Plus, Shield, Target, Zap } from 'lucide-react';
 import type { CameraPreset } from '../../stage/types';
+import { t as __t } from '../../i18n';
 
 interface WorkbenchStageTopBarProps {
   cameraPreset: CameraPreset | null;
@@ -44,7 +45,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
   return (
     <div
       role="region"
-      aria-label="Stage viewport controls"
+      aria-label={__t("Stage viewport controls")}
       className="absolute left-2.5 top-2.5 z-20 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-1 rounded-xl border px-1.5 py-1 shadow-lg backdrop-blur-md"
       style={{
         backgroundColor: 'var(--wb-hud)',
@@ -58,7 +59,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
             key={cam.id}
             type="button"
             aria-pressed={cameraPreset === cam.id}
-            title={cam.title}
+            title={__t(cam.title)}
             onClick={() => onSelectCameraPreset(cam.id)}
             className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               cameraPreset === cam.id
@@ -66,14 +67,14 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
                 : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
             }`}
           >
-            {cam.label}
+            {__t(cam.label)}
           </button>
         ))}
       </div>
 
       <select
-        aria-label="Camera preset"
-        title="Switch camera preset (Stage, Worm, Targets, Sky, 1:1)"
+        aria-label={__t("Camera preset")}
+        title={__t("Switch camera preset (Stage, Worm, Targets, Sky, 1:1)")}
         value={cameraPreset ?? 'custom'}
         onChange={(e) => {
           const val = e.target.value;
@@ -83,7 +84,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
       >
         {CAM_PRESETS.map((cam) => (
           <option key={cam.id} value={cam.id}>
-            {cam.label}
+            {__t(cam.label)}
           </option>
         ))}
         {cameraPreset === null && <option value="custom">{zoomPct}%</option>}
@@ -96,8 +97,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
         <button
           type="button"
           onClick={() => onAdjustZoom(-0.25)}
-          title="Zoom out stage"
-          aria-label="Zoom out stage"
+          title={__t("Zoom out stage")}
+          aria-label={__t("Zoom out stage")}
           className="px-1.5 py-0.5 text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
         >
           <Minus className="h-3 w-3" />
@@ -105,7 +106,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
         <button
           type="button"
           onClick={onResetCamera}
-          title="Reset camera framing"
+          title={__t("Reset camera framing")}
           aria-label={`Reset camera framing (${zoomPct}%)`}
           className="px-1.5 py-0.5 text-stone-800 hover:text-forge-600 dark:text-stone-200 dark:hover:text-forge-300 cursor-pointer"
         >
@@ -114,8 +115,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
         <button
           type="button"
           onClick={() => onAdjustZoom(0.25)}
-          title="Zoom in stage"
-          aria-label="Zoom in stage"
+          title={__t("Zoom in stage")}
+          aria-label={__t("Zoom in stage")}
           className="px-1.5 py-0.5 text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
         >
           <Plus className="h-3 w-3" />
@@ -126,8 +127,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
       <button
         type="button"
         onClick={onResetCamera}
-        title="Fit whole stage"
-        aria-label="Fit whole stage"
+        title={__t("Fit whole stage")}
+        aria-label={__t("Fit whole stage")}
         className="sm:hidden rounded-md border border-stone-200 bg-white p-1 text-stone-500 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
       >
         <Maximize2 className="h-3 w-3" aria-hidden="true" />
@@ -141,8 +142,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
           type="button"
           onClick={onToggleGrid}
           aria-pressed={showGrid}
-          title="Toggle 32 px calibration grid"
-          aria-label="Toggle 32 px calibration grid"
+          title={__t("Toggle 32 px calibration grid")}
+          aria-label={__t("Toggle 32 px calibration grid")}
           className={`rounded-md border p-1 transition-colors cursor-pointer ${
             showGrid
               ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
@@ -155,8 +156,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
           type="button"
           onClick={onToggleGuides}
           aria-pressed={showGuides}
-          title="Toggle aim/blast/hitbox guides"
-          aria-label="Toggle aim/blast/hitbox guides"
+          title={__t("Toggle aim/blast/hitbox guides")}
+          aria-label={__t("Toggle aim/blast/hitbox guides")}
           className={`rounded-md border p-1 transition-colors cursor-pointer ${
             showGuides
               ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
@@ -169,8 +170,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
           type="button"
           onClick={onToggleWall}
           aria-pressed={showWall}
-          title="Toggle right test wall"
-          aria-label="Toggle right test wall"
+          title={__t("Toggle right test wall")}
+          aria-label={__t("Toggle right test wall")}
           className={`rounded-md border p-1 transition-colors cursor-pointer ${
             showWall
               ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
@@ -187,11 +188,11 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
       <button
         type="button"
         onClick={onFire}
-        title="Fire / replay weapon sequence (Space)"
+        title={__t("Fire / replay weapon sequence (Space)")}
         className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-bold text-stone-950 shadow-xs transition-colors hover:bg-amber-400 cursor-pointer whitespace-nowrap"
       >
         <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Fire</span>
+        <span>{__t("Fire")}</span>
       </button>
     </div>
   );

@@ -4,6 +4,7 @@ import type { RibbonTrailConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
 import { tintedSheet } from '../utils/sheetTint';
 import frozenWormSrc from '../../spec/wicestnd.png';
+import { t as __t } from '../i18n';
 
 const TICK_MS = 20; // 50 Hz WormBench simulation tick
 
@@ -310,7 +311,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
     <div className="space-y-2">
       <canvas
         ref={canvasRef}
-        aria-label="Live action preview of the ribbon trail using beam and glow sheets"
+        aria-label={__t("Live action preview of the ribbon trail using beam and glow sheets")}
         className="h-[220px] w-full rounded-xl border border-stone-300 bg-stone-950 dark:border-stone-700"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -332,21 +333,19 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
             className="inline-flex items-center gap-1 rounded-md border border-amber-300/80 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            <span>Replay</span>
+            <span>{__t("Replay")}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowWormRef((v) => !v)}
             aria-pressed={showWormRef}
-            title="Toggle frozen worm sprite in the corner for 1:1 scale reference."
+            title={__t("Toggle frozen worm sprite in the corner for 1:1 scale reference.")}
             className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showWormRef
                 ? 'border-forge-600 bg-forge-600 text-white'
                 : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300'
             }`}
-          >
-            Worm
-          </button>
+          >{__t("Worm")}{' '}</button>
         </div>
 
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">

@@ -27,6 +27,7 @@ import {
   UnitNumberInput,
   buildTooltip,
 } from './RecordEditor';
+import { t as __t } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -205,10 +206,10 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Terrain Stamp"
+        title={__t("Terrain Stamp")}
         code="wa.land.stamp"
         icon={<Stamp className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Burns the round's picture into the terrain where it bursts: frame 0 points up, the 32-frame strip turns clockwise, and the round's own rotation picks the frame (velocity for a native sheet). A built-in engine verb, so no library dependency."
+        desc={__t("Burns the round's picture into the terrain where it bursts: frame 0 points up, the 32-frame strip turns clockwise, and the round's own rotation picks the frame (velocity for a native sheet). A built-in engine verb, so no library dependency.")}
         right={
           <label
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
@@ -241,9 +242,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   ? 'text-stone-900 dark:text-stone-100'
                   : 'text-stone-600 dark:text-stone-300'
               }`}
-            >
-              Enable Stamp
-            </span>
+            >{__t("Enable Stamp")}{' '}</span>
           </label>
         }
       />
@@ -252,8 +251,8 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            WA's own blast runs <em>after</em> this callback, so its crater wipes the stamp. Turn on{' '}
-            <strong>Explosion Burst → Replace Game Blast</strong> (this page, one tab over) to carve
+            WA's own blast runs <em>{__t("after")}</em> this callback, so its crater wipes the stamp. Turn on{' '}
+            <strong>{__t("Explosion Burst → Replace Game Blast")}</strong> (this page, one tab over) to carve
             the crater first and keep the destroy-then-build effect. With the native blast the
             stamp is only carved away.
           </p>
@@ -272,9 +271,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="space-y-4">
           <div>
             <TooltipLabel
-              label="Stamp Sprite"
+              label={__t("Stamp Sprite")}
               code="sprites/<mod>/stamp.png"
-              desc="One PNG of the object pointing up. It is baked into 32 cells immediately (frame 0 is the untouched upload). The stamped frame is 256 px at most, so a large picture is scaled down to fit."
+              desc={__t("One PNG of the object pointing up. It is baked into 32 cells immediately (frame 0 is the untouched upload). The stamped frame is 256 px at most, so a large picture is scaled down to fit.")}
             />
             <input
               ref={fileInputRef}
@@ -298,22 +297,20 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={baking}
-                  title="Replace the stamp sprite (re-bakes the 32 frames)."
+                  title={__t("Replace the stamp sprite (re-bakes the 32 frames).")}
                   className="rounded-lg border border-stone-200 px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
-                >
-                  Replace
-                </button>
+                >{__t("Replace")}{' '}</button>
                 <SpritePickButton
                   accept="image"
-                  label="Pick Stamp Sprite"
+                  label={__t("Pick Stamp Sprite")}
                   disabled={baking}
                   onPick={(file) => void pickFile(file)}
                 />
                 <button
                   type="button"
                   onClick={remove}
-                  title="Remove the stamp sprite."
-                  aria-label="Remove the stamp sprite"
+                  title={__t("Remove the stamp sprite.")}
+                  aria-label={__t("Remove the stamp sprite")}
                   className="rounded-lg border border-rose-200 p-1 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -335,14 +332,14 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   ) : (
                     <>
                       <Upload className="h-4 w-4" aria-hidden="true" />
-                      Upload a sprite <span className="font-normal">(it must point up)</span>
+                      Upload a sprite <span className="font-normal">{__t("(it must point up)")}</span>
                     </>
                   )}
                 </button>
                 <div className="flex justify-end">
                   <SpritePickButton
                     accept="image"
-                    label="Pick Stamp Sprite"
+                    label={__t("Pick Stamp Sprite")}
                     disabled={baking}
                     onPick={(file) => void pickFile(file)}
                   />
@@ -358,9 +355,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
 
           <div>
             <TooltipLabel
-              label="Stamp Angle"
+              label={__t("Stamp Angle")}
               code="frame"
-              desc="Impact angle stamps the way the round lies when it bursts. A sprite-builder round uses the rotation the builder drew it at (a spin, a slow cycle, a dig pose); a native round only has its velocity, so the heading comes from that. Fixed angle always stamps the same frame, which is what a picture that should stay upright needs."
+              desc={__t("Impact angle stamps the way the round lies when it bursts. A sprite-builder round uses the rotation the builder drew it at (a spin, a slow cycle, a dig pose); a native round only has its velocity, so the heading comes from that. Fixed angle always stamps the same frame, which is what a picture that should stay upright needs.")}
             />
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
               {(
@@ -394,15 +391,15 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
           {!stamp.onImpact && (
             <div>
               <TooltipLabel
-                label="Fixed Angle"
+                label={__t("Fixed Angle")}
                 code="frame = 0..31"
-                desc="Degrees clock-wise from up. Frame 0 is the untouched upload, 90° is one quarter turn (frame 8, pointing right), 180° is frame 16."
+                desc={__t("Degrees clock-wise from up. Frame 0 is the untouched upload, 90° is one quarter turn (frame 8, pointing right), 180° is frame 16.")}
                 htmlFor="stamp-fixed-angle"
               />
               <div className="flex items-center gap-2">
                 <input
                   id="stamp-fixed-angle-range"
-                  aria-label="Fixed stamp angle slider"
+                  aria-label={__t("Fixed stamp angle slider")}
                   type="range"
                   min={0}
                   max={360 - STAMP_STEP_DEG}
@@ -433,13 +430,13 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               standing in and only sticks in the land when it hit nothing. */}
           <div className="space-y-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
             <SubSectionTitle
-              title="Damage On Impact"
+              title={__t("Damage On Impact")}
               code="stamp_hit"
-              desc="When the round's damage happens. Pierce Targets is PX's javelin: it damages whatever is at the impact point (worms, mines, crates, oil drums) instead of exploding, and sticks in the land only when it hit nothing. On Explosion leaves the record's own blast to do the work. The two are exclusive because the pierce zeroes the blast, so nothing can blast twice."
+              desc={__t("When the round's damage happens. Pierce Targets is PX's javelin: it damages whatever is at the impact point (worms, mines, crates, oil drums) instead of exploding, and sticks in the land only when it hit nothing. On Explosion leaves the record's own blast to do the work. The two are exclusive because the pierce zeroes the blast, so nothing can blast twice.")}
               right={
                 <div className="flex items-center gap-1.5">
                   <ModeChip
-                    label="Pierce Targets"
+                    label={__t("Pierce Targets")}
                     accent="amber"
                     on={impact.enabled}
                     title={buildTooltip(
@@ -449,7 +446,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                     onClick={() => updateImpact({ enabled: true })}
                   />
                   <ModeChip
-                    label="On Explosion"
+                    label={__t("On Explosion")}
                     accent="forge"
                     on={!impact.enabled}
                     title={buildTooltip(
@@ -463,8 +460,8 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             />
             {impact.enabled && !stamp.enabled && (
               <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
-                <strong>Pierce Targets is on, but nothing will pierce yet:</strong> the pierce
-                rides <strong>Enable Stamp</strong> above, so it needs that ticked too. A stamp
+                <strong>{__t("Pierce Targets is on, but nothing will pierce yet:")}</strong> the pierce
+                rides <strong>{__t("Enable Stamp")}</strong> above, so it needs that ticked too. A stamp
                 sprite is optional when the card is only used for damage.
               </p>
             )}
@@ -473,9 +470,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <TooltipLabel
-                      label="Damage"
+                      label={__t("Damage")}
                       code="STAMP_HIT.damage"
-                      desc="Damage dealt to whatever is inside the search square. With the Percent kind it is a percentage of the worm's health instead."
+                      desc={__t("Damage dealt to whatever is inside the search square. With the Percent kind it is a percentage of the worm's health instead.")}
                       htmlFor="stamp-hit-damage"
                     />
                     <UnitNumberInput
@@ -490,9 +487,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Search Radius"
+                      label={__t("Search Radius")}
                       code="STAMP_HIT.radius"
-                      desc="Half-extent of the square around the impact point, in pixels: anything whose centre is inside it is hit. PX's javelin uses 20."
+                      desc={__t("Half-extent of the square around the impact point, in pixels: anything whose centre is inside it is hit. PX's javelin uses 20.")}
                       htmlFor="stamp-hit-radius"
                     />
                     <UnitNumberInput
@@ -507,9 +504,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Knockback"
+                      label={__t("Knockback")}
                       code="STAMP_HIT.impulse"
-                      desc="How much of the round's speed the target is thrown with. PX's javelin uses half (50%)."
+                      desc={__t("How much of the round's speed the target is thrown with. PX's javelin uses half (50%).")}
                       htmlFor="stamp-hit-impulse"
                     />
                     <UnitNumberInput
@@ -526,9 +523,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Hit Kind"
+                      label={__t("Hit Kind")}
                       code="kind"
-                      desc="The kind the hit is reported as: WA's own names plus the scripted taze. Taze is the electrical one: the pierce arms the hurt first, so px.electric holds the worm in the sparking pose and throws it when the hold releases, the same way the burst card's electrical type works."
+                      desc={__t("The kind the hit is reported as: WA's own names plus the scripted taze. Taze is the electrical one: the pierce arms the hurt first, so px.electric holds the worm in the sparking pose and throws it when the hold releases, the same way the burst card's electrical type works.")}
                       htmlFor="stamp-hit-kind"
                     />
                     <select
@@ -553,7 +550,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                     id="stamp-hit-poison"
                     value={impact.poisonPower}
                     onChange={(poisonPower) => updateImpact({ poisonPower })}
-                    hint="A worm the pierce damages also gets `worm:poison(n)`. Mines, crates and barrels are damaged as before but are never poisoned."
+                    hint={__t("A worm the pierce damages also gets `worm:poison(n)`. Mines, crates and barrels are damaged as before but are never poisoned.")}
                   />
                 </div>
                 <div className="space-y-1">
@@ -570,7 +567,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                       onChange={(e) => updateImpact({ spareShooter: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span>Spare the worm that fired</span>
+                    <span>{__t("Spare the worm that fired")}</span>
                   </label>
                   {impact.kind === 'taze' && (
                     <label
@@ -586,7 +583,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                         onChange={(e) => onChange({ electricTazeMines: e.target.checked })}
                         className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                       />
-                      <span>Taze Mines Instead of Detonating (px.electric)</span>
+                      <span>{__t("Taze Mines Instead of Detonating (px.electric)")}</span>
                     </label>
                   )}
                   <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -599,7 +596,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             ) : (
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 The round bursts and its own blast does the damage, so nothing here applies. Tick{' '}
-                <strong>Pierce Targets</strong> to hit what it lands on instead: that zeroes the
+                <strong>{__t("Pierce Targets")}</strong> to hit what it lands on instead: that zeroes the
                 blast, which is why only one of the two can be on. To change the burst itself, use
                 the Explosion Burst tab.
               </p>
@@ -608,16 +605,16 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
 
           <div className="space-y-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
             <SubSectionTitle
-              title="How it sits in the land"
+              title={__t("How it sits in the land")}
               code="buried"
-              desc="The stamp is cut into the terrain like a girder: `soften` decides how far its edges are worn back, `blend` how its pixels meet the ground."
+              desc={__t("The stamp is cut into the terrain like a girder: `soften` decides how far its edges are worn back, `blend` how its pixels meet the ground.")}
             />
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <TooltipLabel
-                  label="Soften Edge"
+                  label={__t("Soften Edge")}
                   code="buried.soften"
-                  desc="Pixels worn off the picture's outline, 1 to 32. PX's ninja star and javelin use 3."
+                  desc={__t("Pixels worn off the picture's outline, 1 to 32. PX's ninja star and javelin use 3.")}
                   htmlFor="stamp-soften"
                 />
                 <UnitNumberInput
@@ -632,9 +629,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               </div>
               <div>
                 <TooltipLabel
-                  label="Edge Blend"
+                  label={__t("Edge Blend")}
                   code="buried.blend"
-                  desc="Mix blends the stamped pixels into the land's colours; Dither keeps a hard edge between picture and ground."
+                  desc={__t("Mix blends the stamped pixels into the land's colours; Dither keeps a hard edge between picture and ground.")}
                 />
                 <div className="grid grid-cols-2 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
                   {(
@@ -660,9 +657,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               </div>
               <div>
                 <TooltipLabel
-                  label="Worm Clearance"
+                  label={__t("Worm Clearance")}
                   code="stamp_clear"
-                  desc="The stamp is skipped when a live worm is this close to the impact point: a worm sealed under the picture is trapped in the land. 0 stamps over worms."
+                  desc={__t("The stamp is skipped when a live worm is this close to the impact point: a worm sealed under the picture is trapped in the land. 0 stamps over worms.")}
                   htmlFor="stamp-clearance"
                 />
                 <UnitNumberInput
@@ -689,7 +686,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                 onChange={(e) => update({ trueColour: e.target.checked })}
                 className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
               />
-              <span>Keep the sprite's own colours</span>
+              <span>{__t("Keep the sprite's own colours")}</span>
             </label>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
               {stamp.wormClearance > 0
@@ -699,7 +696,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
               WA's blast runs after <code className="font-mono">on_explode</code>, so a stamp only
               survives a crater carved inside the callback, or no blast at all:{' '}
-              <strong>Damage On Impact</strong> zeroes the record's own explosion.{' '}
+              <strong>{__t("Damage On Impact")}</strong> zeroes the record's own explosion.{' '}
               Custom <code className="font-mono">on_explode</code> code (Record page) runs before the
               stamp and before the pierce: a <code className="font-mono">return</code> in it skips
               both, which is how PX's ninja star avoids sticking into a worm.
@@ -710,9 +707,9 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
         {/* Strip preview */}
         <div className="space-y-2">
           <SubSectionTitle
-            title="Baked Strip"
+            title={__t("Baked Strip")}
             code="frames = 32"
-            desc="Every frame is stamped from the impact heading: 32 cells, frame 0 up, clockwise. The engine keeps the source pixels of a stampable sheet so it can write them into the terrain."
+            desc={__t("Every frame is stamped from the impact heading: 32 cells, frame 0 up, clockwise. The engine keeps the source pixels of a stampable sheet so it can write them into the terrain.")}
           />
           <div className="rounded-xl border border-stone-300 bg-stone-950 p-3 dark:border-stone-700">
             {sheet?.previewUrl ? (

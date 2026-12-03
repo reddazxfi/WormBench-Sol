@@ -1,6 +1,7 @@
 import React from 'react';
 import { Library } from 'lucide-react';
 import { usePxlLibrary, type PxlPickerAccept } from '../context/PxlLibraryContext';
+import { t as __t } from '../i18n';
 
 interface SpritePickButtonProps {
   accept: PxlPickerAccept;
@@ -62,7 +63,7 @@ export const SpritePickButton: React.FC<SpritePickButtonProps> = ({
       }
     >
       <Library className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-      <span>Library</span>
+      <span>{__t("Library")}</span>
     </button>
   );
 };

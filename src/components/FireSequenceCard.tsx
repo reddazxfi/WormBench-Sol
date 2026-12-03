@@ -31,6 +31,7 @@ import {
 } from './RecordEditor';
 import { NumberInput } from './NumberInput';
 import { Clock, Crosshair, ListOrdered, Sparkles, Target, Zap } from 'lucide-react';
+import { t as __t } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -184,9 +185,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               }}
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              Enable Burst
-            </span>
+            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{__t("Enable Burst")}{' '}</span>
           </label>
         }
       />
@@ -209,7 +208,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               <Sparkles className="h-3 w-3 text-forge-500" aria-hidden="true" />
-              <span>Beam Burst Presets</span>
+              <span>{__t("Beam Burst Presets")}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {BEAM_SEQUENCE_PRESETS.map((preset) => (
@@ -252,9 +251,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           {/* Beam Cadence & Overlap */}
           <div className="space-y-3.5 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <SubSectionTitle
-              title="Beam Cadence, Overlap & Spread"
+              title={__t("Beam Cadence, Overlap & Spread")}
               code="SEQ + fire_fn → firing.beam"
-              desc="Muzzle standoff, offsets, damage, and beam lifetime stay owned by your Beam tab -- no duplicated fields."
+              desc={__t("Muzzle standoff, offsets, damage, and beam lifetime stay owned by your Beam tab -- no duplicated fields.")}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -305,8 +304,8 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
 
               <div>
                 <TooltipLabel
-                  label="Next-Shot Timing Anchor"
-                  desc="On Ray Dispatch starts the next cooldown as soon as the ray leaves (worm is free immediately, beams can overlap). After Beam Hold waits for grow + hold to finish before counting the next interval."
+                  label={__t("Next-Shot Timing Anchor")}
+                  desc={__t("On Ray Dispatch starts the next cooldown as soon as the ray leaves (worm is free immediately, beams can overlap). After Beam Hold waits for grow + hold to finish before counting the next interval.")}
                   htmlFor="seq-beam-anchor"
                 />
                 <select
@@ -319,7 +318,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   }
                   className={selectClass}
                 >
-                  <option value="on_dispatch">On Ray Dispatch (Overlap / Instant Re-Anim)</option>
+                  <option value="on_dispatch">{__t("On Ray Dispatch (Overlap / Instant Re-Anim)")}</option>
                   <option value="after_hold">
                     After Beam Hold (+{(beam.growFrames + beam.holdFrames) * 20}ms)
                   </option>
@@ -332,9 +331,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
                 <div className="lg:col-span-2">
                   <TooltipLabel
-                    label="Manual Per-Shot Cooldowns (Wind-Up Ramp)"
+                    label={__t("Manual Per-Shot Cooldowns (Wind-Up Ramp)")}
                     code="intervals_ms"
-                    desc="Comma-separated millisecond delays before each shot (like 300, 200, 120, 60, 40 for a spin-up laser gatling). Entry 1 is the opening buffer; the last value repeats for remaining shots."
+                    desc={__t("Comma-separated millisecond delays before each shot (like 300, 200, 120, 60, 40 for a spin-up laser gatling). Entry 1 is the opening buffer; the last value repeats for remaining shots.")}
                     htmlFor="seq-custom-intervals"
                   />
                   <input
@@ -369,9 +368,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ liveAim: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title="Reads the worm aim angle on every shot so you can sweep your aim mid-burst.">
-                    Track Live Aim Between Shots
-                  </span>
+                  <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim Between Shots")}{' '}</span>
                 </label>
 
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
@@ -382,9 +379,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ cancelOnWeaponChange: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title="Stops the remaining burst immediately if the worm swaps weapons or takes knockback.">
-                    Stop if Weapon Switched
-                  </span>
+                  <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}{' '}</span>
                 </label>
               </div>
             </div>
@@ -394,9 +389,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SubSectionTitle
-                title="Extra Per-Shot Sequence WAV (Optional)"
+                title={__t("Extra Per-Shot Sequence WAV (Optional)")}
                 code="sound = { path, every, priority }"
-                desc="Optional extra sound played every Nth shot in addition to your Beam Fire Sound."
+                desc={__t("Optional extra sound played every Nth shot in addition to your Beam Fire Sound.")}
               />
               <label className="flex cursor-pointer items-center gap-1.5">
                 <input
@@ -405,9 +400,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   onChange={(e) => updateSounds({ shotEnabled: e.target.checked })}
                   className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                  Enable
-                </span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
               </label>
             </div>
 
@@ -422,9 +415,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <TooltipLabel
-                      label="Play Every N Shots"
+                      label={__t("Play Every N Shots")}
                       code="sound.every"
-                      desc="Play the WAV on every Nth shot (1 = every shot; 3 plays once per 3-round burst)."
+                      desc={__t("Play the WAV on every Nth shot (1 = every shot; 3 plays once per 3-round burst).")}
                       htmlFor="sound-shot-every"
                     />
                     <NumberInput
@@ -438,9 +431,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Voice Priority"
+                      label={__t("Voice Priority")}
                       code="sound.priority"
-                      desc="Higher priorities override lower-priority sounds when voices are busy."
+                      desc={__t("Higher priorities override lower-priority sounds when voices are busy.")}
                       htmlFor="sound-shot-priority"
                     />
                     <select
@@ -468,7 +461,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               <Sparkles className="h-3 w-3 text-forge-500" aria-hidden="true" />
-              <span>Quick Presets</span>
+              <span>{__t("Quick Presets")}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {FIRE_SEQUENCE_PRESETS.map((preset) => (
@@ -506,7 +499,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <button
               type="button"
-              title="WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via gun.bullets + nested projectile."
+              title={__t("WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via gun.bullets + nested projectile.")}
               onClick={() => selectEngine('native')}
               className={`rounded-xl border text-left transition-all cursor-pointer ${
                 compact ? 'p-2.5' : 'p-3.5'
@@ -519,7 +512,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-stone-100">
                   <Crosshair className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400 shrink-0" aria-hidden="true" />
-                  <span>Native Gun + Payload</span>
+                  <span>{__t("Native Gun + Payload")}</span>
                 </span>
                 <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 shrink-0">
                   firing.launch
@@ -540,7 +533,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
 
             <button
               type="button"
-              title="Full lockstep timeline: initial animation buffer before shot 1, custom per-shot cooldown ramps, and power-bar velocity scaling."
+              title={__t("Full lockstep timeline: initial animation buffer before shot 1, custom per-shot cooldown ramps, and power-bar velocity scaling.")}
               onClick={() => selectEngine('timed')}
               className={`rounded-xl border text-left transition-all cursor-pointer ${
                 compact ? 'p-2.5' : 'p-3.5'
@@ -553,7 +546,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-stone-100">
                   <Clock className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400 shrink-0" aria-hidden="true" />
-                  <span>Custom Sequencer</span>
+                  <span>{__t("Custom Sequencer")}</span>
                 </span>
                 <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 shrink-0">
                   firing.sequence
@@ -570,7 +563,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           {/* Cadence & Ballistics */}
           <div className="space-y-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
             <SubSectionTitle
-              title="Cadence & Ballistics"
+              title={__t("Cadence & Ballistics")}
               code={seq.engine === 'native' ? 'gun + PAYLOAD' : 'SEQ'}
               desc={
                 compact
@@ -584,9 +577,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div>
                 <TooltipLabel
-                  label="Round Type"
+                  label={__t("Round Type")}
                   code={seq.engine === 'native' ? 'launch / actor' : 'mode'}
-                  desc="WA Projectiles spawns native projectiles using this weapon's payload record. Custom Lua Actors spawns script-driven sprites."
+                  desc={__t("WA Projectiles spawns native projectiles using this weapon's payload record. Custom Lua Actors spawns script-driven sprites.")}
                   htmlFor="seq-mode"
                 />
                 <select
@@ -595,8 +588,8 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   onChange={(e) => update({ mode: e.target.value as FireSequenceConfig['mode'] })}
                   className={selectClass}
                 >
-                  <option value="missiles">WA Projectiles</option>
-                  <option value="actors">Custom Lua Actors</option>
+                  <option value="missiles">{__t("WA Projectiles")}</option>
+                  <option value="actors">{__t("Custom Lua Actors")}</option>
                 </select>
               </div>
 
@@ -712,16 +705,16 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
                   <div className="lg:col-span-2">
                     <TooltipLabel
-                      label="Manual Per-Shot Cooldowns (Optional Override)"
+                      label={__t("Manual Per-Shot Cooldowns (Optional Override)")}
                       code="intervals_ms"
-                      desc="Comma-separated millisecond gaps before each shot: entry 1 waits before shot 1, entry 2 waits between shot 1 & 2, etc. The last value repeats for remaining shots. Leave blank to use Initial Buffer + Subsequent Interval."
+                      desc={__t("Comma-separated millisecond gaps before each shot: entry 1 waits before shot 1, entry 2 waits between shot 1 & 2, etc. The last value repeats for remaining shots. Leave blank to use Initial Buffer + Subsequent Interval.")}
                       htmlFor="seq-custom-intervals"
                     />
                     <input
                       id="seq-custom-intervals"
                       type="text"
                       value={seq.customIntervalsMs}
-                      placeholder="300, 20, 20, 20  or  240, 160, 100, 60, 20"
+                      placeholder={__t("300, 20, 20, 20  or  240, 160, 100, 60, 20")}
                       onChange={(e) => update({ customIntervalsMs: e.target.value })}
                       className={inputClass}
                     />
@@ -754,9 +747,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => update({ liveAim: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title="Reads the worm aim angle on every shot so you can sweep your aim mid-burst.">
-                      Track Live Aim
-                    </span>
+                    <span title={__t("Reads the worm aim angle on every shot so you can sweep your aim mid-burst.")}>{__t("Track Live Aim")}{' '}</span>
                   </label>
 
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
@@ -767,9 +758,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => update({ cancelOnWeaponChange: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title="Stops the remaining burst immediately if the worm swaps weapons or takes knockback.">
-                      Stop if Weapon Switched
-                    </span>
+                    <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}{' '}</span>
                   </label>
 
                   {project.fireType === 'power' && (
@@ -781,9 +770,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                         onChange={(e) => update({ scaleByPower: e.target.checked })}
                         className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                       />
-                      <span title="Multiplies Launch Velocity by the player's charged power bar (0.25..1.0) on power weapons.">
-                        Scale Speed by Power Bar
-                      </span>
+                      <span title={__t("Multiplies Launch Velocity by the player's charged power bar (0.25..1.0) on power weapons.")}>{__t("Scale Speed by Power Bar")}{' '}</span>
                     </label>
                   )}
                 </div>
@@ -795,18 +782,18 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           {seq.mode === 'missiles' && (
             <div className="space-y-3.5 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <SubSectionTitle
-                title="Payload & Fuse Controls"
+                title={__t("Payload & Fuse Controls")}
                 code={usesNestedProjectile ? 'projectile + fuse' : 'fuse / explode_on_space'}
-                desc="Configure the launched projectile donor, fuse handling, and mid-air manual detonation."
+                desc={__t("Configure the launched projectile donor, fuse handling, and mid-air manual detonation.")}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {usesNestedProjectile && (
                   <div>
                     <TooltipLabel
-                      label="Payload Donor"
+                      label={__t("Payload Donor")}
                       code="projectile.copy_from"
-                      desc="Stock missile template copied into the nested projectile table. Your Physics, Action, Cluster, and Sprite tabs edit this payload."
+                      desc={__t("Stock missile template copied into the nested projectile table. Your Physics, Action, Cluster, and Sprite tabs edit this payload.")}
                       htmlFor="seq-payload-donor"
                     />
                     <select
@@ -826,9 +813,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
 
                 <div>
                   <TooltipLabel
-                    label="Fuse Handling"
+                    label={__t("Fuse Handling")}
                     code="fuse"
-                    desc="Record keeps the projectile record's own fuse. Player Aim Keys (1-5) reads the player's digit key while aiming. Fixed Timer sets an explicit millisecond fuse."
+                    desc={__t("Record keeps the projectile record's own fuse. Player Aim Keys (1-5) reads the player's digit key while aiming. Fixed Timer sets an explicit millisecond fuse.")}
                     htmlFor="seq-fuse-mode"
                   />
                   <select
@@ -839,9 +826,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     }
                     className={selectClass}
                   >
-                    <option value="record">Use Record Fuse</option>
-                    <option value="aim">Player Aim Keys (1–5s)</option>
-                    <option value="fixed">Fixed Milliseconds</option>
+                    <option value="record">{__t("Use Record Fuse")}</option>
+                    <option value="aim">{__t("Player Aim Keys (1–5s)")}</option>
+                    <option value="fixed">{__t("Fixed Milliseconds")}</option>
                   </select>
                 </div>
 
@@ -858,7 +845,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
 
               {autoAimFuse && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-                  <span className="font-semibold">Auto Aim-Key Fuse</span>: this record&apos;s fuse
+                  <span className="font-semibold">{__t("Auto Aim-Key Fuse")}</span>: this record&apos;s fuse
                   is 0 ms (grenade-style), so <code className="font-mono">wfws_firing</code>{' '}
                   automatically passes the player&apos;s 1–5 key timer (default 3000 ms) so rounds
                   don't detonate on frame 1.
@@ -874,9 +861,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ explodeOnSpace: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span title="Binds WA's Spacebar early detonation (Chilli Bomb style) to every round launched by this burst.">
-                    Detonate Mid-Air on Spacebar (explode_on_space)
-                  </span>
+                  <span title={__t("Binds WA's Spacebar early detonation (Chilli Bomb style) to every round launched by this burst.")}>{__t("Detonate Mid-Air on Spacebar (explode_on_space)")}{' '}</span>
                 </label>
               </div>
             </div>
@@ -887,9 +872,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
             <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SubSectionTitle
-                  title="Lockstep Click-to-Mark Homing"
+                  title={__t("Lockstep Click-to-Mark Homing")}
                   code='click = "homing" + firing.homing'
-                  desc="Adds a cursor target picker before firing and steers every launched round toward the marked point using PX's two-phase deterministic turn law."
+                  desc={__t("Adds a cursor target picker before firing and steers every launched round toward the marked point using PX's two-phase deterministic turn law.")}
                 />
                 <label className="flex cursor-pointer items-center gap-1.5">
                   <input
@@ -911,9 +896,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div>
                       <TooltipLabel
-                        label="Homing Speed"
+                        label={__t("Homing Speed")}
                         code="homing.speed"
-                        desc="Target cruise velocity in pixels/frame once homing engages."
+                        desc={__t("Target cruise velocity in pixels/frame once homing engages.")}
                         htmlFor="seq-homing-speed"
                       />
                       <UnitNumberInput
@@ -928,9 +913,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Turn Rate"
+                        label={__t("Turn Rate")}
                         code="homing.turn"
-                        desc="Angular turn gain per 50 Hz frame (0.20 is standard PX homing)."
+                        desc={__t("Angular turn gain per 50 Hz frame (0.20 is standard PX homing).")}
                         htmlFor="seq-homing-turn"
                       />
                       <UnitNumberInput
@@ -944,9 +929,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Lock Delay"
+                        label={__t("Lock Delay")}
                         code="homing.delay"
-                        desc="Frames before steering engages (lets rounds clear the shooter)."
+                        desc={__t("Frames before steering engages (lets rounds clear the shooter).")}
                         htmlFor="seq-homing-delay"
                       />
                       <UnitNumberInput
@@ -960,9 +945,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Steering Budget"
+                        label={__t("Steering Budget")}
                         code="homing.frames"
-                        desc="Total 50 Hz frames the seeker actively steers (250 f = 5 seconds)."
+                        desc={__t("Total 50 Hz frames the seeker actively steers (250 f = 5 seconds).")}
                         htmlFor="seq-homing-frames"
                       />
                       <UnitNumberInput
@@ -976,9 +961,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     </div>
                     <div>
                       <TooltipLabel
-                        label="Lock Sound ID"
+                        label={__t("Lock Sound ID")}
                         code="homing.sound"
-                        desc="Optional WA sound ID played when steering engages (0 = silent)."
+                        desc={__t("Optional WA sound ID played when steering engages (0 = silent).")}
                         htmlFor="seq-homing-sound"
                       />
                       <NumberInput
@@ -999,9 +984,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       onChange={(e) => updateHoming({ perShotTarget: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span title="Requires a fresh target mark before every shot instead of reusing one target across the whole burst.">
-                      Require Fresh Target Click Per Shot
-                    </span>
+                    <span title={__t("Requires a fresh target mark before every shot instead of reusing one target across the whole burst.")}>{__t("Require Fresh Target Click Per Shot")}{' '}</span>
                   </label>
                 </div>
               )}
@@ -1012,23 +995,23 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           {seq.mode === 'actors' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <SubSectionTitle
-                title="Custom Lua Actor Settings"
+                title={__t("Custom Lua Actor Settings")}
                 code="actor = { sprite, gravity, collide, persist }"
-                desc="Spawns lightweight Lua actors instead of WA projectiles. Ideal for laser bolts, drones, or custom-rendered rounds."
+                desc={__t("Spawns lightweight Lua actors instead of WA projectiles. Ideal for laser bolts, drones, or custom-rendered rounds.")}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <TooltipLabel
-                    label="Actor Sprite Path (Optional)"
+                    label={__t("Actor Sprite Path (Optional)")}
                     code="actor.sprite"
-                    desc="Pack sprite path, like sprites/my_mod/bolt.png. Leave blank for an invisible driver actor."
+                    desc={__t("Pack sprite path, like sprites/my_mod/bolt.png. Leave blank for an invisible driver actor.")}
                     htmlFor="seq-actor-sprite"
                   />
                   <input
                     id="seq-actor-sprite"
                     type="text"
                     value={seq.actorSprite}
-                    placeholder="sprites/mod/bolt.png (optional)"
+                    placeholder={__t("sprites/mod/bolt.png (optional)")}
                     onChange={(e) => update({ actorSprite: e.target.value })}
                     className={inputClass}
                   />
@@ -1042,7 +1025,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ actorGravity: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span>Apply Gravity</span>
+                  <span>{__t("Apply Gravity")}</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                   <input
@@ -1051,7 +1034,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ actorCollide: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span>Collide with Land &amp; Worms</span>
+                  <span>{__t("Collide with Land & Worms")}</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                   <input
@@ -1060,7 +1043,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     onChange={(e) => update({ actorPersist: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                   />
-                  <span>Persist Across Turns</span>
+                  <span>{__t("Persist Across Turns")}</span>
                 </label>
               </div>
             </div>
@@ -1070,9 +1053,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SubSectionTitle
-                title="Per-Shot Audio (Optional)"
+                title={__t("Per-Shot Audio (Optional)")}
                 code="sound = { path, every, priority }"
-                desc="Play a custom WAV on every shot (or every Nth shot) directly from wfws_firing."
+                desc={__t("Play a custom WAV on every shot (or every Nth shot) directly from wfws_firing.")}
               />
               <label className="flex cursor-pointer items-center gap-1.5">
                 <input
@@ -1081,9 +1064,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   onChange={(e) => updateSounds({ shotEnabled: e.target.checked })}
                   className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
                 />
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                  Enable
-                </span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Enable")}{' '}</span>
               </label>
             </div>
 
@@ -1098,9 +1079,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <TooltipLabel
-                      label="Play Every N Shots"
+                      label={__t("Play Every N Shots")}
                       code="sound.every"
-                      desc="Play the WAV on every Nth shot (1 = every shot; 3 plays once per 3-round burst)."
+                      desc={__t("Play the WAV on every Nth shot (1 = every shot; 3 plays once per 3-round burst).")}
                       htmlFor="sound-shot-every"
                     />
                     <NumberInput
@@ -1114,9 +1095,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   </div>
                   <div>
                     <TooltipLabel
-                      label="Voice Priority"
+                      label={__t("Voice Priority")}
                       code="sound.priority"
-                      desc="Higher priorities override lower-priority sounds when voices are busy."
+                      desc={__t("Higher priorities override lower-priority sounds when voices are busy.")}
                       htmlFor="sound-shot-priority"
                     />
                     <select

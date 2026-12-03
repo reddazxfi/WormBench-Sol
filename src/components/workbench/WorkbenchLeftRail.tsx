@@ -68,7 +68,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
               <div key={group} className="space-y-1">
                 {expanded ? (
                   <div className="px-1.5 text-[9px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                    {group}
+                    {__t(group)}
                   </div>
                 ) : groupIdx > 0 ? (
                   <div className="mx-2 border-t border-stone-200/70 dark:border-stone-800" aria-hidden="true" />

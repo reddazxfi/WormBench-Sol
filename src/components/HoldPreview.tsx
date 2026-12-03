@@ -7129,10 +7129,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 : 'text-stone-800 dark:text-stone-200'
                             }`}
                           >
-                            {item.name}
+                            {__t(item.name)}
                           </div>
                           <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-tight">
-                            {item.sub}
+                            {__t(item.sub)}
                           </div>
                           <div className="text-[10px] font-mono text-stone-400 mt-1">
                             {item.code}

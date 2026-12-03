@@ -182,7 +182,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                 onClick={() => update(preset.patch)}
                 className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {preset.name}
+                {__t(preset.name)}
               </button>
             ))}
           </div>
@@ -651,7 +651,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               <button
                 key={preset}
                 type="button"
-                title={EXPLOSION_PRESETS[preset].hint}
+                title={__t(EXPLOSION_PRESETS[preset].hint)}
                 onClick={() =>
                   update({
                     centerGlow: undefined,
@@ -670,7 +670,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                     : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800'
                 }`}
               >
-                {EXPLOSION_PRESETS[preset].label}
+                {__t(EXPLOSION_PRESETS[preset].label)}
               </button>
             ))}
           </div>

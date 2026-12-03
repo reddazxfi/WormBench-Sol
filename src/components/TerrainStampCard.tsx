@@ -525,7 +525,10 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                     />
                     <select
                       id="stamp-hit-kind"
-                      title={STAMP_HIT_KINDS.find((option) => option.id === impact.kind)?.hint}
+                      title={(() => {
+                        const h = STAMP_HIT_KINDS.find((option) => option.id === impact.kind)?.hint;
+                        return h ? __t(h) : undefined;
+                      })()}
                       value={impact.kind}
                       onChange={(e) =>
                         updateImpact({ kind: e.target.value as TerrainStampImpactConfig['kind'] })

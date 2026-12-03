@@ -13,6 +13,11 @@ import m11 from './shell.workbench.json';
 import m12 from './late1.json';
 import m13 from './late2.json';
 import m14 from './sequence.json';
+import m15 from './data.schema1.json';
+import m16 from './data.schema2.json';
+import m17 from './data.presets.json';
+import m18 from './data.components1.json';
+import m19 from './data.components2.json';
 import plurals from './plurals.json';
 
 const messages: Record<string, string> = {
@@ -30,6 +35,11 @@ const messages: Record<string, string> = {
   ...m12,
   ...m13,
   ...m14,
+  ...m15,
+  ...m16,
+  ...m17,
+  ...m18,
+  ...m19,
 };
 
 const catalog: Catalog = {

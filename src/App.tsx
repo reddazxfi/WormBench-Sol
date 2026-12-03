@@ -1400,7 +1400,7 @@ export default function App() {
                       <div className="flex min-w-0 items-center gap-1.5">
                         <ActiveToolIcon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" />
                         <span className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
-                          {activeToolMeta?.label ?? mobileActiveTool}
+                          {__t(activeToolMeta?.label ?? mobileActiveTool)}
                         </span>
                       </div>
                       <select

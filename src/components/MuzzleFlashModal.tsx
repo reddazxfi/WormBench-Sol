@@ -749,7 +749,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         }`}
                       >
                         <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">
-                          {preset.name}
+                          {__t(preset.name)}
                         </div>
                         <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
                           {__t(preset.hint)}
@@ -1264,7 +1264,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         }`}
                       >
                         <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">
-                          {preset.name}
+                          {__t(preset.name)}
                         </div>
                         <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
                           {__t(preset.hint)}

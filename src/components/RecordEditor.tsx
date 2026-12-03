@@ -189,7 +189,7 @@ interface RecordEditorProps {
 
 export function buildTooltip(desc?: string, code?: string): string | undefined {
   const parts: string[] = [];
-  if (desc) parts.push(desc);
+  if (desc) parts.push(__t(desc));
   if (code) parts.push(`Field: ${code}`);
   return parts.length > 0 ? parts.join('\n') : undefined;
 }
@@ -208,7 +208,7 @@ export const TooltipLabel: React.FC<{
         className="truncate text-xs font-semibold text-stone-700 dark:text-stone-300 cursor-pointer"
         title={tip}
       >
-        {label}
+        {__t(label)}
       </label>
       {tip && (
         <span
@@ -564,7 +564,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         className={selectClass}
       >
         {!MISSILE_ANIM_TYPES.some((type) => type.value === value) && (
-          <option value={value}>{value}, Custom / Inherited</option>
+          <option value={value}>{value}, {__t('Custom / Inherited')}</option>
         )}
         {MISSILE_ANIM_TYPES.map((type) => (
           <option key={type.value} value={type.value}>
@@ -611,14 +611,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         value={String(project.specialSubtype ?? 0)}
         onChange={(e) => onChange({ specialSubtype: Number(e.target.value) })}
         title={buildTooltip(
-          'Selects the stock worm firing animation and sound. It never changes projectile physics or custom held art.',
+          __t('Selects the stock worm firing animation and sound. It never changes projectile physics or custom held art.'),
           'fires.subtype'
         )}
         className={selectClass}
       >
         {fireSubtypeLabel(project.specialSubtype ?? 0) === null && (
           <option value={String(project.specialSubtype ?? 0)}>
-            {project.specialSubtype ?? 0}, Custom / Inherited
+            {project.specialSubtype ?? 0}, {__t('Custom / Inherited')}
           </option>
         )}
         {FIRE_SUBTYPES.map((entry) => (
@@ -1129,7 +1129,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       updateOverride('fires.launch_power_pct', Number(e.target.value))
                     }
                     title={buildTooltip(
-                      'Preset launch speed multiplier. 0 enables holding Space to charge power.',
+                      __t('Preset launch speed multiplier. 0 enables holding Space to charge power.'),
                       'fires.launch_power_pct'
                     )}
                     unit="%"
@@ -1150,7 +1150,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   max={500}
                   value={body.damage}
                   onChange={(e) => updateBody({ damage: Number(e.target.value) })}
-                  title={buildTooltip('Controls both maximum damage and terrain crater radius.', 'missile.explosion.power')}
+                  title={buildTooltip(__t('Controls both maximum damage and terrain crater radius.'), 'missile.explosion.power')}
                   unit="dmg"
                 />
               </div>
@@ -1168,7 +1168,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   max={400}
                   value={field('missile.explosion.push_pct', 100)}
                   onChange={(e) => updateOverride('missile.explosion.push_pct', Number(e.target.value))}
-                  title={buildTooltip('Explosion push force percentage (0% removes knockback).', 'missile.explosion.push_pct')}
+                  title={buildTooltip(__t('Explosion push force percentage (0% removes knockback).'), 'missile.explosion.push_pct')}
                   unit="%"
                 />
               </div>
@@ -1186,7 +1186,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   max={500}
                   value={body.gravity_pct}
                   onChange={(e) => updateBody({ gravity_pct: Number(e.target.value) })}
-                  title={buildTooltip('Gravity multiplier (100% = normal, 35% = Moon Grenade).', 'missile.gravity_pct')}
+                  title={buildTooltip(__t('Gravity multiplier (100% = normal, 35% = Moon Grenade).'), 'missile.gravity_pct')}
                   unit="%"
                 />
               </div>
@@ -1204,7 +1204,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   max={300}
                   value={body.wind_pct}
                   onChange={(e) => updateBody({ wind_pct: Number(e.target.value) })}
-                  title={buildTooltip('Wind response (100% = Bazooka, 0% = Grenade).', 'missile.wind_pct')}
+                  title={buildTooltip(__t('Wind response (100% = Bazooka, 0% = Grenade).'), 'missile.wind_pct')}
                   unit="%"
                 />
               </div>
@@ -1224,7 +1224,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   onChange={(e) =>
                     updateBody({ fuse_time_ms: Number(e.target.value), fuse: Number(e.target.value) > 0 })
                   }
-                  title={buildTooltip('Milliseconds until detonation (0 = explode on impact).', 'missile.fuse')}
+                  title={buildTooltip(__t('Milliseconds until detonation (0 = explode on impact).'), 'missile.fuse')}
                   unit="ms"
                 />
               </div>
@@ -1242,7 +1242,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   step={500}
                   value={body.countdown_ms}
                   onChange={(e) => updateBody({ countdown_ms: Number(e.target.value) })}
-                  title={buildTooltip('Countdown displayed above the projectile.', 'missile.countdown')}
+                  title={buildTooltip(__t('Countdown displayed above the projectile.'), 'missile.countdown')}
                   unit="ms"
                 />
               </div>
@@ -1260,7 +1260,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   max={400}
                   value={field('missile.speed_pct', 100)}
                   onChange={(e) => updateOverride('missile.speed_pct', Number(e.target.value))}
-                  title={buildTooltip('Initial projectile speed percentage.', 'missile.speed_pct')}
+                  title={buildTooltip(__t('Initial projectile speed percentage.'), 'missile.speed_pct')}
                   unit="%"
                 />
               </div>
@@ -2458,7 +2458,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     >
                       {STOCK_MISSILE_SPRITES.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.name}
+                          {s.id === '0' ? __t(s.name) : s.name}
                         </option>
                       ))}
                     </select>
@@ -3103,7 +3103,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 max={500}
                 value={body.damage}
                 onChange={(e) => updateBody({ damage: Number(e.target.value) })}
-                title={buildTooltip('Damage dealt per raycast hit.', 'gun.damage')}
+                title={buildTooltip(__t('Damage dealt per raycast hit.'), 'gun.damage')}
                 unit="dmg"
               />
             </div>

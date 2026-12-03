@@ -24,6 +24,34 @@ import { generateLuaCode } from '../src/utils/luaGenerator';
 import { setLocale } from '../src/i18n/core';
 import { stockDonor, stockDonorBaseline } from '../src/data/stockDonors';
 import { DEFAULT_BODY } from '../src/data/defaults';
+import { CLIP_EASES } from '../src/data/aimClip';
+import { AIRSTRIKE_PRESETS, STOCK_PLANE_SPRITES } from '../src/data/airstrike';
+import {
+  BEAM_ART_STYLES,
+  BEAM_HIT_KINDS,
+  BEAM_PRE_BUFFER_PRESETS,
+  BEAM_PRESETS,
+} from '../src/data/beam';
+import { CONTACT_AURA_KINDS, CONTACT_AURA_TARGETS } from '../src/data/contactAura';
+import { EMITTER_PRESETS } from '../src/data/emitter';
+import { EXPLOSION_PRESETS } from '../src/data/explosionPresets';
+import { BEAM_SEQUENCE_PRESETS, FIRE_SEQUENCE_PRESETS } from '../src/data/fireSequence';
+import { FIRE_SUBTYPES } from '../src/data/fireSubtypes';
+import { FLIGHT_TRAIL_PRESETS } from '../src/data/flightTrail';
+import {
+  MUZZLE_BURST_PRESETS,
+  MUZZLE_PARTICLE_ARTS,
+  MUZZLE_PARTICLE_PRESETS,
+} from '../src/data/muzzleFlash';
+import {
+  MISSILE_ANIM_HINT,
+  MISSILE_ANIM_TYPES,
+  RECORD_FIELDS,
+  RECORD_GROUPS,
+} from '../src/data/recordSchema';
+import { INTERVAL_PRESETS, SOUND_PRIORITIES } from '../src/data/soundPresets';
+import { BEHAVIOR_ART_DEFS, MISSILE_ANIM_OPTIONS } from '../src/data/spriteBuilder';
+import { STAMP_CARDINALS, STAMP_HIT_KINDS } from '../src/data/terrainStamp';
 import type { WeaponProject } from '../src/types/weapon';
 
 const STRICT = process.argv.includes('--strict');
@@ -32,9 +60,14 @@ const SRC = join(ROOT, 'src');
 const LOCALE_ROOT = join(SRC, 'i18n', 'locales');
 const MAX_KEYS_PER_FILE = 250;
 
-// Strings that reach `__t` through data tables (`__t(cam.label)` and friends)
-// instead of a string literal. Keep this list short and explain each family.
-const DATA_TABLE_KEYS = new Set([
+const unescapeLiteral = (raw: string) =>
+  raw.replace(/\\(['"\\nrt])/g, (_m, c: string) =>
+    c === 'n' ? '\n' : c === 'r' ? '\r' : c === 't' ? '\t' : c,
+  );
+
+// Legacy allowlist of dynamic strings that reach `__t(expr)` through non-table
+// helpers or computed props (retained so previously tracked keys stay valid).
+const MANUAL_DATA_TABLE_KEYS = new Set([
   '6-role flight sprite builder (main, bits, homing, roam, dig) & brush particle trail',
   'Action', 'Aiming', 'Armageddon Shower', 'Audio', 'Beam Active', 'Buf',
   'Close-up on shooter grip, poses, muzzle & melee scan box', 'Custom Audio', 'FX',
@@ -110,7 +143,180 @@ const DATA_TABLE_KEYS = new Set([
   "Holds 300 ms animation buffer before shot 1, then fires 10 rapid rounds every 20 ms.",
   "Custom per-shot cooldowns (240 → 160 → 100 → 60 → 40 → 20 ms) like a revving minigun.",
   "Native click-to-mark homing burst of 6 missiles with Space early detonation.",
+  "hand-drawn grenade",
 ]);
+
+function extractDynamicDataKeys(): {
+  all: Set<string>;
+  schema: Set<string>;
+  presets: Set<string>;
+  components: Set<string>;
+} {
+  const schema = new Set<string>();
+  const presets = new Set<string>();
+  const components = new Set<string>();
+
+  const add = (bucket: Set<string>, value: string | undefined) => {
+    if (!value) return;
+    const trimmed = value.trim();
+    if (trimmed.length < 2 || !/[A-Za-z]/.test(trimmed)) return;
+    bucket.add(value);
+  };
+
+  // 1. Record schema & tabs (src/data/recordSchema.ts, fireSubtypes.ts, recordTabs.tsx)
+  for (const t of MISSILE_ANIM_TYPES) add(schema, t.label);
+  add(schema, MISSILE_ANIM_HINT);
+  for (const g of RECORD_GROUPS) add(schema, g.label);
+  for (const f of RECORD_FIELDS) {
+    add(schema, f.label);
+    add(schema, f.description);
+  }
+  for (const s of FIRE_SUBTYPES) add(schema, s.label);
+
+  const recordTabsSrc = readFileSync(join(SRC, 'data', 'recordTabs.tsx'), 'utf8');
+  for (const m of recordTabsSrc.matchAll(/\b(?:label|hint)\s*:\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+    add(schema, unescapeLiteral(m[2]));
+  }
+
+  // 2. Data preset/option tables (src/data/*)
+  for (const e of CLIP_EASES) add(presets, e.label);
+  for (const s of STOCK_PLANE_SPRITES) {
+    add(presets, s.label);
+    add(presets, s.hint);
+  }
+  for (const p of AIRSTRIKE_PRESETS) {
+    add(presets, p.label);
+    add(presets, p.summary);
+  }
+  for (const s of BEAM_ART_STYLES) {
+    add(presets, s.label);
+    add(presets, s.desc);
+  }
+  for (const p of BEAM_PRE_BUFFER_PRESETS) {
+    add(presets, p.label);
+    add(presets, p.desc);
+  }
+  for (const k of BEAM_HIT_KINDS) {
+    add(presets, k.label);
+    add(presets, k.desc);
+  }
+  for (const p of BEAM_PRESETS) {
+    add(presets, p.name);
+    add(presets, p.tagline);
+  }
+  for (const t of CONTACT_AURA_TARGETS) {
+    add(presets, t.label);
+    add(presets, t.hint);
+  }
+  for (const k of CONTACT_AURA_KINDS) {
+    add(presets, k.label);
+    add(presets, k.hint);
+  }
+  for (const p of Object.values(EMITTER_PRESETS)) {
+    add(presets, p.label);
+    add(presets, p.hint);
+  }
+  for (const p of Object.values(EXPLOSION_PRESETS)) {
+    add(presets, p.label);
+    add(presets, p.hint);
+  }
+  for (const p of [...FIRE_SEQUENCE_PRESETS, ...BEAM_SEQUENCE_PRESETS]) {
+    add(presets, p.name);
+    add(presets, p.desc);
+  }
+  for (const p of FLIGHT_TRAIL_PRESETS) {
+    add(presets, p.name);
+    add(presets, p.hint);
+  }
+  for (const a of MUZZLE_PARTICLE_ARTS) {
+    add(presets, a.label);
+    add(presets, a.hint);
+  }
+  for (const p of [...MUZZLE_PARTICLE_PRESETS, ...MUZZLE_BURST_PRESETS]) {
+    add(presets, p.name);
+    add(presets, p.hint);
+  }
+  for (const p of SOUND_PRIORITIES) add(presets, p.label);
+  for (const p of INTERVAL_PRESETS) add(presets, p.label);
+  for (const o of MISSILE_ANIM_OPTIONS) {
+    add(presets, o.name);
+    add(presets, o.sub);
+  }
+  for (const d of BEHAVIOR_ART_DEFS) {
+    add(presets, d.label);
+    add(presets, d.description);
+  }
+  for (const k of STAMP_HIT_KINDS) {
+    add(presets, k.label);
+    add(presets, k.hint);
+  }
+  for (const c of STAMP_CARDINALS) add(presets, c.label);
+
+  // 3. Component-local UI option/preset/role/slope/tab arrays & RecordEditor field helpers
+  const objPropRe =
+    /\b(label|name|sub|desc|description|hint|title|tagline|slopeLabel|short|summary)\s*:\s*(['"])((?:\\.|(?!\2)[^\\])*)\2/g;
+  const nonUiRe = /^(?:sprites\/|assets\/|weps\/|wf\.|wfws\.|px\.|stock\.|0x|[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)+$)/i;
+
+  for (const file of walk(join(SRC, 'components'))) {
+    const norm = file.replace(/\\/g, '/');
+    const src = readFileSync(file, 'utf8');
+
+    for (const m of src.matchAll(objPropRe)) {
+      const prop = m[1];
+      const val = unescapeLiteral(m[3]);
+      if (nonUiRe.test(val) || /^[0-9.:×x%\s+-]+$/.test(val)) continue;
+      // WepImportModal defines exported WeaponProject fixtures, not UI labels
+      if (norm.endsWith('/WepImportModal.tsx') && (prop === 'name' || prop === 'description')) continue;
+      // Keep stock missile sprite names English (only Hidden placeholder is UI copy)
+      if (norm.endsWith('/RecordEditor.tsx') && prop === 'name' && val !== 'Hidden (Use Custom Sprite Builder)') continue;
+      add(components, val);
+    }
+
+    // RecordEditor field helpers (numField, animField, bitAnimField, roamNum, bitNum, bitRoamNum, bitDigNum)
+    if (norm.endsWith('/RecordEditor.tsx')) {
+      const helperRe =
+        /\b(numField|animField|bitAnimField|roamNum|bitNum|bitRoamNum|bitDigNum)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)/g;
+      const strRe = /(['"])((?:\\.|(?!\1)[^\\])*)\1/g;
+      for (const hm of src.matchAll(helperRe)) {
+        for (const sm of hm[2].matchAll(strRe)) {
+          const val = unescapeLiteral(sm[2]);
+          if (
+            (val.includes(' ') && val.length >= 3) ||
+            (val.length >= 4 && /^[A-Z]/.test(val) && !val.includes('.') && !val.includes('_'))
+          ) {
+            add(schema, val);
+          }
+        }
+      }
+    }
+
+    // Sidebar ARCHETYPE_BADGE values
+    if (norm.endsWith('/Sidebar.tsx')) {
+      const badgeBlock = src.match(/const ARCHETYPE_BADGE[\s\S]*?\};/);
+      if (badgeBlock) {
+        for (const bm of badgeBlock[0].matchAll(/:\s*(['"])([^'"]+)\1/g)) {
+          add(components, bm[2]);
+        }
+      }
+    }
+
+    // WorkbenchLeftRail GROUP_ORDER & workbenchPanels.ts short ternary labels
+    if (norm.endsWith('/WorkbenchLeftRail.tsx')) {
+      for (const g of ['Weapon', 'Record', 'FX', 'Output']) add(components, g);
+    }
+    if (norm.endsWith('/workbenchPanels.ts')) {
+      const shortBlock = src.match(/short:\s*rt\.id[\s\S]*?group:/);
+      if (shortBlock) {
+        for (const sm of shortBlock[0].matchAll(/[?:]\s*(['"])([A-Za-z][A-Za-z0-9 -]*)\1/g)) {
+          add(components, sm[2]);
+        }
+      }
+    }
+  }
+
+  const all = new Set<string>([...MANUAL_DATA_TABLE_KEYS, ...schema, ...presets, ...components]);
+  return { all, schema, presets, components };
+}
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -124,6 +330,9 @@ function walk(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
+
+const dynamicKeys = extractDynamicDataKeys();
+const DATA_TABLE_KEYS = dynamicKeys.all;
 
 function domainOf(file: string): string {
   const lower = file.toLowerCase().replace(/\\/g, '/');
@@ -334,7 +543,10 @@ for (const { def, data } of locales) {
 const allKeys = [...new Set([...siteKeys, ...DATA_TABLE_KEYS])].filter((key) => !key.includes('::'));
 const counts = new Map<string, { total: number; done: number }>();
 const domainFiles = new Map<string, Set<string>>();
-domainFiles.set('shell.workbench', new Set(DATA_TABLE_KEYS));
+domainFiles.set('shell.workbench', new Set(MANUAL_DATA_TABLE_KEYS));
+domainFiles.set('data.schema', dynamicKeys.schema);
+domainFiles.set('data.presets', dynamicKeys.presets);
+domainFiles.set('data.components', dynamicKeys.components);
 for (const file of walk(SRC)) {
   const source = readFileSync(file, 'utf8');
   const domain = domainOf(file);

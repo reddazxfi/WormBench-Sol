@@ -64,12 +64,14 @@ const ProjectCard: React.FC<{ project: WeaponProject; onCopyId: () => void }> = 
     project.fireType === 'cursor'
       ? project.teleport
         ? __t('Teleport')
-        : 'Air Strike'
+        : __t('Air Strike')
       : project.fireType === 'drop'
         ? project.body?.fuse
           ? __t('Dynamite')
-          : 'Mine'
-        : ARCHETYPE_BADGE[project.fireType] ?? project.fireType;
+          : __t('Mine')
+        : ARCHETYPE_BADGE[project.fireType]
+          ? __t(ARCHETYPE_BADGE[project.fireType])
+          : project.fireType;
 
   return (
     <div className="space-y-2.5 px-1">
@@ -195,10 +197,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               />
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-xs ${active ? 'font-semibold' : 'font-medium'}`}>
-                  {label}
+                  {__t(label)}
                 </span>
                 <span className="block truncate text-[10px] text-stone-400 dark:text-stone-500">
-                  {hint}
+                  {__t(hint)}
                 </span>
               </span>
               <kbd
@@ -271,7 +273,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {isExporting ? (
           <>
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
-            <span>Exporting...</span>
+            <span>{__t("Exporting...")}</span>
           </>
         ) : justExported ? (
           <>
@@ -413,7 +415,7 @@ export const MobileBar: React.FC<MobileBarProps> = ({
               ? __t('Hold')
               : id === 'effects'
                 ? __t('Libraries')
-                : 'Bundle';
+                : __t('Bundle');
         const active = activeTab === id;
         return (
           <button

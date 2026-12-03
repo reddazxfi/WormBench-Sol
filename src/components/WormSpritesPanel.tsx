@@ -852,7 +852,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                            {slot.slopeLabel}
+                            {__t(slot.slopeLabel)}
                           </span>
                           <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-stone-700 dark:bg-stone-800 dark:text-stone-300">
                             {slot.key}

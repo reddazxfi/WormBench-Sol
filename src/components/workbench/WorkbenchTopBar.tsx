@@ -100,7 +100,10 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           panel: p,
           subTab: sub,
           label: `${__t(p.label)} -> ${__t(sub.label)}`,
-          hint: `Jump directly to ${__t(sub.label)} inside ${__t(p.label)}`,
+          hint: __t('Jump directly to {sub} inside {panel}', {
+            sub: __t(sub.label),
+            panel: __t(p.label),
+          }),
         });
       }
       const directMatch =

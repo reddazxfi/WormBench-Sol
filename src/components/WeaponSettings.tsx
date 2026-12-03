@@ -460,8 +460,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               label={__t("Weapon Type")}
               code="fires.type / method"
               desc={
-                activeFireOption?.desc ??
-                'Controls which parameter group and weapon mechanics this record uses.'
+                activeFireOption?.desc
+                  ? __t(activeFireOption.desc)
+                  : __t('Controls which parameter group and weapon mechanics this record uses.')
               }
               htmlFor="ws-fire-type"
             />

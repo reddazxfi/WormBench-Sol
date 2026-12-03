@@ -351,7 +351,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset.patch)}
-                  title={preset.tagline}
+                  title={__t(preset.tagline)}
                   className="rounded-lg border border-stone-200 bg-stone-50/80 px-2.5 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/60 dark:border-stone-700/80 dark:bg-stone-950/40 dark:hover:border-forge-500/60 dark:hover:bg-forge-950/30 cursor-pointer"
                 >
                   <div className="flex items-center gap-1.5">
@@ -360,11 +360,11 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       style={{ backgroundColor: preset.patch.color || '#5ad7ff' }}
                     />
                     <span className="text-[11px] font-semibold leading-tight text-stone-900 dark:text-stone-100">
-                      {preset.name}
+                      {__t(preset.name)}
                     </span>
                   </div>
                   <div className="mt-0.5 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                    {preset.tagline}
+                    {__t(preset.tagline)}
                   </div>
                 </button>
               ))}
@@ -1493,11 +1493,11 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 className={selectClass}
               >
                 {!FIRE_SUBTYPES.some((s) => s.value === firesSubtype) && (
-                  <option value={firesSubtype}>{fireSubtypeLabel(firesSubtype)}</option>
+                  <option value={firesSubtype}>{__t(fireSubtypeLabel(firesSubtype) ?? `${firesSubtype}`)}</option>
                 )}
                 {FIRE_SUBTYPES.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.value === 8 ? '8: Silent Pose (Recommended)' : `${s.value}: ${__t(s.label)}`}
+                    {s.value === 8 ? __t('8: Silent Pose (Recommended)') : `${s.value}: ${__t(s.label)}`}
                   </option>
                 ))}
               </select>

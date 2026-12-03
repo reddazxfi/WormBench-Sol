@@ -457,7 +457,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
               <button
                 key={preset}
                 type="button"
-                title={EMITTER_PRESETS[preset].hint}
+                title={__t(EMITTER_PRESETS[preset].hint)}
                 onClick={() => update({ ...EMITTER_PRESETS[preset].patch, preset })}
                 className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   em.preset === preset
@@ -465,7 +465,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                     : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800'
                 }`}
               >
-                {EMITTER_PRESETS[preset].label}
+                {__t(EMITTER_PRESETS[preset].label)}
               </button>
             ))}
           </div>

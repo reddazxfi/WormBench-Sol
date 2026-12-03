@@ -230,7 +230,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                   className="cursor-pointer rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/60 dark:border-stone-700 dark:bg-stone-950/40 dark:hover:border-forge-600 dark:hover:bg-forge-950/30"
                 >
                   <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">
-                    {preset.name}
+                    {__t(preset.name)}
                   </div>
                   <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
                     {__t(preset.hint)}

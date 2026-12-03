@@ -473,7 +473,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   }`}
                 >
                   <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300 truncate">
-                    {preset.name}
+                    {__t(preset.name)}
                   </div>
                   <div
                     className={`mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400 ${
@@ -512,13 +512,9 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               </div>
               <p className="mt-1 text-[11px] leading-snug text-stone-600 dark:text-stone-400">
                 {compact ? (
-                  'WA gun timing + nested projectile payload.'
+                  __t('WA gun timing + nested projectile payload.')
                 ) : (
-                  <>
-                    WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via{' '}
-                    <code className="font-mono">gun.bullets</code> + nested{' '}
-                    <code className="font-mono">projectile</code>. Zero hidden ticker actor.
-                  </>
+                  <Rich text="WA owns cadence, spread cone, pellets, live aim, and turn interruption natively via <code>gun.bullets</code> + nested <code>projectile</code>. Zero hidden ticker actor." />
                 )}
               </p>
             </button>

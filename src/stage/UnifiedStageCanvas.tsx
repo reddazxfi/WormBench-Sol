@@ -603,7 +603,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         focusPreset: () => {},
         replayShot: () => setShotTick(0),
         stepFrame: (delta: number) =>
-          setShotTick((t) => Math.max(0, Math.min(cycleFrames - 1, (t < 0 ? 0 : t) + delta))),
+          setShotTick((t) => Math.max(0, Math.min(cycleFrames - 1, Math.max(t, 0) + delta))),
       }),
       [cycleFrames],
     );
@@ -653,14 +653,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (posePreview !== 'auto') {
         label =
           posePreview === 'buffer'
-            ? 'Inspecting Buffer Pose'
+            ? __t('Inspecting Buffer Pose')
             : posePreview === 'firing'
-              ? 'Inspecting Firing Pose'
+              ? __t('Inspecting Firing Pose')
               : 'Inspecting Aim Pose';
       } else if (shotTick >= 0) {
         if (beamPlan) {
           const bf = shotTick - 6;
-          label = bf < 0 ? 'Aiming' : bf < beamPlan.firstWaitFrames ? 'Pre-Buffer Charge' : 'Beam Active';
+          label = bf < 0 ? __t('Aiming') : bf < beamPlan.firstWaitFrames ? __t('Pre-Buffer Charge') : __t('Beam Active');
         } else if (airPlan) {
           label = 'Air Strike Flyover';
         } else if (isMelee) {
@@ -672,7 +672,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         } else if (isArmageddon) {
           label = 'Armageddon Shower';
         } else if (isDrop) {
-          label = project.body?.fuse ? 'Timed Fuse' : 'Proximity Mine';
+          label = project.body?.fuse ? __t('Timed Fuse') : __t('Proximity Mine');
         } else if (projPlan) {
           const ff = shotTick - 6;
           if (ff < 0) label = 'Aiming';
@@ -2101,7 +2101,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                         tick: lf,
                         frames: stockRoamBody.frames,
                         fps: stockRoamBody.fps,
-                        animate: stockRoamBody.frames > 1,
+                        animate: stockRoamBody.frames !== 0 && stockRoamBody.frames !== 1,
                         facing: cur.vx < 0 ? -1 : 1,
                       });
                     }

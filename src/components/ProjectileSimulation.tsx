@@ -19,7 +19,7 @@ import {
   Activity,
   Layers,
 } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface ProjectileSimulationProps {
   project: WeaponProject;
@@ -731,7 +731,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
           ctx.fillStyle = '#ffffff';
           ctx.strokeStyle = '#000000';
           ctx.lineWidth = 1.5;
-          ctx.font = 'bold 8px monospace';
+          ctx.font = "bold 8px 'IBM Plex Mono', monospace";
           const sec = (b.fuseRemainingMs / 1000).toFixed(1);
           ctx.strokeText(`${sec}s`, b.x - 6, b.y - 7);
           ctx.fillText(`${sec}s`, b.x - 6, b.y - 7);
@@ -858,7 +858,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-forge-50 dark:bg-forge-950/60 text-forge-700 dark:text-forge-300 font-semibold border border-forge-200 dark:border-forge-800">{__t("Site: (187x, 164y) · CM+0x22c Engine Math")}</span>
           </h2>
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-            Real terrain pixel mask, 50 Hz ballistic integration, normal reflection bounce, clustlet scatter & crater excavation.
+            {__t("Real terrain pixel mask, 50 Hz ballistic integration, normal reflection bounce, clustlet scatter & crater excavation.")}
           </p>
         </div>
 
@@ -909,31 +909,31 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
           {/* Wind Overlay HUD */}
           <div className="absolute top-2.5 left-2.5 bg-stone-900/85 backdrop-blur-xs border border-stone-700/70 rounded-md px-2.5 py-1 flex items-center gap-2 text-xs font-mono text-white shadow-sm">
             <Wind className="w-3.5 h-3.5 text-sky-400" />
-            <span>Wind:</span>
+            <span>{__t("Wind:")}</span>
             <span
               className={`font-bold ${
-                windPct > 0
+                windPct >= 1
                   ? 'text-forge-400'
-                  : windPct < 0
+                  : windPct <= -1
                   ? 'text-amber-400'
                   : 'text-stone-400'
               }`}
             >
-              {windPct > 0 ? `→ +${windPct}%` : windPct < 0 ? `← ${windPct}%` : 'Calm (0%)'}
+              {windPct >= 1 ? `→ +${windPct}%` : windPct <= -1 ? `← ${windPct}%` : 'Calm (0%)'}
             </span>
           </div>
 
           {/* Telemetry HUD */}
           <div className="absolute top-2.5 right-2.5 bg-stone-900/85 backdrop-blur-xs border border-stone-700/70 rounded-md px-2.5 py-1 flex items-center gap-3 text-xs font-mono text-stone-300 shadow-sm">
             <span>
-              Craters: <b className="text-amber-400">{stats.cratersCount}</b>
-            </span>
+<Rich text="Craters: <b>{count}</b>" vars={{ count: stats.cratersCount }} />
+</span>
             <span>
-              Active: <b className="text-forge-400">{projectiles.length}</b>
-            </span>
+<Rich text="Active: <b>{count}</b>" vars={{ count: projectiles.length }} />
+</span>
             <span>
-              Scale: <b className="text-sky-400">{zoomScale}x</b>
-            </span>
+<Rich text="Scale: <b>{scale}x</b>" vars={{ scale: zoomScale }} />
+</span>
           </div>
 
           {/* Aim instruction badge */}
@@ -946,7 +946,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
             <div className="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-stone-800 text-xs font-semibold text-stone-800 dark:text-stone-200">
               <span className="flex items-center gap-1.5">
                 <Crosshair className="w-3.5 h-3.5 text-rose-500" />
-                Launch Parameters
+                {__t("Launch Parameters")}
               </span>
               <span className="font-mono text-[11px] text-stone-500">{__t("WA 50 Hz Live")}</span>
             </div>
@@ -980,7 +980,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
               <div className="flex justify-between items-center text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 <span>{__t("Launch Velocity (`launch_power_pct`)")}</span>
                 <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
-                  {launchPowerPct}% ({((launchPowerPct / 100) * 24).toFixed(1)} px/tick)
+                  <Rich text="{pct}% ({tiles} px/tick)" vars={{ pct: launchPowerPct, tiles: ((launchPowerPct / 100) * 24).toFixed(1) }} />
                 </span>
               </div>
               <input
@@ -1023,7 +1023,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
             {/* Facing & Trajectory guide */}
             <div className="pt-2 border-t border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-1.5">
-                <span className="text-stone-600 dark:text-stone-400 font-semibold">Facing:</span>
+                <span className="text-stone-600 dark:text-stone-400 font-semibold">{__t("Facing:")}</span>
                 <button
                   type="button"
                   onClick={() => setFacing(-1)}
@@ -1045,7 +1045,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
               </div>
 
               <div className="flex items-center gap-1">
-                <span className="text-stone-600 dark:text-stone-400 font-semibold mr-1">Zoom:</span>
+                <span className="text-stone-600 dark:text-stone-400 font-semibold mr-1">{__t("Zoom:")}</span>
                 {([1, 2, 3] as const).map((z) => (
                   <button
                     key={z}
@@ -1075,7 +1075,7 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
               </label>
 
               <span className="font-mono text-[11px] text-stone-400">
-                Action: <b className="capitalize text-stone-800 dark:text-stone-200">{project.action || 'None'}</b>
+                <Rich text="Action: <b>{action}</b>" vars={{ action: project.action || __t('None') }} />
               </span>
             </div>
           </div>
@@ -1085,38 +1085,38 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
             <div className="flex items-center justify-between font-semibold text-stone-800 dark:text-stone-200">
               <span className="flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-forge-500" />
-                Live Physics Model Specs
+                {__t("Live Physics Model Specs")}
               </span>
               <span className="font-mono text-[11px] text-stone-500">{"WormBench"}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-stone-600 dark:text-stone-400">
               <div>
-                Gravity: <b className="text-stone-900 dark:text-stone-100">{bodyConfig.gravity_pct}%</b>
+                <Rich text="Gravity: <b>{value}%</b>" vars={{ value: bodyConfig.gravity_pct }} />
               </div>
               <div>
-                Wind Response: <b className="text-stone-900 dark:text-stone-100">{bodyConfig.wind_pct}%</b>
+                <Rich text="Wind Response: <b>{value}%</b>" vars={{ value: bodyConfig.wind_pct }} />
               </div>
               <div>
-                Blast Damage / Radius: <b className="text-stone-900 dark:text-stone-100">{bodyConfig.damage}</b>
+                <Rich text="Blast Damage / Radius: <b>{value}</b>" vars={{ value: bodyConfig.damage }} />
               </div>
               <div>
-                Timer Fuse: <b className="text-stone-900 dark:text-stone-100">{bodyConfig.fuse ? `${bodyConfig.fuse_time_ms}ms` : 'Contact'}</b>
+                <Rich text="Timer Fuse: <b>{value}</b>" vars={{ value: bodyConfig.fuse ? `${bodyConfig.fuse_time_ms}ms` : 'Contact' }} />
               </div>
               <div>
-                Action: <b className="capitalize text-stone-900 dark:text-stone-100">{project.action || 'None'}</b>
+                <Rich text="Action: <b>{action}</b>" vars={{ action: project.action || __t('None') }} />
               </div>
               <div>
-                Payload: <b className="capitalize text-stone-900 dark:text-stone-100">{project.burst || 'Plain'}</b>
+                <Rich text="Payload: <b>{payload}</b>" vars={{ payload: project.burst || 'Plain' }} />
               </div>
               {(project.burst === 'clusters' || bodyConfig.cluster) && (
                 <div className="col-span-2 text-amber-600 dark:text-amber-400">
-                  Clustlets: <b>{clustletConfig.count || 5} bits</b> @ {clustletConfig.spread || 45}° spread fan, {clustletConfig.damage || 30} dmg each
+                  <Rich text="Clustlets: <b>{bits} bits</b> @ {spread}° spread fan, {damage} dmg each" vars={{ bits: clustletConfig.count || 5, spread: clustletConfig.spread || 45, damage: clustletConfig.damage || 30 }} />
                 </div>
               )}
               {project.burst === 'fire' && (
                 <div className="col-span-2 text-orange-500">
-                  Fire: <b>{project.fireConfig.burn_time_ms || 1500}ms burn</b>, {project.fireConfig.spread_generations || 10} generations
+                  <Rich text="Fire: <b>{burn}ms burn</b>, {generations} generations" vars={{ burn: project.fireConfig.burn_time_ms || 1500, generations: project.fireConfig.spread_generations || 10 }} />
                 </div>
               )}
             </div>

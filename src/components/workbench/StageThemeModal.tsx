@@ -8,7 +8,7 @@ import {
   loadDesktopWaLevel,
   type DesktopWaLevelEntry,
 } from '../../utils/waAssets/themeStore';
-import { t as __t } from '../../i18n';
+import { t as __t , Rich } from '../../i18n';
 
 interface StageThemeModalProps {
   open: boolean;
@@ -241,7 +241,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
             <div>
               <h2 className="font-heading text-sm font-bold text-stone-900 dark:text-stone-100">{__t("Unified Stage Backdrops & WA Level Loader")}</h2>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Hot-swap the preview backdrop using built-in themes, WA level.dir folders, or waLV PNG maps. Preview only, never exported.
+                {__t("Hot-swap the preview backdrop using built-in themes, WA level.dir folders, or waLV PNG maps. Preview only, never exported.")}
               </p>
             </div>
           </div>
@@ -291,7 +291,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                         <ThemeSwatchCanvas theme={t} />
                         {t.source !== 'builtin' && (
                           <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white">
-                            {t.source === 'user-map-png' ? 'PNG Map' : 'WA Level'}
+                            {t.source === 'user-map-png' ? __t('PNG Map') : __t('WA Level')}
                           </span>
                         )}
                       </div>
@@ -300,7 +300,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                           {t.name}
                         </div>
                         <div className="truncate text-[10px] text-stone-500 dark:text-stone-400">
-                          {t.attribution ?? (isCustom ? 'Loaded locally (IndexedDB)' : 'Built-in')}
+                          {t.attribution ?? (isCustom ? __t('Loaded locally (IndexedDB)') : __t('Built-in'))}
                         </div>
                       </div>
                     </button>
@@ -345,7 +345,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
           <section className="space-y-2.5 rounded-xl border border-stone-200/90 bg-stone-50/60 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
             <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Load Worms Armageddon Level or Image Map")}</div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
-              Pick a WA theme folder (containing <code className="font-mono">level.dir</code> and optional <code className="font-mono">water.dir</code>), a standalone <code className="font-mono">level.dir</code>, or a <code className="font-mono">.png</code> image map.
+              <Rich text="Pick a WA theme folder (containing <code>level.dir</code> and optional <code>water.dir</code>), a standalone <code>level.dir</code>, or a <code>.png</code> image map." />
             </p>
 
             <input
@@ -446,7 +446,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
               <div>
                 <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Preview-Only Local Weapon Icons")}</div>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Load your local WA Weapon Icons PNG folder to show authentic 32x32 icons in the studio (auto strips solid corner background). Never exported.
+                  {__t("Load your local WA Weapon Icons PNG folder to show authentic 32x32 icons in the studio (auto strips solid corner background). Never exported.")}
                 </p>
               </div>
               <span className="font-mono text-[11px] text-forge-600 dark:text-forge-400">

@@ -63,11 +63,11 @@ const ProjectCard: React.FC<{ project: WeaponProject; onCopyId: () => void }> = 
   const typeText =
     project.fireType === 'cursor'
       ? project.teleport
-        ? 'Teleport'
+        ? __t('Teleport')
         : 'Air Strike'
       : project.fireType === 'drop'
         ? project.body?.fuse
-          ? 'Dynamite'
+          ? __t('Dynamite')
           : 'Mine'
         : ARCHETYPE_BADGE[project.fireType] ?? project.fireType;
 
@@ -160,8 +160,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         type="button"
         onClick={() => setIsDark(!isDark)}
         className="rounded-lg border border-stone-200 p-1.5 text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-800 dark:border-stone-700 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 cursor-pointer"
-        title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-        aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+        title={isDark ? __t('Switch to light theme') : __t('Switch to dark theme')}
+        aria-label={isDark ? __t('Switch to light theme') : __t('Switch to dark theme')}
       >
         {isDark ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
       </button>
@@ -398,8 +398,8 @@ export const MobileBar: React.FC<MobileBarProps> = ({
         type="button"
         onClick={() => setIsDark(!isDark)}
         className="rounded-lg border border-stone-200 p-1.5 text-stone-600 dark:border-stone-700 dark:text-stone-300"
-        aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-        title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+        aria-label={isDark ? __t('Switch to light theme') : __t('Switch to dark theme')}
+        title={isDark ? __t('Switch to light theme') : __t('Switch to dark theme')}
       >
         {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
       </button>
@@ -408,11 +408,11 @@ export const MobileBar: React.FC<MobileBarProps> = ({
       {WORKSPACE.map(({ id, icon: Icon }) => {
         const short =
           id === 'editor'
-            ? 'Record'
+            ? __t('Record')
             : id === 'hold'
-              ? 'Hold'
+              ? __t('Hold')
               : id === 'effects'
-                ? 'Libraries'
+                ? __t('Libraries')
                 : 'Bundle';
         const active = activeTab === id;
         return (

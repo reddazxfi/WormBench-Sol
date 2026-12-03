@@ -122,7 +122,7 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
                   </span>
                   {option.description && (
                     <span className="block text-[11px] text-stone-500 dark:text-stone-400">
-                      {option.description}
+                      {__t(option.description)}
                     </span>
                   )}
                 </div>
@@ -138,7 +138,7 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
                       onChange={(event) => setValue(option.key, event.target.checked)}
                       className="rounded text-forge-600 focus:ring-forge-500"
                     />
-                    <span className="truncate">{value === true ? 'On' : 'Off'}</span>
+                    <span className="truncate">{value === true ? __t('On') : __t('Off')}</span>
                   </label>
                 ) : option.kind === 'int' ? (
                   <NumberInput

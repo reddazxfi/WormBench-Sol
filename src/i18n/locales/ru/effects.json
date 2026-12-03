@@ -123,7 +123,7 @@
   "Halo pass width in pixels.": "Ширина прохода ореола в пикселях.",
   "Halo pass width in pixels. 0 derives it, and a hairline ring sets it to 0 on purpose.": "Ширина прохода гало в пикселях. 0 выводит её, а тонкое кольцо намеренно ставит 0.",
   "Halo pass width in pixels. 0 draws the core only.": "Ширина ореола в px. 0 = только ядро.",
-  "Hand to the round": "Рука к патрону",
+  "Hand to the round": "Передать снаряду",
   "Helix": "Спираль",
   "Higher priorities interrupt lower-priority sounds if the engine voice pool is full.": "Более высокие приоритеты прерывают менее приоритетные звуки, если пул голосов движка заполнен.",
   "Higher priorities override lower-priority sounds when voices are busy.": "Более высокие приоритеты перекрывают менее приоритетные звуки, когда голоса заняты.",

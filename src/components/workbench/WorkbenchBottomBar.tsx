@@ -14,7 +14,7 @@ import type { PackProject } from '../../types/weapon';
 import type { StageTheme } from '../../stage/types';
 import { assetUrl } from '../../utils/assetUrl';
 import { sanitizeModFolder } from '../../utils/luaGenerator';
-import { t as __t } from '../../i18n';
+import { t as __t, count , Rich } from '../../i18n';
 
 interface WorkbenchBottomBarProps {
   pack: PackProject;
@@ -164,7 +164,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
           />
           <span>
             WormBench/Mods/{sanitizeModFolder(pack.id)}/
-            {pack.weapons.length > 1 ? ` · ${pack.weapons.length} weapons` : ''}
+            {pack.weapons.length > 1 ? ' · ' + count(pack.weapons.length, 'weapon') : ''}
           </span>
         </span>
 
@@ -216,19 +216,12 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
             </button>
           </div>
           <div className="space-y-1.5">
-            <p>
-              <strong className="font-semibold text-stone-800 dark:text-stone-100">Credits:</strong>{' '}
-              WormBench modding engine by{' '}
-              <a
-                href="https://github.com/EdLud"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline decoration-stone-300 underline-offset-2 hover:text-forge-600 dark:decoration-stone-600 dark:hover:text-forge-300"
-              >{"Eule"}</a>
-              ; Sprite Builder by <strong className="font-semibold text-stone-800 dark:text-stone-100">{"PyroMan"}</strong>;
-              Terrain Stamp idea (Project X) by <strong className="font-semibold text-stone-800 dark:text-stone-100">{"Zed"}</strong>.
-              All other studio features, previews, SDK extensions and ideas by the project author.
-            </p>
+<p>
+<Rich
+ text="<strong>Credits:</strong> WormBench modding engine by <strong>Eule</strong>; Sprite Builder by <strong>PyroMan</strong>; Terrain Stamp idea (Project X) by <strong>Zed</strong>. All other studio features, previews, SDK extensions and ideas by the project author."
+ components={{ strong: (children, key) => children === 'Eule' ? (<a key={key} href="https://github.com/EdLud" target="_blank" rel="noopener noreferrer" className="underline decoration-stone-300 underline-offset-2 hover:text-forge-600 dark:decoration-stone-600 dark:hover:text-forge-300">Eule</a>) : (<strong key={key} className="font-semibold text-stone-800 dark:text-stone-100">{children}</strong>) }}
+ />
+</p>
             <p>
               Worms Armageddon and its artwork belong to Team17. The stock art this page displays is
               Team17&apos;s, borrowed only to preview a mod: the sprite-builder tab icons (Main, Home,
@@ -238,16 +231,25 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
               community project, and this editor is a separate fan tool again.
             </p>
             <p>
-              This is unofficial and unaffiliated: not made by, endorsed by, sponsored by or
-              supported by Team17. A bundle carries the art you upload, plus this project&apos;s
-              hand-drawn fallback sprite when you leave it as it is. The editor never copies game
-              art into your mod, and nothing is uploaded anywhere.
-            </p>
+{__t("This is unofficial and unaffiliated: not made by, endorsed by, sponsored by or supported by Team17. A bundle carries the art you upload, plus this project's hand-drawn fallback sprite when you leave it as it is. The editor never copies game art into your mod, and nothing is uploaded anywhere.")}
+</p>
             <p>
               Weapons, bundles and any other content you build here are yours, and you are
               responsible for them and for how you use them. The page is provided as is, with no
               warranty: check an export in game before you rely on it.
             </p>
+        <p>
+          {__t("Bundled fonts (Manrope, Chakra Petch, Unbounded, IBM Plex Mono) use the SIL Open Font License 1.1.")}{' '}
+          <a
+            href={assetUrl('licenses/THIRD-PARTY-NOTICES.md')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-stone-300 underline-offset-2 hover:text-forge-600 dark:decoration-stone-600 dark:hover:text-forge-300"
+          >
+            {__t("Third-party notices")}
+          </a>
+          .
+        </p>
           </div>
         </div>
       )}

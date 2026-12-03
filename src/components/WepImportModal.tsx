@@ -13,7 +13,7 @@ import {
 } from '../utils/pxl/loadPxl';
 import type { PxlWepManifest } from '../types/pxl';
 import { Upload, FileCode2, Check, AlertCircle, X, Sparkles, ArrowRight } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface WepImportModalProps {
   isOpen: boolean;
@@ -353,7 +353,7 @@ end,`,
             <div>
               <h3 className="font-heading font-bold text-base text-stone-900 dark:text-stone-100">{__t("Import Project X (.wep) Binary")}</h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Reads the native 0x1D0 record slab and translates it into WormBench Lua.
+                {__t("Reads the native 0x1D0 record slab and translates it into WormBench Lua.")}
               </p>
             </div>
           </div>
@@ -394,7 +394,7 @@ end,`,
               <Upload className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-stone-800 dark:text-stone-200">
-              Drag & drop a <span className="font-mono text-forge-600 dark:text-forge-400">.wep</span> file here, or click to browse
+              <Rich text="Drag & drop a <code>.wep</code> file here, or click to browse" />
             </p>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">{__t("Supports native Project X weapon records (from PX library or WormBench mods)")}</p>
           </div>
@@ -475,13 +475,7 @@ end,`,
               <div className="space-y-1">
                 <div className="text-xs font-bold text-forge-900 dark:text-forge-200">{__t("Use .wep weapon file")}</div>
                 <p className="text-[11px] leading-relaxed text-forge-800/80 dark:text-forge-300/80">
-                  Emits{' '}
-                  <code className="font-mono">
-                    wep = "weps/{sanitizeWepFileName(parseResult.wepFileName || fileName)}"
-                  </code>{' '}
-                  and copies the original file into the bundle. Record fields you change in the
-                  editor are applied as named overrides on top of it. Uncheck to rebuild the record
-                  from the decoded values instead.
+<Rich text="Emits <code>{wepPath}</code> and copies the original file into the bundle. Record fields you change in the editor are applied as named overrides on top of it. Uncheck to rebuild the record from the decoded values instead." vars={{ wepPath: `wep = "weps/${sanitizeWepFileName(parseResult.wepFileName || fileName)}"` }} />
                 </p>
               </div>
             </label>
@@ -558,7 +552,7 @@ end,`,
             }}
             className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-forge-600 hover:bg-forge-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-sm transition-all cursor-pointer"
           >
-            <span>{useWepFile && parseResult?.wepFile ? 'Apply .wep Record' : 'Apply Decoded Record'}</span>
+            <span>{useWepFile && parseResult?.wepFile ? __t('Apply .wep Record') : __t('Apply Decoded Record')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

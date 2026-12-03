@@ -10,7 +10,7 @@ import {
   simulateAirstrikePreview,
   type SimPhase,
 } from '../utils/airstrikeSim';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface AirstrikePreviewProps {
   config: AirstrikeConfig;
@@ -530,7 +530,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
         ctx.translate(px, py);
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.rotate(((activeFrame.bankDeg * sim.dir) * Math.PI) / 180);
-        const faceFlip = config.plane.facingFlip ? sim.dir > 0 : sim.dir < 0;
+        const faceFlip = config.plane.facingFlip ? sim.dir === 1 : sim.dir === -1;
         if (faceFlip) ctx.scale(-1, 1);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
@@ -608,12 +608,12 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${phaseMeta.badge}`}
           >
-            {phaseMeta.label}
+            {__t(phaseMeta.label)}
           </span>
           <span className="font-mono text-[10px] text-stone-400">
             {sim.configuredCount > MAX_DEMO_PROJECTILES
               ? `showing ${sim.demoProjectiles.length} of ${sim.configuredCount} demo rounds`
-              : `${sim.demoProjectiles.length} demo round${sim.demoProjectiles.length === 1 ? '' : 's'}`}
+              : count(sim.demoProjectiles.length, 'demoRound')}
           </span>
         </div>
 
@@ -643,7 +643,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
             className="inline-flex items-center gap-1 rounded border border-stone-700 bg-stone-800 px-2 py-1 text-[10px] font-semibold text-stone-200 hover:bg-stone-700"
           >
             {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            {playing ? 'Pause' : 'Play'}
+            {playing ? __t('Pause') : __t('Play')}
           </button>
           <button
             type="button"
@@ -671,7 +671,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
         />
         <span className="pointer-events-none absolute bottom-2 left-2.5 font-mono text-[10px] font-semibold text-stone-300/70">
           {sim.hasPlane
-            ? `click canvas to move target · ${sim.dir > 0 ? 'L→R' : 'R→L'}`
+            ? `click canvas to move target · ${sim.dir > 0 ? __t('L→R') : __t('R→L')}`
             : `click canvas to move target · ${config.entry.spawnAt === 'cursor' ? 'spawns at cursor' : 'spawns from sky'}`}
         </span>
       </div>
@@ -715,8 +715,7 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
 
         {sim.driftX !== 0 && config.release.lead && config.release.mode === 'drop' && (
           <span className="font-mono text-stone-400">
-            lead {sim.driftX > 0 ? '+' : ''}
-            {Math.round(sim.driftX)} px
+<Rich text="lead {sign}{amount} px" vars={{ sign: sim.driftX > 0 ? '+' : '', amount: Math.round(sim.driftX) }} />
           </span>
         )}
       </div>

@@ -1,1 +1,102 @@
-{}
+{
+  "weapon": [
+    "arma",
+    "armas"
+  ],
+  "blocker": [
+    "bloqueo de exportación",
+    "bloqueos de exportación"
+  ],
+  "demoRound": [
+    "ronda de prueba",
+    "rondas de prueba"
+  ],
+  "line": [
+    "línea",
+    "líneas"
+  ],
+  "blockingIssue": [
+    "problema bloqueante",
+    "problemas bloqueantes"
+  ],
+  "warning": [
+    "advertencia",
+    "advertencias"
+  ],
+  "advisory": [
+    "aviso",
+    "avisos"
+  ],
+  "finding": [
+    "hallazgo",
+    "hallazgos"
+  ],
+  "bundle": [
+    "bundle",
+    "bundles"
+  ],
+  "record": [
+    "registro",
+    "registros"
+  ],
+  "library": [
+    "biblioteca",
+    "bibliotecas"
+  ],
+  "asset": [
+    "recurso",
+    "recursos"
+  ],
+  "menuHeading": [
+    "encabezado de menú",
+    "encabezados de menú"
+  ],
+  "item": [
+    "elemento",
+    "elementos"
+  ],
+  "frame": [
+    "fotograma",
+    "fotogramas"
+  ],
+  "cell": [
+    "celda",
+    "celdas"
+  ],
+  "hook": [
+    "hook",
+    "hooks"
+  ],
+  "registration": [
+    "registro",
+    "registros"
+  ],
+  "declaration": [
+    "declaración",
+    "declaraciones"
+  ],
+  "sheet": [
+    "hoja",
+    "hojas"
+  ],
+  "sound": [
+    "sonido",
+    "sonidos"
+  ],
+  "boxTest": [
+    "prueba de caja",
+    "pruebas de caja"
+  ],
+  "file": [
+    "archivo",
+    "archivos"
+  ],
+  "require": [
+    "require",
+    "require"
+  ],
+  "refusal": [
+    "rechazo",
+    "rechazos"
+  ]
+}

@@ -42,7 +42,7 @@ export const PoisonDoseField: FC<Props> = ({ id, value, onChange, hint }) => {
             onChange={(event) => onChange(event.currentTarget.checked ? POISON_DEFAULT : 0)}
             className="h-3.5 w-3.5 rounded border-stone-300 text-forge-600 focus:ring-forge-500 dark:border-stone-600 dark:bg-stone-900"
           />
-          <span>{on ? 'On' : 'Off'}</span>
+          <span>{on ? __t('On') : __t('Off')}</span>
         </label>
         {on && (
           <div className="min-w-0 flex-1">

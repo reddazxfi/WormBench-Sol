@@ -4,7 +4,7 @@ import type { RibbonTrailConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
 import { tintedSheet } from '../utils/sheetTint';
 import frozenWormSrc from '../../spec/wicestnd.png';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 const TICK_MS = 20; // 50 Hz WormBench simulation tick
 
@@ -195,7 +195,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
       const dy = Math.round(height - 16 - 44);
       ctx.drawImage(frozenWormImg, dx, dy);
       ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = "10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = 'right';
       ctx.fillText('worm ref', width - 10, height - 5);
       ctx.restore();
@@ -302,7 +302,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
     }
 
     ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = 'left';
     ctx.fillText(inFlight ? 'in flight' : 'fading tail', 10, height - 10);
   }, [points, headPos, inFlight, tick, tinted, config.coreWidth, config.glowWidth, config.color, config.style, config.mode, config.noise, showWormRef, frozenWormImg]);
@@ -322,7 +322,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
             className="inline-flex items-center gap-1 rounded-md border border-sky-300/80 bg-sky-50/80 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-100 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {playing ? <Pause className="h-3 w-3" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
-            <span>{playing ? 'Pause' : 'Play'}</span>
+            <span>{playing ? __t('Pause') : __t('Play')}</span>
           </button>
           <button
             type="button"
@@ -349,7 +349,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
         </div>
 
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
-          {points.length}/{maxPts} pts · 50 Hz
+          <Rich text="{points}/{max} pts · 50 Hz" vars={{ points: points.length, max: maxPts }} />
         </span>
       </div>
     </div>

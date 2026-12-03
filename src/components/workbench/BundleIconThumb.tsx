@@ -90,7 +90,7 @@ export const BundleIconThumb: React.FC<BundleIconThumbProps> = ({
           </button>
           <SpritePickButton
             accept="image"
-            label={compact ? 'PXL' : 'Pick Icon'}
+            label={compact ? __t('PXL') : __t('Pick Icon')}
             onPick={(file) => applyFile(file)}
           />
           {pack.iconFile && (

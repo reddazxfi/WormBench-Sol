@@ -19,7 +19,7 @@ import { supportsEmitter } from '../data/emitter';
 import { TerrainStampCard } from './TerrainStampCard';
 import { supportsFireSequence } from '../data/fireSequence';
 import { supportsTerrainStamp } from '../data/terrainStamp';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -133,10 +133,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
           <Sparkles className="mx-auto h-7 w-7 text-stone-400" aria-hidden="true" />
           <div className="font-heading text-sm font-semibold text-stone-800 dark:text-stone-200">{__t("No Library Hooks Active for Native Air Strikes")}</div>
           <p className="mx-auto max-w-lg text-xs text-stone-500 dark:text-stone-400">
-            Native WA air strike bombs spawn directly from the flyover aircraft rather than a worm
-            slot. Enable <strong className="font-semibold text-stone-700 dark:text-stone-200">{__t("Lua Airstrike Takeover")}</strong> with a{' '}
-            <strong className="font-semibold text-stone-700 dark:text-stone-200">{__t("Missile")}</strong> payload on the Weapon Record page to attach ribbon
-            trails, explosion bursts, emitters, terrain stamps, and custom detonation WAVs.
+<Rich text="Native WA air strike bombs spawn directly from the flyover aircraft rather than a worm slot. Enable <strong>Lua Airstrike Takeover</strong> with a <strong>Missile</strong> payload on the Weapon Record page to attach ribbon trails, explosion bursts, emitters, terrain stamps, and custom detonation WAVs." />
           </p>
         </div>
       ) : (
@@ -158,7 +155,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    title={tab.hint}
+                    title={__t(tab.hint)}
                     onClick={() => setSelectedTab(tab.id)}
                     className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
@@ -174,7 +171,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
                       }`}
                       aria-hidden="true"
                     />
-                    <span>{tab.label}</span>
+                    <span>{__t(tab.label)}</span>
                     {tab.active && (
                       <span className="font-mono text-[10px] font-medium text-forge-600 dark:text-forge-400">{__t("· on")}</span>
                     )}
@@ -206,7 +203,7 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
       <div className="flex flex-wrap items-center gap-2 border-t border-stone-200/80 bg-stone-50/60 px-4 py-2 text-[11px] text-stone-500 dark:border-stone-800 dark:bg-stone-950/40 dark:text-stone-400">
         <Blocks className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />
         <span>
-          Enabling any library automatically adds its dependency to <code className="font-mono">mod.toml</code>. Add extra third-party library IDs under <strong className="font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle & Export")}</strong>.
+          <Rich text="Enabling any library automatically adds its dependency to <code>mod.toml</code>. Add extra third-party library IDs under <strong>Bundle &amp; Export</strong>." />
         </span>
       </div>
     </section>

@@ -1,4 +1,15 @@
 @import "tailwindcss";
+@import "@fontsource-variable/manrope/wght.css";
+@import "@fontsource/chakra-petch/latin-500.css";
+@import "@fontsource/chakra-petch/latin-600.css";
+@import "@fontsource/chakra-petch/latin-700.css";
+@import "@fontsource-variable/unbounded/wght.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-400.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-500.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-600.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -68,12 +79,12 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     text-rendering: optimizeLegibility;
   }
 
   .font-heading {
-    font-family: 'Chakra Petch', sans-serif;
+    font-family: 'Chakra Petch', 'Unbounded Variable', sans-serif;
   }
 
   .font-mono {

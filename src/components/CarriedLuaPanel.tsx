@@ -4,7 +4,7 @@ import { FileCode2, Power } from 'lucide-react';
 import { availableRequiresForCheck, generateLuaCode, weaponManifestPart } from '../utils/luaGenerator';
 import { checkLua } from '../utils/luaCheck';
 import { LuaFindings } from './LuaFindings';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface CarriedLuaPanelProps {
   project: WeaponProject;
@@ -43,7 +43,7 @@ const KIND_LABEL: Record<RowKind, string> = {
 const lineCount = (text: string) => text.split('\n').length;
 
 /**
- * The Carried Lua panel: what an import brought out of the bundle it read, one
+{__t("Carried Lua")}
  * row per block, each with its own switch.
  *
  * An import carries a bundle's code, not only its tables (`on_explode`,
@@ -157,8 +157,8 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
         ['sound', sounds],
       ] as [string, number][]
     )
-      .filter(([, count]) => count > 0)
-      .map(([label, count]) => `${count} ${label}${count === 1 ? '' : 's'}`),
+      .filter(([, total]) => total > 0)
+      .map(([key, total]) => count(total, key)),
   ];
 
   return (
@@ -166,25 +166,19 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-50/70 px-4 py-2.5 dark:border-stone-800 dark:bg-stone-950/50">
         <span className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-2">
           <FileCode2 className="w-4 h-4 text-forge-500" />
-          Carried Lua
+          {__t("Carried Lua")}
         </span>
         <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-          {carried.origin ? `from ${carried.origin}` : 'from the imported bundle'}
+{carried.origin ? __t("from {origin}", { origin: carried.origin }) : __t("from the imported bundle")}
         </span>
       </div>
 
       <div className="p-4 space-y-3.5">
         <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-          This weapon came from a bundle with code the editor doesn't model, so it was carried and
-          its own declarations came with it. Switch a block off to drop it from the export; the text
-          stays here, so switching it back on restores it. Sheets and WAVs the code names travel with
-          the bundle either way, because a declared path has to exist at load.
+{__t("This weapon came from a bundle with code the editor doesn't model, so it was carried and its own declarations came with it. Switch a block off to drop it from the export; the text stays here, so switching it back on restores it. Sheets and WAVs the code names travel with the bundle either way, because a declared path has to exist at load.")}
         </p>
         <p className="text-[11px] leading-snug text-amber-700 dark:text-amber-400">
-          Carrying is best effort, not a promise. The block is written from the editor's own file, so
-          its indentation, where its helpers sit and anything the reader could not resolve can differ
-          from the bundle you imported, and a block listed as unresolved below is nil when it runs.
-          Check the exported Lua before shipping the weapon.
+{__t("Carrying is best effort, not a promise. The block is written from the editor's own file, so its indentation, where its helpers sit and anything the reader could not resolve can differ from the bundle you imported, and a block listed as unresolved below is nil when it runs. Check the exported Lua before shipping the weapon.")}
         </p>
 
         <div className="text-[11px] font-mono tabular-nums text-stone-600 dark:text-stone-400">
@@ -193,11 +187,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
 
         {carried.unresolved.length > 0 && (
           <p className="text-[11px] leading-snug text-rose-700 dark:text-rose-300">
-            The bundle doesn't declare {carried.unresolved.map((name) => (
-              <span key={name} className="font-mono">{name} </span>
-            ))}
-            so it is nil when the hook runs. Supply it in the custom Lua, or switch the block that
-            reads it off.
+<Rich text="The bundle doesn't declare <code>{names}</code>, so it is nil when the hook runs. Supply it in the custom Lua, or switch the block that reads it off." vars={{ names: carried.unresolved.join(', ') }} />
           </p>
         )}
 
@@ -221,10 +211,13 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-[11px] font-semibold text-stone-900 dark:text-stone-100">
-                    {row.title}
+                    {__t(row.title)}
                   </span>
                   <span className="block truncate text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
-                    {row.detail} · {lineCount(row.text)} line{lineCount(row.text) === 1 ? '' : 's'}
+                    {__t('{detail} · {lines}', {
+                  detail: row.detail,
+                  lines: count(lineCount(row.text), 'line'),
+                })}
                     {row.requires.length > 0 ? ` · requires ${row.requires.join(', ')}` : ''}
                   </span>
                 </span>
@@ -232,8 +225,8 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                   type="button"
                   role="switch"
                   aria-checked={!row.disabled}
-                  aria-label={`${row.disabled ? 'Enable' : 'Disable'} ${row.title}`}
-                  title={row.disabled ? 'Write this block again' : 'Leave this block out of the export'}
+                  aria-label={`${row.disabled ? __t('Enable') : __t('Disable')} ${__t(row.title)}`}
+                  title={row.disabled ? __t('Write this block again') : __t('Leave this block out of the export')}
                   onClick={() => setDisabled(row, !row.disabled)}
                   className={`shrink-0 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
                     row.disabled
@@ -242,7 +235,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                   }`}
                 >
                   <Power className="w-3 h-3" aria-hidden="true" />
-                  {row.disabled ? 'Off' : 'On'}
+                  {row.disabled ? __t('Off') : __t('On')}
                 </button>
               </div>
               <details className="mt-1.5">

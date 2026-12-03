@@ -45,7 +45,7 @@ import { NumberInput } from './NumberInput';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
 import { recordField } from '../utils/recordField';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface AirstrikeCardProps {
   project: WeaponProject;
@@ -133,7 +133,7 @@ const SheetUploadRow: React.FC<{
           onClick={() => ref.current?.click()}
           className="rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
         >
-          {asset?.file ? 'Replace' : 'Browse'}
+          {asset?.file ? __t('Replace') : __t('Browse')}
         </button>
         <SpritePickButton
           accept="image"
@@ -317,13 +317,10 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
         <div>
           <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">
             <Plane className="h-4 w-4 text-forge-600 dark:text-forge-400" aria-hidden="true" />
-            Lua Airstrike Takeover
+            {__t("Lua Airstrike Takeover")}
           </h3>
           <p className="mt-1 max-w-2xl text-xs text-stone-500 dark:text-stone-400">
-            Hands cursor clicks to <span className="font-mono">wf-lib/wfws_airstrike</span> so you
-            control aircraft speed curves, ease-in/slow/recover, multi-part vehicles, strafing runs,
-            direct sky or cursor spawns, and arbitrary payloads. Missile payloads also unlock
-            custom flight art, ribbon trails, explosion bursts, emitters, and terrain stamps.
+<Rich text="Hands cursor clicks to <code>wf-lib/wfws_airstrike</code> so you control aircraft speed curves, ease-in/slow/recover, multi-part vehicles, strafing runs, direct sky or cursor spawns, and arbitrary payloads. Missile payloads also unlock custom flight art, ribbon trails, explosion bursts, emitters, and terrain stamps." />
           </p>
         </div>
 
@@ -338,7 +335,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             onChange={(e) => update({ enabled: e.target.checked })}
             className="h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
           />
-          Enable Lua Airstrike Takeover
+          {__t("Enable Lua Airstrike Takeover")}
         </label>
       </div>
 
@@ -391,22 +388,22 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                Quick Presets
+                {__t("Quick Presets")}
               </span>
               <span className="text-[10px] text-stone-400 dark:text-stone-500">
-                Starting points. Tweak any parameter below.
-              </span>
+{__t("Starting points. Tweak any parameter below.")}
+</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {AIRSTRIKE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
-                  title={preset.summary}
+                  title={__t(preset.summary)}
                   onClick={() => update(preset.apply(air))}
                   className="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-forge-400 hover:bg-forge-50 hover:text-forge-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-forge-600 dark:hover:bg-forge-950/40 dark:hover:text-forge-300"
                 >
-                  {preset.label}
+                  {__t(preset.label)}
                 </button>
               ))}
             </div>
@@ -551,7 +548,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   onChange={(e) => update({ stopOnTurnEnd: e.target.checked })}
                   className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                 />
-                Cancel if turn ends early
+                {__t("Cancel if turn ends early")}
               </label>
             </div>
           </div>
@@ -778,7 +775,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     onChange={(e) => updateRelease({ lead: e.target.checked })}
                     className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                   />
-                  Ballistic Lead Solver
+                  {__t("Ballistic Lead Solver")}
                 </label>
               )}
               <div>
@@ -847,7 +844,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
                   <Gauge className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
-                  Speed &amp; Flight Curve
+                  {__t("Speed & Flight Curve")}
                 </span>
                 <span className="font-mono text-[10px] text-stone-400">{__t("approach → slow → release → recover → exit")}</span>
               </div>
@@ -1047,7 +1044,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                 <div>
                   <label htmlFor="air-spd-divevy" className={labelClass}>
                     {air.speed.altitudeMode === 'crash_dive'
-                      ? 'Dive Rate (0 = auto-aim target)'
+                      ? __t('Dive Rate (0 = auto-aim target)')
                       : 'Vertical Speed (px/f)'}
                   </label>
                   <NumberInput
@@ -1062,7 +1059,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   />
                   {air.speed.altitudeMode === 'crash_dive' && air.speed.diveVy === 0 && (
                     <p className="mt-1 text-[10px] text-stone-400">
-                      Auto-computes vertical slope from entry height directly into clicked target.
+{__t("Auto-computes vertical slope from entry height directly into clicked target.")}
                     </p>
                   )}
                 </div>
@@ -1075,7 +1072,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
                 <Package className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                Payload &amp; Launch Velocity
+                {__t("Payload & Launch Velocity")}
               </span>
               <span className="font-mono text-[10px] text-stone-400">{"payload"}</span>
             </div>
@@ -1184,9 +1181,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
             {isMissilePayload && (
               <p className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] text-stone-600 dark:border-stone-700 dark:bg-stone-950/40 dark:text-stone-400">
-                Missile payloads emit a <span className="font-mono">projectile = {'{ ... }'}</span>{' '}
-                sub-table on the claim. Edit bomb physics, bounce/homing/roam/dig actions, cluster
-                bursts, custom flight art, ribbon trails, and explosion bursts in the other tabs.
+<Rich text="Missile payloads emit a <code>{snippet}</code> sub-table on the claim. Edit bomb physics, bounce/homing/roam/dig actions, cluster bursts, custom flight art, ribbon trails, and explosion bursts in the other tabs." vars={{ snippet: "projectile = { ... }" }} />
               </p>
             )}
 
@@ -1255,7 +1250,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     }
                     className="h-3.5 w-3.5 rounded text-forge-600"
                   />
-                  Dud-proof
+                  {__t("Dud-proof")}
                 </label>
               </div>
             )}
@@ -1434,7 +1429,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
                   <Crosshair className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
-                  Strafe Aim, Trails &amp; Casings
+                  {__t("Strafe Aim, Trails & Casings")}
                 </span>
                 <span className="font-mono text-[10px] text-stone-400">{"strafe"}</span>
               </div>
@@ -1562,7 +1557,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     onChange={(e) => updateStrafe({ targetSeek: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600"
                   />
-                  Auto-seek worms in target box
+                  {__t("Auto-seek worms in target box")}
                 </label>
 
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-300">
@@ -1572,7 +1567,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     onChange={(e) => updateStrafe({ trailEnabled: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600"
                   />
-                  Tracer Ribbon Trail (wf.sdk)
+                  {__t("Tracer Ribbon Trail (wf.sdk)")}
                 </label>
 
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-300">
@@ -1582,7 +1577,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     onChange={(e) => updateStrafe({ casingEnabled: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600"
                   />
-                  Eject Shell Casings
+                  {__t("Eject Shell Casings")}
                 </label>
               </div>
 
@@ -1697,7 +1692,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                     onChange={(e) => updateStrafe({ artEnabled: e.target.checked })}
                     className="h-3.5 w-3.5 rounded text-forge-600"
                   />
-                  Draw custom GPU strafe bullet sheet
+                  {__t("Draw custom GPU strafe bullet sheet")}
                 </label>
                 {air.strafe.artEnabled && (
                   <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/50 p-2.5 dark:border-stone-700 dark:bg-stone-950/30">
@@ -1748,7 +1743,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
                 <span className="flex items-center gap-1.5">
                   <Plane className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                  Aircraft Art, Banking, Crash &amp; Audio
+                  {__t("Aircraft Art, Banking, Crash & Audio")}
                 </span>
                 <ChevronDown
                   className="h-4 w-4 text-stone-400 transition-transform group-open:rotate-180"
@@ -1782,7 +1777,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       >
                         {STOCK_PLANE_SPRITES.map((s) => (
                           <option key={s.id} value={s.id}>
-                            {s.label}
+                            {__t(s.label)}
                           </option>
                         ))}
                       </select>
@@ -1950,7 +1945,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       onChange={(e) => updatePlane({ facingFlip: e.target.checked })}
                       className="h-3.5 w-3.5 rounded text-forge-600"
                     />
-                    Flip sprite horizontally (facing_flip)
+                    {__t("Flip sprite horizontally (facing_flip)")}
                   </label>
                 </div>
 
@@ -1959,7 +1954,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-200">
                       <Flame className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
-                      Hull, Terrain Crash &amp; Explosion
+                      {__t("Hull, Terrain Crash & Explosion")}
                     </span>
                     <span className="font-mono text-[10px] text-stone-400">{"crash_on_terrain / boom_*"}</span>
                   </div>
@@ -1972,7 +1967,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         onChange={(e) => updatePlane({ crashOnTerrain: e.target.checked })}
                         className="h-3.5 w-3.5 rounded text-forge-600"
                       />
-                      Crash on Terrain (explodes on solid land contact)
+                      {__t("Crash on Terrain (explodes on solid land contact)")}
                     </label>
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                       <input
@@ -1981,7 +1976,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         onChange={(e) => updatePlane({ crashOnWater: e.target.checked })}
                         className="h-3.5 w-3.5 rounded text-forge-600"
                       />
-                      Crash on Water
+                      {__t("Crash on Water")}
                     </label>
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                       <input
@@ -1995,7 +1990,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         }
                         className="h-3.5 w-3.5 rounded text-forge-600"
                       />
-                      Shootable Hull (can be shot down)
+                      {__t("Shootable Hull (can be shot down)")}
                     </label>
                   </div>
 
@@ -2202,7 +2197,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               onChange={(e) => updatePlane({ boomBelow: e.target.checked })}
                               className="h-3.5 w-3.5 rounded text-forge-600"
                             />
-                            Draw Behind Terrain (below)
+                            {__t("Draw Behind Terrain (below)")}
                           </label>
                           {air.plane.boomMode === 'native' && (
                             <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">
@@ -2219,7 +2214,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                                 }
                                 className="h-3.5 w-3.5 rounded text-forge-600"
                               />
-                              Add PX Effects Burst
+                              {__t("Add PX Effects Burst")}
                             </label>
                           )}
                         </div>
@@ -2282,7 +2277,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                               }
                               className="h-3.5 w-3.5 rounded text-forge-600"
                             />
-                            Include Smoke Plume
+                            {__t("Include Smoke Plume")}
                           </label>
                         </div>
                       )}
@@ -2324,17 +2319,16 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         className="h-3.5 w-3.5 rounded text-forge-600"
                       />
                       <Orbit className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
-                      Attach FX Emitter to Flying Aircraft (fx.emitter)
+                      {__t("Attach FX Emitter to Flying Aircraft (fx.emitter)")}
                     </label>
                     <p className="pl-5 text-[11px] text-stone-500 dark:text-stone-400">
-                      Rides the aircraft hull with facing-mirrored offsets and cleans up on exit or crash. Tune bolts, rings, ribbons, and offsets in{' '}
-                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Effects & Libraries → Emitter")}</span>
+<Rich text="Rides the aircraft hull with facing-mirrored offsets and cleans up on exit or crash. Tune bolts, rings, ribbons, and offsets in <strong>Effects & Libraries → Emitter</strong>." />
                       .
                     </p>
                   </div>
                   {project.emitter?.enabled && project.emitter.anchor === 'plane' && (
                     <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                      {project.emitter.planeAlsoRound ? 'Plane + Payload' : 'Plane Only'}
+                      {project.emitter.planeAlsoRound ? __t('Plane + Payload') : __t('Plane Only')}
                     </span>
                   )}
                 </div>
@@ -2389,7 +2383,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                       className="inline-flex items-center gap-1 rounded-lg border border-forge-300 bg-forge-50 px-2 py-1 text-[11px] font-semibold text-forge-700 hover:bg-forge-100 dark:border-forge-700 dark:bg-forge-950/50 dark:text-forge-300"
                     >
                       <Plus className="h-3 w-3" aria-hidden="true" />
-                      Add Part
+                      {__t("Add Part")}
                     </button>
                   </div>
 
@@ -2403,14 +2397,14 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <input
                               type="text"
-                              value={part.label}
+                              value={__t(part.label)}
                               onChange={(e) => patchPart(idx, { label: e.target.value })}
                               className="w-40 rounded border border-stone-200 bg-white px-2 py-1 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                             />
                             <button
                               type="button"
                               onClick={() => removePart(idx)}
-                              aria-label={`Remove ${part.label}`}
+                              aria-label={`Remove ${__t(part.label)}`}
                               className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2418,7 +2412,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                           </div>
                           <SheetUploadRow
                             id={`air-part-${idx}`}
-                            label={`${part.label} Sheet`}
+                            label={`${__t(part.label)} Sheet`}
                             asset={part.sheet}
                             onPick={(sheet) => patchPart(idx, { sheet, spriteMode: 'custom' })}
                             onRemove={() => patchPart(idx, { sheet: undefined })}
@@ -2484,7 +2478,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                                 onChange={(e) => patchPart(idx, { trackGun: e.target.checked })}
                                 className="rounded text-forge-600"
                               />
-                              Track gun aim
+                              {__t("Track gun aim")}
                             </label>
                             <label className="flex cursor-pointer items-center gap-1.5">
                               <input
@@ -2493,7 +2487,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                                 onChange={(e) => patchPart(idx, { aimSync: e.target.checked })}
                                 className="rounded text-forge-600"
                               />
-                              Aim-synced frames
+                              {__t("Aim-synced frames")}
                             </label>
                             <label className="flex cursor-pointer items-center gap-1.5">
                               <input
@@ -2502,7 +2496,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                                 onChange={(e) => patchPart(idx, { firingFrames: e.target.checked })}
                                 className="rounded text-forge-600"
                               />
-                              Muzzle flash frame
+                              {__t("Muzzle flash frame")}
                             </label>
                           </div>
                         </div>

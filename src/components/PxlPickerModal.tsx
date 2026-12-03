@@ -5,7 +5,7 @@ import type { PxlActiveScope, PxlPickerRequest } from '../context/PxlLibraryCont
 import { pxlArtToFile } from '../utils/pxl/loadPxl';
 import { basenameOfAsset } from '../utils/pxl/readSpriteScripts';
 import { PxlArtTile } from './PxlArtTile';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface PxlPickerModalProps {
   request: PxlPickerRequest;
@@ -104,7 +104,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
               <Library className="h-4 w-4 text-amber-500" />
               {request.label ||
                 (request.accept === 'sound'
-                  ? 'Pick WAV from .pxl Library'
+                  ? __t('Pick WAV from .pxl Library')
                   : 'Pick Sprite from .pxl Library')}
             </h2>
             <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
@@ -149,7 +149,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
               }}
               className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
             >
-              <option value="all">All libraries ({libraries.length})</option>
+<option value="all"><Rich text="All libraries ({count})" vars={{ count: libraries.length }} /></option>
               {libraries.map((lib) => (
                 <option key={lib.key} value={lib.key}>
                   {lib.fileName}
@@ -191,7 +191,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-forge-500 dark:border-stone-700 dark:text-stone-200"
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            <span>{loading ? 'Loading...' : 'Open .pxl'}</span>
+            <span>{loading ? __t('Loading...') : __t('Open .pxl')}</span>
           </button>
         </div>
 
@@ -201,8 +201,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
               <Library className="h-8 w-8 text-stone-400" />
               <p className="text-xs font-semibold text-stone-700 dark:text-stone-200">{__t("No `.pxl` libraries loaded yet")}</p>
               <p className="max-w-sm text-[11px] text-stone-500 dark:text-stone-400">
-                Open one or more `.pxl` files from your Project X `Libs/` folder to browse their
-                sprites and sounds.
+{__t("Open one or more `.pxl` files from your Project X `Libs/` folder to browse their sprites and sounds.")}
               </p>
               <button
                 type="button"
@@ -210,13 +209,13 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
                 className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-forge-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forge-700"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
-                Open .pxl file(s)
+                {__t("Open .pxl file(s)")}
               </button>
             </div>
           ) : entries.length === 0 ? (
             <div className="flex h-48 flex-col items-center justify-center gap-1.5 text-center text-xs text-stone-500">
               <p>
-                No matching {request.accept === 'sound' ? 'WAVs' : 'sprites'} found.
+                No matching {request.accept === 'sound' ? __t('WAVs') : 'sprites'} found.
               </p>
               {onlyWeaponArt && hasScope && (
                 <button
@@ -229,8 +228,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
           ) : (
             <>
               <div className="mb-2 text-[11px] text-stone-500 dark:text-stone-400">
-                Showing {visible.length} of {entries.length}{' '}
-                {request.accept === 'sound' ? 'WAVs' : 'sprites'}
+<Rich text="Showing {shown} of {total} {kind}" vars={{ shown: visible.length, total: entries.length, kind: request.accept === 'sound' ? __t('WAVs') : __t('sprites') }} />
               </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
                 {visible.map(({ lib, art }) => (
@@ -250,7 +248,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
                     onClick={() => setLimit((prev) => prev + CHUNK_SIZE)}
                     className="rounded-lg border border-stone-300 px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
                   >
-                    Show {Math.min(CHUNK_SIZE, entries.length - visible.length)} more
+<Rich text="Show {count} more" vars={{ count: Math.min(CHUNK_SIZE, entries.length - visible.length) }} />
                   </button>
                 </div>
               )}

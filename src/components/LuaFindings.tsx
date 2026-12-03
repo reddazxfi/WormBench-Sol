@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Info, XCircle, Wrench } from 'lucide-react';
 import type { LuaFinding } from '../utils/luaCheck';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface LuaFindingsProps {
   findings: LuaFinding[];
@@ -45,10 +45,12 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
   const rest = findings.length - shown.length;
 
   const counts = [
-    errors > 0 ? `${errors} blocking issue${errors === 1 ? '' : 's'}` : '',
-    warnings > 0 ? `${warnings} warning${warnings === 1 ? '' : 's'}` : '',
-    infos > 0 ? `${infos} advisor${infos === 1 ? 'y' : 'ies'}` : '',
-    notGenerated > 0 ? `${notGenerated} in code the editor did not generate` : '',
+    errors > 0 ? count(errors, 'blockingIssue') : '',
+    warnings > 0 ? count(warnings, 'warning') : '',
+    infos > 0 ? count(infos, 'advisory') : '',
+    notGenerated > 0
+      ? __t('{count} in code the editor did not generate', { count: notGenerated })
+      : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -91,7 +93,7 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
               <Info className="mt-0.5 h-3 w-3 shrink-0 text-stone-400" aria-hidden="true" />
             )}
             <span className="shrink-0 font-mono text-stone-500 dark:text-stone-400">
-              line {finding.line}
+<Rich text="line {line}" vars={{ line: finding.line }} />
             </span>
             <span className="min-w-0">
               {finding.message}
@@ -110,10 +112,10 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
                 type="button"
                 onClick={() => onFix(finding)}
                 className="ml-auto flex shrink-0 items-center gap-1 rounded-md border border-stone-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-                title={`Rewrite ${finding.fix.from} to ${finding.fix.to}`}
+                title={__t("Rewrite {from} to {to}", { from: finding.fix.from, to: finding.fix.to })}
               >
                 <Wrench className="h-2.5 w-2.5" aria-hidden="true" />
-                Fix
+                {__t("Fix")}
               </button>
             )}
           </li>
@@ -121,14 +123,12 @@ export const LuaFindings: React.FC<LuaFindingsProps> = ({
       </ul>
       {rest > 0 && (
         <p className="text-[10px] text-stone-500 dark:text-stone-400">
-          {rest} more finding{rest === 1 ? '' : 's'} in this file.
+          {__t('{count} more in this file.', { count: count(rest, 'finding') })}
         </p>
       )}
       {notGenerated > 0 && (
         <p className="text-[10px] leading-snug text-stone-600 dark:text-stone-300">
-          A finding marked <span className="font-mono">{__t("custom")}</span> is inside code the editor did
-          not generate: your custom Lua, or a hook an imported bundle put there. Nothing in the file
-          declares those names, so it fails when the hook runs. Edit the custom Lua before exporting.
+<Rich text="A finding marked <code>custom</code> is inside code the editor did not generate: your custom Lua, or a hook an imported bundle put there. Nothing in the file declares those names, so it fails when the hook runs. Edit the custom Lua before exporting." />
         </p>
       )}
     </div>

@@ -5,7 +5,7 @@ import { FLIGHT_TRAIL_PRESETS, mergeFlightTrailConfig } from '../data/flightTrai
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface FlightTrailModalProps {
   open: boolean;
@@ -201,7 +201,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 onChange={(event) => onChange({ enabled: event.target.checked })}
                 className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
               />
-              Enable Custom Trail
+              {__t("Enable Custom Trail")}
             </label>
             <button
               type="button"
@@ -218,14 +218,14 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               <Sparkles className="h-3.5 w-3.5" />
-              Quick Presets
+              {__t("Quick Presets")}
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {FLIGHT_TRAIL_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
-                  title={preset.hint}
+                  title={__t(preset.hint)}
                   onClick={() => onChange({ ...preset.patch, enabled: true })}
                   className="cursor-pointer rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/60 dark:border-stone-700 dark:bg-stone-950/40 dark:hover:border-forge-600 dark:hover:bg-forge-950/30"
                 >
@@ -233,7 +233,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                     {preset.name}
                   </div>
                   <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
-                    {preset.hint}
+                    {__t(preset.hint)}
                   </div>
                 </button>
               ))}
@@ -243,7 +243,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
           <div className="rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
             <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               <Upload className="h-3.5 w-3.5" />
-              Sprite Sheet
+              {__t("Sprite Sheet")}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div
@@ -302,7 +302,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                       className="flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-rose-600 hover:underline dark:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      Clear
+                      {__t("Clear")}
                     </button>
                   )}
                 </div>
@@ -310,8 +310,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                   {sheetPath}
                 </p>
                 <p className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                  A single PNG needs no frame count. A vertical strip slices into {t.frames} cells of{' '}
-                  {t.cellW}x{t.cellH}.
+<Rich text="A single PNG needs no frame count. A vertical strip slices into {frames} cells of {w}x{h}." vars={{ frames: t.frames, w: t.cellW, h: t.cellH }} />
                 </p>
               </div>
             </div>
@@ -390,7 +389,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
             )}
             {t.frames === 1 && (
               <p className="mt-2 rounded-lg border border-sky-200 bg-sky-50/70 px-2.5 py-1.5 text-[10px] leading-snug text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
-                A single frame still animates: fade-out, scale-out, tint gradient and spin all move it.
+                {__t("A single frame still animates: fade-out, scale-out, tint gradient and spin all move it.")}
               </p>
             )}
           </div>
@@ -398,7 +397,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
           <div className="rounded-xl border border-stone-200 p-3.5 dark:border-stone-700">
             <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               <Gauge className="h-3.5 w-3.5" />
-              Original Game Trail Controls
+              {__t("Original Game Trail Controls")}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <RangeField label={__t("Density")} value={t.power} min={0} max={100} step={1} onChange={(power) => onChange({ power })} />
@@ -412,7 +411,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 onChange={(event) => onChange({ hideNativeTrail: event.target.checked })}
                 className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
               />
-              Hide the native WA trail while this brush is on
+              {__t("Hide the native WA trail while this brush is on")}
             </label>
           </div>
 
@@ -427,7 +426,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
-              Shape and Fade
+              {__t("Shape and Fade")}
             </button>
             <button
               type="button"
@@ -439,7 +438,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Physics and Nozzle
+              {__t("Physics and Nozzle")}
             </button>
           </div>
 
@@ -483,7 +482,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                       onChange={(event) => onChange({ colorEnd: event.target.checked ? t.color : '' })}
                       className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                     />
-                    Fade to a second tint
+                    {__t("Fade to a second tint")}
                   </label>
                 </div>
                 <label className="space-y-1">
@@ -514,7 +513,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                     onChange={(event) => onChange({ rainbow: event.target.checked })}
                     className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                   />
-                  Rainbow hue
+                  {__t("Rainbow hue")}
                 </label>
               </div>
             </div>
@@ -533,8 +532,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                 <RangeField label={__t("Nozzle Offset Y")} value={t.offsetY} min={-128} max={128} step={1} suffix=" px" onChange={(offsetY) => onChange({ offsetY })} />
               </div>
               <p className="rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-[10px] leading-snug text-stone-500 dark:border-stone-700 dark:bg-stone-950/40 dark:text-stone-400">
-                Offset is in sheet pixels, rotated with the missile heading. A positive Y pushes the
-                exhaust toward the tail on art that points up.
+{__t("Offset is in sheet pixels, rotated with the missile heading. A positive Y pushes the exhaust toward the tail on art that points up.")}
               </p>
             </div>
           )}
@@ -542,7 +540,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
 
         <div className="flex items-center justify-between gap-2 border-t border-stone-200/80 bg-stone-50/80 px-5 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
           <span className="text-[10px] text-stone-500 dark:text-stone-400">
-            Deterministic 50 Hz brush particles, capped at {t.maxParticles}.
+<Rich text="Deterministic 50 Hz brush particles, capped at {count}." vars={{ count: t.maxParticles }} />
           </span>
           <button
             type="button"

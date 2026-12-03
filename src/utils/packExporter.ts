@@ -61,6 +61,7 @@ import {
   dedupeSheets,
 } from './sheetDedupe';
 import { checkLua } from './luaCheck';
+import { t as __t } from '../i18n';
 import { ID_MAX, isUnderNamespace } from './weaponId';
 import {
   createDefaultHoldSheet,
@@ -539,16 +540,20 @@ export function validateBundle(
   const seen = new Set<string>();
   const seenFolders = new Map<string, string>();
   for (const project of pack.weapons) {
-    if (seen.has(project.id)) problems.push(`${project.id} is declared twice`);
+    if (seen.has(project.id)) problems.push(__t('{id} is declared twice', { id: project.id }));
     seen.add(project.id);
     if (project.id.length > ID_MAX) {
-      problems.push(`${project.id} exceeds ${ID_MAX} characters`);
+      problems.push(__t('{id} exceeds {max} characters', { id: project.id, max: ID_MAX }));
     }
     const weaponDir = sanitizeModFolder(project.id).toLowerCase();
     const existingOwner = seenFolders.get(weaponDir);
     if (existingOwner && existingOwner !== project.id) {
       problems.push(
-        `${project.id} shares output folder \`${weaponDir}\` with ${existingOwner}`,
+        __t('`{id}` shares output folder `{folder}` with {owner}', {
+            id: project.id,
+            folder: weaponDir,
+            owner: existingOwner,
+          }),
       );
     } else {
       seenFolders.set(weaponDir, project.id);
@@ -560,32 +565,35 @@ export function validateBundle(
     // a bundle called `lucia.arsenal`.
     if (!isUnderNamespace(project.id, pack.id)) {
       problems.push(
-        `${project.id || '(no id)'} isn't under the bundle id (${pack.id}), so an installed bundle could already claim it`,
+        __t("{id} isn't under the bundle id ({bundle}), so an installed bundle could already claim it", {
+            id: project.id || '(no id)',
+            bundle: pack.id,
+          }),
       );
     }
   }
   for (const match of modToml.matchAll(/entry = "([^"]+)"/g)) {
     const path = match[1];
-    if (!present(path)) problems.push(`\`${path}\` isn't in the bundle`);
+    if (!present(path)) problems.push(__t("`{path}` isn't in the bundle", { path }));
   }
   const modIconMatch = /^mod_icon = "([^"]+)"/m.exec(modToml);
   if (modIconMatch && !present(modIconMatch[1])) {
-    problems.push(`declared mod_icon \`${modIconMatch[1]}\` isn't in the bundle`);
+    problems.push(__t("declared mod_icon `{path}` isn't in the bundle", { path: modIconMatch[1] }));
   }
   for (const match of modToml.matchAll(/^icon = "([^"]+)"/gm)) {
     const path = match[1];
     if (path.includes('/') && !present(path)) {
-      problems.push(`declared icon \`${path}\` isn't in the bundle`);
+      problems.push(__t("declared icon `{path}` isn't in the bundle", { path }));
     }
   }
   const declared = new Map<string, number>();
   for (const match of modToml.matchAll(/\[sprites\."([^"]+)"\]/g)) {
     const path = match[1];
-    if (!present(path)) problems.push(`declared sheet \`${path}\` isn't in the bundle`);
+    if (!present(path)) problems.push(__t("declared sheet `{path}` isn't in the bundle", { path }));
     declared.set(path, (declared.get(path) ?? 0) + 1);
   }
   for (const [path, count] of declared) {
-    if (count > 1) problems.push(`\`${path}\` is declared ${count} times`);
+    if (count > 1) problems.push(__t('`{path}` is declared {count} times', { path, count }));
   }
 
   const depsMatch = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(modToml);
@@ -606,12 +614,12 @@ export function validateBundle(
     const path = `${folder}/weapons/${sanitizeModFolder(project.id)}.lua`;
     const source = files.get(path);
     if (typeof source !== 'string') {
-      problems.push(`\`${path}\` was not generated`);
+      problems.push(__t('`{path}` was not generated', { path }));
       continue;
     }
     const wepMatch = /\bwep\s*=\s*"([^"]+\.wep)"/i.exec(source);
     if (wepMatch && !present(wepMatch[1])) {
-      problems.push(`${project.name || project.id}: \`${wepMatch[1]}\` isn't in the bundle`);
+      problems.push(__t("{name}: `{path}` isn't in the bundle", { name: project.name || project.id, path: wepMatch[1] }));
     }
     const soundsMatch = /\bsounds\s*=\s*\{([^}]*)\}/.exec(source);
     if (soundsMatch) {
@@ -619,7 +627,7 @@ export function validateBundle(
         const wav = s[1];
         if (wav.startsWith('soundbank/')) continue;
         if (!present(wav)) {
-          problems.push(`${project.name || project.id}: declared sound \`${wav}\` isn't in the bundle`);
+          problems.push(__t("{name}: declared sound `{path}` isn't in the bundle", { name: project.name || project.id, path: wav }));
         }
       }
     }
@@ -629,13 +637,15 @@ export function validateBundle(
         const spritePath = s[2];
         if (!spritePath.includes('/') || spritePath.startsWith('wf-lib/')) continue;
         if (!present(spritePath)) {
-          problems.push(`${project.name || project.id}: declared sprite \`${spritePath}\` isn't in the bundle`);
+          problems.push(__t("{name}: declared sprite `{path}` isn't in the bundle", { name: project.name || project.id, path: spritePath }));
         }
       }
     }
     if (source.includes('air.strike(') && !source.includes('wf-lib/wfws_airstrike')) {
       problems.push(
-        `${project.name || project.id}: calls \`air.strike\` without requiring \`wf-lib/wfws_airstrike\``,
+        __t('{name}: calls `air.strike` without requiring `wf-lib/wfws_airstrike`', {
+            name: project.name || project.id,
+          }),
       );
     }
     if (
@@ -643,7 +653,9 @@ export function validateBundle(
       !source.includes('wf-lib/wfws_firing')
     ) {
       problems.push(
-        `${project.name || project.id}: calls \`firing.*\` without requiring \`wf-lib/wfws_firing\``,
+        __t('{name}: calls `firing.*` without requiring `wf-lib/wfws_firing`', {
+            name: project.name || project.id,
+          }),
       );
     }
     const availableRequires = availableRequiresForCheck(source, manifestDeps, localLuaModules);
@@ -654,11 +666,16 @@ export function validateBundle(
       const lines = [...new Set(blocking.map((finding) => finding.line))].join(', ');
       const rules = [...new Set(blocking.map((finding) => finding.rule))].join(', ');
       problems.push(
-        `${project.name || project.id}: ${blocking.length} blocking finding(s) at line ${lines} (${rules})`,
+        __t('{name}: {count} blocking finding(s) at line {lines} ({rules})', {
+            name: project.name || project.id,
+            count: blocking.length,
+            lines,
+            rules,
+          }),
       );
     }
   }
   if (problems.length > 0) {
-    throw new Error(`this bundle would not load: ${problems.join('; ')}`);
+    throw new Error(__t('this bundle would not load: {problems}', { problems: problems.join('; ') }));
   }
 }

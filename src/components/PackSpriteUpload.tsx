@@ -8,7 +8,7 @@ import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface PackSpriteUploadProps {
   project: WeaponProject;
@@ -235,7 +235,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
           className="px-2.5 py-1.5 text-xs font-medium bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-300 dark:border-stone-700 rounded-md transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
-          <span>{asset ? 'Change PNG' : 'Upload PNG'}</span>
+          <span>{asset ? __t('Change PNG') : __t('Upload PNG')}</span>
         </button>
         <SpritePickButton
           accept="image"
@@ -250,11 +250,11 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 {path}
               </span>
               {asset.file && (
-                <span className="text-stone-400"> ({(asset.file.size / 1024).toFixed(1)} KB)</span>
+                <span className="text-stone-400"> <Rich text=" ({size} KB)" vars={{ size: (asset.file.size / 1024).toFixed(1) }} /></span>
               )}
             </span>
           ) : (
-            <span>Upload a PNG or GIF to replace stock art.</span>
+            <span>{__t("Upload a PNG or GIF to replace stock art.")}</span>
           )}
         </div>
       </div>
@@ -268,7 +268,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
                 title={
                   isGif
-                    ? 'GIF files use their built-in frame timing.'
+                    ? __t('GIF files use their built-in frame timing.')
                     : 'Number of vertical frames in the PNG sheet (1 = still image).'
                 }
               >{__t("Frames")}</label>
@@ -276,7 +276,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
                 title={
                   isGif
-                    ? 'GIF files use their built-in frame timing.'
+                    ? __t('GIF files use their built-in frame timing.')
                     : 'Number of vertical frames in the PNG sheet (1 = still image).'
                 }
               >
@@ -328,11 +328,11 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
               <label
                 htmlFor={rotateId}
                 className="text-[11px] font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
-                title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
+                title={__t('Bakes a 360° directional strip of {count} (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.', { count: count(rotateFrames, 'frame') })}
               >{__t("Rotation sheet")}</label>
               <span
                 className="-m-1.5 p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-help shrink-0"
-                title={`Bakes a 360° directional strip of ${rotateFrames} frames (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.`}
+                title={__t('Bakes a 360° directional strip of {count} (frame 0 pointing up, rotating clockwise) and sets animation mode to follow flight direction.', { count: count(rotateFrames, 'frame') })}
               >
                 <HelpCircle className="w-3 h-3" />
               </span>
@@ -362,7 +362,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
               ) : (
                 <RotateCw className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
               )}
-              <span>{asset.rotationFrames ? 'Rebuild sheet' : 'Rotate into sheet'}</span>
+              <span>{asset.rotationFrames ? __t('Rebuild sheet') : __t('Rotate into sheet')}</span>
             </button>
             {asset.rotationFrames && (
               <button

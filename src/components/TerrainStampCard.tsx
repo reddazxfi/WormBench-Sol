@@ -27,7 +27,7 @@ import {
   UnitNumberInput,
   buildTooltip,
 } from './RecordEditor';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -220,10 +220,10 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             title={
               stamp.enabled
                 ? sheet
-                  ? 'Write the stamp into on_explode.'
+                  ? __t('Write the stamp into on_explode.')
                   : 'On without a picture: the pierce runs, nothing is stamped.'
                 : sheet
-                  ? 'Turn the card on: the stamp and the pierce both live in on_explode.'
+                  ? __t('Turn the card on: the stamp and the pierce both live in on_explode.')
                   : 'Upload a sprite to stamp, or tick Pierce Targets below to use the card for damage alone.'
             }
           >
@@ -251,10 +251,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            WA's own blast runs <em>{__t("after")}</em> this callback, so its crater wipes the stamp. Turn on{' '}
-            <strong>{__t("Explosion Burst → Replace Game Blast")}</strong> (this page, one tab over) to carve
-            the crater first and keep the destroy-then-build effect. With the native blast the
-            stamp is only carved away.
+<Rich text="WA's own blast runs {timing} this callback, so its crater wipes the stamp. Turn on <strong>Explosion Burst → Replace Game Blast</strong> (this page, one tab over) to carve the crater first and keep the destroy-then-build effect. With the native blast the stamp is only carved away." vars={{ timing: __t('after') }} />
           </p>
         </div>
       )}
@@ -262,7 +259,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
       {stamp.enabled && !sheet && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>No stamp sprite yet, so nothing is written to the bundle.</p>
+<p>{__t("No stamp sprite yet, so nothing is written to the bundle.")}</p>
         </div>
       )}
 
@@ -290,7 +287,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                     {sheet.sourceName || sheet.fileName || 'stamp.png'}
                   </div>
                   <div className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
-                    {frames} frames · pointing up
+<Rich text="{frames} frames · pointing up" vars={{ frames }} />
                   </div>
                 </div>
                 <button
@@ -327,12 +324,12 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   {baking ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Baking 32 frames…
+                      {__t("Baking 32 frames…")}
                     </>
                   ) : (
                     <>
                       <Upload className="h-4 w-4" aria-hidden="true" />
-                      Upload a sprite <span className="font-normal">{__t("(it must point up)")}</span>
+                      <Rich text="Upload a sprite {hint}" vars={{ hint: __t('(it must point up)') }} />
                     </>
                   )}
                 </button>
@@ -367,11 +364,11 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                 ] as const
               ).map((option) => (
                 <button
-                  key={option.label}
+                  key={__t(option.label)}
                   type="button"
                   title={buildTooltip(
                     option.id
-                      ? 'Frame from the round’s heading as it bursts.'
+                      ? __t('Frame from the round’s heading as it bursts.')
                       : 'The same frame on every impact.',
                     'frame',
                   )}
@@ -382,7 +379,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                       : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                   }`}
                 >
-                  {option.label}
+                  {__t(option.label)}
                 </button>
               ))}
             </div>
@@ -421,7 +418,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                 </div>
               </div>
               <p className="mt-1 font-mono text-[10px] text-stone-500 dark:text-stone-400">
-                frame {fixedFrame} · {angleLabel(stamp.fixedAngle)}
+                <Rich text="frame {frame} · {angle}" vars={{ frame: fixedFrame, angle: angleLabel(stamp.fixedAngle) }} />
               </p>
             </div>
           )}
@@ -460,9 +457,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             />
             {impact.enabled && !stamp.enabled && (
               <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
-                <strong>{__t("Pierce Targets is on, but nothing will pierce yet:")}</strong> the pierce
-                rides <strong>{__t("Enable Stamp")}</strong> above, so it needs that ticked too. A stamp
-                sprite is optional when the card is only used for damage.
+                <Rich text="<strong>Pierce Targets is on, but nothing will pierce yet:</strong> the pierce rides <strong>Enable Stamp</strong> above, so it needs that ticked too. A stamp sprite is optional when the card is only used for damage." />
               </p>
             )}
             {impact.enabled ? (
@@ -539,7 +534,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                     >
                       {STAMP_HIT_KINDS.map((option) => (
                         <option key={option.id} value={option.id}>
-                          {option.label}
+                          {__t(option.label)}
                         </option>
                       ))}
                     </select>
@@ -586,20 +581,13 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                       <span>{__t("Taze Mines Instead of Detonating (px.electric)")}</span>
                     </label>
                   )}
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                    Every damageable thing inside the square is hit: worms, mines, crates and oil
-                    drums. The round only stamps the ground when it hit nothing, and a worm that
-                    survives the hit is still not buried (Worm Clearance).
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              {__t("Every damageable thing inside the square is hit: worms, mines, crates and oil drums. The round only stamps the ground when it hit nothing, and a worm that survives the hit is still not buried (Worm Clearance).")}
                   </p>
                 </div>
               </>
             ) : (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                The round bursts and its own blast does the damage, so nothing here applies. Tick{' '}
-                <strong>{__t("Pierce Targets")}</strong> to hit what it lands on instead: that zeroes the
-                blast, which is why only one of the two can be on. To change the burst itself, use
-                the Explosion Burst tab.
-              </p>
+                  <Rich text="The round bursts and its own blast does the damage, so nothing here applies. Tick <strong>Pierce Targets</strong> to hit what it lands on instead: that zeroes the blast, which is why only one of the two can be on. To change the burst itself, use the Explosion Burst tab." />
             )}
           </div>
 
@@ -650,7 +638,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                           : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                       }`}
                     >
-                      {option.label}
+                      {__t(option.label)}
                     </button>
                   ))}
                 </div>
@@ -689,21 +677,15 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               <span>{__t("Keep the sprite's own colours")}</span>
             </label>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
-              {stamp.wormClearance > 0
-                ? `The stamp is skipped while a live worm is within ${stamp.wormClearance} px of the impact point.`
-                : 'Worm clearance is off: a worm standing at the impact point is sealed under the stamp.'}
+            {stamp.wormClearance > 0
+              ? <Rich text="The stamp is skipped while a live worm is within {px} px of the impact point." vars={{ px: stamp.wormClearance }} />
+              : __t("Worm clearance is off: a worm standing at the impact point is sealed under the stamp.")}
             </p>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
-              WA's blast runs after <code className="font-mono">on_explode</code>, so a stamp only
-              survives a crater carved inside the callback, or no blast at all:{' '}
-              <strong>{__t("Damage On Impact")}</strong> zeroes the record's own explosion.{' '}
-              Custom <code className="font-mono">on_explode</code> code (Record page) runs before the
-              stamp and before the pierce: a <code className="font-mono">return</code> in it skips
-              both, which is how PX's ninja star avoids sticking into a worm.
+            <Rich text="WA's blast runs after <code>on_explode</code>, so a stamp only survives a crater carved inside the callback, or no blast at all: <strong>Damage On Impact</strong> zeroes the record's own explosion. Custom <code>on_explode</code> code (Record page) runs before the stamp and before the pierce: a <code>return</code> in it skips both, which is how PX's ninja star avoids sticking into a worm." />
             </p>
           </div>
         </div>
-
         {/* Strip preview */}
         <div className="space-y-2">
           <SubSectionTitle
@@ -722,7 +704,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                       frame={cardinal.frame}
                       frames={frames}
                       size={56}
-                      label={cardinal.label}
+                      label={__t(cardinal.label)}
                     />
                   ))}
                 </div>
@@ -741,7 +723,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               <div className="flex h-[120px] flex-col items-center justify-center gap-1 text-center">
                 <Stamp className="h-6 w-6 text-stone-600" aria-hidden="true" />
                 <p className="text-[11px] text-stone-500">
-                  Upload a sprite pointing up to bake the strip.
+                  {__t("Upload a sprite pointing up to bake the strip.")}
                 </p>
               </div>
             )}
@@ -750,7 +732,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
             {stamp.onImpact
               ? 'Impact angle: a round flying right stamps frame 8, falling frame 16, climbing frame 0.'
               : `Fixed angle: every impact stamps frame ${fixedFrame}.`}{' '}
-            Stamping needs a round WA blasts, mines and airstrike munitions are not offered.
+<Rich text="Stamping needs a round WA blasts, mines and airstrike munitions are not offered." />
           </p>
         </div>
       </div>

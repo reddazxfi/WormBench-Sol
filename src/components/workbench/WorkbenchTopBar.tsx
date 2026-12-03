@@ -99,8 +99,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           key: `${p.id}:${sub.id}`,
           panel: p,
           subTab: sub,
-          label: `${p.label} -> ${sub.label}`,
-          hint: `Jump directly to ${sub.label} inside ${p.label}`,
+          label: `${__t(p.label)} -> ${__t(sub.label)}`,
+          hint: `Jump directly to ${__t(sub.label)} inside ${__t(p.label)}`,
         });
       }
       const directMatch =
@@ -169,8 +169,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           type="button"
           onClick={onToggleLeft}
           aria-pressed={leftOpen}
-          title={leftOpen ? 'Collapse tool rail' : 'Show tool rail'}
-          aria-label={leftOpen ? 'Collapse tool rail' : 'Show tool rail'}
+          title={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
+          aria-label={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
           className="hidden lg:inline-flex shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
         >
           {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
@@ -268,7 +268,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
               <div className="max-h-64 overflow-y-auto p-1">
                 {results.length === 0 ? (
                   <div className="px-2.5 py-3 text-xs text-stone-500 dark:text-stone-400">
-                    No matching window or setting.
+                    {__t("No matching window or setting.")}
                   </div>
                 ) : (
                   results.map((entry, idx) => {
@@ -292,10 +292,10 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                           <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" aria-hidden="true" />
                           <div className="min-w-0">
                             <div className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">
-                              {entry.label}
+                              {__t(entry.label)}
                             </div>
                             <div className="truncate text-[10px] text-stone-500 dark:text-stone-400">
-                              {entry.hint}
+                              {__t(entry.hint)}
                             </div>
                           </div>
                         </div>
@@ -334,8 +334,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           type="button"
           onClick={onTogglePinDock}
           aria-pressed={pinDockOpen}
-          title={pinDockOpen ? 'Collapse pinned panels dock' : 'Show pinned panels dock'}
-          aria-label={pinDockOpen ? 'Collapse pinned panels dock' : 'Show pinned panels dock'}
+          title={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
+          aria-label={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
           className={`hidden lg:inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
             pinDockOpen
               ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
@@ -356,8 +356,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         <button
           type="button"
           onClick={onToggleDark}
-          title={isDark ? 'Switch to Sol Daylight (light theme)' : 'Switch to Sol Midnight Cosmos (dark theme)'}
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={isDark ? __t('Switch to Sol Daylight (light theme)') : __t('Switch to Sol Midnight Cosmos (dark theme)')}
+          aria-label={isDark ? __t('Switch to light theme') : __t('Switch to dark theme')}
           className="rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
         >
           {isDark ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5" />}
@@ -367,8 +367,8 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           type="button"
           onClick={onToggleRight}
           aria-pressed={rightOpen}
-          title={rightOpen ? 'Collapse bundle sidebar' : 'Show bundle sidebar'}
-          aria-label={rightOpen ? 'Collapse bundle sidebar' : 'Show bundle sidebar'}
+          title={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
+          aria-label={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
           className="hidden lg:inline-flex rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
         >
           {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
@@ -428,10 +428,10 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                   <Icon className="h-3.5 w-3.5 shrink-0 text-forge-600 dark:text-forge-400" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">
-                      {entry.label}
+                      {__t(entry.label)}
                     </div>
                     <div className="truncate text-[10px] text-stone-500 dark:text-stone-400">
-                      {entry.hint}
+                      {__t(entry.hint)}
                     </div>
                   </div>
                 </button>

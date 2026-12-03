@@ -88,7 +88,7 @@ import {
   type FloatingWindowState,
 } from './components/workbench/WorkbenchWindowManager';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
-import { t as __t, useLocale } from './i18n';
+import { t as __t, useLocale, count , Rich } from './i18n';
 
 const StageReadoutPill: React.FC<{
   statusBus: StageStatusBus;
@@ -991,8 +991,15 @@ export default function App() {
     setImportWarnings(warnings);
     showToast(
       warnings.length > 0
-        ? `Read ${imported.weapons.length} weapon${imported.weapons.length === 1 ? '' : 's'} into ${imported.id}, with ${warnings.length} export blocker${warnings.length === 1 ? '' : 's'}.`
-        : `Read ${imported.weapons.length} weapon${imported.weapons.length === 1 ? '' : 's'} into ${imported.id}.`,
+        ? __t('Read {weapons} into {bundle}, with {blockers}.', {
+            weapons: count(imported.weapons.length, 'weapon'),
+            bundle: imported.id,
+            blockers: count(warnings.length, 'blocker'),
+          })
+        : __t('Read {weapons} into {bundle}.', {
+            weapons: count(imported.weapons.length, 'weapon'),
+            bundle: imported.id,
+          }),
     );
   };
 
@@ -1090,10 +1097,17 @@ export default function App() {
     setActivePxlScope(items[0]?.scope);
     const skipNote =
       skipped.length > 0
-        ? ` (skipped ${skipped.length} blocked: ${skipped.slice(0, 2).join('; ')})`
+        ? __t(' (skipped {count}: {list})', {
+          count: count(skipped.length, 'blocker'),
+          list: skipped.slice(0, 2).join('; '),
+        })
         : '';
     showToast(
-      `Added ${items.length} weapon${items.length === 1 ? '' : 's'} from ${libName} to bundle${skipNote}.`,
+      __t('Added {weapons} from {source} to the bundle{note}.', {
+        weapons: count(items.length, 'weapon'),
+        source: libName,
+        note: skipNote,
+      }),
     );
   };
 
@@ -1114,7 +1128,7 @@ export default function App() {
         .filter((entry) => entry.names.length > 0);
       const named = unresolved
         .slice(0, 3)
-        .map((entry) => `${entry.label} (${entry.names.join(', ')})`)
+        .map((entry) => `${__t(entry.label)} (${entry.names.join(', ')})`)
         .join('; ');
       const namedMore =
         unresolved.length > 3 ? ` and ${unresolved.length - 3} more weapon(s)` : '';
@@ -1126,7 +1140,7 @@ export default function App() {
       const savedName = saved.path?.split(/[\\/]/).pop() ?? fileName;
       const contents =
         pack.weapons.length > 1
-          ? `${pack.weapons.length} weapons, one mod.toml & profile`
+          ? __t('{weapons}, one mod.toml & profile', { weapons: count(pack.weapons.length, 'weapon') })
           : 'mod.toml & profile';
       const warning =
         unresolved.length > 0
@@ -1205,7 +1219,7 @@ export default function App() {
           >
             <div className="min-w-0">
               <span className="font-semibold">
-                {importWarnings.length} export blocker{importWarnings.length === 1 ? '' : 's'}:
+                {__t('{count}:', { count: count(importWarnings.length, 'blocker') })}
               </span>{' '}
               <span className="font-mono text-[11px]">
                 {importWarnings.slice(0, 3).join(' · ')}
@@ -1341,7 +1355,7 @@ export default function App() {
                   }`}
                 >
                   <Sliders className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{activeToolMeta?.short ?? 'Edit'}</span>
+                  <span className="truncate">{activeToolMeta?.short ?? __t('Edit')}</span>
                 </button>
                 <button
                   type="button"
@@ -1397,7 +1411,7 @@ export default function App() {
                       >
                         {panels.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.label}
+                            {__t(p.label)}
                           </option>
                         ))}
                       </select>
@@ -1439,7 +1453,7 @@ export default function App() {
                           }`}
                         >
                           <Icon className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{p.label}</span>
+                          <span className="truncate">{__t(p.label)}</span>
                         </button>
                       );
                     })}
@@ -1621,7 +1635,7 @@ export default function App() {
                           className="rounded-xl border border-dashed p-4 text-center text-xs text-stone-500 dark:text-stone-400"
                           style={{ borderColor: 'var(--wb-border)' }}
                         >
-                          Click any tool from the left rail to pin it here. Lua &amp; Bundle Export opens floating by default and can still be pinned manually.
+                          {__t("Click any tool from the left rail to pin it here. Lua & Bundle Export opens floating by default and can still be pinned manually.")}
                         </div>
                       )}
                     </aside>
@@ -1824,10 +1838,10 @@ export default function App() {
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forge-400 dark:text-forge-600" aria-hidden="true" />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="font-semibold">
-                  Exported <span className="font-mono">{exportNotice.fileName}</span>
+                  <Rich text="Exported <code>{file}</code>" vars={{ file: exportNotice.fileName }} />
                 </div>
                 <div className="text-[11px] text-stone-300 dark:text-stone-600">
-                  Includes {exportNotice.contents}.
+                  <Rich text="Includes {contents}." vars={{ contents: exportNotice.contents }} />
                 </div>
                 {exportNotice.path ? (
                   <div className="rounded-lg border border-stone-700/80 bg-stone-950/80 p-2 dark:border-stone-300 dark:bg-white">
@@ -1846,7 +1860,7 @@ export default function App() {
                         className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-sky-300 hover:bg-stone-800 dark:text-sky-700 dark:hover:bg-stone-100 cursor-pointer"
                       >
                         <Copy className="h-3 w-3" aria-hidden="true" />
-                        <span>{copiedExportPath ? 'Copied' : 'Copy path'}</span>
+                        <span>{copiedExportPath ? __t('Copied') : __t('Copy path')}</span>
                       </button>
                     </div>
                     <code className="block break-all select-all font-mono text-[11px] text-stone-100 dark:text-stone-900">
@@ -1855,7 +1869,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="text-[11px] text-stone-300 dark:text-stone-600">
-                    Saved to your browser&apos;s Downloads folder.
+                    {__t("Saved to your browser's Downloads folder.")}
                   </div>
                 )}
                 {exportNotice.warning && (

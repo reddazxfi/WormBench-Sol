@@ -15,6 +15,7 @@ import {
 } from '../data/recordSchema';
 import { decodeRecordId } from '../data/stockSprites';
 import { DEFAULT_ID_NAMESPACE, slugId } from './weaponId';
+import { t as __t } from '../i18n';
 
 export interface WepParseResult {
   success: boolean;
@@ -162,7 +163,9 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
         rawOffsets: {},
         projectState: {},
         summary: [],
-        error: `Invalid .wep magic tag (expected [0x06, 0xDD, 0xBB, 0x5A], found [${Array.from(bytes.slice(0, 4)).map(b => '0x' + b.toString(16).toUpperCase()).join(', ')}]).`,
+        error: __t('Invalid .wep magic tag (expected [0x06, 0xDD, 0xBB, 0x5A], found [{found}]).', {
+              found: Array.from(bytes.slice(0, 4)).map((b) => '0x' + b.toString(16).toUpperCase()).join(', '),
+            }),
       };
     }
   }

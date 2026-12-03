@@ -4,7 +4,7 @@ import { assetUrl } from '../utils/assetUrl';
 import { tintedSheet } from '../utils/sheetTint';
 import { burstFade } from '../utils/previewSettings';
 import frozenWormSrc from '../../spec/wicestnd.png';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 /**
  * 50 Hz playback of the effects SDK's `px_effects` burst, which is what the
@@ -346,7 +346,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
         frozenWormImg.naturalHeight * scale,
       );
       ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = "10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = 'right';
       ctx.fillText('worm ref', width - 10, height - 5);
       ctx.restore();
@@ -504,7 +504,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
     ctx.lineTo(cx, cy + 5);
     ctx.stroke();
     ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(`${Math.round(currentRadiusForLabel(config, frame))}px`, 10, height - 10);
     if (zoom === 'fit') {
       ctx.fillText(`${scale.toFixed(2)}×`, 10, height - 24);
@@ -526,7 +526,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
             onClick={() => setPlaying((value) => !value)}
             className="px-2.5 py-1 text-[11px] font-semibold rounded bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700"
           >
-            {playing ? 'Pause' : 'Play'}
+            {playing ? __t('Pause') : __t('Play')}
           </button>
           <button
             type="button"
@@ -547,7 +547,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
                 : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700'
             }`}
           >
-            {zoom === 'fit' ? 'Fit' : '1×'}
+            {zoom === 'fit' ? __t('Fit') : '1×'}
           </button>
           <button
             type="button"
@@ -561,11 +561,11 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
             }`}
           >{__t("Worm")}</button>
           <span className="text-[10px] font-mono text-stone-400">
-            {String(Math.min(frame, live)).padStart(2, '0')} / {live} frames · 50 Hz
+            <Rich text="{frame} / {live} frames · 50 Hz" vars={{ frame: String(Math.min(frame, live)).padStart(2, '0'), live }} />
           </span>
         </div>
         <p className="text-[10px] text-stone-400">
-          Draws the SDK&apos;s own `beam`/`beam_glow` sheets additively, as the game does.
+          {__t("Draws the SDK's own `beam`/`beam_glow` sheets additively, as the game does.")}
         </p>
       </div>
     </div>

@@ -14,6 +14,7 @@ import { parseToml, type TomlDocument } from './modToml';
 import { scanLua, firstTable, isTable, type LuaTable } from './luaTable';
 import { applyPathAssignments, readAssignmentTable, readCallTable } from './luaTable';
 import { matchingBrace, resolveTableStrings, stringConstants } from './luaStrings';
+import { t as __t } from '../../i18n';
 
 /**
  * The source text of the table `source` was read from, when it can be known:
@@ -768,9 +769,9 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
           requires: [],
           unresolvedRequires: [],
           localLibraryRequires: [],
-          error: `no Lua module found for this component (tried ${candidates
-            .map((candidate) => candidate.name)
-            .join(', ')})`,
+          error: __t('No Lua module found for this component (tried {candidates}).', {
+          candidates: candidates.map((candidate) => candidate.name).join(', '),
+        }),
         });
         continue;
       }
@@ -889,10 +890,11 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
           recordPath || wepPath
             ? undefined
             : wepNames.length > 0
-              ? "the record is in a .wep file that isn't in this bundle"
-              : `no record table in ${modulePath} (looked in ${candidates
-                  .map((candidate) => candidate.name)
-                  .join(', ')})`,
+              ? __t("The record is in a .wep file that isn't in this bundle.")
+              : __t('No record table in {module} (looked in {candidates}).', {
+          module: modulePath,
+          candidates: candidates.map((candidate) => candidate.name).join(', '),
+        }),
       });
     }
   }

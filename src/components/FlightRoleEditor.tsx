@@ -8,7 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { FlightRoleArt, MissileAnimType } from '../types/weapon';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 const ANIM_OPTIONS: { id: MissileAnimType; label: string }[] = [
   { id: 'track', label: 'Track trajectory' },
@@ -133,11 +133,11 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
                       : 'text-stone-800 dark:text-stone-200'
                   }`}
                 >
-                  {mode.label}
+                  {__t(mode.label)}
                 </span>
                 {active && <CheckCircle2 className="w-3 h-3 text-forge-600 dark:text-forge-400" />}
               </div>
-              <div className="text-[10px] text-stone-500 leading-tight">{mode.hint}</div>
+              <div className="text-[10px] text-stone-500 leading-tight">{__t(mode.hint)}</div>
             </button>
           );
         })}
@@ -145,9 +145,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
 
       {sheetless && role.mode !== 'native' && (
         <p className="text-[11px] text-stone-500 dark:text-stone-400">
-          Uses the round&apos;s own flight sheet. The builder probes the terrain
-          around the nose each frame and cycles that sheet&apos;s frames while the
-          round is inside the land, so there is no digging image to upload.
+{__t("Uses the round's own flight sheet. The builder probes the terrain around the nose each frame and cycles that sheet's frames while the round is inside the land, so there is no digging image to upload.")}
         </p>
       )}
 
@@ -170,7 +168,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition-colors flex items-center gap-2 disabled:opacity-50"
             >
               <Upload className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
-              <span>{role.sheetFile ? 'Change sheet' : 'Upload sheet'}</span>
+              <span>{role.sheetFile ? __t('Change sheet') : __t('Upload sheet')}</span>
             </button>
             {role.sheetFile && (
               <button
@@ -213,7 +211,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               >
                 {ANIM_OPTIONS.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {option.label}
+                    {__t(option.label)}
                   </option>
                 ))}
               </select>
@@ -233,7 +231,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
                   htmlFor={`${uid}-${field.key}`}
                   className="text-[11px] font-medium text-stone-600 dark:text-stone-400"
                 >
-                  {field.label}
+                  {__t(field.label)}
                 </label>
                 <input
                   id={`${uid}-${field.key}`}
@@ -265,7 +263,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               />
               <div>
                 <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">{__t("Mirror when moving left")}</div>
-                <div className="text-[10px] text-stone-500">Flips on <code className="font-mono">vx &lt; 0</code>.</div>
+                <div className="text-[10px] text-stone-500"><Rich text={"Flips on <code>vx < 0</code>."} /></div>
               </div>
             </label>
           </div>
@@ -275,7 +273,7 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
       {role.mode === 'inherit' && !sheetless && (
         <p className="text-[11px] text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
           <ShieldOff className="w-3.5 h-3.5" />
-          No extra keys emitted; this role keeps the identity art.
+{__t("No extra keys emitted; this role keeps the identity art.")}
         </p>
       )}
 

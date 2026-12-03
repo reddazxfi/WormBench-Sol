@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Rich } from '../i18n';
 import { AlertTriangle } from 'lucide-react';
 import { frameFit } from '../utils/sheetFrames';
 import { imagePixelSize } from '../utils/imagePixelSize';
@@ -67,18 +68,13 @@ export const SheetFrameWarning: React.FC<SheetFrameWarningProps> = ({
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <div className="space-y-0.5">
         <p className="font-semibold">
-          {frames} frames don't divide the sheet height
+          <Rich text="{frames} frames don't divide the sheet height" vars={{ frames }} />
         </p>
         <p>
-          {w}×{h} px across {frames} frames leaves {fit.remainder} px over, so the engine can't
-          slice it ({h} ÷ {frames} = {fit.cell} px per frame with the remainder dropped) and fails
-          to load the image at all, which leaves the sprite invisible in game.
+<Rich text="{w}×{h} px across {frames} frames leaves {remainder} px over, so the engine can't slice it ({h} ÷ {frames} = {cell} px per frame with the remainder dropped) and fails to load the image at all, which leaves the sprite invisible in game." vars={{ w, h, frames, remainder: fit.remainder, cell: fit.cell }} />
         </p>
         <p className="text-rose-800/90 dark:text-rose-300/90">
-          Fix it either way: crop the sheet to {w}×{cropTo} ({fit.cell} px per frame)
-          {countHints.length > 0
-            ? `, or use a frame count that divides ${h}: ${countHints.join(', ')}.`
-            : `.`}
+{countHints.length > 0 ? (<Rich text="Fix it either way: crop the sheet to {w}×{cropTo} ({cell} px per frame), or use a frame count that divides {h}: {hints}." vars={{ w, cropTo, cell: fit.cell, h, hints: countHints.join(', ') }} />) : (<Rich text="Fix it either way: crop the sheet to {w}×{cropTo} ({cell} px per frame)." vars={{ w, cropTo, cell: fit.cell }} />)}
         </p>
       </div>
     </div>

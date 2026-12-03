@@ -553,8 +553,8 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                   onClick={() =>
                     onResizeWindow(win.id, { width: isWide ? 400 : 620, height: undefined })
                   }
-                  title={isWide ? 'Compact width' : 'Expand width'}
-                  aria-label={isWide ? 'Compact window width' : 'Expand window width'}
+                  title={isWide ? __t('Compact width') : __t('Expand width')}
+                  aria-label={isWide ? __t('Compact window width') : __t('Expand window width')}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
                 >
                   {isWide ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
@@ -571,8 +571,8 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleCollapse(win.id)}
-                  title={win.collapsed ? 'Expand window' : 'Roll up window'}
-                  aria-label={win.collapsed ? 'Expand window' : 'Roll up window'}
+                  title={win.collapsed ? __t('Expand window') : __t('Roll up window')}
+                  aria-label={win.collapsed ? __t('Expand window') : __t('Roll up window')}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
                 >
                   {win.collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
@@ -700,7 +700,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleCollapse(win.id)}
-                  title={isCollapsed ? 'Expand pinned panel' : 'Collapse pinned panel'}
+                  title={isCollapsed ? __t('Expand pinned panel') : __t('Collapse pinned panel')}
                   aria-label={isCollapsed ? `Expand ${__t(meta?.label ?? win.id)}` : `Collapse ${__t(meta?.label ?? win.id)}`}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
                 >

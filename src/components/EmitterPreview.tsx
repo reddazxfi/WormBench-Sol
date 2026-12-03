@@ -5,7 +5,7 @@ import { EMITTER_PRESETS } from '../data/emitter';
 import { assetUrl } from '../utils/assetUrl';
 import { hexOf, parseHexColour, tintedSheet } from '../utils/sheetTint';
 import { emitterReachWidths, emitterTrailWidths } from '../utils/previewSettings';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 /**
  * 50 Hz preview of `fx.emitter` (`wf-lib/effects/px_effects`), PX's
@@ -940,7 +940,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
 
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = 'left';
     const label = state.dead
       ? 'round gone, ribbon shedding'
@@ -975,7 +975,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
             className="inline-flex items-center gap-1 rounded-md border border-sky-300/80 bg-sky-50/80 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-100 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {playing ? <Pause className="h-3 w-3" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
-            <span>{playing ? 'Pause' : 'Play'}</span>
+            <span>{playing ? __t('Pause') : __t('Play')}</span>
           </button>
           <button
             type="button"
@@ -1014,7 +1014,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
           >{__t("Worm")}</button>
         </div>
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
-          {flies ? 'aim, fire, flight' : 'aiming loop'} · {frame} / {total} ticks · 50 Hz
+          <Rich text="{phase} · {frame} / {total} ticks · 50 Hz" vars={{ phase: flies ? __t('aim, fire, flight') : __t('aiming loop'), frame, total }} />
         </span>
       </div>
     </div>

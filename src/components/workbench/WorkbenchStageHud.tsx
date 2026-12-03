@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { PosePreviewMode, StageStatus, StageStatusBus } from '../../stage/types';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
-import { t as __t } from '../../i18n';
+import { t as __t, Rich } from '../../i18n';
 
 interface WorkbenchStageHudProps {
   playing: boolean;
@@ -112,12 +112,12 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
           type="button"
           onClick={onTogglePlay}
           aria-pressed={playing}
-          aria-label={playing ? 'Pause 50 Hz preview' : 'Play 50 Hz preview'}
+          aria-label={__t(playing ? __t('Pause 50 Hz preview') : __t('Play 50 Hz preview'))}
           title={__t("Play / Pause 50 Hz preview (P)")}
           className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-1.5 py-1 text-[10px] font-semibold text-stone-800 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 cursor-pointer whitespace-nowrap"
         >
           {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          <span>{playing ? 'Pause' : 'Play'}</span>
+          <span>{__t(playing ? __t('Pause') : __t('Play'))}</span>
         </button>
 
         <button
@@ -196,7 +196,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
           type="button"
           onClick={onToggleFacing}
           aria-pressed={facing === -1}
-          aria-label={`Flip shooter facing (currently ${facing === 1 ? 'Right' : 'Left'})`}
+          aria-label={`Flip shooter facing (currently ${facing === 1 ? __t('Right') : __t('Left')})`}
           className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer whitespace-nowrap"
         >
           <ArrowLeftRight className="h-3 w-3" />
@@ -248,7 +248,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
           className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-800 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
         >
           {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          <span>{playing ? 'Pause' : 'Play'}</span>
+          <span>{__t(playing ? __t('Pause') : __t('Play'))}</span>
         </button>
 
         <button
@@ -383,7 +383,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
               title={__t("Close all open windows")}
               className="rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-stone-500 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400 dark:hover:text-white cursor-pointer"
             >
-              Hide ({openWindowCount})
+              <Rich text="Hide ({count})" vars={{ count: openWindowCount }} />
             </button>
           </div>
         )}

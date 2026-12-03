@@ -70,24 +70,27 @@ export async function readFileTexts(list: FileList | File[] | null): Promise<Mod
  */
 export const ZIP_LIMITS = { entries: 4096, textBytes: 48 * 1024 * 1024 };
 
-const tooBig = (name: string, what: string) =>
-  new Error(`${name} ${what}, more than an import reads.`);
+import { t as __t } from '../../i18n';
 
 export async function readZipTexts(file: File): Promise<ModFile[]> {
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const entries = Object.entries(zip.files).filter(([, entry]) => !entry.dir);
   if (entries.length > ZIP_LIMITS.entries) {
-    throw tooBig(file.name, `holds ${entries.length} files (limit ${ZIP_LIMITS.entries})`);
+    throw new Error(__t('{name} holds {count} files (limit {limit}), more than an import reads.', {
+        name: file.name,
+        count: entries.length,
+        limit: ZIP_LIMITS.entries,
+      }));
   }
   const out: ModFile[] = [];
   let read = 0;
   const account = (bytes: number) => {
     read += bytes;
     if (read > ZIP_LIMITS.textBytes) {
-      throw tooBig(
-        file.name,
-        `expands past ${Math.round(ZIP_LIMITS.textBytes / (1024 * 1024))} MiB of Lua and records`,
-      );
+      throw new Error(__t('{name} expands past {size} MiB of Lua and records, more than an import reads.', {
+        name: file.name,
+        size: Math.round(ZIP_LIMITS.textBytes / (1024 * 1024)),
+      }));
     }
   };
   for (const [name, entry] of entries) {

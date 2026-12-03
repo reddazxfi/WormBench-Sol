@@ -24,7 +24,10 @@ export const LOCALES: LocaleDef[] = [
     english: 'English',
     tier: 'core',
     readyForAutoDetect: true,
-    load: async () => ({ messages: {} }),
+    load: async () => ({
+      messages: {},
+      plurals: (await import('./locales/en/plurals.json')).default as Record<string, string[]>,
+    }),
   },
   {
     id: 'ru',

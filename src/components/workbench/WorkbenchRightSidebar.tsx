@@ -424,7 +424,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
             >
               <span className="text-stone-500 dark:text-stone-400">{__t("Active FX")}</span>
               <span className={`font-mono ${fxCount > 0 ? 'text-amber-600 dark:text-amber-300 font-semibold' : 'text-stone-400'}`}>
-                {fxCount > 0 ? `${fxCount} active` : 'None'}
+                {fxCount > 0 ? `${fxCount} active` : __t('None')}
               </span>
             </button>
             <button

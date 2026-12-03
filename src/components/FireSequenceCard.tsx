@@ -31,7 +31,7 @@ import {
 } from './RecordEditor';
 import { NumberInput } from './NumberInput';
 import { Clock, Crosshair, ListOrdered, Sparkles, Target, Zap } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -117,7 +117,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
     opts: { min?: number; max?: number; step?: number; unit?: string } = {},
   ) => (
     <div>
-      <TooltipLabel label={label} code={code} desc={hint} htmlFor={id} />
+      <TooltipLabel label={__t(label)} code={code} desc={__t(hint)} htmlFor={id} />
       <UnitNumberInput
         id={id}
         min={opts.min}
@@ -144,7 +144,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={isBeam ? 'Beam Burst & Wind-Up Sequencer' : 'Firing Engine & Burst'}
+        title={isBeam ? __t('Beam Burst & Wind-Up Sequencer') : __t('Firing Engine & Burst')}
         code={isBeam ? 'firing.sequence + firing.beam' : 'wf-lib/wfws_firing (wfws.sdk)'}
         icon={
           isBeam ? (
@@ -198,8 +198,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
         </p>
       ) : customOnFire ? (
         <p className="rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
-          Your custom Lua defines <code className="font-mono">on_fire</code>, which already owns the
-          trigger. Remove it to emit <code className="font-mono">wf-lib/wfws_firing</code>.
+<Rich text="Your custom Lua defines <code>on_fire</code>, which already owns the trigger. Remove it to emit <code>wf-lib/wfws_firing</code>." />
         </p>
       ) : isBeam && beam ? (
         /* ================= DEDICATED BEAM SEQUENCER VIEW ================= */
@@ -215,7 +214,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <button
                   key={preset.id}
                   type="button"
-                  title={preset.desc}
+                  title={__t(preset.desc)}
                   onClick={() => {
                     const nextDelay = preset.patch.firstDelayMs ?? seq.firstDelayMs;
                     update(
@@ -234,14 +233,14 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   }`}
                 >
                   <div className="text-xs font-semibold text-stone-900 group-hover:text-forge-700 dark:text-stone-100 dark:group-hover:text-forge-300 truncate">
-                    {preset.name}
+                    {__t(preset.name)}
                   </div>
                   <div
                     className={`mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400 ${
                       compact ? 'line-clamp-1' : ''
                     }`}
                   >
-                    {preset.desc}
+                    {__t(preset.desc)}
                   </div>
                 </button>
               ))}
@@ -319,9 +318,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   className={selectClass}
                 >
                   <option value="on_dispatch">{__t("On Ray Dispatch (Overlap / Instant Re-Anim)")}</option>
-                  <option value="after_hold">
-                    After Beam Hold (+{(beam.growFrames + beam.holdFrames) * 20}ms)
-                  </option>
+<option value="after_hold"><Rich text="After Beam Hold (+{ms}ms)" vars={{ ms: (beam.growFrames + beam.holdFrames) * 20 }} /></option>
                 </select>
               </div>
             </div>
@@ -348,12 +345,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <div className="text-[11px] text-stone-500 dark:text-stone-400 lg:pt-5">
                   {beamSched && (
                     <div className="rounded-lg border border-forge-200/80 bg-forge-50/60 px-2.5 py-1.5 font-mono text-[11px] text-forge-800 dark:border-forge-800/60 dark:bg-forge-950/40 dark:text-forge-300">
-                      50 Hz dispatch:{' '}
-                      {beamSched.dispatchFrames
-                        .slice(0, 6)
-                        .map((f) => `${f}f`)
-                        .join(' → ')}
-                      {beamSched.dispatchFrames.length > 6 ? ' → …' : ''}
+<Rich text="50 Hz dispatch: {frames}" vars={{ frames: `${beamSched.dispatchFrames.slice(0, 6).map((f) => `${f}f`).join(' → ')}${beamSched.dispatchFrames.length > 6 ? ' → …' : ''}` }} />
                     </div>
                   )}
                 </div>
@@ -444,7 +436,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     >
                       {SOUND_PRIORITIES.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {__t(option.label)}
                         </option>
                       ))}
                     </select>
@@ -468,7 +460,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 <button
                   key={preset.id}
                   type="button"
-                  title={preset.desc}
+                  title={__t(preset.desc)}
                   onClick={() =>
                     update({
                       enabled: true,
@@ -488,7 +480,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                       compact ? 'line-clamp-1' : ''
                     }`}
                   >
-                    {preset.desc}
+                    {__t(preset.desc)}
                   </div>
                 </button>
               ))}
@@ -554,7 +546,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               </div>
               <p className="mt-1 text-[11px] leading-snug text-stone-600 dark:text-stone-400">
                 {compact
-                  ? 'Lockstep buffer windup, cooldown ramps & speed.'
+                  ? __t('Lockstep buffer windup, cooldown ramps & speed.')
                   : "Full lockstep timeline: initial animation buffer before shot 1 (plays Sprite Builder's While Buffering art), custom per-shot cooldown ramps, and power-bar velocity scaling."}
               </p>
             </button>
@@ -632,7 +624,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
 
               {seqNum(
                 'seq-interval-ms',
-                seq.engine === 'timed' ? 'Subsequent Interval' : 'Shot Interval',
+                seq.engine === 'timed' ? __t('Subsequent Interval') : __t('Shot Interval'),
                 seq.engine === 'native' ? 'gun.shot_interval_ms' : 'interval_ms',
                 seq.engine === 'timed'
                   ? 'Time between shot 1 and shot 2, shot 2 and shot 3, etc. (20 ms = 1 frame at 50 Hz).'
@@ -722,17 +714,11 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   <div className="text-[11px] text-stone-500 dark:text-stone-400 lg:pt-5">
                     {parsedSchedule.length > 0 ? (
                       <div className="rounded-lg border border-forge-200/80 bg-forge-50/60 px-2.5 py-1.5 font-mono text-[11px] text-forge-800 dark:border-forge-800/60 dark:bg-forge-950/40 dark:text-forge-300">
-                        50 Hz:{' '}
-                        {parsedSchedule
-                          .slice(0, 6)
-                          .map((ms) => `${Math.max(0, Math.round(ms / 20))}f`)
-                          .join(' → ')}
-                        {parsedSchedule.length > 6 ? ' → …' : ' (last repeats)'}
+<Rich text="50 Hz: {frames}" vars={{ frames: `${parsedSchedule.slice(0, 6).map((ms) => `${Math.max(0, Math.round(ms / 20))}f`).join(' → ')}${parsedSchedule.length > 6 ? ' → …' : ' (last repeats)'}` }} />
                       </div>
                     ) : (
                       <div className="rounded-lg border border-stone-200/80 bg-white px-2.5 py-1.5 font-mono text-[11px] text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
-                        Active: {Math.round(seq.firstDelayMs / 20)}f buffer →{' '}
-                        {Math.max(1, Math.round(seq.intervalMs / 20))}f/shot
+<Rich text="Active: {buffer}f buffer → {perShot}f/shot" vars={{ buffer: Math.round(seq.firstDelayMs / 20), perShot: Math.max(1, Math.round(seq.intervalMs / 20)) }} />
                       </div>
                     )}
                   </div>
@@ -886,7 +872,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                   />
                   <span className="flex items-center gap-1 text-xs font-semibold text-stone-700 dark:text-stone-300">
                     <Target className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
-                    Enable Homing
+                    {__t("Enable Homing")}
                   </span>
                 </label>
               </div>
@@ -1108,7 +1094,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     >
                       {SOUND_PRIORITIES.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {__t(option.label)}
                         </option>
                       ))}
                     </select>

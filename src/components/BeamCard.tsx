@@ -57,7 +57,7 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface BeamCardProps {
   project: WeaponProject;
@@ -160,7 +160,7 @@ const SoundSlotRow: React.FC<{
             className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer whitespace-nowrap"
           >
             <Upload className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>{spec.file ? 'Replace' : 'WAV'}</span>
+            <span>{spec.file ? __t('Replace') : __t('WAV')}</span>
           </button>
           <SpritePickButton accept="sound" label={`Pick ${label}`} onPick={applyFile} />
           {spec.file && (
@@ -188,7 +188,7 @@ const SoundSlotRow: React.FC<{
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-stone-500 dark:text-stone-400">
-            Stock sample ID <span className="text-stone-400">{__t("(0 = silent)")}</span>
+<Rich text="Stock sample ID (0 = silent)" />
           </span>
           <NumberInput
             min={0}
@@ -403,8 +403,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         : 'border-stone-200 bg-stone-50/50 text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-950/30 dark:text-stone-300'
                     }`}
                   >
-                    <div className="text-xs font-semibold">{m.label}</div>
-                    <div className="text-[10px] text-stone-500 dark:text-stone-400">{m.hint}</div>
+                    <div className="text-xs font-semibold">{__t(m.label)}</div>
+                    <div className="text-[10px] text-stone-500 dark:text-stone-400">{__t(m.hint)}</div>
                   </button>
                 );
               })}
@@ -448,7 +448,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   ) : (
                     <div>
                       <TooltipLabel
-                        label={beam.hurtMode === 'first' ? 'Ray Radius' : 'Corridor Half-Width'}
+                        label={beam.hurtMode === 'first' ? __t('Ray Radius') : __t('Corridor Half-Width')}
                         code="width"
                         desc={__t("Half-width of the hurt capsule around the beam centerline.")}
                       />
@@ -567,7 +567,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       >
                         {BEAM_HIT_KINDS.map((k) => (
                           <option key={k.id} value={k.id}>
-                            {k.label}
+                            {__t(k.label)}
                           </option>
                         ))}
                       </select>
@@ -618,7 +618,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       >
                         {BEAM_HIT_KINDS.map((k) => (
                           <option key={k.id} value={k.id}>
-                            {k.label}
+                            {__t(k.label)}
                           </option>
                         ))}
                       </select>
@@ -707,7 +707,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                   >
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     <span>
-                      {beam.preBuffer?.enabled ? 'Pre-Buffer Beam (On) →' : 'Configure Pre-Buffer Beam →'}
+                      {beam.preBuffer?.enabled ? __t('Pre-Buffer Beam (On) →') : __t('Configure Pre-Buffer Beam →')}
                     </span>
                   </button>
                 )}
@@ -844,7 +844,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     }
                     className="h-3.5 w-3.5 rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                   />
-                  <span>{seqActive ? 'Active' : 'Single Shot'}</span>
+                  <span>{seqActive ? __t('Active') : __t('Single Shot')}</span>
                 </label>
               </div>
 
@@ -945,13 +945,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
 
                   {seqSchedule && (
                     <div className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
-                      Dispatch frames:{' '}
-                      <span className="text-stone-700 dark:text-stone-200">
-                        {seqSchedule.dispatchFrames
-                          .slice(0, 8)
-                          .map((f) => `${f}f`)
-                          .join(' · ')}
-                        {seqSchedule.dispatchFrames.length > 8 ? ' · …' : ''}
+              <span className="text-stone-700 dark:text-stone-200">
+<Rich text="Dispatch frames: {frames}" vars={{ frames: `${seqSchedule.dispatchFrames.slice(0, 8).map((f) => `${f}f`).join(' · ')}${seqSchedule.dispatchFrames.length > 8 ? ' · …' : ''}` }} />
                       </span>
                     </div>
                   )}
@@ -982,16 +977,16 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       key={style.id}
                       type="button"
                       onClick={() => update({ artStyle: style.id as BeamArtStyle })}
-                      title={style.desc}
+                      title={__t(style.desc)}
                       className={`rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
                         active
                           ? 'border-forge-500 bg-forge-50 text-forge-900 dark:border-forge-400 dark:bg-forge-950/60 dark:text-forge-100'
                           : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-300 dark:hover:border-stone-600'
                       }`}
                     >
-                      <div className="text-xs font-semibold leading-tight">{style.label}</div>
+                      <div className="text-xs font-semibold leading-tight">{__t(style.label)}</div>
                       <div className="mt-0.5 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                        {style.desc}
+                        {__t(style.desc)}
                       </div>
                     </button>
                   );
@@ -1299,7 +1294,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         >
                           {expFx.enabled
                             ? expFx.mode === 'blast'
-                              ? 'Full Blast'
+                              ? __t('Full Blast')
                               : 'Visual Burst'
                             : 'Off'}
                         </span>
@@ -1329,14 +1324,14 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                         onClick={() => onOpenTab('beam_explosion')}
                         className="shrink-0 cursor-pointer rounded-lg border border-forge-300 bg-white px-3 py-1.5 text-xs font-semibold text-forge-700 transition-colors hover:bg-forge-50 dark:border-forge-700 dark:bg-stone-900 dark:text-forge-300 dark:hover:bg-forge-950/40"
                       >
-                        {expFx.enabled ? 'Edit Impact Explosion' : 'Configure Impact Explosion'}
+                        {expFx.enabled ? __t('Edit Impact Explosion') : __t('Configure Impact Explosion')}
                       </button>
                     )}
                   </div>
                   {hasLegacyIb && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/75 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200">
                       <span>
-                        Legacy <code className="font-mono">impactBurst</code> is active (still exported until replaced).
+<Rich text="Legacy <code>impactBurst</code> is active (still exported until replaced)." />
                       </span>
                       <button
                         type="button"
@@ -1502,7 +1497,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                 )}
                 {FIRE_SUBTYPES.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.value === 8 ? '8: Silent Pose (Recommended)' : `${s.value}: ${s.label}`}
+                    {s.value === 8 ? '8: Silent Pose (Recommended)' : `${s.value}: ${__t(s.label)}`}
                   </option>
                 ))}
               </select>
@@ -1515,7 +1510,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
             icon={<Volume2 className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />}
             badge={
               <span className="font-mono text-[10px] font-semibold text-stone-500 dark:text-stone-400">
-                {[beam.chargeSound, beam.launchSound, beam.impactSound].filter((s) => s.file || s.id > 0).length}/3 active
+<Rich text="{count}/3 active" vars={{ count: [beam.chargeSound, beam.launchSound, beam.impactSound].filter((s) => s.file || s.id > 0).length }} />
               </span>
             }
             defaultOpen={false}

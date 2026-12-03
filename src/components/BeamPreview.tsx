@@ -30,7 +30,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface BeamPreviewProps {
   project: WeaponProject;
@@ -948,7 +948,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       if (hitInfo && !simState.isReady && framesSinceHit >= 0 && framesSinceHit < 36) {
         const lift = Math.min(18, framesSinceHit * 1.1);
         ctx.save();
-        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = "600 10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.textAlign = 'center';
         const txt = `-${hitInfo.lastDmg}${hitInfo.count > 1 ? ` ×${hitInfo.count}` : ''}`;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
@@ -1792,7 +1792,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     }
 
     ctx.save();
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = "600 10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     const badgeW = Math.max(118, Math.ceil(ctx.measureText(hudLabel).width) + 34);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
     ctx.fillRect(10, 10, badgeW, 22);
@@ -1968,17 +1968,17 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
                 </span>
                 {project.hold.bufferFile && (
                   <span className="text-amber-700 dark:text-amber-400">
-                    · Buffer ({project.hold.bufferFrames ?? 1}f)
+                    <Rich text="· Buffer ({frames}f)" vars={{ frames: project.hold.bufferFrames ?? 1 }} />
                   </span>
                 )}
                 {project.hold.flashFile && (
                   <span className="text-forge-600 dark:text-forge-400">
-                    · Firing ({project.hold.fireFrames ?? 1}f)
+                    <Rich text="· Firing ({frames}f)" vars={{ frames: project.hold.fireFrames ?? 1 }} />
                   </span>
                 )}
               </>
             ) : (
-              <span>No custom hold art yet, using the worm aim pose.</span>
+              <span>{__t("No custom hold art yet, using the worm aim pose.")}</span>
             )}
           </div>
         </div>

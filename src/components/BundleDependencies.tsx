@@ -54,7 +54,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-50/70 px-4 py-2.5 dark:border-stone-800 dark:bg-stone-950/50">
         <span className="font-heading text-xs font-semibold tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-2">
           <Boxes className="w-4 h-4 text-forge-500" />
-          Bundle SDKs &amp; Dependencies
+          {__t("Bundle SDKs & Dependencies")}
         </span>
         <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{__t("mod.toml · dependencies")}</span>
       </div>
@@ -71,7 +71,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
           <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{__t("Required by this bundle")}</span>
           {autoById.size === 0 ? (
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              None, the exported weapon stands alone.
+              {__t("None, the exported weapon stands alone.")}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -94,7 +94,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
         <div className="space-y-2">
           <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{__t("Additional libraries")}</span>
           {manual.length === 0 ? (
-            <p className="text-xs text-stone-500 dark:text-stone-400">None added by hand.</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400">{__t("None added by hand.")}</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {manual.map((id) => (
@@ -147,13 +147,13 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-forge-500" />
-              Add dependency
+              {__t("Add dependency")}
             </button>
           </div>
           {error && <p className="text-[11px] text-rose-600 dark:text-rose-400">{error}</p>}
 
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">Known:</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400">{__t("Known:")}</span>
             {[
               { id: 'wf.sdk', hint: 'WormBench SDK (holds, effects: trails, bursts, emitters)' },
               { id: 'wfws.sdk', hint: 'WFWS flight sprite builder (primary, bits, states)' },
@@ -163,7 +163,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
               <button
                 key={entry.id}
                 type="button"
-                title={entry.hint}
+                title={__t(entry.hint)}
                 disabled={autoById.has(entry.id) || manual.includes(entry.id)}
                 onClick={() => add(entry.id)}
                 className="px-2 py-1 text-[11px] rounded-md bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-mono transition-colors"

@@ -1,4 +1,5 @@
 {
+  " ({count} after Space: the hit is the strike, and the shot it fires is an invisible ghost)": " ({count} после пробела: удар и есть выпад, а выстрел, который он делает, невидимый призрак)",
   "A melee weapon fires a ghost: no art, no trail, no blast, no damage and no sound, so nothing leaves the worm a player can see. WA still builds the shot, which is what takes the ammo, plays the launch step and follows the scheme's turn and retreat options.": "Оружие ближнего боя стреляет призраком: без арта, следа, взрыва, урона и звука, поэтому игрок ничего не видит. WA всё равно создаёт выстрел, который тратит боезапас, проигрывает шаг запуска и учитывает ход и отступление схемы.",
   "Along the aim (the weapon's direction)": "По прицелу (направление оружия)",
   "Damage handed to WA's own hit for this strike, so it goes through the normal health and knockback code.": "Урон, передаваемый собственному попаданию WA для этого удара, поэтому он проходит через обычный код здоровья и отбрасывания.",
@@ -51,7 +52,7 @@
   "This strike's shove along the aim, in WA's hurt speed (px per frame).": "Толчок этого удара вдоль прицела, в скорости hurt WA (px за кадр).",
   "Turn Handling": "Обработка хода",
   "Upward lift on this strike's throw, in px per frame (positive is up).": "Подъём при броске этого удара, в px за кадр (положительное значение вверх).",
-  "Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8.": "Приоритет голоса: большее значение может вытеснить меньшее, когда пул голосов заполнен. Собственное значение движка по умолчанию 8.",
+  "Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8.": "Приоритет канала: большее значение может вытеснить меньшее, когда пул каналов заполнен. Собственное значение движка по умолчанию 8.",
   "WA id or your own WAV": "ID WA или свой WAV",
   "WA's own sample id, used while no WAV is loaded. 0 is silent.": "Собственный id сэмпла WA, используется, пока не загружен WAV. 0 означает тишину."
 }

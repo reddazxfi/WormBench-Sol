@@ -18,7 +18,7 @@ import {
   Plane,
   Navigation,
 } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface WeaponSettingsProps {
   project: WeaponProject;
@@ -219,7 +219,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             ·
           </span>
           <span className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-            Slot {selectedSlot?.row || 'F1'} · Col {selectedSlot?.column || 1}
+<Rich text="Slot {slot} · Col {col}" vars={{ slot: selectedSlot?.row || 'F1', col: selectedSlot?.column || 1 }} />
           </span>
           {project.wepFile && (
             <>
@@ -268,7 +268,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-300 bg-stone-100 dark:border-stone-700 dark:bg-stone-950"
               title={
                 project.customIconFile
-                  ? 'Custom 32x32 panel icon (exports to icon.png)'
+                  ? __t('Custom 32x32 panel icon (exports to icon.png)')
                   : `Stock icon: ${project.panel_icon}`
               }
             >
@@ -301,7 +301,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ImageIcon className="h-3 w-3 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-                  <span>{project.customIconFile ? 'Replace' : 'Upload PNG'}</span>
+                  <span>{project.customIconFile ? __t('Replace') : __t('Upload PNG')}</span>
                 </button>
                 <SpritePickButton
                   accept="image"
@@ -343,21 +343,22 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             </div>
 
             <div>
-              <TooltipLabel
-                label={__t("Weapon ID")}
-                code="id"
-                desc={
-                  idLocked
-                    ? `The part of this weapon's component id after \`${idPrefix}\`. The bundle id is the namespace every weapon of a bundle lives under, so it is edited in Bundle Settings and this box only names the weapon.`
-                    : 'The component id this weapon ships under. The bundle id is its namespace, so a weapon in a bundle is <bundle id>.<weapon>; the engine refuses two bundles that claim the same id.'
-                }
-                htmlFor="ws-component-id"
-              />
-              {idLocked ? (
-                <div
-                  className="flex items-stretch overflow-hidden rounded-lg border border-stone-200 bg-white focus-within:ring-2 focus-within:ring-forge-500 dark:border-stone-700 dark:bg-stone-900"
-                  title={`Every weapon of this bundle lives under its id, so ${idPrefix} is fixed and set in Bundle Settings.`}
-                >
+              <div>
+                <TooltipLabel
+                  label={__t("Weapon ID")}
+                  code="id"
+                  desc={
+                    idLocked
+                      ? __t("The part of this weapon's component id after `{prefix}`. The bundle id is the namespace every weapon of a bundle lives under, so it is edited in Bundle Settings and this box only names the weapon.", { prefix: idPrefix })
+                      : __t("The component id this weapon ships under. The bundle id is its namespace, so a weapon in a bundle is <bundle id>.<weapon>; the engine refuses two bundles that claim the same id.")
+                  }
+                  htmlFor="ws-component-id"
+                />
+                {idLocked ? (
+                  <div
+                    className="flex items-stretch overflow-hidden rounded-lg border border-stone-200 bg-white focus-within:ring-2 focus-within:ring-forge-500 dark:border-stone-700 dark:bg-stone-900"
+                    title={`Every weapon of this bundle lives under its id, so ${idPrefix} is fixed and set in Bundle Settings.`}
+                  >
                   <span className="flex max-w-[62%] items-center truncate border-r border-stone-200 bg-stone-50 px-2 font-mono text-xs text-stone-500 dark:border-stone-700 dark:bg-stone-950/50 dark:text-stone-400">
                     {idPrefix}
                   </span>
@@ -379,7 +380,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                     maxLength={Math.max(8, ID_MAX - idPrefix.length)}
                     className="w-full min-w-0 bg-transparent px-2 py-1.5 font-mono text-xs text-stone-900 focus:outline-hidden dark:text-white"
                   />
-                </div>
+                  </div>
               ) : (
                 <input
                   id="ws-component-id"
@@ -399,13 +400,16 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   className={fieldInput}
                 />
               )}
+              {((idLocked ? idLeafDraft : idDraft) ?? '').match(/[^\x00-\x7F]/) && (
+                <p className="mt-1 text-[10px] leading-relaxed text-amber-600 dark:text-amber-400">
+                  {__t('Only a-z, 0-9, dot, dash and underscore are kept in an id; other characters become _ when the id is written.')}
+                </p>
+              )}
               {bundleId && !isUnderNamespace(project.id, bundleId) && (
                 <p className="mt-1 flex items-start gap-1.5 text-[10px] leading-snug text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>
-                    This id is outside the bundle id (<code className="font-mono">{bundleId}</code>),
-                    so nothing keeps it from colliding with an installed mod. A weapon of this
-                    bundle normally lives under <code className="font-mono">{bundleId}.</code>
+<Rich text="This id is outside the bundle id (<code>{id}</code>), so nothing keeps it from colliding with an installed mod. A weapon of this bundle normally lives under <code>{id}.</code>" vars={{ id: bundleId }} />
                   </span>
                 </p>
               )}
@@ -440,7 +444,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           <input
             id="ws-description"
             type="text"
-            value={project.description}
+            value={__t(project.description)}
             onChange={(e) => onChange({ description: e.target.value })}
             placeholder={__t("Short description shown in the mod loader...")}
             maxLength={160}
@@ -497,13 +501,13 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             >
               {WA_FIRE_TYPES.map((ft) => (
                 <option key={ft.id} value={ft.id}>
-                  {ft.label}
+                  {__t(ft.label)}
                 </option>
               ))}
               {/* The current type has to be shown, not dropped: an imported melee
                   weapon is on this value and the select must not read blank. */}
               {project.fireType === 'melee' && (
-                <option value="melee">{MELEE_OPTION.label}</option>
+                <option value="melee">{__t(MELEE_OPTION.label)}</option>
               )}
             </select>
           </div>
@@ -515,7 +519,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               code="copy_from"
               desc={
                 project.useWepFile
-                  ? 'Disabled while an imported .wep supplies the base record.'
+                  ? __t('Disabled while an imported .wep supplies the base record.')
                   : `Inherits physics, native behaviour, and sounds from ${selectedDonor?.name || project.based_on}. Switching keeps your edited fields.`
               }
               htmlFor="ws-based-on"
@@ -528,7 +532,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               className={selectInput}
             >
               {groupedDonors.map((group) => (
-                <optgroup key={group.label} label={group.label}>
+                <optgroup key={__t(group.label)} label={__t(group.label)}>
                   {group.items.map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name} ({w.id})
@@ -572,7 +576,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50/80 px-3 py-2 dark:bg-stone-950/40">
           <label
             className="flex cursor-pointer items-center gap-2"
-            title={`${MELEE_OPTION.desc} The record stays an ordinary power one, so the physics tabs come back the moment the claim is off.`}
+            title={`${__t(MELEE_OPTION.desc)} The record stays an ordinary power one, so the physics tabs come back the moment the claim is off.`}
           >
             <input
               type="checkbox"
@@ -677,11 +681,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               className="rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs text-stone-700 dark:text-stone-300">
-              Use imported{' '}
-              <code className="font-mono font-semibold text-forge-700 dark:text-forge-300">
-                weps/{sanitizeWepFileName(project.wepFileName || project.wepFile.name)}
-              </code>{' '}
-              as base record (unchanged fields stay in the .wep)
+<Rich text="Use imported <code>{path}</code> as base record (unchanged fields stay in the .wep)" vars={{ path: `weps/${sanitizeWepFileName(project.wepFileName || project.wepFile.name)}` }} />
             </span>
           </label>
         )}
@@ -804,7 +804,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-heading text-xs font-semibold tracking-tight text-stone-800 dark:text-stone-200">{__t("Native Turn Handling Overrides")}</span>
               <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                Written into <code className="font-mono">handling</code> when changed
+<Rich text="Written into <code>handling</code> when changed" />
               </span>
             </div>
 
@@ -880,6 +880,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             </div>
           </div>
         )}
+      </div>
       </div>
     </section>
   );

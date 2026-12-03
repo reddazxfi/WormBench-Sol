@@ -23,7 +23,7 @@ import {
 } from './RecordEditor';
 import { AlertTriangle, Orbit } from 'lucide-react';
 import { EmitterPreview } from './EmitterPreview';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface CardProps {
   project: WeaponProject;
@@ -220,8 +220,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
         <div className="flex items-start gap-2 rounded-xl border border-stone-200 bg-stone-50/80 p-3 text-[11px] text-stone-700 dark:border-stone-800 dark:bg-stone-950/40 dark:text-stone-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
           <p>
-            This family has no missile WA builds from the record (a placed mine is a mine entity, a
-            native strike&apos;s bombs carry no weapon), so the emitter can only ride the muzzle here.
+{__t("This family has no missile WA builds from the record (a placed mine is a mine entity, a native strike's bombs carry no weapon), so the emitter can only ride the muzzle here.")}
           </p>
         </div>
       )}
@@ -255,7 +254,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
               {(
                 [
                   { id: 'muzzle', label: 'Muzzle / Aim', enabled: true },
-                  { id: 'round', label: mineOk ? 'Placed Mine' : 'Fired Round', enabled: roundOk },
+                  { id: 'round', label: mineOk ? __t('Placed Mine') : __t('Fired Round'), enabled: roundOk },
                   ...(planeOk ? [{ id: 'plane' as const, label: 'Strike Plane', enabled: true }] : []),
                 ] satisfies Array<{ id: 'muzzle' | 'round' | 'plane'; label: string; enabled: boolean }>
               ).map((option) => (
@@ -272,7 +271,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                   }`}
                 >
-                  {option.label}
+                  {__t(option.label)}
                 </button>
               ))}
             </div>
@@ -282,10 +281,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
             {anchor === 'plane' ? (
               <>
                 <p className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
-                  Spawns when the aircraft enters (<code className="font-mono">effects.on_start</code>)
-                  and tracks the plane&apos;s hull and velocity until it exits, crashes, or finishes.
-                  Use a negative X offset (like <code className="font-mono">-24</code>) for tail exhaust,
-                  or a positive X for the nose. It mirrors automatically with the flight direction.
+<Rich text="Spawns when the aircraft enters (<code>effects.on_start</code>) and tracks the plane's hull and velocity until it exits, crashes, or finishes. Use a negative X offset (like <code>-24</code>) for tail exhaust, or a positive X for the nose. It mirrors automatically with the flight direction." />
                 </p>
                 {roundOk && (
                   <label className="flex cursor-pointer items-start gap-2">
@@ -297,8 +293,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                       className="mt-0.5 h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                     />
                     <span className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
-                      <strong className="font-semibold text-stone-900 dark:text-white">{__t("Also attach to dropped missile rounds")}</strong>{' '}
-                      Each dropped bomb carries its own emitter too.
+<Rich text="<strong>Also attach to dropped missile rounds</strong> Each dropped bomb carries its own emitter too." />
                     </span>
                   </label>
                 )}
@@ -407,14 +402,13 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                         className="text-[11px] text-stone-500 dark:text-stone-400"
                         title={__t("The muzzle offset is measured from the worm, so the preview compares it with the held weapon.")}
                       >
-                        Muzzle placement is shown against the held art.
+                        {__t("Muzzle placement is shown against the held art.")}
                       </p>
                     )}
                   </>
                 ) : (
                   <p className="text-[11px] leading-snug text-stone-700 dark:text-stone-300">
-                    The emitter spawns only when fired rounds of this weapon are active, tracking each
-                    projectile independently by <code className="font-mono">m.id</code> until it is gone.
+<Rich text="The emitter spawns only when fired rounds of this weapon are active, tracking each projectile independently by <code>m.id</code> until it is gone." />
                   </p>
                 )}
               </>
@@ -423,7 +417,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-200/80 dark:border-stone-800">
               <NumField
                 id="emitter-pos-x"
-                label={anchor === 'plane' ? 'Plane Offset X' : 'Positional Offset X'}
+                label={anchor === 'plane' ? __t('Plane Offset X') : __t('Positional Offset X')}
                 code="posX"
                 hint={
                   anchor === 'plane'
@@ -438,7 +432,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
               />
               <NumField
                 id="emitter-pos-y"
-                label={anchor === 'plane' ? 'Plane Offset Y' : 'Positional Offset Y'}
+                label={anchor === 'plane' ? __t('Plane Offset Y') : __t('Positional Offset Y')}
                 code="posY"
                 hint={
                   anchor === 'plane'
@@ -457,7 +451,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
           {/* Presets */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-              Presets:
+              {__t("Presets:")}
             </span>
             {(Object.keys(EMITTER_PRESETS) as EmitterConfig['preset'][]).map((preset) => (
               <button
@@ -542,7 +536,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -572,7 +566,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                           : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                       }`}
                     >
-                      {opt.label}
+                      {__t(opt.label)}
                     </button>
                   ))}
                 </div>

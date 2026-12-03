@@ -5,7 +5,7 @@ import { sanitizeModFolder } from '../utils/luaGenerator';
 import { SpritePickButton } from './SpritePickButton';
 import { renamespaceWeapons } from '../utils/pack';
 import { slugId } from '../utils/weaponId';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface PackSettingsCardProps {
   pack: PackProject;
@@ -34,6 +34,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
 }) => {
   const many = pack.weapons.length > 1;
   const [expanded, setExpanded] = useState(false);
+  const [bundleIdDraft, setBundleIdDraft] = useState<string | null>(null);
   const folder = sanitizeModFolder(pack.id);
   const replaces = (pack.replaces ?? []).join(', ');
   // The text as typed: re-rendering the parsed list on each keystroke swallowed
@@ -58,7 +59,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
   const fallbackIcon = pack.weapons.find((weapon) => weapon.customIconPreview);
   const iconPreview = pack.iconPreview ?? fallbackIcon?.customIconPreview;
   const iconSource = pack.iconFile
-    ? 'Uploaded for this bundle'
+    ? __t('Uploaded for this bundle')
     : fallbackIcon
       ? `${fallbackIcon.name || 'A weapon'}'s panel icon`
       : 'None: the mod loader shows initials';
@@ -121,7 +122,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             {pack.name || pack.id}
           </span>
           <span className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-            ({pack.weapons.length} weapon{pack.weapons.length === 1 ? '' : 's'})
+            ({count(pack.weapons.length, 'weapon')})
           </span>
           <span className="hidden text-stone-300 sm:inline dark:text-stone-700" aria-hidden="true">
             ·
@@ -136,7 +137,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 whitespace-nowrap shrink-0 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 cursor-pointer"
           >
-            <span>{expanded ? 'Hide' : 'Edit'}</span>
+            <span>{expanded ? __t('Hide') : __t('Edit')}</span>
             {expanded ? (
               <ChevronUp className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
             ) : (
@@ -184,7 +185,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
                 title={__t("A pack has one icon: it is written once, as sprites/<bundle>/icon.png, and named by mod_icon.")}
               >
                 <ImageIcon className="h-3 w-3 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-                <span>{pack.iconFile ? 'Replace' : 'Upload PNG'}</span>
+                <span>{pack.iconFile ? __t('Replace') : __t('Upload PNG')}</span>
               </button>
               <SpritePickButton
                 accept="image"
@@ -217,10 +218,19 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
                 <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Bundle ID")}</span>
                 <input
                   className={`${inputClass} font-mono`}
-                  value={pack.id}
+                  value={bundleIdDraft ?? pack.id}
                   title={__t("Unique across every installed bundle, and the namespace its weapons live under; it names the folder under WormBench/Mods/.")}
-                  onChange={(event) => renameBundle(event.target.value)}
+                  onChange={(event) => {
+                    setBundleIdDraft(event.target.value);
+                    renameBundle(event.target.value);
+                  }}
+                  onBlur={() => setBundleIdDraft(null)}
                 />
+                {(bundleIdDraft ?? '').match(/[^\x00-\x7F]/) && (
+                  <p className="mt-1 text-[10px] leading-relaxed text-amber-600 dark:text-amber-400">
+                    {__t('Only a-z, 0-9, dot, dash and underscore are kept in an id; other characters become _ when the id is written.')}
+                  </p>
+                )}
               </label>
 
               <label className="block">
@@ -253,10 +263,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             </>
           ) : (
             <p className="rounded-lg bg-stone-50/80 px-3 py-2 text-[11px] leading-relaxed text-stone-500 sm:col-span-2 dark:bg-stone-950/40 dark:text-stone-400">
-              The bundle id, name, author and version are the weapon&apos;s own while it is
-              alone, so they are edited in <strong className="font-semibold text-stone-700 dark:text-stone-200">{__t("Weapon Loadout")}</strong> below
-              {mainWeapon ? ` (${mainWeapon.name}, ${mainWeapon.id})` : ''}. Add a second weapon
-              and this bundle gets an identity of its own.
+<Rich text="The bundle id, name, author and version are the weapon's own while it is alone, so they are edited in <strong>Weapon Loadout</strong> below{details}. Add a second weapon and this bundle gets an identity of its own." vars={{ details: mainWeapon ? ` (${mainWeapon.name}, ${mainWeapon.id})` : '' }} />
             </p>
           )}
 
@@ -298,10 +305,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
         </div>
 
         <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-          Every weapon keeps its own component block, its own Lua module and its own art folder, so
-          editing one weapon never moves another&apos;s files. Renaming the bundle re-namespaces
-          matching weapon ids underneath it while keeping each weapon&apos;s art folder intact. The
-          dependencies are the union of what the weapons need, and one profile places all of them.
+{__t("Every weapon keeps its own component block, its own Lua module and its own art folder, so editing one weapon never moves another's files. Renaming the bundle re-namespaces matching weapon ids underneath it while keeping each weapon's art folder intact. The dependencies are the union of what the weapons need, and one profile places all of them.")}
         </p>
 
         {onRemoveWeapon && many && (
@@ -312,7 +316,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
             title={__t("Remove the selected weapon from this bundle")}
           >
             <Trash2 className="h-3 w-3" aria-hidden="true" />
-            Remove selected weapon
+            {__t("Remove selected weapon")}
           </button>
         )}
       </div>}

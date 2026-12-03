@@ -48,7 +48,7 @@ import { ExplosionEffectCard } from './EffectsCards';
 import { LuaFindings } from './LuaFindings';
 import { checkLua, fixLockstepRng } from '../utils/luaCheck';
 import { recordField } from '../utils/recordField';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 type CollisionTargetKey = Exclude<keyof CollisionMask, 'extra_bits'>;
 
@@ -837,13 +837,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
   const bitActionTitle =
     bitAction === 'none'
-      ? 'Impact'
+      ? __t('Impact')
       : bitAction === 'bounce'
-        ? 'Bounce'
+        ? __t('Bounce')
         : bitAction === 'homing'
-          ? 'Homing'
+          ? __t('Homing')
           : bitAction === 'roam'
-            ? 'Roam'
+            ? __t('Roam')
             : 'Dig';
 
   return (
@@ -873,7 +873,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                title={tab.hint}
+                title={__t(tab.hint)}
                 onClick={() => onSelectSubTab(tab.id)}
                 className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
@@ -1037,8 +1037,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           {isStrike && project.airstrike?.enabled ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-forge-200 bg-forge-50/70 px-3.5 py-2.5 text-xs text-forge-900 dark:border-forge-800/60 dark:bg-forge-950/30 dark:text-forge-200">
               <span>
-                <strong>{__t("Lua Airstrike Takeover")}</strong> owns the flyover, aircraft art, and drop
-                cadence.{' '}
+<Rich text="<strong>Lua Airstrike Takeover</strong> owns the flyover, aircraft art, and drop cadence." />
                 {isWormStrike
                   ? 'The native Worm Strike body is ignored; configure the takeover payload on the Airstrike tab.'
                   : (project.airstrike.payload?.kind ?? 'missile') === 'missile'
@@ -1092,9 +1091,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               />
               {isWormStrike && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
-                  Worm Strike drops live worms, so WA does not read the dropped-bomb record body.
-                  Only the flyover fields above are used; physics, action, burst and sprite controls
-                  are hidden.
+{__t("Worm Strike drops live worms, so WA does not read the dropped-bomb record body. Only the flyover fields above are used; physics, action, burst and sprite controls do not apply.")}
                 </p>
               )}
             </div>
@@ -1107,7 +1104,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <>
           <div className="space-y-3.5">
             <SectionHeader
-              title={isStrike ? 'Dropped Bomb Physics & Blast' : 'Physics & Blast'}
+              title={isStrike ? __t('Dropped Bomb Physics & Blast') : __t('Physics & Blast')}
               code="missile"
               desc={__t("Core ballistic physics, fuse timers, blast damage, knockback, and launch settings.")}
             />
@@ -1362,7 +1359,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
             {(!project.action || project.action === 'none') && (
               <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
-                Unguided ballistic arc, detonates immediately on impact or when the fuse expires.
+{__t("Unguided ballistic arc, detonates immediately on impact or when the fuse expires.")}
               </p>
             )}
 
@@ -1800,7 +1797,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
           {(!project.burst || project.burst === 'nothing') && (
             <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
-              Detonates in a single explosion without spawning extra cluster projectiles or fire.
+{__t("Detonates in a single explosion without spawning extra cluster projectiles or fire.")}
             </p>
           )}
 
@@ -2151,7 +2148,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                   {bitAction === 'none' && (
                     <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
-                      Cluster bits fly on a standard ballistic arc and detonate on impact or fuse expiration.
+{__t("Cluster bits fly on a standard ballistic arc and detonate on impact or fuse expiration.")}
                     </p>
                   )}
 
@@ -2221,8 +2218,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
                       {isStrike ? (
                         <p className="text-[11px] text-stone-500">
-                          Air strike bits follow the main munition sheet automatically.
-                        </p>
+{__t("Air strike bits follow the main munition sheet automatically.")}
+</p>
                       ) : (
                         <PackSpriteUpload
                           project={project}
@@ -2516,7 +2513,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 !!project.packArt?.strike_sprite) && (
                 <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
                   <SubSectionTitle
-                    title={isStrike ? 'Strike Munition Art' : 'Weapon Art Sheet'}
+                    title={isStrike ? __t('Strike Munition Art') : __t('Weapon Art Sheet')}
                     code="sprite (body 0x74)"
                     desc={
                       isStrike
@@ -2528,7 +2525,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     project={project}
                     onChange={onChange}
                     slot="strike_sprite"
-                    label={isStrike ? 'Munition Sheet' : 'Art Sheet'}
+                    label={isStrike ? __t('Munition Sheet') : __t('Art Sheet')}
                     code="sprite"
                     hint={
                       isStrike
@@ -2579,8 +2576,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                  Presets:
-                </span>
+{__t("Presets:")}
+</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -2853,7 +2850,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             desc={__t("Special subtype 24 keeps the falling meteor in its own record group, four bytes before a missile body. WA reads it only for this subtype.")}
           />
           <p className="rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
-            The stock meteor falls, bounces off the ground, then explodes. Fire subtype 24 is what makes WA read this body, so keep it set on the Special Tool tab.
+{__t("The stock meteor falls, bounces off the ground, then explodes. Fire subtype 24 is what makes WA read this body, so keep it set on the Special Tool tab.")}
           </p>
 
           <SubSectionTitle
@@ -3213,7 +3210,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 {firingSubtypeField('teleport')}
                 <div className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs text-stone-600 dark:bg-stone-950/40 dark:text-stone-300">
-                  Exports <code className="font-mono text-forge-600 dark:text-forge-400">on_select = {'{ cursor = true }'}</code> so clicking a point on the map triggers selection directly instead of launching aircraft bombs.
+<Rich text="Exports <code>{snippet}</code> so clicking a point on the map triggers selection directly instead of launching aircraft bombs." vars={{ snippet: "on_select = { cursor = true }" }} />
                 </div>
               </div>
             </>
@@ -3270,11 +3267,11 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   </select>
                   {armageddonSlot ? (
                     <p className="mt-1 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                      Subtype 24 is fixed by the Armageddon base template, which is what makes WA read the meteor body. Pick another Base Template to change the special tool.
+{__t("Subtype 24 is fixed by the Armageddon base template, which is what makes WA read the meteor body. Pick another Base Template to change the special tool.")}
                     </p>
                   ) : project.specialSubtype !== ARMAGEDDON_SUBTYPE ? (
                     <p className="mt-1 text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                      Subtype 24 is the Armageddon meteor body. Pick the Armageddon base template on the Setup tab to switch to it.
+{__t("Subtype 24 is the Armageddon meteor body. Pick the Armageddon base template on the Setup tab to switch to it.")}
                     </p>
                   ) : null}
                 </div>
@@ -3371,8 +3368,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
                 <span>
-                  Injected inside <code className="font-mono text-forge-600 dark:text-forge-400">wa.weapons.replace&#123; ... &#125;</code>
-                </span>
+<Rich text="Injected inside <code>{snippet}</code>" vars={{ snippet: "wa.weapons.replace{ ... }" }} />
+</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

@@ -21,7 +21,7 @@ import { missingLibraryRequires, resolvePxlArt } from '../utils/pxl/loadPxl';
 import { importPxlWeapon } from '../utils/pxl/importPxlWeapon';
 import { basenameOfAsset } from '../utils/pxl/readSpriteScripts';
 import { PxlArtTile } from './PxlArtTile';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 interface PxlLibraryModalProps {
   libraries: PxlLibrary[];
@@ -303,11 +303,10 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
           <div>
             <h2 className="flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-wide text-stone-900 dark:text-white">
               <Library className="h-4 w-4 text-amber-500" />
-              Sprite libraries (.pxl)
+              {__t("Sprite libraries (.pxl)")}
             </h2>
             <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-              Open Project X `.pxl` libraries from `Libs/` to inspect `.wep` records, browse PNGs
-              and WAVs, read `LoadSprite` frame counts, and pick art in any upload control.
+<p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{__t("Open Project X `.pxl` libraries from `Libs/` to inspect `.wep` records, browse PNGs and WAVs, read `LoadSprite` frame counts, and pick art in any upload control.")}</p>
             </p>
           </div>
           <button
@@ -350,7 +349,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-forge-500 dark:border-stone-700 dark:text-stone-200"
           >
             <Upload className="h-3.5 w-3.5" />
-            Open .pxl file(s)
+            {__t("Open .pxl file(s)")}
           </button>
           <button
             type="button"
@@ -358,12 +357,15 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-forge-500 dark:border-stone-700 dark:text-stone-200"
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            Choose Libs folder
+            {__t("Choose Libs folder")}
           </button>
           <span className="ml-auto text-[11px] font-mono text-stone-500 dark:text-stone-400">
             {libraries.length === 0
-              ? 'No libraries open'
-              : `${libraries.length} librar${libraries.length === 1 ? 'y' : 'ies'} · ${libraries.reduce((s, l) => s + l.art.length, 0)} assets`}
+              ? __t('No libraries open')
+              : __t('{libraries} · {assets}', {
+            libraries: count(libraries.length, 'library'),
+            assets: count(libraries.reduce((s, l) => s + l.art.length, 0), 'asset'),
+          })}
           </span>
         </div>
 
@@ -373,9 +375,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                This folder holds <strong>{pendingFolder.length}</strong> `.pxl` files (
-                {formatBytes(pendingFolder.reduce((s, f) => s + f.size, 0))}). Loading all of them
-                keeps their buffers in memory.
+<Rich text="This folder holds <strong>{count}</strong> `.pxl` files ({size}). Loading all of them keeps their buffers in memory." vars={{ count: pendingFolder.length, size: formatBytes(pendingFolder.reduce((s, f) => s + f.size, 0)) }} />
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -388,7 +388,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 }}
                 className="rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-stone-900 dark:text-amber-200"
               >
-                Load first {FOLDER_WARN_FILES}
+<Rich text="Load first {count}" vars={{ count: FOLDER_WARN_FILES }} />
               </button>
               <button
                 type="button"
@@ -399,8 +399,8 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 }}
                 className="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
               >
-                Load all ({pendingFolder.length})
-              </button>
+<Rich text="Load all ({count})" vars={{ count: pendingFolder.length }} />
+</button>
               <button
                 type="button"
                 onClick={() => setPendingFolder(null)}
@@ -451,9 +451,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
               <Library className="mx-auto h-8 w-8 text-stone-400" />
               <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Drop one or more `.pxl` files here")}</div>
               <p className="max-w-md text-[11px] text-stone-500 dark:text-stone-400">
-                Each library stays local in memory and is never copied into the repository. Open
-                paired libraries such as `cweps.pxl` + `cweps_gfx.pxl` together so icons and hold
-                sheets resolve across them.
+{__t("Each library stays local in memory and is never copied into the repository. Open paired libraries such as `cweps.pxl` + `cweps_gfx.pxl` together so icons and hold art resolve.")}
               </p>
             </div>
           </div>
@@ -525,8 +523,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
               {missingRequires.length > 0 && (
                 <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
                   <span className="truncate">
-                    Unloaded <code className="font-mono">require</code> libs:{' '}
-                    <span className="font-mono font-semibold">{missingRequires.join(', ')}</span>
+<Rich text="Unloaded <code>require</code> libs: {libs}" vars={{ libs: missingRequires.join(', ') }} />
                   </span>
                   <button
                     type="button"
@@ -578,7 +575,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                       setArtLimit(CHUNK_SIZE);
                     }}
                     placeholder={
-                      viewTab === 'weapons' ? 'Filter weapons...' : 'Filter sprites or WAVs...'
+                      viewTab === 'weapons' ? __t('Filter weapons...') : __t('Filter sprites or WAVs...')
                     }
                     aria-label={__t("Filter library contents")}
                     className="w-full rounded-md border border-stone-200 bg-stone-50 py-1 pl-7 pr-2 text-xs text-stone-800 focus:outline-hidden dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
@@ -623,7 +620,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                           }}
                           className="rounded text-forge-600"
                         />
-                        All open
+                        {__t("All open")}
                       </label>
                     )}
                   </>
@@ -637,8 +634,8 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                       <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50/70 px-3 py-1.5 dark:border-stone-800/60 dark:bg-stone-950/40">
                         <span className="text-[10px] text-stone-500">
                           {headingCount > 0
-                            ? `${headingCount} menu heading(s) skipped`
-                            : `${realWeapons.length} weapons`}
+                            ? __t('{count} skipped', { count: count(headingCount, 'menuHeading') })
+                            : count(realWeapons.length, 'weapon')}
                         </span>
                         <button
                           type="button"
@@ -652,8 +649,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                     )}
                     {filteredWeapons.length === 0 ? (
                       <p className="p-4 text-[11px] text-stone-500">
-                        No weapon records in this library. Switch to Art & Sounds to browse its
-                        sprites and WAVs.
+{__t("No weapon records in this library. Switch to Art & Sounds to browse its sprites and WAVs.")}
                       </p>
                     ) : (
                       filteredWeapons.map((weapon) => {
@@ -681,8 +677,8 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                                 {weapon.name}
                               </div>
                               <div className="truncate font-mono text-[10px] text-stone-400">
-                                {weapon.id || weapon.itemName} · {weapon.art.length} art
-                              </div>
+<Rich text="{name} · {count} art" vars={{ name: weapon.id || weapon.itemName, count: weapon.art.length }} />
+</div>
                             </div>
                           </button>
                         );
@@ -694,8 +690,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                   <div className="space-y-3 overflow-y-auto p-3.5">
                     {!selectedWeapon || !selectedWeaponMeta ? (
                       <p className="text-[11px] text-stone-500">
-                        Select a weapon to inspect its decoded `.wep` record, hold art, and
-                        script-builder values.
+{__t("Select a weapon to inspect its decoded `.wep` record, hold art, and script-builder values.")}
                       </p>
                     ) : (
                       <>
@@ -726,7 +721,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                               className="inline-flex items-center gap-1 rounded-md bg-forge-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-forge-700"
                             >
                               <Download className="h-3.5 w-3.5" />
-                              Open as weapon
+                              {__t("Open as weapon")}
                             </button>
                             <button
                               type="button"
@@ -734,7 +729,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                               className="inline-flex items-center gap-1 rounded-md border border-stone-300 px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 hover:border-forge-500 dark:border-stone-700 dark:text-stone-200"
                             >
                               <Plus className="h-3.5 w-3.5" />
-                              Add to bundle
+                              {__t("Add to bundle")}
                             </button>
                           </div>
                         ) : (
@@ -760,8 +755,8 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                         {selectedWeapon.holdSlots.length > 0 && (
                           <div className="space-y-1">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
-                              Manifest art slots ({selectedWeapon.holdSlots.length})
-                            </div>
+<Rich text="Manifest art slots ({count})" vars={{ count: selectedWeapon.holdSlots.length }} />
+</div>
                             <div className="flex flex-wrap gap-1">
                               {selectedWeapon.holdSlots.map((slot, i) => {
                                 const hit = resolvePxlArt(slot, libraries, activeLib?.key);
@@ -790,12 +785,15 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                 <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
                   {artEntries.length === 0 ? (
                     <p className="py-12 text-center text-xs text-stone-500">
-                      No matching assets in this view.
+                      {__t("No matching assets in this view.")}
                     </p>
                   ) : (
                     <>
                       <div className="mb-2 text-[11px] text-stone-500 dark:text-stone-400">
-                        Showing {visibleArt.length} of {artEntries.length} items
+                        {__t('Showing {shown} of {total} items', {
+            shown: visibleArt.length,
+            total: artEntries.length,
+          })}
                       </div>
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
                         {visibleArt.map(({ lib, art }) => (
@@ -813,7 +811,7 @@ export const PxlLibraryModal: React.FC<PxlLibraryModalProps> = ({
                             onClick={() => setArtLimit((prev) => prev + CHUNK_SIZE)}
                             className="rounded-lg border border-stone-300 px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
                           >
-                            Show {Math.min(CHUNK_SIZE, artEntries.length - visibleArt.length)} more
+<Rich text="Show {count} more" vars={{ count: Math.min(CHUNK_SIZE, artEntries.length - visibleArt.length) }} />
                           </button>
                         </div>
                       )}

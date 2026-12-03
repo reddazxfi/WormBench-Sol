@@ -28,7 +28,7 @@ import {
   buildTooltip,
 } from './RecordEditor';
 import { AlertTriangle, Sparkles, Volume2, Zap } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 const RIBBON_DEFAULT: RibbonTrailConfig = {
   enabled: false,
@@ -156,7 +156,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-              Presets:
+              {__t("Presets:")}
             </span>
             {[
               {
@@ -346,7 +346,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -376,7 +376,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -428,7 +428,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {option.label}
+                    {__t(option.label)}
                   </button>
                 );
               })}
@@ -438,14 +438,12 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                 {project.burst === 'clusters' ? (
                   <>
-                    The flight builder is off, or it owns no cluster-bit art, so nothing can tell a
-                    frag from the round: this choice draws no ribbon. Choose Main Round or Every
+{__t("The flight builder is off, or it owns no cluster-bit art, so nothing can tell a frag from the round: this choice draws no ribbon. Choose Main Round or Every Part.")}
                     Part, or give the builder its bit role.
                   </>
                 ) : (
                   <>
-                    This weapon doesn't burst into clusters, so there is nothing to trail and
-                    this choice draws no ribbon. Choose Main Round or Every Part.
+{__t("This weapon doesn't burst into clusters, so there is nothing to trail and this choice draws no ribbon. Choose Main Round or Every Part.")}
                   </>
                 )}
               </p>
@@ -531,7 +529,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={isBeam ? 'Beam Impact Explosion' : 'Explosion Burst'}
+        title={isBeam ? __t('Beam Impact Explosion') : __t('Explosion Burst')}
         code={isBeam ? 'on_impact -> wf-lib/effects/px_effects (wf.sdk)' : 'wf-lib/effects/px_effects (wf.sdk)'}
         icon={<Sparkles className="h-4 w-4 text-forge-500" aria-hidden="true" />}
         desc={
@@ -554,7 +552,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
             />
             <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              {isBeam ? 'Enable Impact Explosion' : 'Enable Burst'}
+              {isBeam ? __t('Enable Impact Explosion') : __t('Enable Burst')}
             </span>
           </label>
         }
@@ -605,7 +603,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                       : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                   }`}
                 >
-                  {option.label}
+                  {__t(option.label)}
                 </button>
               ))}
             </div>
@@ -637,7 +635,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {option.label}
+                    {__t(option.label)}
                   </button>
                 ))}
               </div>
@@ -647,7 +645,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
           {/* Presets */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-              Presets:
+              {__t("Presets:")}
             </span>
             {(Object.keys(EXPLOSION_PRESETS) as ExplosionPreset[]).map((preset) => (
               <button
@@ -880,7 +878,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -910,7 +908,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -985,7 +983,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                           : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                       }`}
                     >
-                      {opt.label}
+                      {__t(opt.label)}
                     </button>
                   ))}
                 </div>
@@ -1113,7 +1111,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                             : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                         }`}
                       >
-                        {opt.label}
+                        {__t(opt.label)}
                       </button>
                     );
                   })}
@@ -1249,9 +1247,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
               <p className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Poison needs <strong>{__t("Replace Game Blast")}</strong>. The overlay mode leaves WA's own
-                  blast to fire after the hook, so there is no reliable list of worms to poison. The
-                  Poison preset selects Replace Game Blast; switch the mode to make the dose land.
+<Rich text="Poison needs <strong>Replace Game Blast</strong>. The overlay mode leaves WA's own blast to fire after the hook, so there is no reliable list of worms to poison. The Poison preset selects Replace Game Blast; switch the mode to make the dose land." />
                 </span>
               </p>
             )}
@@ -1283,7 +1279,7 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {option.label}
+                    {__t(option.label)}
                   </button>
                 ))}
               </div>
@@ -1476,7 +1472,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
           className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Volume2 className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" aria-hidden="true" />
-          <span>{asset?.file ? 'Replace WAV' : 'Upload WAV'}</span>
+          <span>{asset?.file ? __t('Replace WAV') : __t('Upload WAV')}</span>
         </button>
         <SpritePickButton
           accept="sound"
@@ -1560,8 +1556,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
 
           {!canLaunch ? (
             <p className="text-xs text-stone-500">
-              A melee swing eats the trigger, so it has no fire to report; its sounds live on the
-              Melee Strike page.
+{__t("A melee swing eats the trigger, so it has no fire to report; its sounds live on the Melee Strike page.")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -1587,21 +1582,18 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 >
                   {SOUND_PRIORITIES.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {__t(option.label)}
                     </option>
                   ))}
                 </select>
               </div>
               {customOnFire ? (
                 <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                  Your custom Lua owns <code className="font-mono">on_fire</code>, so the WAV is
-                  written to the bundle but nothing plays it. Call{' '}
-                  <code className="font-mono">wa.sound.play(w, path, priority)</code> there.
+<Rich text="Your custom Lua owns <code>on_fire</code>, so the WAV is written to the bundle but nothing plays it. Call <code>wa.sound.play(w, path, priority)</code> there." />
                 </p>
               ) : (
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                  The record&apos;s <code className="font-mono">launch_sound</code> is a native id
-                  WA plays by itself; this is the uploaded file.
+<Rich text="The record's <code>launch_sound</code> is a native id WA plays by itself; this is the uploaded file." />
                 </p>
               )}
             </div>
@@ -1656,14 +1648,14 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                 >
                   {SOUND_PRIORITIES.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {__t(option.label)}
                     </option>
                   ))}
                 </select>
               </div>
               {customOnExplode && (
                 <p className="text-[11px] text-stone-600 dark:text-stone-400">
-                  Merged automatically into your custom Lua <code className="font-mono text-forge-600 dark:text-forge-400">on_explode</code> hook.
+<Rich text="Merged automatically into your custom Lua <code>on_explode</code> hook." />
                 </p>
               )}
             </div>
@@ -1692,7 +1684,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
 
           {!canInterval ? (
             <p className="text-xs text-stone-500">
-              Only airborne projectiles fire flight frame callbacks (switch dropped weapons to Timed Dynamite to enable).
+{__t("Only airborne projectiles fire flight frame callbacks (switch dropped weapons to Timed Dynamite to enable).")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -1706,11 +1698,11 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-0.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                  Presets:
+                  {__t("Presets:")}
                 </span>
                 {INTERVAL_PRESETS.map((preset) => (
                   <button
-                    key={preset.label}
+                    key={__t(preset.label)}
                     type="button"
                     onClick={() =>
                       update({
@@ -1721,7 +1713,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                     }
                     className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {preset.label}
+                    {__t(preset.label)}
                   </button>
                 ))}
               </div>
@@ -1792,7 +1784,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                   >
                     {SOUND_PRIORITIES.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {__t(option.label)}
                       </option>
                     ))}
                   </select>

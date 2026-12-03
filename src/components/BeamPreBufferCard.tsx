@@ -20,7 +20,7 @@ import { DEFAULT_FIRE_SEQUENCE, mergeFireSequenceConfig } from '../data/fireSequ
 import { BeamPreview } from './BeamPreview';
 import { SectionHeader, TooltipLabel, UnitNumberInput } from './RecordEditor';
 import { AlertTriangle, Clock, Eye, Layers, Sparkles, Sliders } from 'lucide-react';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 interface BeamPreBufferCardProps {
   project: WeaponProject;
@@ -135,8 +135,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
             <div className="min-w-0">
               <div className="text-xs font-bold text-stone-900 dark:text-stone-100">{__t("Charge Buffer Duration")}</div>
               <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                50 Hz frames before discharge ({(beam.bufferFrames * 20)} ms). Applies to both direct{' '}
-                <code className="font-mono">firing.beam</code> and sequenced <code className="font-mono">firing.beam_buffer</code>.
+<Rich text="50 Hz frames before discharge ({ms} ms). Applies to both direct <code>firing.beam</code> and sequenced <code>firing.beam_buffer</code>." vars={{ ms: (beam.bufferFrames * 20) }} />
               </div>
             </div>
           </div>
@@ -171,8 +170,8 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                <strong>Charge Buffer is 0 frames.</strong> Increase above 0 to see the Pre-Buffer Beam charge before firing.
-              </span>
+<Rich text="<strong>Charge Buffer is 0 frames.</strong> Increase above 0 to see the Pre-Buffer Beam charge before firing." />
+</span>
             </div>
             <button
               type="button"
@@ -197,7 +196,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                 key={preset.id}
                 type="button"
                 onClick={() => applyPreset(preset.config)}
-                title={preset.desc}
+                title={__t(preset.desc)}
                 className="rounded-lg border border-stone-200 bg-stone-50/80 px-2.5 py-2 text-left transition-colors hover:border-forge-400 hover:bg-forge-50/60 dark:border-stone-700/80 dark:bg-stone-950/40 dark:hover:border-forge-500/60 dark:hover:bg-forge-950/30 cursor-pointer"
               >
                 <div className="flex items-center gap-1.5">
@@ -206,11 +205,11 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                     style={{ backgroundColor: swatch }}
                   />
                   <span className="truncate text-[11px] font-semibold text-stone-900 dark:text-stone-100">
-                    {preset.label}
+                    {__t(preset.label)}
                   </span>
                 </div>
                 <div className="mt-0.5 line-clamp-2 text-[10px] text-stone-500 dark:text-stone-400">
-                  {preset.desc}
+                  {__t(preset.desc)}
                 </div>
               </button>
             );
@@ -327,7 +326,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -543,7 +542,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-                  Tint:
+                  {__t("Tint:")}
                 </span>
                 <input
                   type="color"
@@ -557,11 +556,11 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                     onClick={() => updatePb({ color: '' })}
                     className="rounded-md border border-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:text-stone-300 cursor-pointer"
                   >
-                    Inherit Main ({beam.color})
+                    <Rich text="Inherit Main ({color})" vars={{ color: beam.color }} />
                   </button>
                 ) : (
                   <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-                    Inherits main beam ({beam.color})
+                    <Rich text="Inherits main beam ({color})" vars={{ color: beam.color }} />
                   </span>
                 )}
               </div>
@@ -657,10 +656,10 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="inherit">Inherit Main Beam ({beam.artStyle})</option>
+                  <option value="inherit"><Rich text="Inherit Main Beam ({style})" vars={{ style: beam.artStyle }} /></option>
                   {BEAM_ART_STYLES.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.label}
+                      {__t(s.label)}
                     </option>
                   ))}
                 </select>
@@ -678,7 +677,7 @@ export const BeamPreBufferCard: React.FC<BeamPreBufferCardProps> = ({
                   }
                   className={selectClass}
                 >
-                  <option value="inherit">Inherit Main Beam ({beam.depth})</option>
+                  <option value="inherit"><Rich text="Inherit Main Beam ({depth})" vars={{ depth: beam.depth }} /></option>
                   <option value="FRONT">{__t("Front (Above Worms & Land)")}</option>
                   <option value="EFFECTS">{__t("Effects Layer")}</option>
                   <option value="OBJECTS">{__t("Objects / Midground Layer")}</option>

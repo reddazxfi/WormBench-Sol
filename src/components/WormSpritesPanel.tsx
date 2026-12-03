@@ -29,7 +29,7 @@ import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
 import mapBackgroundSrc from '../../spec/pre_weapon_preview.png';
-import { t as __t } from '../i18n';
+import { t as __t , Rich } from '../i18n';
 
 const AIM_ZOOM_MIN = 0.5;
 const AIM_ZOOM_MAX = 3;
@@ -587,7 +587,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                       : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
                   }`}
                 >
-                  {mode.label}
+                  {__t(mode.label)}
                 </button>
               ))}
             </div>
@@ -610,7 +610,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                       : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
                   }`}
                 >
-                  {s.label}
+                  {__t(s.label)}
                 </button>
               ))}
             </div>
@@ -635,7 +635,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                 <>
                   <span>·</span>
                   <span className="text-amber-300">
-                    FIRING {fireDemoTick + 1}/{totalFireTicks}t
+<Rich text="FIRING {tick}/{total}t" vars={{ tick: fireDemoTick + 1, total: totalFireTicks }} />
                   </span>
                 </>
               )}
@@ -693,7 +693,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                 className="absolute bottom-2 left-2 flex cursor-pointer items-center gap-1.5 rounded border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] font-semibold text-stone-200 backdrop-blur-xs hover:bg-black/85"
               >
                 {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {playing ? 'Pause 25 Hz' : 'Play 25 Hz'}
+                {playing ? __t('Pause 25 Hz') : __t('Play 25 Hz')}
               </button>
             )}
           </div>
@@ -710,7 +710,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               }`}
             >
               <Flame className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              Preview Fire
+              {__t("Preview Fire")}
             </button>
 
             <button
@@ -719,17 +719,17 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
             >
               <ArrowLeftRight className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" />
-              {facingRight ? 'Right' : 'Left'}
+              {facingRight ? __t('Right') : __t('Left')}
             </button>
 
             <div className="flex min-w-[160px] flex-1 flex-col gap-1">
               <div className="flex items-center justify-between text-[11px] font-medium text-stone-600 dark:text-stone-400">
                 <span className="flex items-center gap-1">
                   <Compass className="h-3.5 w-3.5 text-stone-400" />
-                  Aim Angle
+                  {__t("Aim Angle")}
                 </span>
                 <span className="font-mono font-bold text-forge-600 dark:text-forge-400">
-                  {aimAngleIndex}/31 ({aimAngleIndex === 16 ? 'Level' : aimAngleIndex < 16 ? 'Down' : 'Up'})
+                  {aimAngleIndex}/31 ({aimAngleIndex === 16 ? __t('Level') : aimAngleIndex < 16 ? __t('Down') : __t('Up')})
                 </span>
               </div>
               <input
@@ -762,22 +762,22 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               />
               <div>
                 <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                  Animate Aim Strip (<span className="font-mono">worm_sprites_animate</span>)
+<Rich text="Animate Aim Strip (<code>worm_sprites_animate</code>)" />
                 </div>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Play <span className="font-mono">{'weaponlnk*'}</span> as a 25 Hz loop instead of indexing frames by aim angle.
+<Rich text="Play <code>{pattern}</code> as a 25 Hz loop instead of indexing frames by aim angle." vars={{ pattern: 'weaponlnk*' }} />
                 </p>
               </div>
             </label>
 
             <span className="rounded-md border border-stone-200 bg-white px-2 py-1 font-mono text-[11px] font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">
-              {uploadedPoseCount}/9 poses
-            </span>
+<Rich text="{count}/9 poses" vars={{ count: uploadedPoseCount }} />
+</span>
           </div>
 
           {!wormSprites.enabled && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-              Worm Pose Sheets are currently turned off. Toggle <strong>{__t("Enable Worm Pose Sheets")}</strong> above or upload any PNG below to include custom <code className="font-mono">worm_sprites</code> paths in the export.
+<Rich text="Worm Pose Sheets are currently turned off. Toggle <strong>Enable Worm Pose Sheets</strong> above or upload any PNG below to include custom <code>worm_sprites</code> paths in the export." />
             </div>
           )}
 
@@ -813,7 +813,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                       : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
                   }`}
                 >
-                  {group.label}
+                  {__t(group.label)}
                   {count > 0 && (
                     <span className="ml-1.5 rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                       {count}/3
@@ -870,7 +870,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                         )}
                       </div>
 
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400">{slot.hint}</p>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">{__t(slot.hint)}</p>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <label
@@ -878,7 +878,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                           className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 shadow-2xs hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
                           <Upload className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" />
-                          Upload PNG
+                          {__t("Upload PNG")}
                         </label>
                         <input
                           id={inputId}
@@ -926,7 +926,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/60"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
-                              Remove
+                              {__t("Remove")}
                             </button>
                           </>
                         )}

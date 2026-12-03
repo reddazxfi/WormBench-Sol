@@ -8,7 +8,7 @@ import { NumberInput } from './NumberInput';
 import { PoisonDoseField } from './PoisonDoseField';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
-import { t as __t } from '../i18n';
+import { t as __t, count, Rich } from '../i18n';
 
 interface MeleeCardProps {
   project: WeaponProject;
@@ -129,7 +129,7 @@ const StrikeSoundCell: React.FC<{
         className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold text-stone-500 hover:bg-stone-100 hover:text-forge-600 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-forge-400"
       >
         <Plus className="h-3 w-3" aria-hidden="true" />
-        own
+{__t("own")}
       </button>
     );
   }
@@ -242,15 +242,10 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
         <div>
           <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">
             <Swords className="h-4 w-4 text-forge-600 dark:text-forge-400" aria-hidden="true" />
-            Melee Strike
+            {__t("Melee Strike")}
           </h3>
           <p className="mt-1 max-w-2xl text-xs text-stone-500 dark:text-stone-400">
-            The aiming phase is the attack. Space takes the worm for a beat, plays the held
-            art&apos;s swing and lands the scan box below on every hit frame the table lists, so
-            the damage is the strike and not the record&apos;s shot, and the clip is its own
-            clock. The red box in the Hold page&apos;s preview is this
-            box, drawn at the aim you have set there, and it stops where the Hold page&apos;s
-            <span className="font-semibold">{' '}{__t("Limit Aim")}</span> does.
+<Rich text="The aiming phase is the attack. Space takes the worm for a beat, plays the held art's swing and lands the scan box below on every hit frame the table lists, so the damage is the strike and not the record's shot, and the clip is its own clock. The red box in the Hold page's preview is this box, drawn at the aim you have set there, and it stops where the Hold page's <strong>Limit Aim</strong> does." />
           </p>
         </div>
         <label
@@ -280,7 +275,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             }}
             className="h-4 w-4 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
           />
-          Enable Strike
+          {__t("Enable Strike")}
         </label>
       </div>
 
@@ -296,13 +291,14 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
           Melee hitscan:{' '}
           <span className="font-mono font-bold">{hitscan ? 'true' : 'false'}</span>
           {hitscan
-            ? ` (${strikes.length === 1 ? 'a' : `${strikes.length}`} box test${
-                strikes.length === 1 ? '' : 's'
-              } ${
-                strikes.length === 1
-                  ? `${Math.round(strikes[0].frame * 20)} ms`
-                  : `${strikes.map((hit) => Math.round(hit.frame * 20)).join(' / ')} ms`
-              } after Space: the hit is the strike, and the shot it fires is an invisible ghost)`
+            ? __t(' ({count} after Space: the hit is the strike, and the shot it fires is an invisible ghost)', {
+          count:
+            count(strikes.length, 'boxTest') +
+            ' ' +
+            (strikes.length === 1
+              ? `${Math.round(strikes[0].frame * 20)} ms`
+              : `${strikes.map((hit) => Math.round(hit.frame * 20)).join(' / ')} ms`),
+        })
             : !melee.enabled
               ? ' (the strike is off)'
               : !project.hold?.enabled
@@ -397,7 +393,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 className="inline-flex items-center gap-1 rounded-lg border border-forge-300 bg-forge-50 px-2 py-1 text-[11px] font-semibold text-forge-700 hover:bg-forge-100 dark:border-forge-700 dark:bg-forge-950/50 dark:text-forge-300 dark:hover:bg-forge-900/50"
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
-                Add hit
+                {__t("Add hit")}
               </button>
             </div>
             <div className="overflow-x-auto">
@@ -543,7 +539,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                             aria-label={`Remove strike ${index + 1}`}
                             title={
                               strikes.length === 1
-                                ? 'A swing lands at least one strike.'
+                                ? __t('A swing lands at least one strike.')
                                 : 'Remove this strike.'
                             }
                             disabled={strikes.length === 1}
@@ -588,8 +584,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             <span className="text-xs text-stone-700 dark:text-stone-300">
               <span className="font-semibold">{__t("Follow the swing direction")}</span>
               <span className="block text-[11px] text-stone-500 dark:text-stone-400">
-                On: the box turns with the blade&apos;s angle at the hit frame. Off: it stays
-                straight along the aim, whatever the art is doing.
+{__t("On: the box turns with the blade's angle at the hit frame. Off: it stays straight along the aim, whatever the art is doing.")}
               </span>
             </span>
           </label>
@@ -702,8 +697,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             )}
             {melee.pushMode === 'aim' && (
               <p className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">
-                Power is a column of the strike table above: each hit shoves along the aim at its
-                own strength, so a combo can end with the heavy one.
+{__t("Power is a column of the strike table above: each hit shoves along the aim at its own strength, so a combo can end with the heavy one.")}
               </p>
             )}
           </div>
@@ -740,7 +734,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               Each strike plays one of them: its own sound when the table above gives it one, else
               the hit sound, where it lands; the miss sound when it reaches nobody.{' '}
               {strikes.length === 1
-                ? 'One strike, one play.'
+                ? __t('One strike, one play.')
                 : `${strikes.length} strikes, up to ${strikes.length} plays.`}
             </p>
           </div>
@@ -761,7 +755,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               <span className="text-xs text-stone-700 dark:text-stone-300">
                 <span className="font-semibold">{__t("One hit per worm")}</span>
                 <span className="block text-[11px] text-stone-500 dark:text-stone-400">
-                  Per strike, not per frame: a worm in the box for a three-hit combo takes all
+{__t("Per strike, not per frame: a worm in the box for a three-hit combo takes all three.")}
                   three.
                 </span>
               </span>
@@ -781,8 +775,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               <span className="text-xs text-stone-700 dark:text-stone-300">
                 <span className="font-semibold">{__t("Spare the firing worm")}</span>
                 <span className="block text-[11px] text-stone-500 dark:text-stone-400">
-                  Never hit the worm that swung.
-                </span>
+{__t("Never hit the worm that swung.")}
+</span>
               </span>
             </label>
           </div>
@@ -802,18 +796,13 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             <span className="text-xs text-stone-700 dark:text-stone-300">
               <span className="font-semibold">{__t("Log the strike")}</span>
               <span className="block text-[11px] text-stone-500 dark:text-stone-400">
-                Print the hit tick, the scan direction and every worm it took ({' '}
-                <span className="font-mono">{"log = true"}</span>).
+<Rich text="Print the hit tick, the scan direction and every worm it took (<code>log = true</code>)." />
               </span>
             </span>
           </label>
 
           <p className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] leading-snug text-stone-600 dark:border-stone-700 dark:bg-stone-950/30 dark:text-stone-400">
-            Tip: the Hold page&apos;s aim slider picks which posture the box is drawn at, and the
-            swing card there sets the angle the box follows. The swing takes the worm
-            (<span className="font-mono">worm:take</span>), so the clip is its own clock, and the
-            weapon still fires: the record&apos;s shot is a ghost, which is what spends the ammo and
-            lets WA end the turn by its own rules.
+<Rich text="Tip: the Hold page's aim slider picks which posture the box is drawn at, and the swing card there sets the angle the box follows. The swing takes the worm (<code>worm:take</code>), so the clip is its own clock, and the weapon still fires: the record's shot is a ghost, which is what spends the ammo and lets WA end the turn by its own rules." />
           </p>
         </>
       )}

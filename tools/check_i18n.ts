@@ -50,6 +50,66 @@ const DATA_TABLE_KEYS = new Set([
   'PCM WAV audio for launch, explosions and flight interval', 'Payload', 'Physics',
   'Pre-Buffer Charge', 'Ready', 'Scan WA DATA\\Level\\', 'Seq', 'Sky', 'Sprites',
   'Stage', 'Teleport Target', 'Timed Fuse', 'True 1:1 game pixel scale', 'Wind-Up Buffer',
+  "A worm the pierce damages also gets `worm:poison(n)`. Mines, crates and barrels are damaged as before but are never poisoned.",
+  "Also attach to dropped missile rounds",
+  "Bundle & Export",
+  "Damage dealt to whatever is inside the search square. With the Percent kind it is a percentage of the worm's health instead.",
+  "Explosion Burst → Replace Game Blast",
+  "Half-extent of the square around the impact point, in pixels: anything whose centre is inside it is hit. PX's javelin uses 20.",
+  "How much of the round's speed the target is thrown with. PX's javelin uses half (50%).",
+  "Pierce Targets is on, but nothing will pierce yet:",
+  "The kind the hit is reported as: WA's own names plus the scripted taze. Taze is the electrical one: the pierce arms the hurt first, so px.electric holds the worm in the sparking pose and throws it when the hold releases, the same way the burst card's electrical type works.",
+  "Replace Game Blast",
+  "Search Radius",
+  "Spare the worm that fired",
+  "nothing guarantees the custom code stays put",
+  "Effects & Libraries → Emitter",
+  "(0 = silent)",
+  "Limit Aim",
+  "Quiet (4), gives way first",
+  "Normal (8), the engine default",
+  "Loud (10), cuts ambient voices",
+  "Lead (16), only other leads cut it",
+  "Explosion FX",
+  "Custom Sounds",
+  "Firing & Burst",
+  "Explosion Burst",
+  "Every Part",
+  "Main Round",
+  "Total Shots",
+  "Pellets / Shot",
+  "Spread Cone",
+  "Initial Buffer",
+  "Subsequent Interval",
+  "Shot Interval",
+  "Launch Velocity",
+  "Muzzle Standoff",
+  "Muzzle Offset X",
+  "Muzzle Offset Y",
+  "Velocity Jitter X",
+  "Velocity Jitter Y",
+  "Fixed Fuse Timer",
+  "Number of trigger shots in the volley.",
+  "Rounds launched simultaneously on each shot (like 5 for a shotgun spread).",
+  "Full angular spread cone in degrees around the worm aim angle.",
+  "Animation / charge windup delay before shot 1 fires (300 ms is 15 frames at 50 Hz). Plays While Buffering sprite.",
+  "Time between shot 1 and shot 2, shot 2 and shot 3, etc. (20 ms = 1 frame at 50 Hz).",
+  "Milliseconds between native WA gun shots (min 20 ms = 1 frame).",
+  "Launch speed along the aim vector in pixels/frame.",
+  "Forward spawn push in pixels so rounds don't clip the firing worm.",
+  "Horizontal origin offset from worm center before standoff.",
+  "Vertical origin offset from worm center (-3 is roughly weapon height).",
+  "Optional Cartesian horizontal velocity jitter (+/-) per round.",
+  "Optional Cartesian vertical velocity jitter (+/-) per round.",
+  "Detonation timer in milliseconds applied to every launched round.",
+  "Native Gun Burst",
+  "300ms Buffer → 20ms Stream",
+  "Spin-Up Ramp",
+  "Homing Salvo",
+  "WA native gun timing (12 rounds, 60 ms, 4° spread) with nested missile payload.",
+  "Holds 300 ms animation buffer before shot 1, then fires 10 rapid rounds every 20 ms.",
+  "Custom per-shot cooldowns (240 → 160 → 100 → 60 → 40 → 20 ms) like a revving minigun.",
+  "Native click-to-mark homing burst of 6 missiles with Space early detonation.",
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -92,18 +152,25 @@ for (const file of walk(SRC)) {
   const source = readFileSync(file, 'utf8');
   const lines = source.split(/\r?\n/);
   const patterns = [
-    /__t\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g,
+    /(?:__t|\bt)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g,
+    /<Rich\b[^>]*\btext=\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
     /\btc\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*,\s*(['"])((?:\\.|(?!\3)[\s\S])*)\3/g,
     /\btn\(\s*[^,]+,\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
     /\bcount\(\s*[^,]+,\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
   ];
+  const unescapeLit = (raw: string) =>
+    raw.replace(/\\(['"\\nrt])/g, (_m, c: string) =>
+      c === 'n' ? '\n' : c === 'r' ? '\r' : c === 't' ? '\t' : c,
+    );
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) {
-      const key = match[2] + (match[4] !== undefined ? '::' + match[4] : '');
+      const m2 = unescapeLit(match[2]);
+      const m4 = match[4] !== undefined ? unescapeLit(match[4]) : undefined;
+      const key = m2 + (m4 !== undefined ? '::' + m4 : '');
       const line = source.slice(0, match.index ?? 0).split('\n').length;
       sites.push({ key, file: file.replace(ROOT + '\\', '').replace(/\\/g, '/'), line, domain: domainOf(file) });
       siteKeys.add(key);
-      if (match[4] !== undefined) siteKeys.add(match[4]);
+      if (m4 !== undefined) siteKeys.add(m4);
     }
   }
   void lines;
@@ -192,21 +259,35 @@ const localeRules: Record<string, Rule[]> = {
     { id: 'weapons-genitive', test: (_k, v) => /оружий/i.test(v), hint: 'use оружия' },
     { id: 'units', test: (_k, v) => /(^|[^А-Яа-яA-Za-z])(пкс|гц|мс)(?![А-Яа-яA-Za-z])/i.test(v), hint: 'keep px, Hz, ms untranslated' },
     { id: 'homing-return', test: (k, v) => /homing|\bhome\b/i.test(k) && /возврат|возвращ/i.test(v), hint: 'homing is наведение, not возврат' },
-    { id: 'level-uroven', test: (k, v) => /\(level\)/i.test(k) && /уровн/i.test(v), hint: 'horizontal Level is уровень? no: use отметка or горизонт' },
+    { id: 'level-uroven', test: (k, v) => /\(level\)|level sheet/i.test(k) && /уровн/i.test(v), hint: 'horizontal Level is горизонт or горизонтальный' },
+    { id: 'additive-blend', test: (k, v) => /^add \(glows/i.test(k) && /добавить/i.test(v), hint: 'additive blend is сложение, not добавить' },
     { id: 'keyframe-key', test: (k, v) => /^(add (return )?key|remove this key|key)$/i.test(k) && /ключ|клавиш/i.test(v), hint: 'animation Key is кадр or точка, not ключ' },
+    { id: 'hand-to-round', test: (k, v) => /^hand to the round$/i.test(k) && /рука к/i.test(v), hint: 'use Передать снаряду' },
+    { id: 'voice-golos', test: (k, v) => /voice priority/i.test(k) && /приоритет голоса/i.test(v), hint: 'audio voice is канал, not голос' },
   ],
   es: [
     { id: 'bundle-paquete', test: (k, v) => /\bbundle\b/i.test(k) && /paquete|conjunto/i.test(v), hint: 'keep bundle' },
     { id: 'knockback-retroceso', test: (k, v) => /knockback/i.test(k) && /retroceso/i.test(v), hint: 'use empuje' },
     { id: 'homing-return', test: (k, v) => /homing|\bhome\b/i.test(k) && /retorno|volver/i.test(v), hint: 'homing is guiado, not retorno' },
-    { id: 'level-nivel', test: (k, v) => /\(level\)/i.test(k) && /nivel/i.test(v), hint: 'horizontal Level is marca or altura' },
+    { id: 'level-nivel', test: (k, v) => /\(level\)|level sheet/i.test(k) && /\bnivel\b|\bmarca\b/i.test(v), hint: 'horizontal Level is horizontal' },
+    { id: 'keyframe-key', test: (k, v) => /^(add (return )?key|remove this key|key)$/i.test(k) && !/fotograma/i.test(v) && /clave|tecla/i.test(v), hint: 'animation Key is fotograma, not bare clave/tecla' },
     { id: 'countdown', test: (_k, v) => /cuenta atrás/i.test(v), hint: 'use cuenta regresiva' },
+    { id: 'right-drag', test: (_k, v) => /arrastre derecho/i.test(v), hint: 'use clic derecho' },
+    { id: 'roam-vagar', test: (k, v) => /roam/i.test(k) && /vagar|vagabundeo|errante/i.test(v), hint: 'use caminar / caminata' },
+    { id: 'hand-to-round', test: (k, v) => /^hand to the round$/i.test(k) && /mano al/i.test(v), hint: 'use Entregar al proyectil' },
+    { id: 'voice-voz', test: (k, v) => /voice priority/i.test(k) && /prioridad de voz/i.test(v), hint: 'use Prioridad de canal' },
+    { id: 'crackle-noise', test: (k, v) => /^crackle noise$/i.test(k) && /chisporroteo/i.test(v), hint: 'use Ruido' },
   ],
   'pt-BR': [
     { id: 'bundle-pacote', test: (k, v) => /\bbundle\b/i.test(k) && /pacote|conjunto/i.test(v), hint: 'keep bundle' },
     { id: 'knockback-recuo', test: (k, v) => /knockback/i.test(k) && /recuo/i.test(v), hint: 'use repulsão' },
     { id: 'homing-return', test: (k, v) => /homing|\bhome\b/i.test(k) && /retorno|voltar/i.test(v), hint: 'homing is guiado, not retorno' },
-    { id: 'level-nivel', test: (k, v) => /\(level\)/i.test(k) && /nível/i.test(v), hint: 'horizontal Level is marca or altura' },
+    { id: 'level-nivel', test: (k, v) => /\(level\)|level sheet/i.test(k) && /\bnível\b|\bmarca\b/i.test(v), hint: 'horizontal Level is horizontal' },
+    { id: 'keyframe-key', test: (k, v) => /^(add (return )?key|remove this key|key)$/i.test(k) && !/quadro/i.test(v) && /chave|tecla/i.test(v), hint: 'animation Key is quadro, not bare chave/tecla' },
+    { id: 'right-drag', test: (_k, v) => /arrastar direito/i.test(v), hint: 'use clique direito' },
+    { id: 'roam-vagar', test: (k, v) => /roam/i.test(k) && /vagar|vagueio|errante/i.test(v), hint: 'use caminhar / caminhada' },
+    { id: 'hand-to-round', test: (k, v) => /^hand to the round$/i.test(k) && /mão no/i.test(v), hint: 'use Passar ao projétil' },
+    { id: 'voice-voz', test: (k, v) => /voice priority/i.test(k) && /prioridade de voz/i.test(v), hint: 'use Prioridade de canal' },
   ],
 };
 
@@ -250,22 +331,26 @@ for (const { def, data } of locales) {
 }
 
 // ---- coverage -------------------------------------------------------------
-const allKeys = [...siteKeys].filter((key) => !key.includes('::'));
+const allKeys = [...new Set([...siteKeys, ...DATA_TABLE_KEYS])].filter((key) => !key.includes('::'));
 const counts = new Map<string, { total: number; done: number }>();
 const domainFiles = new Map<string, Set<string>>();
+domainFiles.set('shell.workbench', new Set(DATA_TABLE_KEYS));
 for (const file of walk(SRC)) {
   const source = readFileSync(file, 'utf8');
   const domain = domainOf(file);
   if (!domainFiles.has(domain)) domainFiles.set(domain, new Set());
-  for (const match of source.matchAll(/__t\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g)) {
+  for (const match of source.matchAll(/(?:__t|\bt)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g)) {
     if (match[2].includes('::')) continue;
+    domainFiles.get(domain)!.add(match[2]);
+  }
+  for (const match of source.matchAll(/<Rich\b[^>]*\btext=\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g)) {
     domainFiles.get(domain)!.add(match[2]);
   }
 }
 for (const { def, data } of locales) {
   const row = def.id === 'en'
     ? { total: allKeys.length, done: allKeys.length }
-    : { total: allKeys.length, done: allKeys.filter((key) => data.messages.has(key)).length };
+    : { total: allKeys.length, done: allKeys.filter((key) => data.messages.has(key) || key in data.plurals).length };
   counts.set(def.id, row);
   if (STRICT && def.tier === 'core' && def.id !== 'en' && row.done < row.total) {
     problems.push(`${def.id}: ${row.total - row.done} missing core keys (${row.done}/${row.total})`);
@@ -301,6 +386,45 @@ const russianLua = generateLuaCode(project);
 await setLocale('en');
 if (englishLua !== russianLua) {
   problems.push('generated Lua differs between English and Russian locales');
+}
+
+// ---- font licensing & GDPR guard ------------------------------------------
+const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+const indexCss = readFileSync(join(SRC, 'index.css'), 'utf8');
+if (/fonts\.(googleapis|gstatic)\.com/i.test(indexHtml + '\n' + indexCss)) {
+  problems.push('index.html or src/index.css still references Google Fonts CDN');
+}
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  dependencies?: Record<string, string>;
+};
+const fontPkgs = Object.keys(pkg.dependencies ?? {}).filter((name) => /^@fontsource/.test(name));
+const oflPath = join(ROOT, 'licenses', 'OFL.txt');
+const pubOflPath = join(ROOT, 'public', 'licenses', 'OFL.txt');
+const noticesPath = join(ROOT, 'THIRD-PARTY-NOTICES.md');
+const pubNoticesPath = join(ROOT, 'public', 'licenses', 'THIRD-PARTY-NOTICES.md');
+for (const reqPath of [oflPath, pubOflPath, noticesPath, pubNoticesPath]) {
+  if (!existsSync(reqPath)) problems.push(`missing font license/notice file: ${reqPath}`);
+}
+if (existsSync(oflPath) && existsSync(pubOflPath)) {
+  const a = readFileSync(oflPath, 'utf8');
+  const b = readFileSync(pubOflPath, 'utf8');
+  if (!a.includes('SIL OPEN FONT LICENSE Version 1.1')) {
+    problems.push('licenses/OFL.txt is missing SIL OPEN FONT LICENSE Version 1.1 text');
+  }
+  if (a !== b) problems.push('public/licenses/OFL.txt drifted from licenses/OFL.txt');
+}
+if (existsSync(noticesPath) && existsSync(pubNoticesPath)) {
+  const a = readFileSync(noticesPath, 'utf8');
+  const b = readFileSync(pubNoticesPath, 'utf8');
+  if (a !== b) problems.push('public/licenses/THIRD-PARTY-NOTICES.md drifted from THIRD-PARTY-NOTICES.md');
+  if (!a.includes('SIL OPEN FONT LICENSE Version 1.1')) {
+    problems.push('THIRD-PARTY-NOTICES.md must include full SIL OPEN FONT LICENSE Version 1.1 text');
+  }
+  for (const fontPkg of fontPkgs) {
+    if (!a.includes(fontPkg)) {
+      problems.push(`THIRD-PARTY-NOTICES.md does not list installed font package ${fontPkg}`);
+    }
+  }
 }
 
 // ---- report ---------------------------------------------------------------

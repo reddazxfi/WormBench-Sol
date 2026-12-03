@@ -1,0 +1,102 @@
+{
+  "weapon": [
+    "weapon",
+    "weapons"
+  ],
+  "blocker": [
+    "export blocker",
+    "export blockers"
+  ],
+  "demoRound": [
+    "demo round",
+    "demo rounds"
+  ],
+  "line": [
+    "line",
+    "lines"
+  ],
+  "blockingIssue": [
+    "blocking issue",
+    "blocking issues"
+  ],
+  "warning": [
+    "warning",
+    "warnings"
+  ],
+  "advisory": [
+    "advisory",
+    "advisories"
+  ],
+  "finding": [
+    "finding",
+    "findings"
+  ],
+  "bundle": [
+    "bundle",
+    "bundles"
+  ],
+  "record": [
+    "record",
+    "records"
+  ],
+  "library": [
+    "library",
+    "libraries"
+  ],
+  "asset": [
+    "asset",
+    "assets"
+  ],
+  "menuHeading": [
+    "menu heading",
+    "menu headings"
+  ],
+  "item": [
+    "item",
+    "items"
+  ],
+  "frame": [
+    "frame",
+    "frames"
+  ],
+  "cell": [
+    "cell",
+    "cells"
+  ],
+  "hook": [
+    "hook",
+    "hooks"
+  ],
+  "registration": [
+    "registration",
+    "registrations"
+  ],
+  "declaration": [
+    "declaration",
+    "declarations"
+  ],
+  "sheet": [
+    "sheet",
+    "sheets"
+  ],
+  "sound": [
+    "sound",
+    "sounds"
+  ],
+  "boxTest": [
+    "box test",
+    "box tests"
+  ],
+  "file": [
+    "file",
+    "files"
+  ],
+  "require": [
+    "require",
+    "requires"
+  ],
+  "refusal": [
+    "refusal",
+    "refusals"
+  ]
+}

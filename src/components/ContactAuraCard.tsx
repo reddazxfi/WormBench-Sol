@@ -110,7 +110,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
       <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-950/60 dark:text-stone-400">
         <div className="font-semibold text-stone-900 dark:text-stone-100">{__t("Contact Aura requires projectile flight")}</div>
         <p>
-          Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.
+          {__t("Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.")}
         </p>
       </div>
     );
@@ -160,13 +160,13 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                   onChange={(e) => patchAura({ enabled: e.target.checked })}
                   className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                 />
-                <span>{cfg.enabled ? 'Enabled' : 'Enable Aura'}</span>
+                <span>{cfg.enabled ? __t('Enabled') : __t('Enable Aura')}</span>
               </label>
             </div>
           }
         />
         <p className="text-[11px] text-stone-500 dark:text-stone-400">
-          Bulldozer-style per-tick hit and knockback envelope (worms, objects, magnets and turrets) without digging terrain.
+          {__t("Bulldozer-style per-tick hit and knockback envelope (worms, objects, magnets and turrets) without digging terrain.")}
         </p>
       </div>
 
@@ -195,7 +195,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    title={opt.hint}
+                    title={__t(opt.hint)}
                     onClick={() => patchAura({ target: opt.id })}
                     className={`rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold transition-colors cursor-pointer ${
                       selected
@@ -203,7 +203,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                         : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300'
                     }`}
                   >
-                    {opt.label}
+                    {__t(opt.label)}
                   </button>
                 );
               })}
@@ -214,9 +214,9 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
             {AURA_NUMBER_FIELDS.map((field) => (
               <div key={field.key} className="space-y-1">
                 <TooltipLabel
-                  label={field.label}
+                  label={__t(field.label)}
                   code={field.code}
-                  desc={field.desc}
+                  desc={__t(field.desc)}
                   htmlFor={`aura-${field.key}`}
                 />
                 <UnitNumberInput
@@ -252,7 +252,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
             >
               {CONTACT_AURA_KINDS.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {k.label} ({k.id}) - {k.hint}
+                  {__t(k.label)} ({k.id}) - {__t(k.hint)}
                 </option>
               ))}
             </select>
@@ -281,7 +281,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                     onChange={(e) => patchAura({ [item.key]: e.target.checked })}
                     className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                   />
-                  <span>{item.label}</span>
+                  <span>{__t(item.label)}</span>
                 </label>
               ))}
             </div>

@@ -130,12 +130,12 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
   );
   const autoMsgLabel =
     defaultMuzzleTriggerMsg(project) === 'release'
-      ? 'Auto (On Release)'
+      ? __t('Auto (On Release)')
       : project.fireType === 'beam'
-        ? 'Auto (Per Beam)'
+        ? __t('Auto (Per Beam)')
         : project.fireSequence?.enabled &&
             (project.fireSequence.count > 1 || (project.fireSequence.firstDelayMs ?? 0) > 0)
-          ? 'Auto (Per Shot)'
+          ? __t('Auto (Per Shot)')
           : 'Auto (On Fire)';
 
   const [testAimIdx, setTestAimIdx] = useState(aimIdx);
@@ -524,7 +524,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
               )}
             </div>
             <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-              Spawns particles or a wf.sdk shockwave directly from the gun tip on Spacebar or fire.
+              {__t("Spawns particles or a wf.sdk shockwave directly from the gun tip on Spacebar or fire.")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -535,7 +535,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 onChange={(event) => updateMuzzle({ enabled: event.target.checked })}
                 className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
               />
-              Enable Muzzle FX
+              {__t("Enable Muzzle FX")}
             </label>
             <button
               type="button"
@@ -571,7 +571,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  {opt.label}
+                  {__t(opt.label)}
                 </button>
               );
             })}
@@ -619,7 +619,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-forge-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-forge-700"
               >
                 <Flame className="h-3.5 w-3.5" />
-                Test Burst (Space)
+                {__t("Test Burst (Space)")}
               </button>
               <button
                 type="button"
@@ -640,7 +640,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   className="h-3.5 w-3.5 cursor-pointer rounded text-amber-600 focus:ring-amber-500"
                 />
                 <Crosshair className="h-3.5 w-3.5 text-amber-500" />
-                Gun-Tip Reticle
+                {__t("Gun-Tip Reticle")}
               </label>
               <div className="flex items-center gap-1.5">
                 <button
@@ -648,7 +648,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   onClick={() => setTestFacingRight((prev) => !prev)}
                   className="cursor-pointer rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                 >
-                  {testFacingRight ? 'Facing Right' : 'Facing Left'}
+                  {testFacingRight ? __t('Facing Right') : __t('Facing Left')}
                 </button>
                 <select
                   value={previewZoom}
@@ -678,7 +678,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-600 dark:text-stone-300">
                   <Crosshair className="h-3.5 w-3.5 text-amber-500" />
-                  Gun Tip Offset (M.muzzle)
+                  {__t("Gun Tip Offset (M.muzzle)")}
                 </span>
                 <button
                   type="button"
@@ -686,7 +686,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                   className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-stone-500 hover:text-forge-600 dark:text-stone-400"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Reset
+                  {__t("Reset")}
                 </button>
               </div>
               <RangeField
@@ -727,14 +727,14 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 <div>
                   <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Particle Presets
+                    {__t("Particle Presets")}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {MUZZLE_PARTICLE_PRESETS.map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
-                        title={preset.hint}
+                        title={__t(preset.hint)}
                         onClick={() =>
                           updateMuzzle({
                             ...preset.patch,
@@ -752,7 +752,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           {preset.name}
                         </div>
                         <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
-                          {preset.hint}
+                          {__t(preset.hint)}
                         </div>
                       </button>
                     ))}
@@ -778,7 +778,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         <button
                           key={artOpt.id}
                           type="button"
-                          title={artOpt.hint}
+                          title={__t(artOpt.hint)}
                           onClick={() =>
                             updateMuzzle({
                               enabled: true,
@@ -805,7 +805,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                             {thumbUrl ? (
                               <img
                                 src={thumbUrl}
-                                alt={artOpt.label}
+                                alt={__t(artOpt.label)}
                                 className="max-h-6 max-w-6 object-contain"
                                 style={{ imageRendering: 'pixelated' }}
                               />
@@ -814,7 +814,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                             )}
                           </div>
                           <span className="text-[10px] font-medium leading-tight text-stone-700 dark:text-stone-200">
-                            {artOpt.label}
+                            {__t(artOpt.label)}
                           </span>
                         </button>
                       );
@@ -884,12 +884,12 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                                 className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-rose-600 hover:underline dark:text-rose-400"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                                Clear
+                                {__t("Clear")}
                               </button>
                             )}
                           </div>
                           <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                            Vertical strip PNG/GIF; WA native sprite IDs are not supported directly by wa.draw.brush.
+                            {__t("Vertical strip PNG/GIF; WA native sprite IDs are not supported directly by wa.draw.brush.")}
                           </p>
                         </div>
                       </div>
@@ -1196,7 +1196,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(event) => updateMuzzle({ rainbow: event.target.checked })}
                         className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                       />
-                      Cycle rainbow colors
+                      {__t("Cycle rainbow colors")}
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="block space-y-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
@@ -1223,7 +1223,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         >
                           {DEPTH_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                              {__t(opt.label)}
                             </option>
                           ))}
                         </select>
@@ -1238,14 +1238,14 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                 <div>
                   <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                     <Zap className="h-3.5 w-3.5" />
-                    Explosion Burst Presets (wf.sdk)
+                    {__t("Explosion Burst Presets (wf.sdk)")}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                     {MUZZLE_BURST_PRESETS.map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
-                        title={preset.hint}
+                        title={__t(preset.hint)}
                         onClick={() =>
                           updateMuzzle({
                             enabled: true,
@@ -1267,7 +1267,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           {preset.name}
                         </div>
                         <div className="mt-0.5 line-clamp-1 text-[10px] text-stone-500 dark:text-stone-400">
-                          {preset.hint}
+                          {__t(preset.hint)}
                         </div>
                       </button>
                     ))}
@@ -1446,7 +1446,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           onChange={(event) => updateBurst({ rainbow: event.target.checked })}
                           className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                         />
-                        Rainbow
+                        {__t("Rainbow")}
                       </label>
                       <label className="flex cursor-pointer items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300">
                         <input
@@ -1455,7 +1455,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                           onChange={(event) => updateBurst({ smoke: event.target.checked })}
                           className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                         />
-                        Smoke Puffs
+                        {__t("Smoke Puffs")}
                       </label>
                     </div>
                   </div>
@@ -1522,7 +1522,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                               }
                               className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                             />
-                            White Inner Core
+                            {__t("White Inner Core")}
                           </label>
                           <div className="flex items-center gap-1.5">
                             <input
@@ -1561,7 +1561,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         onChange={(event) => updateBurst({ rebuffer: event.target.checked })}
                         className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                       />
-                      Rebuffer Flash / Implode Pulse
+                      {__t("Rebuffer Flash / Implode Pulse")}
                     </label>
                     {mf.burst.rebuffer && (
                       <div className="grid grid-cols-2 gap-3">
@@ -1600,7 +1600,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                       >
                         {DEPTH_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
-                            {opt.label}
+                            {__t(opt.label)}
                           </option>
                         ))}
                       </select>
@@ -1615,7 +1615,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200/80 bg-stone-50/70 px-5 py-3 text-xs dark:border-stone-800 dark:bg-stone-950/60">
           <span className="text-[11px] text-stone-500 dark:text-stone-400">
-            Press Spacebar inside the preview or hold canvas to fire a burst at the reticle.
+            {__t("Press Spacebar inside the preview or hold canvas to fire a burst at the reticle.")}
           </span>
           <button
             type="button"

@@ -9,7 +9,7 @@ import {
   stockSpriteName,
 } from '../data/stockSprites';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
-import { t as __t } from '../i18n';
+import { t as __t, count , Rich } from '../i18n';
 
 
 /** Frame 0 of a resolved stock sprite, shown under any sprite field. */
@@ -33,7 +33,7 @@ export const StockSpriteThumb: React.FC<{ value: unknown }> = ({ value }) => {
     <div className="flex items-center gap-2 pt-1">
       <div
         aria-label={`${preview.name} vanilla sprite`}
-        title={`Vanilla preview from Gfx.dir. ${preview.frames} frame${preview.frames === 1 ? '' : 's'}.`}
+        title={__t('Vanilla preview from Gfx.dir. {count}.', { count: count(preview.frames, 'frame') })}
         className="h-12 w-12 shrink-0 rounded border border-stone-200 bg-stone-100 bg-no-repeat dark:border-stone-700 dark:bg-stone-800"
         style={{
           backgroundImage: `url("${preview.url}")`,
@@ -43,8 +43,7 @@ export const StockSpriteThumb: React.FC<{ value: unknown }> = ({ value }) => {
         }}
       />
       <span className="text-[10px] text-stone-500 dark:text-stone-400">
-        Vanilla {preview.name}
-        {preview.id !== null ? ` (#${preview.id})` : ''}
+<Rich text="Vanilla {name}{id}" vars={{ name: preview.name, id: preview.id !== null ? ` (#${preview.id})` : '' }} />
       </span>
     </div>
   );
@@ -125,7 +124,7 @@ export const StockSpriteInput: React.FC<{
       <datalist id={`${id}-sprites`}>
         {list.map((sprite) => (
           <option key={sprite.name} value={sprite.name}>
-            {sprite.label}
+            {__t(sprite.label)}
           </option>
         ))}
       </datalist>
@@ -136,7 +135,7 @@ export const StockSpriteInput: React.FC<{
       )}
       {raw !== '' && resolved === null ? (
         <p className="text-[10px] text-rose-600 dark:text-rose-400">
-          Not a WA stock sprite: pick a name from the list or a valid id.
+          {__t("Not a WA stock sprite: pick a name from the list or a valid id.")}
         </p>
       ) : (
         raw !== '' &&

@@ -359,6 +359,8 @@ function paintStaticTerrain(
     const dh = mh * fit;
     ctx.drawImage(theme.mapCanvas, (WORLD_W - dw) / 2, WATER_Y - dh, dw, dh);
     ctx.restore();
+  }
+  if (!theme.backdropSheet && !theme.back2Sheet) {
     // Low-poly distant silhouettes for built-in themes. WA object art from
     // index.txt has no placement data in the archive, so it is never spread
     // arbitrarily; the real layer art comes from back2.spr and front.spr.
@@ -377,109 +379,109 @@ function paintStaticTerrain(
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+  }
 
-    // Main ground island body
-    const slicedGrass = theme.grassStrip ? sliceWaGrassCanvas(theme.grassStrip) : null;
-    const islandLeft = 64;
-    const islandWidth = 1152;
-    const islandHeight = WATER_Y - GROUND_Y + 32;
-    if (theme.terrainTile) {
-      fillTiled(ctx, theme.terrainTile, islandLeft, GROUND_Y, islandWidth, islandHeight);
-    } else {
-      ctx.fillStyle = theme.terrainColor ?? '#162844';
-      ctx.fillRect(islandLeft, GROUND_Y, islandWidth, islandHeight);
-      // Low-poly facets on built-in ground
-      ctx.fillStyle = theme.isNight ? 'rgba(56, 189, 248, 0.05)' : 'rgba(0, 0, 0, 0.06)';
-      for (let fx = islandLeft; fx < islandLeft + islandWidth; fx += 96) {
-        ctx.beginPath();
-        ctx.moveTo(fx, GROUND_Y);
-        ctx.lineTo(fx + 48, GROUND_Y + 56);
-        ctx.lineTo(fx + 96, GROUND_Y);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-
-    if (slicedGrass) {
-      drawGrassSide(ctx, slicedGrass, islandLeft, GROUND_Y, islandHeight, false);
-      drawGrassSide(
-        ctx,
-        slicedGrass,
-        islandLeft + islandWidth - (slicedGrass.side?.width ?? 0),
-        GROUND_Y,
-        islandHeight,
-        true,
-      );
-      drawGrassTop(ctx, slicedGrass, islandLeft, GROUND_Y, islandWidth);
-    } else {
-      ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
-      ctx.fillRect(islandLeft, GROUND_Y, islandWidth, 4);
-    }
-
-    // Elevated Bridge / Ledge for Target #2
-    if (theme.bridgeMid) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const midW = theme.bridgeMid.width;
-      const midH = theme.bridgeMid.height;
-      const startX = LEDGE.x + (theme.bridgeLeft ? 18 : 0);
-      const endX = LEDGE.x + LEDGE.w - (theme.bridgeRight ? 18 : 0);
-      for (let bx = startX; bx < endX; bx += midW) {
-        const w = Math.min(midW, endX - bx);
-        ctx.drawImage(theme.bridgeMid, 0, 0, w, midH, bx, LEDGE.y, w, midH);
-      }
-      if (theme.bridgeLeft) {
-        ctx.drawImage(theme.bridgeLeft, LEDGE.x - 10, LEDGE.y - 4);
-      }
-      if (theme.bridgeRight) {
-        ctx.drawImage(
-          theme.bridgeRight,
-          LEDGE.x + LEDGE.w - theme.bridgeRight.width + 10,
-          LEDGE.y - 4,
-        );
-      }
-      ctx.restore();
-    } else if (theme.terrainTile && slicedGrass) {
-      fillTiled(ctx, theme.terrainTile, LEDGE.x, LEDGE.y, LEDGE.w, LEDGE.h);
-      drawGrassSide(ctx, slicedGrass, LEDGE.x, LEDGE.y, LEDGE.h, false);
-      drawGrassSide(
-        ctx,
-        slicedGrass,
-        LEDGE.x + LEDGE.w - (slicedGrass.side?.width ?? 0),
-        LEDGE.y,
-        LEDGE.h,
-        true,
-      );
-      drawGrassBottom(ctx, slicedGrass, LEDGE.x, LEDGE.y + LEDGE.h, LEDGE.w);
-      drawGrassTop(ctx, slicedGrass, LEDGE.x, LEDGE.y, LEDGE.w);
-    } else {
-      ctx.fillStyle = theme.isNight ? '#1f375c' : '#57534e';
+  // Main ground island body
+  const slicedGrass = theme.grassStrip ? sliceWaGrassCanvas(theme.grassStrip) : null;
+  const islandLeft = 64;
+  const islandWidth = 1152;
+  const islandHeight = WATER_Y - GROUND_Y + 32;
+  if (theme.terrainTile) {
+    fillTiled(ctx, theme.terrainTile, islandLeft, GROUND_Y, islandWidth, islandHeight);
+  } else {
+    ctx.fillStyle = theme.terrainColor ?? '#162844';
+    ctx.fillRect(islandLeft, GROUND_Y, islandWidth, islandHeight);
+    // Low-poly facets on built-in ground
+    ctx.fillStyle = theme.isNight ? 'rgba(56, 189, 248, 0.05)' : 'rgba(0, 0, 0, 0.06)';
+    for (let fx = islandLeft; fx < islandLeft + islandWidth; fx += 96) {
       ctx.beginPath();
-      ctx.roundRect(LEDGE.x, LEDGE.y, LEDGE.w, LEDGE.h, [4, 4, 8, 8]);
+      ctx.moveTo(fx, GROUND_Y);
+      ctx.lineTo(fx + 48, GROUND_Y + 56);
+      ctx.lineTo(fx + 96, GROUND_Y);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
-      ctx.fillRect(LEDGE.x + 2, LEDGE.y, LEDGE.w - 4, 3.5);
-    }
-
-    // Destructible right test wall
-    if (showWall) {
-      const wallW = 240;
-      const wallH = GROUND_Y - WALL_TOP_Y;
-      if (theme.terrainTile) {
-        fillTiled(ctx, theme.terrainTile, WALL_X, WALL_TOP_Y, wallW, wallH);
-      } else {
-        ctx.fillStyle = theme.isNight ? '#1b3154' : '#57534e';
-        ctx.fillRect(WALL_X, WALL_TOP_Y, wallW, wallH);
-      }
-      if (slicedGrass) {
-        drawGrassSide(ctx, slicedGrass, WALL_X, WALL_TOP_Y, wallH, false);
-        drawGrassTop(ctx, slicedGrass, WALL_X, WALL_TOP_Y, wallW);
-      } else {
-        ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
-        ctx.fillRect(WALL_X, WALL_TOP_Y, 4, wallH);
-      }
     }
   }
+
+  if (slicedGrass) {
+    drawGrassSide(ctx, slicedGrass, islandLeft, GROUND_Y, islandHeight, false);
+    drawGrassSide(
+      ctx,
+      slicedGrass,
+      islandLeft + islandWidth - (slicedGrass.side?.width ?? 0),
+      GROUND_Y,
+      islandHeight,
+      true,
+    );
+    drawGrassTop(ctx, slicedGrass, islandLeft, GROUND_Y, islandWidth);
+  } else {
+    ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
+    ctx.fillRect(islandLeft, GROUND_Y, islandWidth, 4);
+  }
+
+  // Elevated Bridge / Ledge for Target #2
+  if (theme.bridgeMid) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    const midW = theme.bridgeMid.width;
+    const midH = theme.bridgeMid.height;
+    const startX = LEDGE.x + (theme.bridgeLeft ? 18 : 0);
+    const endX = LEDGE.x + LEDGE.w - (theme.bridgeRight ? 18 : 0);
+    for (let bx = startX; bx < endX; bx += midW) {
+      const w = Math.min(midW, endX - bx);
+      ctx.drawImage(theme.bridgeMid, 0, 0, w, midH, bx, LEDGE.y, w, midH);
+    }
+    if (theme.bridgeLeft) {
+      ctx.drawImage(theme.bridgeLeft, LEDGE.x - 10, LEDGE.y - 4);
+    }
+    if (theme.bridgeRight) {
+      ctx.drawImage(
+        theme.bridgeRight,
+        LEDGE.x + LEDGE.w - theme.bridgeRight.width + 10,
+        LEDGE.y - 4,
+      );
+    }
+    ctx.restore();
+  } else if (theme.terrainTile && slicedGrass) {
+    fillTiled(ctx, theme.terrainTile, LEDGE.x, LEDGE.y, LEDGE.w, LEDGE.h);
+    drawGrassSide(ctx, slicedGrass, LEDGE.x, LEDGE.y, LEDGE.h, false);
+    drawGrassSide(
+      ctx,
+      slicedGrass,
+      LEDGE.x + LEDGE.w - (slicedGrass.side?.width ?? 0),
+      LEDGE.y,
+      LEDGE.h,
+      true,
+    );
+    drawGrassBottom(ctx, slicedGrass, LEDGE.x, LEDGE.y + LEDGE.h, LEDGE.w);
+    drawGrassTop(ctx, slicedGrass, LEDGE.x, LEDGE.y, LEDGE.w);
+  } else {
+    ctx.fillStyle = theme.isNight ? '#1f375c' : '#57534e';
+    ctx.beginPath();
+    ctx.roundRect(LEDGE.x, LEDGE.y, LEDGE.w, LEDGE.h, [4, 4, 8, 8]);
+    ctx.fill();
+    ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
+    ctx.fillRect(LEDGE.x + 2, LEDGE.y, LEDGE.w - 4, 3.5);
+  }
+
+  // Destructible right test wall
+  if (showWall) {
+    const wallW = 240;
+    const wallH = GROUND_Y - WALL_TOP_Y;
+    if (theme.terrainTile) {
+      fillTiled(ctx, theme.terrainTile, WALL_X, WALL_TOP_Y, wallW, wallH);
+    } else {
+      ctx.fillStyle = theme.isNight ? '#1b3154' : '#57534e';
+      ctx.fillRect(WALL_X, WALL_TOP_Y, wallW, wallH);
+    }
+    if (slicedGrass) {
+      drawGrassSide(ctx, slicedGrass, WALL_X, WALL_TOP_Y, wallH, false);
+      drawGrassTop(ctx, slicedGrass, WALL_X, WALL_TOP_Y, wallW);
+    } else {
+      ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
+      ctx.fillRect(WALL_X, WALL_TOP_Y, 4, wallH);
+    }
+    }
 
   // Carved craters (soil texture or darkened pit)
   for (const hole of craters) {

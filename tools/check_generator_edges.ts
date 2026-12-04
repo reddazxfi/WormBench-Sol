@@ -3503,6 +3503,129 @@ local afterHook = 42`;
   );
 }
 
+// ---- Crosshair suppression + Contact Aura explosion/beam/mine edges ------
+{
+  const hiddenCross = makeProject({
+    id: 'wfws.edge.crosshair',
+    hideCrosshair: true,
+    contactAura: {
+      enabled: true,
+      target: 'main',
+      radius: 30,
+      damage: 0,
+      push: 0,
+      lift: 0,
+      interval: 1,
+      hitCooldown: 8,
+      kind: 'prod',
+      worms: true,
+      mines: true,
+      crates: true,
+      oil: true,
+      actors: true,
+      spareShooter: true,
+      explosion: {
+        enabled: true,
+        mode: 'blast',
+        at: 'target',
+        damage: 22,
+        radius: 40,
+        pushPct: 120,
+        terrainRadius: 14,
+        id: 100,
+        below: true,
+        skipDirectHit: true,
+      },
+      beam: {
+        enabled: true,
+        artStyle: 'plasma',
+        path: 'jagged',
+        points: 10,
+        noise: 12,
+        bulge: 16,
+        growFrames: 2,
+        holdFrames: 4,
+        fadeFrames: 8,
+        coreWidth: 5,
+        glowWidth: 14,
+        glowAlpha: 0.55,
+        color: '#38bdf8',
+        rainbow: false,
+        flicker: true,
+        tipOrb: true,
+        depth: 'FRONT',
+      },
+    },
+  });
+  const hcLua = generateLuaCode(hiddenCross);
+  check(
+    'hideCrosshair emits crosshair = false and aura blast + beam claim plasma sheets cleanly',
+    hcLua.includes('crosshair = false,') &&
+      hcLua.includes('mode = "blast",') &&
+      hcLua.includes('radius = 40,') &&
+      hcLua.includes('terrain_radius = 14,') &&
+      hcLua.includes('skip_direct_hit = true,') &&
+      hcLua.includes('"wf-lib/wfws/sprites/beam_plasma.png"') &&
+      hcLua.includes('"wf-lib/wfws/sprites/beam_glow_plasma.png"') &&
+      hcLua.includes('"wf-lib/wfws/sprites/beam_orb_plasma.png"'),
+    hcLua,
+  );
+
+  const mineDonor = stockDonor('mine') as Partial<WeaponProject>;
+  const mineAuraProj = makeProject({
+    ...(mineDonor as WeaponProject),
+    id: 'wfws.edge.mineaura',
+    slot: 'mine',
+    based_on: 'stock.mine',
+    donorBaseline: stockDonorBaseline('mine'),
+    fireType: 'drop',
+    body: { ...DEFAULT_BODY, ...(mineDonor.body ?? {}), fuse: false },
+    contactAura: {
+      enabled: true,
+      target: 'main',
+      radius: 40,
+      damage: 4,
+      push: 2,
+      lift: 0,
+      interval: 1,
+      hitCooldown: 15,
+      kind: 'prod',
+      worms: true,
+      mines: true,
+      crates: true,
+      oil: true,
+      actors: true,
+      spareShooter: true,
+      explosion: {
+        enabled: true,
+        mode: 'explode',
+        at: 'source',
+        damage: 30,
+        radius: 32,
+        pushPct: 100,
+        terrainRadius: 0,
+        id: 150,
+        below: false,
+        skipDirectHit: false,
+      },
+    },
+  });
+  const maLua = generateLuaCode(mineAuraProj);
+  check(
+    'placed mine contactAura emits local AURA, on_place attach_mine, mine_only = true, and explode mode options',
+    maLua.includes('local AURA') &&
+      maLua.includes('on_place = { on = function(ev)') &&
+      maLua.includes('AURA.attach_mine(ev.x, ev.y, ev.worm)') &&
+      maLua.includes('AURA = scripts.contact_aura{') &&
+      maLua.includes('mine_only = true,') &&
+      maLua.includes('mode = "explode",') &&
+      maLua.includes('at = "source",') &&
+      maLua.includes('below = false,') &&
+      !maLua.includes('role_fn = sb.role'),
+    maLua,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

@@ -5474,3 +5474,21 @@ A Worm Strike keeps only the native flyover editable. `RecordEditor.tsx` detects
 - `emitPack` in `src/utils/modExporter.ts` always calls `emitPackFiles(pack, {})`; removed the `bundleSdks` option, `shouldBundleSdks()`, `LIBRARIES`, and the `spec/` byte fetch. Deleted `src/data/wfwsSdk.ts`, which was the only remaining `?raw` import of the SDK.
 - The emitter still accepts optional `PackLibraries` so fixture tools can exercise legacy library round trips, but the app never supplies any. Normal exports therefore cannot overwrite or fork the SDKs installed under `Mods/wf-lib/`.
 - `mod.toml` still declares `wfws.sdk` and `wf.sdk`; WormBench resolves both from the installed library bundles. `tools/check_pack_roundtrip.ts` now asserts a normal export contains no `wf-lib/` path and exactly one bundle.
+
+
+### Contact Aura blast/beam/mine extensions & hideCrosshair (`wfws.sdk 1.3.0`)
+
+- Extended `spec/lua_sdk/wfws_sdk/lib/wfws_scripts.lua` (`scripts.contact_aura`) with:
+  - Shared `scan_aura(source_id, mx, my, owner_worm, self_mine_id, now)` factorized for both flying missiles and placed mines (`mine_only`, `handle.attach_mine(x, y, owner)` latching onto `wa.mines.all()` via a persistent invisible actor and skipping `self_mine_id`).
+  - Optional `spec.explosion` (`mode = "explode" | "blast"`, `at = "target" | "source"`, `damage`, `radius`, `push_pct`, `terrain_radius`, `id`, `below`, `skip_direct_hit`), resolving live owners cleanly and omitting `"blast"` as a blast kind.
+  - Optional `spec.beam` (`sprite`, `glow_sprite`, `orb_sprite`, `path = "straight" | "arc" | "jagged"`, `points`, `noise`, `bulge`, `grow`, `hold`, `fade`, `core_w`, `glow_w`, `glow_alpha`, `r/g/b`, `rainbow`, `flicker`, `tip_orb`, `depth`), pruning expired visual entries strictly on simulation push and drawing additively in `wa.on.draw` without mutating simulation state.
+- Added `hideCrosshair` (`crosshair = false` on `wa.weapons.replace`) in `WeaponSettings.tsx` ("Hide Crosshair" under Native Turn Handling Overrides), `luaGenerator.ts`, `luaHooks.ts` (`CLAIM_KEYS_MODELLED`), and `importFeatures.ts`, plus UI sections in `ContactAuraCard.tsx` (still gated behind `CONTACT_AURA_UI_ENABLED = false`) and `WF 84` / `WF 85` in `tools/gen_test_pack.ts`.
+
+
+### Stage preview performance pass
+
+- `UnifiedStageCanvas` now runs one imperative `requestAnimationFrame` loop with a clamped 50 Hz accumulator. `shotTick`, `ambientTick`, and camera state live in refs, so steady playback, pan, and zoom no longer reconcile the component tree. Pointer, scrub, replay, and fire actions flip `dirtyRef` so paused frames redraw immediately.
+- `HoldPreview` role/anim timers return early when `hidePreview` is true, so the hold panel does no 50 Hz React work while the unified stage owns the preview.
+- Tint caches use quantized keys plus bounded LRU helpers from `sheetTint.ts`; emitters, muzzle sims, and flight-particle spawn loops advance incrementally instead of replaying from tick zero.
+- `renderStageBackdrop` caches the static world terrain in an offscreen canvas keyed by theme, wall flag, dimensions, and crater signature, and reuses `CanvasPattern` instances. Only stars and water animate per frame.
+- Heavy `backdrop-blur-md` layers were removed from the workbench chrome and stage readout pill. The stage backing store caps DPR at 1.5, or 1 above 1920 CSS pixels, while keeping nearest-neighbour pixel-art sampling.

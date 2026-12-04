@@ -51,7 +51,6 @@
   "Comma-separated millisecond gaps before each shot: entry 1 waits before shot 1, entry 2 waits between shot 1 & 2, etc. The last value repeats for remaining shots. Leave blank to use Initial Buffer + Subsequent Interval.": "Промежутки в миллисекундах через запятую перед каждым выстрелом: первое значение ждёт перед выстрелом 1, второе между выстрелами 1 и 2 и так далее. Последнее повторяется для оставшихся. Оставьте пусто, чтобы использовать Initial Buffer + Subsequent Interval.",
   "Configure the launched projectile donor, fuse handling, and mid-air manual detonation.": "Настройте донора запускаемого снаряда, обработку взрывателя и ручную детонацию в воздухе.",
   "Contact Aura": "Аура контакта",
-  "Contact Aura requires projectile flight": "Аура контакта требует полёта снаряда",
   "Contact aura target": "Цель ауры контакта",
   "Core Sharpness": "Резкость ядра",
   "Crackle Noise": "Шум треска",

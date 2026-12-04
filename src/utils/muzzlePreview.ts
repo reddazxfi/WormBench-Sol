@@ -2,7 +2,7 @@ import type { MuzzleBurstConfig, MuzzleFlashConfig, MuzzleParticleArtId } from '
 import { BEAM_ART_STYLE_URLS } from '../data/beamAssets';
 import { hexToRgb, rgbToHex } from '../data/flightTrail';
 import { assetUrl } from './assetUrl';
-import { tintedSheet } from './sheetTint';
+import { getCachedCanvas, quantizeTintHex, setCachedCanvas, tintedSheet } from './sheetTint';
 import { burstFade } from './previewSettings';
 
 export const MUZZLE_FX_SHEETS = {
@@ -269,10 +269,10 @@ function tintParticleImage(
   cache: Map<string, HTMLCanvasElement>,
   cachePrefix: string,
 ): HTMLCanvasElement {
-  const key = `${cachePrefix}|${color}`;
-  const hit = cache.get(key);
+  const norm = quantizeTintHex(color);
+  const key = `${cachePrefix}|${norm}`;
+  const hit = getCachedCanvas(cache, key);
   if (hit) return hit;
-  if (cache.size > 240) cache.clear();
   const c = document.createElement('canvas');
   c.width = Math.max(1, sw);
   c.height = Math.max(1, sh);
@@ -280,13 +280,13 @@ function tintParticleImage(
   if (cctx) {
     cctx.drawImage(source, 0, 0, sw, sh, 0, 0, c.width, c.height);
     cctx.globalCompositeOperation = 'multiply';
-    cctx.fillStyle = color;
+    cctx.fillStyle = norm;
     cctx.fillRect(0, 0, c.width, c.height);
     // Preserve original alpha mask so transparent PNGs never gain black boxes.
     cctx.globalCompositeOperation = 'destination-in';
     cctx.drawImage(source, 0, 0, sw, sh, 0, 0, c.width, c.height);
   }
-  cache.set(key, c);
+  setCachedCanvas(cache, key, c);
   return c;
 }
 
@@ -431,12 +431,11 @@ export function drawMuzzleBursts(
   const getTinted = (key: keyof typeof MUZZLE_FX_SHEETS, hex: string): HTMLCanvasElement | undefined => {
     const raw = sheets[key];
     if (!raw || !raw.complete || raw.naturalWidth === 0) return undefined;
-    const cacheKey = `fx_${key}|${hex}`;
-    let hit = tintCache.get(cacheKey);
+    const norm = quantizeTintHex(hex);
+    const cacheKey = `fx_${key}|${norm}`;
+    let hit = getCachedCanvas(tintCache, cacheKey);
     if (!hit) {
-      if (tintCache.size > 240) tintCache.clear();
-      hit = tintedSheet(raw, hex);
-      tintCache.set(cacheKey, hit);
+      hit = setCachedCanvas(tintCache, cacheKey, tintedSheet(raw, norm));
     }
     return hit;
   };

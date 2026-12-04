@@ -160,7 +160,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
 
   return (
     <header
-      className="relative z-40 flex h-10 shrink-0 items-center justify-between gap-1.5 border-b px-2 backdrop-blur-md"
+      className="relative z-40 flex h-10 shrink-0 items-center justify-between gap-1.5 border-b px-2"
       style={{
         backgroundColor: 'var(--wb-chrome)',
         borderColor: 'var(--wb-border)',
@@ -256,7 +256,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
               id="workbench-quickfind-list"
               role="listbox"
               aria-label={__t("Quick-Find results")}
-              className="absolute left-0 top-full z-50 mt-1.5 w-80 overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
+              className="absolute left-0 top-full z-50 mt-1.5 w-80 overflow-hidden rounded-xl border shadow-2xl"
               style={{
                 backgroundColor: 'var(--wb-panel)',
                 borderColor: 'var(--wb-border)',
@@ -381,7 +381,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
       {/* Mobile Quick-Find Popover (< md) */}
       {mobileSearchOpen && (
         <div
-          className="md:hidden absolute inset-x-2 top-11 z-50 overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
+          className="md:hidden absolute inset-x-2 top-11 z-50 overflow-hidden rounded-xl border shadow-2xl"
           style={{
             backgroundColor: 'var(--wb-panel)',
             borderColor: 'var(--wb-border)',

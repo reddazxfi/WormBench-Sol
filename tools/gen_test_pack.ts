@@ -590,6 +590,8 @@ function makeOp(partial: {
   beam?: Partial<NonNullable<WeaponProject['beam']>>;
   /** Muzzle flash FX config (`wf-lib/wfws_trail`). */
   muzzleFlash?: WeaponProject['muzzleFlash'];
+  /** Hide WA aiming crosshair (`crosshair = false`). */
+  hideCrosshair?: boolean;
   /** Bulldozer-style proximity hit and knockback aura (`wf-lib/wfws_scripts`). */
   contactAura?: Partial<NonNullable<WeaponProject['contactAura']>>;
   /** Electrify nearby mines instead of detonating them on electric hits/blasts. */
@@ -608,6 +610,7 @@ function makeOp(partial: {
     // invented one: an untouched weapon writes no `fires` table.
     specialSubtype: partial.specialSubtype ?? stockDonor(partial.slot)?.specialSubtype ?? 0,
     teleport: false,
+    ...(partial.hideCrosshair ? { hideCrosshair: true } : {}),
     ...(partial.electricTazeMines ? { electricTazeMines: true } : {}),
     panel_icon: 'grenade',
     defaults: { ammo: -1, delay: 0, crateChance: 0, crateType: 'weapon', afterUse: '', ...partial.defaults },
@@ -4123,6 +4126,121 @@ const TESTS: TestCase[] = [
       'Throwing the bouncing grenade past enemy worms, mines, crates, oil drums, or magnets/turrets repeatedly deals 2 HP damage and shoves them away every 2 ticks with Bulldozer knockback + slight upward lift, while sparing the firing worm.',
     watch:
       'No proximity hits or shoves in flight (`wfws_scripts.lua` missing or not wired), terrain carved alongside hits, or the throwing worm hitting itself.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.84_aura_blast_beam',
+      name: 'WF 84 Aura Blast & Beam',
+      slot: 'bazooka',
+      fireType: 'power',
+      hideCrosshair: true,
+      body: {
+        damage: 10,
+        fuse: false,
+      },
+      contactAura: {
+        enabled: true,
+        target: 'main',
+        radius: 36,
+        damage: 0,
+        push: 0,
+        hitCooldown: 10,
+        kind: 'taze',
+        explosion: {
+          enabled: true,
+          mode: 'blast',
+          at: 'target',
+          damage: 18,
+          radius: 38,
+          pushPct: 110,
+          terrainRadius: 12,
+          id: 100,
+          below: true,
+          skipDirectHit: true,
+        },
+        beam: {
+          enabled: true,
+          artStyle: 'plasma',
+          path: 'jagged',
+          points: 10,
+          noise: 12,
+          bulge: 16,
+          growFrames: 2,
+          holdFrames: 4,
+          fadeFrames: 8,
+          coreWidth: 5,
+          glowWidth: 14,
+          glowAlpha: 0.55,
+          color: '#38bdf8',
+          rainbow: false,
+          flicker: true,
+          tipOrb: true,
+          depth: 'FRONT',
+        },
+      },
+    }),
+    intent:
+      'Crosshair hidden (`crosshair = false`) + Contact Aura spawning `wa.world.blast` on targets (`skip_direct_hit = true`) and drawing a semi-instant 2-tick jagged plasma zap beam from missile to target.',
+    expect:
+      'Aiming shows NO WA crosshair. Firing the bazooka past enemy worms/mines zaps each with a bright jagged plasma beam from the rocket to the target, deals a 38 px blast + 12 px crater on contact, and triggers taze sparks.',
+    watch:
+      'Crosshair still visible (`crosshair = false` not applied), missing hit-beam sprites in claim `sprites`, or blast hitting the firing worm.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.85_mine_aura_beam',
+      name: 'WF 85 Mine Aura & Beam',
+      slot: 'mine',
+      fireType: 'drop',
+      body: {
+        damage: 35,
+        fuse: false,
+      },
+      contactAura: {
+        enabled: true,
+        radius: 42,
+        damage: 3,
+        push: 1.5,
+        hitCooldown: 20,
+        explosion: {
+          enabled: true,
+          mode: 'explode',
+          at: 'target',
+          damage: 20,
+          radius: 32,
+          pushPct: 100,
+          terrainRadius: 0,
+          id: 100,
+          below: true,
+          skipDirectHit: false,
+        },
+        beam: {
+          enabled: true,
+          artStyle: 'soft',
+          path: 'arc',
+          points: 14,
+          noise: 6,
+          bulge: 22,
+          growFrames: 0,
+          holdFrames: 5,
+          fadeFrames: 10,
+          coreWidth: 4,
+          glowWidth: 12,
+          glowAlpha: 0.6,
+          color: '#f59e0b',
+          rainbow: false,
+          flicker: false,
+          tipOrb: true,
+          depth: 'FRONT',
+        },
+      },
+    }),
+    intent:
+      'Placed Mine (`fireType = "drop"`, `on_place` + `AURA.attach_mine`) carrying a 42 px Contact Aura with native `wa.world.explode` and an instant amber arc beam to nearby enemies.',
+    expect:
+      'Dropping the mine spares the placer worm and never detonates itself; any enemy worm or sibling mine entering 42 px triggers an instant amber arc beam from the mine to the target plus a native WA explosion.',
+    watch:
+      'Mine blows up immediately on placement (`self_mine_id` check missing), `on_place` failing to latch onto `wa.mines`, or missing `soft` beam sprites.',
   },
 ];
 

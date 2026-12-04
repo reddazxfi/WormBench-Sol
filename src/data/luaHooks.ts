@@ -83,6 +83,7 @@ export const CLAIM_KEYS_MODELLED = [
   'mole_dig_rotation',
   'hold',
   'hold_as',
+  'crosshair',
   'fires',
   'projectile',
 ] as const;

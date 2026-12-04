@@ -1,7 +1,7 @@
 import type { BeamArtStyle, BeamSpriteRole, WeaponProject } from '../../types/weapon';
 import { mergeBeamPreBufferConfig } from '../../data/beam';
 import { DEFAULT_EXPLOSION_EFFECT } from '../../data/explosionPresets';
-import { normalizeTintHex, tintedSheet } from '../../utils/sheetTint';
+import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../../utils/sheetTint';
 import {
   drawPxExplosionBurst,
   type PxExplosionSheets,
@@ -49,19 +49,16 @@ function hslToHex(hDeg: number, s = 0.9, l = 0.62): string {
 }
 
 function getTinted(
-  cache: Map<string, HTMLCanvasElement>,
-  img: HTMLImageElement | undefined,
-  hex: string,
+ cache: Map<string, HTMLCanvasElement>,
+ img: HTMLImageElement | undefined,
+ hex: string,
 ): HTMLCanvasElement | null {
-  if (!img || !img.complete || img.naturalWidth === 0) return null;
-  const norm = normalizeTintHex(hex);
-  const key = `${img.src}|${norm}`;
-  const found = cache.get(key);
-  if (found) return found;
-  if (cache.size > 160) cache.clear();
-  const created = tintedSheet(img, norm);
-  cache.set(key, created);
-  return created;
+ if (!img || !img.complete || img.naturalWidth === 0) return null;
+ const norm = quantizeTintHex(hex);
+ const key = `${img.src}|${norm}`;
+ const found = getCachedCanvas(cache, key);
+ if (found) return found;
+ return setCachedCanvas(cache, key, tintedSheet(img, norm));
 }
 
 function highlightHex(hex: string, amount = 0.45): string {

@@ -104,7 +104,7 @@ const StageReadoutPill: React.FC<{
 
   return (
     <div
-      className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm backdrop-blur-md tabular-nums dark:text-stone-200"
+      className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm tabular-nums dark:text-stone-200"
       style={{
         backgroundColor: 'var(--wb-hud)',
         borderColor: 'var(--wb-border)',

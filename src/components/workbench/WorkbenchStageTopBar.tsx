@@ -46,7 +46,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
     <div
       role="region"
       aria-label={__t("Stage viewport controls")}
-      className="absolute left-2.5 top-2.5 z-20 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-1 rounded-xl border px-1.5 py-1 shadow-lg backdrop-blur-md"
+      className="absolute left-2.5 top-2.5 z-20 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-1 rounded-xl border px-1.5 py-1 shadow-lg"
       style={{
         backgroundColor: 'var(--wb-hud)',
         borderColor: 'var(--wb-border)',

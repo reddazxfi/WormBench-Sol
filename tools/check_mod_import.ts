@@ -35,7 +35,11 @@ import { DEFAULT_EXPLOSION_EFFECT } from '../src/data/explosionPresets';
 import { DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MUZZLE_FLASH } from '../src/data/muzzleFlash';
 import { DEFAULT_FIRE_SEQUENCE } from '../src/data/fireSequence';
-import { DEFAULT_CONTACT_AURA } from '../src/data/contactAura';
+import {
+  DEFAULT_CONTACT_AURA,
+  DEFAULT_CONTACT_AURA_BEAM,
+  DEFAULT_CONTACT_AURA_EXPLOSION,
+} from '../src/data/contactAura';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../src/data/defaults';
 
@@ -74,7 +78,7 @@ check(
   bundles.some((bundle) => bundle.id === 'wfws.sdk'),
   bundles.map((bundle) => bundle.id).join(', '),
 );
-check('test pack has 84 weapons', weapons.length === 84, String(weapons.length));
+check('test pack has 86 weapons', weapons.length === 86, String(weapons.length));
 
 const byName = new Map(weapons.map((weapon) => [weapon.name, weapon]));
 const projects = new Map<string, WeaponProject>();
@@ -2894,6 +2898,72 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
       auraToml.includes('px.electric') &&
       !auraCarriedText.includes('contact_aura'),
     JSON.stringify({ ca, auraCarriedText }),
+  );
+
+  // Extended Contact Aura + hideCrosshair + placed mine round-trip (blast + jagged beam + mine on_place).
+  const mineAuraRtProject: WeaponProject = {
+    ...fullProject(project('WF 85 Mine Aura & Beam') ?? wf57trail!, 'Mine Aura RT'),
+    id: 'wfws.mine_aura_rt',
+    hideCrosshair: true,
+    contactAura: {
+      ...DEFAULT_CONTACT_AURA,
+      enabled: true,
+      radius: 42,
+      damage: 3,
+      push: 1.5,
+      hitCooldown: 20,
+      explosion: {
+        ...DEFAULT_CONTACT_AURA_EXPLOSION,
+        enabled: true,
+        mode: 'blast',
+        at: 'target',
+        damage: 18,
+        radius: 38,
+        pushPct: 110,
+        terrainRadius: 12,
+        skipDirectHit: true,
+      },
+      beam: {
+        ...DEFAULT_CONTACT_AURA_BEAM,
+        enabled: true,
+        artStyle: 'plasma',
+        path: 'jagged',
+        points: 10,
+        noise: 12,
+        growFrames: 2,
+        holdFrames: 4,
+        fadeFrames: 8,
+        color: '#38bdf8',
+      },
+    },
+  };
+  const mineAuraFiles: ModFile[] = [
+    { path: 'mod.toml', text: generateModToml(mineAuraRtProject) },
+    { path: 'weapons/mine_aura_rt.lua', text: generateLuaCode(mineAuraRtProject) },
+  ];
+  const mineAuraImp = await importBundleWeapon(
+    readWeapons(readBundles(mineAuraFiles), mineAuraFiles)[0],
+    mineAuraFiles,
+  );
+  const maExp = mineAuraImp.project.contactAura?.explosion;
+  const maBeam = mineAuraImp.project.contactAura?.beam;
+  const maCarriedHooks = (mineAuraImp.project.carriedLua?.hooks ?? []).map((h) => h.key);
+  check(
+    'placed mine contact aura + explosion + beam + hideCrosshair round-trip without leaking on_place',
+    mineAuraImp.project.hideCrosshair === true &&
+      maExp?.enabled === true &&
+      maExp.mode === 'blast' &&
+      maExp.radius === 38 &&
+      maExp.terrainRadius === 12 &&
+      maExp.skipDirectHit === true &&
+      maBeam?.enabled === true &&
+      maBeam.artStyle === 'plasma' &&
+      maBeam.path === 'jagged' &&
+      maBeam.points === 10 &&
+      maBeam.noise === 12 &&
+      maBeam.growFrames === 2 &&
+      !maCarriedHooks.includes('on_place'),
+    JSON.stringify({ hideCrosshair: mineAuraImp.project.hideCrosshair, maExp, maBeam, maCarriedHooks }),
   );
 }
 

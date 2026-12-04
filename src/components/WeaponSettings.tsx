@@ -809,7 +809,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div>
                 <TooltipLabel
                   label={__t("Shots per Turn")}
@@ -877,6 +877,19 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   className="rounded text-forge-600 focus:ring-forge-500"
                 />
                 <span className="truncate">{__t("Keep Selected")}</span>
+              </label>
+
+              <label
+                title={buildTooltip('Hide WA aiming crosshair when this weapon is selected (useful for laser sights or custom HUD reticles).', 'crosshair')}
+                className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-1.5 text-xs font-medium text-stone-700 cursor-pointer dark:border-stone-700 dark:bg-stone-800/50 dark:text-stone-200"
+              >
+                <input
+                  type="checkbox"
+                  checked={!!project.hideCrosshair}
+                  onChange={(e) => onChange({ hideCrosshair: e.target.checked || undefined })}
+                  className="rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span className="truncate">{__t("Hide Crosshair")}</span>
               </label>
             </div>
           </div>

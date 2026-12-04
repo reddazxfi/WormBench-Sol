@@ -41,6 +41,54 @@ export function normalizeTintHex(color: string): string {
   return '#ffffff';
 }
 
+/**
+ * Snap a tint to a coarse RGB grid so animated rainbow and interpolated
+ * colours reuse a small, bounded set of tinted canvases. White is special
+ * cased to stay exact, because the renderers use it as the "untinted" key.
+ */
+export function quantizeTintHex(color: string, step = 16): string {
+ const norm = normalizeTintHex(color);
+ if (norm === '#ffffff') return norm;
+ const value = Number.parseInt(norm.slice(1), 16);
+ const safeStep = Math.max(1, Math.min(255, Math.round(step)));
+ const snap = (channel: number) => {
+ const q = Math.round(channel / safeStep) * safeStep;
+ return Math.max(0, Math.min(255, q));
+ };
+ const r = snap((value >> 16) & 255);
+ const g = snap((value >> 8) & 255);
+ const b = snap(value & 255);
+ return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+/** Read from a tint canvas cache and refresh the key's recency. */
+export function getCachedCanvas(
+ cache: Map<string, HTMLCanvasElement>,
+ key: string,
+): HTMLCanvasElement | undefined {
+ const hit = cache.get(key);
+ if (hit) {
+ cache.delete(key);
+ cache.set(key, hit);
+ }
+ return hit;
+}
+
+/** Insert into a tint canvas cache, evicting only the oldest entry when full. */
+export function setCachedCanvas(
+ cache: Map<string, HTMLCanvasElement>,
+ key: string,
+ canvas: HTMLCanvasElement,
+ maxEntries = 320,
+): HTMLCanvasElement {
+ if (!cache.has(key) && cache.size >= maxEntries) {
+ const oldest = cache.keys().next().value;
+ if (oldest !== undefined) cache.delete(oldest);
+ }
+ cache.set(key, canvas);
+ return canvas;
+}
+
 /** `#rrggbb` to the 0-255 components the sheets are tinted by. */
 export function parseHexColour(color: string): { r: number; g: number; b: number } {
   const value = parseInt(normalizeTintHex(color).slice(1), 16);

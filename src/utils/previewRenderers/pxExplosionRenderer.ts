@@ -1,7 +1,7 @@
 import type { ExplosionEffectConfig } from '../../types/weapon';
 import { assetUrl } from '../assetUrl';
 import { burstFade } from '../previewSettings';
-import { normalizeTintHex, tintedSheet } from '../sheetTint';
+import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../sheetTint';
 
 /** The SDK's sheets, copied from `spec/lua_sdk/wf_sdk/sprites/px_effects/`. */
 export const PX_EXPLOSION_SHEETS = {
@@ -20,7 +20,9 @@ export type PxExplosionSheetKey = keyof typeof PX_EXPLOSION_SHEETS;
 export type PxExplosionSheets = Partial<Record<PxExplosionSheetKey, HTMLImageElement | null | undefined>>;
 
 export function pxRainbowHex(frame: number): string {
-  const rad = ((frame * 0.045) % 1) * Math.PI * 2;
+  // 48 hue buckets per rotation
+ const bucket = Math.round(frame * 0.045 * 48) / 48;
+ const rad = (((bucket % 1) + 1) % 1) * Math.PI * 2;
   const ch = (offset: number) =>
     Math.max(0, Math.min(255, Math.round(180 + 75 * Math.sin(rad + offset))))
       .toString(16)
@@ -160,13 +162,13 @@ export function drawPxExplosionBurst(
   const getTinted = (key: PxExplosionSheetKey, hex = activeHex): HTMLCanvasElement | undefined => {
     const raw = sheets[key];
     if (!raw || !raw.complete || raw.naturalWidth === 0) return undefined;
-    const norm = normalizeTintHex(hex);
+    const norm = quantizeTintHex(hex);
     const cacheKey = `${raw.src}|${norm}`;
-    let hit = tintCache.get(cacheKey);
+    let hit = getCachedCanvas(tintCache, cacheKey);
     if (!hit) {
-      if (tintCache.size > 300) tintCache.clear();
-      hit = tintedSheet(raw, norm);
-      tintCache.set(cacheKey, hit);
+      hit = setCachedCanvas(tintCache, cacheKey, tintedSheet(raw, norm));
+      
+      
     }
     return hit;
   };

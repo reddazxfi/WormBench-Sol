@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExplosionEffectConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
-import { tintedSheet } from '../utils/sheetTint';
+import { getCachedCanvas, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import { burstFade } from '../utils/previewSettings';
 import frozenWormSrc from '../../spec/wicestnd.png';
 import { t as __t , Rich } from '../i18n';
@@ -195,13 +195,13 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
   const tinted = useMemo(() => {
     const cache: Record<string, HTMLCanvasElement> = {};
     for (const [key, image] of Object.entries(sheets)) {
-      cache[key] = tintedSheet(image, config.color);
+      cache[key] = tintedSheet(image, quantizeTintHex(config.color));
     }
     return cache;
   }, [sheets, config.color]);
   const dynamicTintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   useEffect(() => {
-    dynamicTintCacheRef.current.clear();
+    dynamicTintCacheRef.current = new Map();
   }, [sheets]);
 
   useEffect(() => {
@@ -266,19 +266,18 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
     const activeHex = config.rainbow ? rainbowHex(age) : config.color;
     const color = parseHex(activeHex);
     const getTinted = (key: keyof typeof SHEETS, hex = activeHex): HTMLCanvasElement | undefined => {
-      if (hex === config.color) return tinted[key];
-      const raw = sheets[key];
-      if (!raw) return tinted[key];
-      const cacheKey = `${key}|${hex}`;
-      const cache = dynamicTintCacheRef.current;
-      let hit = cache.get(cacheKey);
-      if (!hit) {
-        if (cache.size > 300) cache.clear();
-        hit = tintedSheet(raw, hex);
-        cache.set(cacheKey, hit);
-      }
-      return hit;
-    };
+ if (hex === config.color) return tinted[key];
+ const raw = sheets[key];
+ if (!raw) return tinted[key];
+ const norm = quantizeTintHex(hex);
+ const cacheKey = `${key}|${norm}`;
+ const cache = dynamicTintCacheRef.current;
+ let hit = getCachedCanvas(cache, cacheKey);
+ if (!hit) {
+ hit = setCachedCanvas(cache, cacheKey, tintedSheet(raw, norm));
+ }
+ return hit;
+};
     let timer = age * fade;
     let flashBoost = 0;
     if (rebuffered) {

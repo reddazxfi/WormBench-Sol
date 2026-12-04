@@ -60,6 +60,7 @@ import {
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { stockSpriteName } from '../data/stockSprites';
 import { assetUrl } from '../utils/assetUrl';
+import { getCachedCanvas, quantizeTintHex, setCachedCanvas } from '../utils/sheetTint';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
@@ -625,6 +626,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // The firing & buffering role clocks: 50 Hz ticks while the tab is open.
   useEffect(() => {
+    if (hidePreview) return;
     if (aimTab === 'firing') {
       const timer = setInterval(() => setFireTick((tick) => tick + 1), 20);
       return () => clearInterval(timer);
@@ -633,7 +635,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       const timer = setInterval(() => setBufferTick((tick) => tick + 1), 20);
       return () => clearInterval(timer);
     }
-  }, [aimTab]);
+  }, [aimTab, hidePreview]);
 
   useEffect(() => {
     if (putAwayCounter === null) return;
@@ -750,10 +752,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // 50 Hz clock for animated `worm_sprites_animate` base worm sheets.
   useEffect(() => {
+    if (hidePreview) return;
     if (!project.wormSprites?.enabled || !project.wormSprites?.animate) return;
     const timer = setInterval(() => setWormAnimTick((t) => t + 1), 20);
     return () => clearInterval(timer);
-  }, [project.wormSprites?.enabled, project.wormSprites?.animate]);
+  }, [project.wormSprites?.enabled, project.wormSprites?.animate, hidePreview]);
   const updateClip = (patch: Partial<AimClipConfig>) => {
     onChange({ aimClip: { ...playerClip, ...patch } });
   };
@@ -992,6 +995,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const muzzleOverlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const muzzleLiveRef = useRef(createMuzzleLiveState());
   const muzzleTintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+ const trailTintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const muzzleFxSheetsRef = useRef<Record<string, HTMLImageElement>>({});
   const muzzleSparkImgsRef = useRef<HTMLImageElement[]>([]);
   const muzzleSheetImgRef = useRef<HTMLImageElement | null>(null);
@@ -1578,6 +1582,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Worm Hold frame animation timer (always plays when hold.frames > 1)
   useEffect(() => {
+    if (hidePreview) return;
     if (hold.frames <= 1) {
       setCurrentFrame(0);
       return;
@@ -1587,7 +1592,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       setCurrentFrame((prev) => (prev + 1) % hold.frames);
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [hold.frames, hold.fps]);
+  }, [hold.frames, hold.fps, hidePreview]);
 
   // ---------------------------------------------------------------------------
   // WORM HOLD CANVAS RENDER LOOP
@@ -2042,7 +2047,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     const trailPool = trailPoolRef.current;
     const trailZoom = missileZoom / 4;
     const trailSource = trailLoadedImg;
-    const tintCache = new Map<string, HTMLCanvasElement>();
+    const tintCache = trailTintCacheRef.current;
     let puffCanvas: HTMLCanvasElement | null = null;
     const trailRng = () => {
       trailPool.seed = (Math.imul(trailPool.seed, 1664525) + 1013904223) >>> 0;
@@ -2065,21 +2070,29 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       puffCanvas = c;
       return c;
     };
-    const tintSprite = (source: CanvasImageSource, sw: number, sh: number, color: string) => {
-      const cached = tintCache.get(color);
-      if (cached) return cached;
-      const c = document.createElement('canvas');
-      c.width = sw;
-      c.height = sh;
-      const cctx = c.getContext('2d');
-      if (!cctx) return c;
-      cctx.drawImage(source, 0, 0, sw, sh);
-      cctx.globalCompositeOperation = 'multiply';
-      cctx.fillStyle = color;
-      cctx.fillRect(0, 0, sw, sh);
-      tintCache.set(color, c);
-      return c;
-    };
+    const tintCell = (
+ source: CanvasImageSource,
+ sourceKey: string,
+ sw: number,
+ sh: number,
+ frameIndex: number,
+ color: string,
+ ) => {
+ const norm = quantizeTintHex(color);
+ const id = `${sourceKey}|${norm}|${sw}x${sh}|${frameIndex}`;
+ const cached = getCachedCanvas(tintCache, id);
+ if (cached) return cached;
+ const c = document.createElement('canvas');
+ c.width = sw;
+ c.height = sh;
+ const cctx = c.getContext('2d');
+ if (!cctx) return c;
+ cctx.drawImage(source, 0, frameIndex * sh, sw, sh, 0, 0, sw, sh);
+ cctx.globalCompositeOperation = 'multiply';
+ cctx.fillStyle = norm;
+ cctx.fillRect(0, 0, sw, sh);
+ return setCachedCanvas(tintCache, id, c);
+};
     const hueHex = (h: number) => {
       const x = (h - Math.floor(h)) * 6;
       const sector = Math.floor(x);
@@ -2246,23 +2259,20 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             frameIndex = startFrame + Math.min(usableFrames - 1, Math.floor(t * usableFrames));
           }
         }
-        const sprite = color === '#ffffff' ? source : tintSprite(source, srcW, srcH, color);
-        ctx.globalAlpha = alpha;
-        ctx.save();
-        ctx.translate(trailPool.x[i], trailPool.y[i]);
-        ctx.rotate(trailPool.rot[i]);
-        ctx.drawImage(
-          sprite,
-          0,
-          frameIndex * cellH,
-          cellW,
-          cellH,
-          -w / 2,
-          -h / 2,
-          w,
-          h
-        );
-        ctx.restore();
+        const sprite =
+ color === '#ffffff'
+ ? null
+ : tintCell(source, trailSource?.src ?? 'puff', cellW, cellH, frameIndex, color);
+ctx.globalAlpha = alpha;
+ctx.save();
+ctx.translate(trailPool.x[i], trailPool.y[i]);
+ctx.rotate(trailPool.rot[i]);
+if (sprite) {
+ ctx.drawImage(sprite, 0, 0, cellW, cellH, -w / 2, -h / 2, w, h);
+} else {
+ ctx.drawImage(source, 0, frameIndex * cellH, cellW, cellH, -w / 2, -h / 2, w, h);
+}
+ctx.restore();
       }
       ctx.restore();
     };

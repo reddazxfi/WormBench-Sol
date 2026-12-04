@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import type { RibbonTrailConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
-import { tintedSheet } from '../utils/sheetTint';
+import { quantizeTintHex, tintedSheet } from '../utils/sheetTint';
 import frozenWormSrc from '../../spec/wicestnd.png';
 import { t as __t , Rich } from '../i18n';
 
@@ -91,7 +91,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
   const tinted = useMemo(() => {
     const cache: Record<string, HTMLCanvasElement> = {};
     for (const [key, img] of Object.entries(sheets)) {
-      cache[key] = tintedSheet(img, config.color || '#ffffff');
+      cache[key] = tintedSheet(img, quantizeTintHex(config.color || '#ffffff'));
     }
     return cache;
   }, [sheets, config.color]);

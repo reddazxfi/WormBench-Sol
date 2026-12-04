@@ -49,7 +49,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
 
   return (
     <footer
-      className="relative z-40 flex h-9 shrink-0 items-center justify-between gap-2 border-t px-2.5 backdrop-blur-md"
+      className="relative z-40 flex h-9 shrink-0 items-center justify-between gap-2 border-t px-2.5"
       style={{
         backgroundColor: 'var(--wb-chrome)',
         borderColor: 'var(--wb-border)',
@@ -188,7 +188,7 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
         <div
           role="dialog"
           aria-label={__t("Unofficial fan tool, credits and disclaimer")}
-          className="absolute bottom-11 right-2.5 z-50 w-full max-w-lg rounded-xl border p-4 text-[11px] leading-relaxed text-stone-600 shadow-2xl backdrop-blur-md dark:text-stone-300"
+          className="absolute bottom-11 right-2.5 z-50 w-full max-w-lg rounded-xl border p-4 text-[11px] leading-relaxed text-stone-600 shadow-2xl dark:text-stone-300"
           style={{
             backgroundColor: 'var(--wb-panel)',
             borderColor: 'var(--wb-border)',

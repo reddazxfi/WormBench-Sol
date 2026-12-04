@@ -1,6 +1,6 @@
 import type { RibbonTrailConfig } from '../../types/weapon';
 import { assetUrl } from '../assetUrl';
-import { normalizeTintHex, tintedSheet } from '../sheetTint';
+import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../sheetTint';
 import { pxRainbowHex } from './pxExplosionRenderer';
 
 export const PX_TRAIL_SHEETS = {
@@ -47,13 +47,13 @@ export function drawPxRibbonTrail(
   const getTinted = (key: PxTrailSheetKey, hex = baseHex): HTMLCanvasElement | undefined => {
     const raw = sheets[key];
     if (!raw || !raw.complete || raw.naturalWidth === 0) return undefined;
-    const norm = normalizeTintHex(hex);
+    const norm = quantizeTintHex(hex);
     const cacheKey = `${raw.src}|${norm}`;
-    let hit = tintCache.get(cacheKey);
+    let hit = getCachedCanvas(tintCache, cacheKey);
     if (!hit) {
-      if (tintCache.size > 240) tintCache.clear();
-      hit = tintedSheet(raw, norm);
-      tintCache.set(cacheKey, hit);
+      hit = setCachedCanvas(tintCache, cacheKey, tintedSheet(raw, norm));
+      
+      
     }
     return hit;
   };
@@ -92,31 +92,35 @@ export function drawPxRibbonTrail(
     const n = pxPts.length;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    // Keep one base matrix so DPR scaling and camera transforms survive each segment.
+    const base = ctx.getTransform();
     for (let i = 0; i < n - 1; i += 1) {
       const a = pxPts[i];
       const b = pxPts[i + 1];
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
-      if (len < 0.1) continue;
       // Matches trail.lua: `local f = math.max(0.1, (i + 1) / (n + 1))`
       const f = Math.max(0.1, (i + 2) / (n + 1));
+      const alpha = Math.min(1, f);
+      const segW = Math.max(0.5, f * baseWidth);
+      if (alpha <= 0.005 || len < 0.1 || segW <= 0) continue;
       const segHex = config.rainbow ? pxRainbowHex(tick * 2 + f * 30) : baseHex;
       const sheet = getTinted(sheetKey, segHex) ?? getTinted(fallbackKey, segHex);
       if (!sheet) continue;
-      const segW = Math.max(0.5, f * baseWidth);
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, f);
-      ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
-      ctx.rotate(Math.atan2(dy, dx));
+      const cos = dx / len;
+      const sin = dy / len;
+      ctx.setTransform(base);
+      ctx.transform(cos, sin, -sin, cos, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      ctx.globalAlpha = alpha;
       // Slight +0.8px seam bleed avoids subpixel dark gaps on curved quads without bar artifacts.
       ctx.drawImage(sheet, -(len + 0.8) / 2, -segW / 2, len + 0.8, segW);
-      ctx.restore();
     }
+    ctx.setTransform(base);
     ctx.restore();
   };
 
-  const coreW = Math.max(0, Number(config.coreWidth) || 0);
+const coreW = Math.max(0, Number(config.coreWidth) || 0);
   const glowW = Math.max(0, Number(config.glowWidth) || 0);
   const style = config.style ?? 'classic';
   const beamKey: PxTrailSheetKey =

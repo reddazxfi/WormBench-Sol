@@ -232,7 +232,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
     <div
       role="region"
       aria-label={__t("Stage playback controls")}
-      className="absolute bottom-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+      className="absolute bottom-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 shadow-xl"
       style={{
         backgroundColor: 'var(--wb-hud)',
         borderColor: 'var(--wb-border)',

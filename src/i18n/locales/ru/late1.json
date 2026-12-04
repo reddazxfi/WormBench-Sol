@@ -82,7 +82,6 @@
   "Leave this block out of the export": "Исключить этот блок из экспорта",
   "On": "Вкл.",
   "The bundle doesn't declare <code>{names}</code>, so it is nil when the hook runs. Supply it in the custom Lua, or switch the block that reads it off.": "Бандл не объявляет <code>{names}</code>, поэтому при вызове хука оно будет nil. Объявите его в своём Lua или отключите блок, который к нему обращается.",
-  "Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.": "Добавляйте контактную ауру к метательным снарядам, ракетам последовательного огня или авиаударам с ракетной нагрузкой.",
   "Enabled": "Включено",
   "Enable Aura": "Включить ауру",
   "Bulldozer-style per-tick hit and knockback envelope (worms, objects, magnets and turrets) without digging terrain.": "Потиковая зона удара и отбрасывания в стиле бульдозера (червяки, объекты, магниты и турели) без разрушения ландшафта.",

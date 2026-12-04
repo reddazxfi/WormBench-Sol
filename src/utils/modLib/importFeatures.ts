@@ -49,6 +49,10 @@ import type {
   BurstGlowConfig,
   BurstGlowShape,
   BurstShape,
+  ContactAuraBeamConfig,
+  ContactAuraExplosionAt,
+  ContactAuraExplosionConfig,
+  ContactAuraExplosionMode,
   ContactAuraHitKind,
   ContactAuraTarget,
   CustomSoundsConfig,
@@ -115,7 +119,12 @@ import {
   muzzleArtByPath,
 } from '../../data/muzzleFlash';
 import { clampPoisonPower } from '../../data/poison';
-import { DEFAULT_CONTACT_AURA, mergeContactAuraConfig } from '../../data/contactAura';
+import {
+  DEFAULT_CONTACT_AURA,
+  DEFAULT_CONTACT_AURA_BEAM,
+  DEFAULT_CONTACT_AURA_EXPLOSION,
+  mergeContactAuraConfig,
+} from '../../data/contactAura';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
 import { DEFAULT_CUSTOM_SOUNDS } from '../../data/soundPresets';
@@ -3167,6 +3176,10 @@ export async function readBundleFeatures(args: {
   // value for its own output, so a re-export writes it back either way.
   const holdAs = str(source?.hold_as);
   if (holdAs) project.holdAs = holdAs;
+  if (bool(source?.crosshair) === false) {
+    project.hideCrosshair = true;
+    notes.push('crosshair hidden');
+  }
 
   const iconPath = str(weapon.icon);
   if (iconPath) {
@@ -3577,6 +3590,69 @@ export async function readBundleFeatures(args: {
       rawKind && (validKinds as readonly string[]).includes(rawKind)
         ? (rawKind as ContactAuraHitKind)
         : DEFAULT_CONTACT_AURA.kind;
+    let explosion: Partial<ContactAuraExplosionConfig> | undefined;
+    const expTbl = isTable(at.explosion) ? at.explosion : undefined;
+    if (expTbl) {
+      const rawMode = str(expTbl.mode);
+      const mode: ContactAuraExplosionMode =
+        rawMode === 'blast' || rawMode === 'explode' ? rawMode : DEFAULT_CONTACT_AURA_EXPLOSION.mode;
+      const rawAt = str(expTbl.at);
+      const spawnAt: ContactAuraExplosionAt =
+        rawAt === 'source' || rawAt === 'target' ? rawAt : DEFAULT_CONTACT_AURA_EXPLOSION.at;
+      explosion = {
+        enabled: true,
+        mode,
+        at: spawnAt,
+        damage: num(expTbl.damage) ?? (mode === 'blast' ? 15 : DEFAULT_CONTACT_AURA_EXPLOSION.damage),
+        radius: num(expTbl.radius) ?? DEFAULT_CONTACT_AURA_EXPLOSION.radius,
+        pushPct: num(expTbl.push_pct) ?? DEFAULT_CONTACT_AURA_EXPLOSION.pushPct,
+        terrainRadius: num(expTbl.terrain_radius) ?? DEFAULT_CONTACT_AURA_EXPLOSION.terrainRadius,
+        id: num(expTbl.id) ?? DEFAULT_CONTACT_AURA_EXPLOSION.id,
+        below: bool(expTbl.below) ?? true,
+        skipDirectHit: bool(expTbl.skip_direct_hit) ?? false,
+      };
+    }
+
+    let auraBeam: Partial<ContactAuraBeamConfig> | undefined;
+    const beamTbl = isTable(at.beam) ? at.beam : undefined;
+    if (beamTbl) {
+      const rawPath = str(beamTbl.path);
+      const bPath: BeamPathKind =
+        rawPath === 'straight' || rawPath === 'arc' || rawPath === 'jagged'
+          ? rawPath
+          : DEFAULT_CONTACT_AURA_BEAM.path;
+      const rawDepth = str(beamTbl.depth);
+      const bDepth: BeamDepthBand =
+        rawDepth === 'OBJECTS' || rawDepth === 'EFFECTS' || rawDepth === 'FRONT'
+          ? rawDepth
+          : DEFAULT_CONTACT_AURA_BEAM.depth;
+      const br = num(beamTbl.r);
+      const bg = num(beamTbl.g);
+      const bb = num(beamTbl.b);
+      auraBeam = {
+        enabled: true,
+        artStyle: beamArtStyleFromPath(str(beamTbl.sprite) ?? str(beamTbl.glow_sprite)),
+        path: bPath,
+        points: num(beamTbl.points) ?? DEFAULT_CONTACT_AURA_BEAM.points,
+        noise: num(beamTbl.noise) ?? DEFAULT_CONTACT_AURA_BEAM.noise,
+        bulge: num(beamTbl.bulge) ?? DEFAULT_CONTACT_AURA_BEAM.bulge,
+        growFrames: num(beamTbl.grow) ?? DEFAULT_CONTACT_AURA_BEAM.growFrames,
+        holdFrames: num(beamTbl.hold) ?? DEFAULT_CONTACT_AURA_BEAM.holdFrames,
+        fadeFrames: num(beamTbl.fade) ?? DEFAULT_CONTACT_AURA_BEAM.fadeFrames,
+        coreWidth: num(beamTbl.core_w) ?? DEFAULT_CONTACT_AURA_BEAM.coreWidth,
+        glowWidth: num(beamTbl.glow_w) ?? DEFAULT_CONTACT_AURA_BEAM.glowWidth,
+        glowAlpha: num(beamTbl.glow_alpha) ?? DEFAULT_CONTACT_AURA_BEAM.glowAlpha,
+        color:
+          br !== undefined && bg !== undefined && bb !== undefined
+            ? hexColor(br, bg, bb)
+            : DEFAULT_CONTACT_AURA_BEAM.color,
+        rainbow: bool(beamTbl.rainbow) ?? DEFAULT_CONTACT_AURA_BEAM.rainbow,
+        flicker: bool(beamTbl.flicker) ?? DEFAULT_CONTACT_AURA_BEAM.flicker,
+        tipOrb: bool(beamTbl.tip_orb) ?? DEFAULT_CONTACT_AURA_BEAM.tipOrb,
+        depth: bDepth,
+      };
+    }
+
     project.contactAura = mergeContactAuraConfig({
       enabled: true,
       target,
@@ -3593,6 +3669,8 @@ export async function readBundleFeatures(args: {
       oil: bool(at.oil) ?? true,
       actors: bool(at.actors) ?? true,
       spareShooter: bool(at.spare_shooter) ?? true,
+      ...(explosion ? { explosion: { ...DEFAULT_CONTACT_AURA_EXPLOSION, ...explosion } } : {}),
+      ...(auraBeam ? { beam: { ...DEFAULT_CONTACT_AURA_BEAM, ...auraBeam } } : {}),
     });
     notes.push(`contact aura (${target}, r=${project.contactAura.radius})`);
   }

@@ -3,7 +3,7 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import type { EmitterConfig } from '../types/weapon';
 import { EMITTER_PRESETS } from '../data/emitter';
 import { assetUrl } from '../utils/assetUrl';
-import { hexOf, parseHexColour, tintedSheet } from '../utils/sheetTint';
+import { getCachedCanvas, hexOf, parseHexColour, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import { emitterReachWidths, emitterTrailWidths } from '../utils/previewSettings';
 import { t as __t , Rich } from '../i18n';
 
@@ -567,7 +567,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
   // A settings change (or a replay) starts a fresh scene.
   useEffect(() => {
     simRef.current = createSim(config, flies, seed, noAim);
-    tintCache.current.clear();
+    tintCache.current = new Map();
     setFrame(0);
     // `configKey` and `seed` cover every field and the replay counter.
   }, [configKey, seed, flies, noAim]);
@@ -596,18 +596,16 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
   }, [playing, total, configKey, seed, flies, noAim]);
 
   const tint = useMemo(() => {
-    const cache = tintCache.current;
-    return (key: string, image: HTMLImageElement | undefined, colour: string) => {
-      if (!image) return undefined;
-      const id = `${key}:${colour}`;
-      const hit = cache.get(id);
-      if (hit) return hit;
-      const canvas = tintedSheet(image, colour);
-      if (cache.size > 320) cache.clear();
-      cache.set(id, canvas);
-      return canvas;
-    };
-  }, []);
+ const cache = tintCache.current;
+ return (key: string, image: HTMLImageElement | undefined, colour: string) => {
+ if (!image) return undefined;
+ const norm = quantizeTintHex(colour);
+ const id = `${key}:${norm}`;
+ const hit = getCachedCanvas(cache, id);
+ if (hit) return hit;
+ return setCachedCanvas(cache, id, tintedSheet(image, norm));
+ };
+ }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;

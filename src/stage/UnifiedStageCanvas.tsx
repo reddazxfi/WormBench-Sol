@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type {
   BeamArtStyle,
   BeamSpriteRole,
@@ -101,6 +101,73 @@ import {
 } from '../data/stockWormPoses';
 import { ARMAGEDDON_SUBTYPE } from '../data/recordSchema';
 import { t as __t } from '../i18n';
+
+interface EmitterSimEntry {
+ sim: PxEmitterSim;
+ lastTick: number;
+ sig: string;
+}
+
+interface MuzzleSimEntry {
+ state: MuzzleLiveState;
+ lastTick: number;
+ sig: string;
+}
+
+/**
+ * Advance a persistent emitter sim to `targetTick`. Reuses the existing sim
+ * for the common one-tick step and only rebuilds from frame 0 when the
+ * signature changes or the timeline jumps backwards.
+ */
+function stepEmitterToTick(
+ cache: Map<string, EmitterSimEntry>,
+ id: string,
+ targetTick: number,
+ sig: string,
+ create: () => PxEmitterSim,
+ step: (sim: PxEmitterSim, tick: number) => void,
+): PxEmitterSim {
+ const tick = Math.max(0, targetTick);
+ let entry = cache.get(id);
+ if (!entry || entry.sig !== sig || tick < entry.lastTick) {
+ entry = { sim: create(), lastTick: 0, sig };
+ for (let t = 1; t <= tick; t += 1) step(entry.sim, t);
+ entry.lastTick = tick;
+ cache.set(id, entry);
+ return entry.sim;
+ }
+ for (let t = entry.lastTick + 1; t <= tick; t += 1) step(entry.sim, t);
+ entry.lastTick = tick;
+ return entry.sim;
+}
+
+/**
+ * Advance a persistent muzzle flash state to `targetTick`, spawning only the
+ * dispatch frames that were crossed since the previous tick.
+ */
+function stepMuzzleToTick(
+ cache: { current: MuzzleSimEntry | null },
+ targetTick: number,
+ sig: string,
+ create: () => MuzzleLiveState,
+ dispatchSet: Set<number>,
+ spawn: (state: MuzzleLiveState) => void,
+ step: (state: MuzzleLiveState) => void,
+): MuzzleLiveState {
+ const tick = Math.max(0, targetTick);
+ let entry = cache.current;
+ if (!entry || entry.sig !== sig || tick < entry.lastTick) {
+ entry = { state: create(), lastTick: 0, sig };
+ if (dispatchSet.has(0)) spawn(entry.state);
+ cache.current = entry;
+ }
+ while (entry.lastTick < tick) {
+ entry.lastTick += 1;
+ step(entry.state);
+ if (dispatchSet.has(entry.lastTick)) spawn(entry.state);
+ }
+ return entry.state;
+}
 
 /**
  * Native record trails are engine particles, but the weapon can upload the
@@ -213,6 +280,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const offRef = useRef<HTMLCanvasElement | null>(null);
     const tintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+ const emitterSimsRef = useRef<Map<string, EmitterSimEntry>>(new Map());
+ const muzzleSimRef = useRef<MuzzleSimEntry | null>(null);
 
     const [viewportSize, setViewportSize] = useState<{ width: number; height: number; dpr: number }>({
       width: WORLD_W,
@@ -229,7 +298,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         const rect = el.getBoundingClientRect();
         const width = Math.max(1, Math.round(rect.width));
         const height = Math.max(1, Math.round(rect.height));
-        const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+        const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+ const dpr = Math.max(1, Math.min(rawDpr, width > 1920 ? 1 : 1.5));
         setViewportSize((prev) =>
           prev.width === width && prev.height === height && prev.dpr === dpr
             ? prev
@@ -259,7 +329,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       zoom: cameraZoom,
     });
     const targetCamRef = useRef({ ...camRef.current });
-    const [camSnapshot, setCamSnapshot] = useState(() => ({ ...camRef.current }));
+    const camSnapshotRef = useRef({ ...camRef.current });
 
     useEffect(() => {
       if (cameraPreset) {
@@ -276,8 +346,14 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     }, [cameraPreset, cameraZoom, cameraPan.x, cameraPan.y]);
 
     const [cursorTarget, setCursorTarget] = useState({ x: 634, y: 340 });
-    const [shotTick, setShotTick] = useState(0);
-    const [ambientTick, setAmbientTick] = useState(0);
+    const shotTickRef = useRef(0);
+ const dirtyRef = useRef(true);
+ const cycleFramesRef = useRef(0);
+ const drawRef = useRef<(() => void) | null>(null);
+ const playingRef = useRef(playing);
+ const autoLoopRef = useRef(autoLoop);
+ const lastStatusRef = useRef('');
+    const ambientTickRef = useRef(0);
     const [assetEpoch, setAssetEpoch] = useState(0);
     const [dragHover, setDragHover] = useState(false);
     const lastFireNonceRef = useRef(fireNonce);
@@ -577,77 +653,46 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (isTeleport) return 60;
       return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
     }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
+ cycleFramesRef.current = cycleFrames;
+ playingRef.current = playing;
+ autoLoopRef.current = autoLoop;
 
     useEffect(() => {
       if (fireNonce !== lastFireNonceRef.current) {
         lastFireNonceRef.current = fireNonce;
-        setShotTick(0);
+        shotTickRef.current = 0;
+ dirtyRef.current = true;
       }
     }, [fireNonce]);
 
     useEffect(() => {
       if (scrubFrame !== null && scrubFrame >= 0) {
-        setShotTick(Math.min(cycleFrames - 1, scrubFrame));
+        shotTickRef.current = Math.min(cycleFrames - 1, scrubFrame);
+ dirtyRef.current = true;
       }
     }, [scrubFrame, cycleFrames]);
 
-    useEffect(() => {
-      if (autoLoop && shotTick < 0) {
-        setShotTick(0);
-      }
-    }, [autoLoop, shotTick]);
+    
 
     useImperativeHandle(
       ref,
       () => ({
         focusPreset: () => {},
-        replayShot: () => setShotTick(0),
-        stepFrame: (delta: number) =>
-          setShotTick((t) => Math.max(0, Math.min(cycleFrames - 1, Math.max(t, 0) + delta))),
+        replayShot: () => {
+ shotTickRef.current = 0;
+ dirtyRef.current = true;
+ },
+ stepFrame: (delta: number) => {
+ shotTickRef.current = Math.max(0, Math.min(cycleFrames - 1, Math.max(shotTickRef.current, 0) + delta));
+ dirtyRef.current = true;
+ },
       }),
       [cycleFrames],
     );
 
-    // 50 Hz lockstep simulation ticker
-    useEffect(() => {
-      if (!playing) return;
-      const id = window.setInterval(() => {
-        setAmbientTick((a) => a + 1);
-        setShotTick((t) => {
-          if (t < 0) return autoLoop ? 0 : -1;
-          const next = t + 1;
-          if (next >= cycleFrames) {
-            return autoLoop ? 0 : -1;
-          }
-          return next;
-        });
-      }, 20);
-      return () => window.clearInterval(id);
-    }, [playing, autoLoop, cycleFrames]);
+    
 
-    // Smooth 60 fps camera lerp loop
-    useEffect(() => {
-      let raf = 0;
-      const step = () => {
-        const c = camRef.current;
-        const t = targetCamRef.current;
-        const dx = t.cx - c.cx;
-        const dy = t.cy - c.cy;
-        const dz = t.zoom - c.zoom;
-        if (Math.abs(dx) > 0.08 || Math.abs(dy) > 0.08 || Math.abs(dz) > 0.001) {
-          c.cx += dx * 0.18;
-          c.cy += dy * 0.18;
-          c.zoom += dz * 0.18;
-          setCamSnapshot({ cx: c.cx, cy: c.cy, zoom: c.zoom });
-        }
-        raf = window.requestAnimationFrame(step);
-      };
-      raf = window.requestAnimationFrame(step);
-      return () => window.cancelAnimationFrame(raf);
-    }, []);
-
-    // Report stage status to HUD via non-rerendering bus (or fallback callback)
-    useEffect(() => {
+    const reportStatus = useCallback((tick: number) => {
       if (!statusBus && !onStatusChange) return;
       let label = 'Ready';
       if (posePreview !== 'auto') {
@@ -657,9 +702,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             : posePreview === 'firing'
               ? __t('Inspecting Firing Pose')
               : 'Inspecting Aim Pose';
-      } else if (shotTick >= 0) {
+      } else if (tick >= 0) {
         if (beamPlan) {
-          const bf = shotTick - 6;
+          const bf = tick - 6;
           label = bf < 0 ? __t('Aiming') : bf < beamPlan.firstWaitFrames ? __t('Pre-Buffer Charge') : __t('Beam Active');
         } else if (airPlan) {
           label = 'Air Strike Flyover';
@@ -674,7 +719,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         } else if (isDrop) {
           label = project.body?.fuse ? __t('Timed Fuse') : __t('Proximity Mine');
         } else if (projPlan) {
-          const ff = shotTick - 6;
+          const ff = tick - 6;
           if (ff < 0) label = 'Aiming';
           else if (seqCfg && ff < projPlan.firstWaitFrames) label = 'Wind-Up Buffer';
           else if (seqCfg && projPlan.dispatchFrames.length > 1) {
@@ -690,17 +735,19 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       }
       const nextStatus: StageStatus = {
         label,
-        frame: Math.max(0, shotTick),
+        frame: Math.max(0, tick),
         total: cycleFrames,
-        firing: shotTick >= 0,
+        firing: tick >= 0,
       };
-      if (statusBus) statusBus.publish(nextStatus);
+      const key = `${label}|${nextStatus.frame}`;
+ if (lastStatusRef.current === key) return;
+ lastStatusRef.current = key;
+ if (statusBus) statusBus.publish(nextStatus);
       else onStatusChange?.(nextStatus);
     }, [
       posePreview,
       previewRole,
-      shotTick,
-      beamPlan,
+           beamPlan,
       airPlan,
       isMelee,
       isTeleport,
@@ -762,11 +809,15 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     // =========================================================================
     // UNIFIED 50 Hz RENDER PASS
     // =========================================================================
-    useEffect(() => {
+    const drawStageFrame = useCallback(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+
+ const shotTick = shotTickRef.current;
+ const ambientTick = ambientTickRef.current;
+ const camSnapshot = camSnapshotRef.current;
 
       if (!offRef.current) {
         offRef.current = document.createElement('canvas');
@@ -908,6 +959,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
       const emitterCfg = { ...DEFAULT_EMITTER, ...(project.emitter ?? {}) };
       const muzzleCfg = { ...DEFAULT_MUZZLE_FLASH, ...(project.muzzleFlash ?? {}) };
+ const emitterSig = JSON.stringify(emitterCfg);
+ const muzzleSig = JSON.stringify(muzzleCfg);
+ const activeEmitterSimIds = new Set<string>();
       const expCfg = { ...DEFAULT_EXPLOSION_EFFECT, ...(project.explosionEffect ?? {}) };
       const expActive = !!expCfg.enabled;
       const expTarget = expCfg.target ?? 'all';
@@ -1122,30 +1176,37 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           const steps = Math.min(airPlan.sim.frames.length - 1, shotTick);
           const f0 = airPlan.sim.frames[0];
           if (f0) {
-            const pSim = createPxEmitterSim(
-              emitterCfg,
-              f0.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
-              f0.y + (emitterCfg.posY ?? 0),
-              airPlan.sim.dir > 0 ? 0 : 180,
-              3031,
-            );
-            for (let t = 1; t <= steps; t += 1) {
-              const ft = airPlan.sim.frames[t];
-              const fPrev = airPlan.sim.frames[t - 1];
-              stepPxEmitterSim(
-                pSim,
-                emitterCfg,
-                ft.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
-                ft.y + (emitterCfg.posY ?? 0),
-                ft.hasPlane && fPrev.hasPlane ? ft.x - fPrev.x : 0,
-                ft.hasPlane && fPrev.hasPlane ? ft.y - fPrev.y : 0,
-                airPlan.sim.dir > 0 ? 0 : 180,
-                true,
-                ft.hasPlane && ft.fadeAlpha > 2,
-                3031,
-              );
-            }
-            renderEmitterState(ctx, pSim, emitterCfg, fxAssets, tintCacheRef.current);
+            const pSim = stepEmitterToTick(
+ emitterSimsRef.current,
+ 'plane',
+ steps,
+ emitterSig,
+ () => createPxEmitterSim(
+ emitterCfg,
+ f0.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
+ f0.y + (emitterCfg.posY ?? 0),
+ airPlan.sim.dir > 0 ? 0 : 180,
+ 3031,
+ ),
+ (sim, t) => {
+ const ft = airPlan.sim.frames[t];
+ const fPrev = airPlan.sim.frames[t - 1];
+ stepPxEmitterSim(
+ sim,
+ emitterCfg,
+ ft.x + (emitterCfg.posX ?? 0) * airPlan.sim.dir,
+ ft.y + (emitterCfg.posY ?? 0),
+ ft.hasPlane && fPrev.hasPlane ? ft.x - fPrev.x : 0,
+ ft.hasPlane && fPrev.hasPlane ? ft.y - fPrev.y : 0,
+ airPlan.sim.dir > 0 ? 0 : 180,
+ true,
+ ft.hasPlane && ft.fadeAlpha > 2,
+ 3031,
+ );
+ },
+ );
+ activeEmitterSimIds.add('plane');
+renderEmitterState(ctx, pSim, emitterCfg, fxAssets, tintCacheRef.current);
           }
         }
 
@@ -1196,29 +1257,37 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             ) {
               const p0 = r.traj[0];
               if (p0) {
-                const rSim = createPxEmitterSim(
-                  emitterCfg,
-                  p0.x,
-                  p0.y,
-                  (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
-                  4100 + rIdx * 97,
-                );
-                for (let t = 1; t <= lf; t += 1) {
-                  const pt = r.traj[Math.min(r.traj.length - 1, t)];
-                  stepPxEmitterSim(
-                    rSim,
-                    emitterCfg,
-                    pt.x,
-                    pt.y,
-                    pt.vx,
-                    pt.vy,
-                    (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
-                    true,
-                    t <= r.impactIdx,
-                    4100 + rIdx * 97,
-                  );
-                }
-                renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
+                const rSim = stepEmitterToTick(
+ emitterSimsRef.current,
+ `bomb:${rIdx}`,
+ lf,
+ emitterSig,
+ () =>
+ createPxEmitterSim(
+ emitterCfg,
+ p0.x,
+ p0.y,
+ (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
+ 4100 + rIdx * 97,
+ ),
+ (sim, t) => {
+ const pt = r.traj[Math.min(r.traj.length - 1, t)];
+ stepPxEmitterSim(
+ sim,
+ emitterCfg,
+ pt.x,
+ pt.y,
+ pt.vx,
+ pt.vy,
+ (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
+ true,
+ t <= r.impactIdx,
+ 4100 + rIdx * 97,
+ );
+ },
+ );
+ activeEmitterSimIds.add(`bomb:${rIdx}`);
+renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               }
             }
             if (lf <= r.impactIdx) {
@@ -1397,12 +1466,18 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
           if (blastAge < 0) {
             if (emitterCfg.enabled && emitterCfg.anchor === 'round') {
-              const mSim = createPxEmitterSim(emitterCfg, mx, my, facing > 0 ? 0 : 180, 5113);
-              const steps = Math.max(0, shotTick);
-              for (let t = 1; t <= steps; t += 1) {
-                stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, facing > 0 ? 0 : 180, false, true, 5113);
-              }
-              renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
+              const mSim = stepEmitterToTick(
+ emitterSimsRef.current,
+ 'mine:0',
+ shotTick,
+ emitterSig,
+ () => createPxEmitterSim(emitterCfg, mx, my, facing > 0 ? 0 : 180, 5113),
+ (sim) => {
+ stepPxEmitterSim(sim, emitterCfg, mx, my, 0, 0, facing > 0 ? 0 : 180, false, true, 5113);
+ },
+ );
+ activeEmitterSimIds.add('mine:0');
+ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
             const stockDrop = stockSpritePreviewFor(
               recordField(project, 'missile.sprite', project.body.sprite),
@@ -1927,29 +2002,37 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               ) {
                 const p0 = r.traj[0];
                 if (p0) {
-                  const rSim = createPxEmitterSim(
-                    emitterCfg,
-                    p0.x,
-                    p0.y,
-                    (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
-                    2117 + rIdx * 97,
-                  );
-                  for (let t = 1; t <= lf; t += 1) {
-                    const pt = r.traj[Math.min(r.traj.length - 1, t)];
-                    stepPxEmitterSim(
-                      rSim,
-                      emitterCfg,
-                      pt.x,
-                      pt.y,
-                      pt.vx,
-                      pt.vy,
-                      (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
-                      true,
-                      t <= r.impactIdx,
-                      2117 + rIdx * 97,
-                    );
-                  }
-                  renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
+                  const rSim = stepEmitterToTick(
+ emitterSimsRef.current,
+ `round:${rIdx}`,
+ lf,
+ emitterSig,
+ () =>
+ createPxEmitterSim(
+ emitterCfg,
+ p0.x,
+ p0.y,
+ (Math.atan2(p0.vy, p0.vx) * 180) / Math.PI,
+ 2117 + rIdx * 97,
+ ),
+ (sim, t) => {
+ const pt = r.traj[Math.min(r.traj.length - 1, t)];
+ stepPxEmitterSim(
+ sim,
+ emitterCfg,
+ pt.x,
+ pt.y,
+ pt.vx,
+ pt.vy,
+ (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI,
+ true,
+ t <= r.impactIdx,
+ 2117 + rIdx * 97,
+ );
+ },
+ );
+ activeEmitterSimIds.add(`round:${rIdx}`);
+renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 }
               }
 
@@ -2594,11 +2677,18 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           (Number(emitterCfg.posY) || 0);
         const dirDeg = (Math.atan2(c, facing * s) * 180) / Math.PI;
         const phaseTick = ambientTick % 90;
-        const mSim = createPxEmitterSim(emitterCfg, mx, my, dirDeg, 1337);
-        for (let t = 1; t <= phaseTick; t += 1) {
-          stepPxEmitterSim(mSim, emitterCfg, mx, my, 0, 0, dirDeg, false, true, 1337);
-        }
-        renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
+        const mSim = stepEmitterToTick(
+ emitterSimsRef.current,
+ 'muzzle',
+ phaseTick,
+ muzzleSig,
+ () => createPxEmitterSim(emitterCfg, mx, my, dirDeg, 1337),
+ (sim) => {
+ stepPxEmitterSim(sim, emitterCfg, mx, my, 0, 0, dirDeg, false, true, 1337);
+ },
+ );
+ activeEmitterSimIds.add('muzzle');
+renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
       }
 
       // Real Muzzle Flash overlay (`src/utils/muzzlePreview.ts`)
@@ -2607,22 +2697,25 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         const mp = computeMuzzlePoint(aimT, facing === 1, muzzleCfg.forward, muzzleCfg.side, muzzleCfg.lift);
         const ox = SHOOTER_POS.x + mp.x;
         const oy = SHOOTER_POS.y + mp.y;
-        const mState: MuzzleLiveState = createMuzzleLiveState();
-        const dispatchSet = new Set(muzzleDispatchAbs);
-        const maxT = Math.min(240, shotTick);
-        for (let t = 0; t <= maxT; t += 1) {
-          if (dispatchSet.has(t)) {
-            if (muzzleCfg.mode === 'explosion') {
-              spawnMuzzleBurst(mState, muzzleCfg.burst, 0, 0);
-            } else {
-              spawnMuzzleParticles(mState, muzzleCfg, 0, 0, mp.dirDeg, facing);
-            }
-          }
-          if (t < maxT) {
-            stepMuzzleLiveState(mState, muzzleCfg);
-          }
-        }
-        const muzzleBurstSheets: Record<string, HTMLImageElement> = {};
+ const dispatchSet = new Set(muzzleDispatchAbs);
+ const maxT = Math.min(240, shotTick);
+        const mState = stepMuzzleToTick(
+ muzzleSimRef,
+ maxT,
+ muzzleSig,
+ createMuzzleLiveState,
+ dispatchSet,
+ (state) => {
+ if (muzzleCfg.mode === 'explosion') {
+ spawnMuzzleBurst(state, muzzleCfg.burst, 0, 0);
+ } else {
+ spawnMuzzleParticles(state, muzzleCfg, 0, 0, mp.dirDeg, facing);
+ }
+ },
+ (state) => stepMuzzleLiveState(state, muzzleCfg),
+ );
+ activeEmitterSimIds.add('muzzle');
+ const muzzleBurstSheets: Record<string, HTMLImageElement> = {};
         if (beamSheetsRef.current.classic?.core) muzzleBurstSheets.beam = beamSheetsRef.current.classic.core;
         if (beamSheetsRef.current.classic?.glow) muzzleBurstSheets.glow = beamSheetsRef.current.classic.glow;
         if (starImgRef.current) muzzleBurstSheets.star = starImgRef.current;
@@ -2640,9 +2733,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           oy,
         );
         drawMuzzleBursts(ctx, mState, muzzleBurstSheets, tintCacheRef.current, ox, oy);
+
       }
 
-      ctx.restore();
+      // Drop sims for entities that are no longer active so the cache cannot grow
+ // without bound across a long editing session.
+ for (const id of emitterSimsRef.current.keys()) {
+ if (!activeEmitterSimIds.has(id)) emitterSimsRef.current.delete(id);
+ }
+ if (!activeEmitterSimIds.has('muzzle')) muzzleSimRef.current = null;
+ reportStatus(shotTick);
+ ctx.restore();
     }, [
       project,
       theme,
@@ -2653,11 +2754,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       showWall,
       posePreview,
       previewRole,
-      shotTick,
-      ambientTick,
-      assetEpoch,
-      camSnapshot,
-      viewportSize,
+                 assetEpoch,
+           viewportSize,
       beamPlan,
       projPlan,
       airPlan,
@@ -2672,7 +2770,66 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       isTeleport,
       seqCfg,
       cursorTarget,
-    ]);
+    ])
+drawRef.current = drawStageFrame;
+
+useEffect(() => {
+ drawRef.current = drawStageFrame;
+ dirtyRef.current = true;
+}, [drawStageFrame]);
+
+// Single imperative 50 Hz simulation and draw loop. React never re-renders
+// because of playback, pan, zoom, or scrubbing.
+useEffect(() => {
+ let raf = 0;
+ let last = performance.now();
+ let acc = 0;
+ const STEP_MS = 20;
+ const tick = (now: number) => {
+ const dt = Math.min(100, Math.max(0, now - last));
+ last = now;
+ if (playingRef.current) {
+ acc += dt;
+ let steps = 0;
+ while (acc >= STEP_MS && steps < 3) {
+ ambientTickRef.current += 1;
+ const cur = shotTickRef.current;
+ if (cur >= 0) {
+ const next = cur + 1;
+ shotTickRef.current = next >= cycleFramesRef.current ? (autoLoopRef.current ? 0 : -1) : next;
+ } else if (autoLoopRef.current) {
+ shotTickRef.current = 0;
+ }
+ acc -= STEP_MS;
+ steps += 1;
+ dirtyRef.current = true;
+ }
+ if (steps >= 3) acc = 0;
+ } else {
+ acc = 0;
+ }
+ const c = camRef.current;
+ const target = targetCamRef.current;
+ const dx = target.cx - c.cx;
+ const dy = target.cy - c.cy;
+ const dz = target.zoom - c.zoom;
+ if (Math.abs(dx) > 0.08 || Math.abs(dy) > 0.08 || Math.abs(dz) > 0.001) {
+ c.cx += dx * 0.18;
+ c.cy += dy * 0.18;
+ c.zoom += dz * 0.18;
+ camSnapshotRef.current = { cx: c.cx, cy: c.cy, zoom: c.zoom };
+ dirtyRef.current = true;
+ }
+ if (dirtyRef.current) {
+ dirtyRef.current = false;
+ drawRef.current?.();
+ }
+ raf = window.requestAnimationFrame(tick);
+ };
+ raf = window.requestAnimationFrame(tick);
+ return () => window.cancelAnimationFrame(raf);
+}, []);
+;
 
     return (
       <div

@@ -25,7 +25,7 @@ SDK = os.path.join(
 lua = LuaRuntime(unpack_returned_tuples=True)
 
 STATE = {"frame": 0}
-HOOKS = {"missile_frame": []}
+HOOKS = {"missile_frame": [], "draw": []}
 WORMS = []
 MINES = []
 CRATES = []
@@ -33,12 +33,17 @@ OIL = []
 ACTORS = []
 HITS = []
 BEFORE_HITS = []
+EXPLOSIONS = []
+BLASTS = []
+RIBBONS = []
+QUADS = []
 ROLES = {}
 
 
 def py_reset():
     STATE["frame"] = 0
     HOOKS["missile_frame"].clear()
+    HOOKS["draw"].clear()
     WORMS.clear()
     MINES.clear()
     CRATES.clear()
@@ -46,11 +51,19 @@ def py_reset():
     ACTORS.clear()
     HITS.clear()
     BEFORE_HITS.clear()
+    EXPLOSIONS.clear()
+    BLASTS.clear()
+    RIBBONS.clear()
+    QUADS.clear()
     ROLES.clear()
 
 
 def py_reg_missile_frame(fn, opts=None):
     HOOKS["missile_frame"].append(fn)
+
+
+def py_reg_draw(fn):
+    HOOKS["draw"].append(fn)
 
 
 def py_worms_all():
@@ -94,30 +107,118 @@ def py_record_hit(cat, bid, amount, vx, vy, kind=None):
     })
 
 
+def py_record_explode(spec):
+    EXPLOSIONS.append({
+        "frame": STATE["frame"],
+        "x": float(spec["x"]),
+        "y": float(spec["y"]),
+        "damage": int(spec["damage"] or 0),
+        "id": int(spec["id"] or 100),
+        "below": bool(spec["below"]),
+        "owner": str(spec["owner"]) if isinstance(spec["owner"], str) else "worm",
+    })
+
+
+def py_record_blast(spec):
+    BLASTS.append({
+        "frame": STATE["frame"],
+        "x": float(spec["x"]),
+        "y": float(spec["y"]),
+        "damage": int(spec["damage"] or 0),
+        "radius": float(spec["radius"] or 0),
+        "push_pct": int(spec["push_pct"] or 100),
+        "terrain_radius": int(spec["terrain_radius"] or 0),
+        "kind": str(spec["kind"]) if spec["kind"] is not None else None,
+        "owner": str(spec["owner"]) if isinstance(spec["owner"], str) else "worm",
+    })
+
+
+def py_spawn_actor(spec):
+    a = lua.table_from({
+        "id": 9000 + len(ACTORS),
+        "x": float(spec["x"] or 0),
+        "y": float(spec["y"] or 0),
+        "dead": False,
+        "solid": False,
+        "_on": spec["on"],
+    })
+    def _remove(self):
+        self["dead"] = True
+    a["remove"] = _remove
+    ACTORS.append(a)
+    return a
+
+
+def py_draw_ribbon(spec):
+    pts = spec["points"]
+    copied = []
+    idx = 1
+    while pts[idx] is not None:
+        p = pts[idx]
+        copied.append((float(p["x"]), float(p["y"]), float(p["width"]), int(p["color"])))
+        idx += 1
+    RIBBONS.append({
+        "frame": STATE["frame"],
+        "sprite": str(spec["sprite"]),
+        "depth": int(spec["depth"] or 0),
+        "points": copied,
+    })
+
+
+def py_draw_quad(spec):
+    pts = spec["points"]
+    QUADS.append({
+        "frame": STATE["frame"],
+        "sprite": str(spec["sprite"]),
+        "color": int(spec["color"] or 0),
+        "x0": float(pts[1]["x"]),
+        "x1": float(pts[2]["x"]),
+        "y0": float(pts[1]["y"]),
+        "y1": float(pts[3]["y"]),
+    })
+
+
 lua.globals()._py = lua.table_from({
     "frame": lambda: STATE["frame"],
     "reg_missile_frame": py_reg_missile_frame,
+    "reg_draw": py_reg_draw,
     "worms_all": py_worms_all,
     "mines_all": py_mines_all,
     "crates_all": py_crates_all,
     "oil_all": py_oil_all,
     "actors_all": py_actors_all,
     "record_hit": py_record_hit,
+    "record_explode": py_record_explode,
+    "record_blast": py_record_blast,
+    "spawn_actor": py_spawn_actor,
+    "draw_ribbon": py_draw_ribbon,
+    "draw_quad": py_draw_quad,
 })
 
 lua.execute("""
 wa = {
+  depth = { BEHIND = 10, OBJECTS = 20, EFFECTS = 30, FRONT = 40 },
   world = {
     frame = function() return _py.frame() end,
+    explode = function(spec) _py.record_explode(spec) end,
+    blast = function(spec) _py.record_blast(spec) end,
   },
   on = {
     missile_frame = function(fn, opts) _py.reg_missile_frame(fn, opts) end,
+    draw = function(fn) _py.reg_draw(fn) end,
+  },
+  draw = {
+    ribbon = function(spec) _py.draw_ribbon(spec) end,
+    quad = function(spec) _py.draw_quad(spec) end,
   },
   worms = { all = function() return _py.worms_all() end },
   mines = { all = function() return _py.mines_all() end },
   crates = { all = function() return _py.crates_all() end },
   oil = { all = function() return _py.oil_all() end },
-  actors = { all = function(opts) return _py.actors_all(opts) end },
+  actors = {
+    all = function(opts) return _py.actors_all(opts) end,
+    spawn = function(spec) return _py.spawn_actor(spec) end,
+  },
 }
 
 function make_worm(id, x, y, hp, turn)
@@ -314,6 +415,163 @@ check(
     and HITS[0]["kind"] == "taze"
     and BEFORE_HITS == [("worm", 2)],
     f"hits={HITS}, before={BEFORE_HITS}",
+)
+
+
+def run_draw():
+    RIBBONS.clear()
+    QUADS.clear()
+    for fn in list(HOOKS["draw"]):
+        fn()
+
+
+def step_actors():
+    for a in list(ACTORS):
+        if not a["dead"] and a["_on"] is not None:
+            a["_on"](a)
+
+
+def to_lua(obj):
+    if isinstance(obj, dict):
+        return lua.table_from({k: to_lua(v) for k, v in obj.items()})
+    if isinstance(obj, list):
+        return lua.table_from([to_lua(v) for v in obj])
+    return obj
+
+
+# Case 6: explosion mode='explode' at target with skip_direct_hit=True, and mode='blast' at source
+py_reset()
+WORMS.append(make_worm(2, 112, 104, 100, False))
+scripts.contact_aura(to_lua({
+    "weapon": "w.exp",
+    "explosion": {
+        "mode": "explode",
+        "at": "target",
+        "damage": 35,
+        "id": 150,
+        "below": False,
+        "skip_direct_hit": True,
+    },
+}))
+step_missile(801, "w.exp", 100, 100)
+check(
+    "case 6a: explosion mode='explode' at target skips direct hit and calls wa.world.explode",
+    len(HITS) == 0
+    and len(EXPLOSIONS) == 1
+    and EXPLOSIONS[0]["x"] == 112.0
+    and EXPLOSIONS[0]["y"] == 104.0
+    and EXPLOSIONS[0]["damage"] == 35
+    and EXPLOSIONS[0]["id"] == 150
+    and EXPLOSIONS[0]["below"] is False,
+    f"hits={HITS}, explosions={EXPLOSIONS}",
+)
+
+py_reset()
+WORMS.append(make_worm(2, 112, 104, 100, False))
+scripts.contact_aura(to_lua({
+    "weapon": "w.blast",
+    "kind": "taze",
+    "explosion": {
+        "mode": "blast",
+        "at": "source",
+        "damage": 20,
+        "radius": 45,
+        "push_pct": 120,
+        "terrain_radius": 18,
+    },
+}))
+step_missile(802, "w.blast", 100, 100)
+check(
+    "case 6b: explosion mode='blast' at source fires wa.world.blast at aura source alongside direct hit",
+    len(HITS) == 1
+    and len(BLASTS) == 1
+    and BLASTS[0]["x"] == 100.0
+    and BLASTS[0]["y"] == 100.0
+    and BLASTS[0]["damage"] == 20
+    and BLASTS[0]["radius"] == 45.0
+    and BLASTS[0]["terrain_radius"] == 18
+    and BLASTS[0]["kind"] == "taze",
+    f"hits={HITS}, blasts={BLASTS}",
+)
+
+# Case 7: Hit beam (grow=2, hold=3, fade=5 -> lifetime 10 frames)
+py_reset()
+WORMS.append(make_worm(2, 200, 100, 100, False))
+scripts.contact_aura(to_lua({
+    "weapon": "w.beam",
+    "radius": 120,
+    "damage": 5,
+    "push": 0,
+    "beam": {
+        "path": "jagged",
+        "points": 10,
+        "noise": 12,
+        "grow": 2,
+        "hold": 3,
+        "fade": 5,
+        "core_w": 5,
+        "glow_w": 14,
+        "tip_orb": True,
+        "depth": "FRONT",
+    },
+}))
+step_missile(803, "w.beam", 100, 100)  # spawns at frame=0, STATE['frame'] becomes 1
+STATE["frame"] = 0
+run_draw()
+head_f0 = RIBBONS[1]["points"][-1][0] if len(RIBBONS) >= 2 else None
+STATE["frame"] = 1
+run_draw()
+head_f1 = RIBBONS[1]["points"][-1][0] if len(RIBBONS) >= 2 else None
+orb_f1 = len(QUADS)
+STATE["frame"] = 10
+run_draw()
+expired_count = len(RIBBONS)
+check(
+    "case 7: hit beam grows (150 on f0 -> 200 on f1), draws 10-pt core+glow + tip orb, and expires at frame 10",
+    len(HOOKS["draw"]) == 1
+    and head_f0 is not None and abs(head_f0 - 150.0) < 1e-4
+    and head_f1 is not None and abs(head_f1 - 200.0) < 1e-4
+    and orb_f1 == 1
+    and expired_count == 0,
+    f"head_f0={head_f0}, head_f1={head_f1}, orb_f1={orb_f1}, expired={expired_count}",
+)
+
+# Case 8: Placed mine attachment (`mine_only = True` + `AURA.attach_mine`)
+py_reset()
+WORMS.append(make_worm(1, 102, 100, 100, True))   # owner worm (should be spared)
+WORMS.append(make_worm(2, 108, 100, 100, False))  # enemy worm in range
+self_mine = make_obj("mine", 401, 100, 100)
+other_mine = make_obj("mine", 402, 110, 100)
+MINES.extend([self_mine, other_mine])
+aura_handle = scripts.contact_aura(to_lua({
+    "weapon": "w.mineaura",
+    "mine_only": True,
+    "radius": 10,
+    "damage": 7,
+    "hit_cooldown": 5,
+    "beam": {
+        "path": "arc",
+        "grow": 0,
+        "hold": 2,
+        "fade": 2,
+    },
+}))
+aura_handle.attach_mine(100, 100, WORMS[0])
+step_actors()
+STATE["frame"] = 0
+run_draw()
+mine_hits_ids = {(h["cat"], h["id"]) for h in HITS}
+mine_beam_count = len(RIBBONS)
+MINES.remove(self_mine)
+STATE["frame"] = 1
+step_actors()
+removed_actor = all(bool(a["dead"]) for a in ACTORS)
+check(
+    "case 8: placed mine aura spares owner & self mine, hits enemy worm & sibling mine, draws beams, and cleans up when mine despawns",
+    mine_hits_ids == {("worm", 2), ("mine", 402)}
+    and mine_beam_count == 4  # glow+core * 2 hits
+    and removed_actor,
+    f"hits={HITS}, beam_ribbons={mine_beam_count}, removed={removed_actor}",
 )
 
 print()

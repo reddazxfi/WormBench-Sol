@@ -82,7 +82,6 @@
   "Leave this block out of the export": "Deixar este bloco fora da exportação",
   "On": "Ativado",
   "The bundle doesn't declare <code>{names}</code>, so it is nil when the hook runs. Supply it in the custom Lua, or switch the block that reads it off.": "O bundle não declara <code>{names}</code>, então será nil quando o hook executar. Defina-o no Lua personalizado ou desative o bloco que o lê.",
-  "Attach Contact Aura to Power projectiles, Fire Sequence missiles, or Air Strikes with a Missile payload.": "Anexe uma aura de contato a projéteis de potência, mísseis de disparo sequencial ou ataques aéreos com carga de míssil.",
   "Enabled": "Ativado",
   "Enable Aura": "Ativar aura",
   "Bulldozer-style per-tick hit and knockback envelope (worms, objects, magnets and turrets) without digging terrain.": "Área de acerto e repulsão por tick estilo trator (vermes, objetos, ímãs e torres) sem escavar o terreno.",

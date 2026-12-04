@@ -20,7 +20,7 @@ import {
   WORM_AIM_SRC,
 } from '../utils/drawHoldLayer';
 import { defaultArtFor } from '../utils/defaultArt';
-import { normalizeTintHex, tintedSheet } from '../utils/sheetTint';
+import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import {
   Pause,
   Play,
@@ -709,15 +709,13 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     if (!ctx) return;
 
     const getTinted = (img: HTMLImageElement | null, hex: string): HTMLCanvasElement | null => {
-      if (!img || !img.complete || img.naturalWidth === 0) return null;
-      const key = `${img.src}|${hex}`;
-      const existing = tintCacheRef.current.get(key);
-      if (existing) return existing;
-      if (tintCacheRef.current.size > 48) tintCacheRef.current.clear();
-      const created = tintedSheet(img, hex);
-      tintCacheRef.current.set(key, created);
-      return created;
-    };
+ if (!img || !img.complete || img.naturalWidth === 0) return null;
+ const norm = quantizeTintHex(hex);
+ const key = `${img.src}|${norm}`;
+ const found = getCachedCanvas(tintCacheRef.current, key);
+ if (found) return found;
+ return setCachedCanvas(tintCacheRef.current, key, tintedSheet(img, norm));
+};
 
     // WormBench samples its quads point-wise (see `cell_uv`'s half-texel inset),
     // so the canvas has to as well: bilinear scaling softens every edge and

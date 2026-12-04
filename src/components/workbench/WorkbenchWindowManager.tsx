@@ -506,7 +506,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                 : `calc(100% - ${Math.round(win.y) + FLOATING_HUD_CLEARANCE}px)`,
             }}
             onPointerDown={() => onFocusWindow(win.id)}
-            className="absolute flex flex-col overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md"
+            className="absolute flex flex-col overflow-hidden rounded-xl border shadow-2xl"
             data-workbench-window={win.id}
           >
             <div

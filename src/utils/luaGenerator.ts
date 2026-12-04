@@ -2616,6 +2616,7 @@ export function generateLuaCode(project: WeaponProject): string {
   const emitterCarries = !isMine && emitterUsesAim && emitterUsesRound;
   const usesMineEmitter = isMine && usesEmitter && emitterUsesRound;
   const usesMineTrail = isMine && usesRibbonTrail;
+  const usesMineAura = isMine && usesContactAura;
   const usesBeamImpactBurst = usesLegacyBeamImpactBurst;
   const usesMuzzleFlash = muzzleFlashActive(project);
   const muzzleCfg = usesMuzzleFlash ? mergeMuzzleFlashConfig(project.muzzleFlash) : undefined;
@@ -3995,6 +3996,9 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('');
   }
 
+  if (usesMineAura) {
+    lines.push('    local AURA');
+  }
   lines.push(extraAssignments.length > 0 ? '    local rec = {' : '    wa.weapons.replace{');
   lines.push(`      name = ${luaQuote(project.name)},`);
   const wepPath = wepBundlePath(project);
@@ -4029,6 +4033,9 @@ export function generateLuaCode(project: WeaponProject): string {
     // The record's sprite is zeroed below, and a thrown weapon's held pose is
     // read from it: lend the pose it would have given (`holdAsFor`).
     lines.push(`      hold_as = ${luaQuote(holdAs)},`);
+  }
+  if (project.hideCrosshair) {
+    lines.push('      crosshair = false,');
   }
   if (usesSwing && !meleeGhost) {
     // Space plays the clip instead of firing. WA's dispatch is eaten, so
@@ -4212,6 +4219,12 @@ export function generateLuaCode(project: WeaponProject): string {
     ) {
       claimSdkSheet('fx.STAR');
     }
+  }
+  if (usesContactAura && contactAuraCfg?.beam?.enabled) {
+    const auraBeamPaths = BEAM_ART_STYLE_PATHS[contactAuraCfg.beam.artStyle];
+    claimSdkSheet(luaQuote(auraBeamPaths.core));
+    if (contactAuraCfg.beam.glowWidth > 0) claimSdkSheet(luaQuote(auraBeamPaths.glow));
+    if (contactAuraCfg.beam.tipOrb) claimSdkSheet(luaQuote(auraBeamPaths.orb));
   }
   if (stampSheetPath) {
     packSprites.push(luaQuote(stampSheetPath));
@@ -6359,7 +6372,7 @@ export function generateLuaCode(project: WeaponProject): string {
   // Claim hooks the editor does not model: the value is written as the key it
   // was (`on_click`, `on_done`, `on_place`, `on_transport`, `on_select`), because
   // nothing here merges into them.
-  const hasMinePlaceHook = usesMineEmitter || usesMineTrail;
+  const hasMinePlaceHook = usesMineEmitter || usesMineTrail || usesMineAura;
   let carriedOnPlace: (typeof verbatimHooks)[number] | undefined;
   for (const hook of verbatimHooks) {
     if (usesAirstrike && hook.key === 'on_click') continue;
@@ -6409,6 +6422,9 @@ export function generateLuaCode(project: WeaponProject): string {
       lines.push('            trail.sample(tkey, mx, my, mvx or 0, mvy or 0)');
       lines.push('          end,');
       lines.push('        }');
+    }
+    if (usesMineAura) {
+      lines.push('        if AURA then AURA.attach_mine(ev.x, ev.y, ev.worm) end');
     }
     if (carriedOnPlace) {
       const parsedPlace = hookBodyOf(carriedOnPlace.text);
@@ -7018,10 +7034,14 @@ export function generateLuaCode(project: WeaponProject): string {
   }
 
   if (usesContactAura && contactAuraCfg) {
-    lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets in flight.');
-    lines.push('    scripts.contact_aura{');
+    lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets.');
+    lines.push(usesMineAura ? '    AURA = scripts.contact_aura{' : '    scripts.contact_aura{');
     lines.push('      weapon = ctx.id,');
-    lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
+    if (usesMineAura) {
+      lines.push('      mine_only = true,');
+    } else {
+      lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
+    }
     lines.push(`      radius = ${formatNumber(contactAuraCfg.radius)},`);
     lines.push(`      damage = ${Math.round(contactAuraCfg.damage)},`);
     lines.push(`      push = ${formatNumber(contactAuraCfg.push)},`);
@@ -7037,7 +7057,7 @@ export function generateLuaCode(project: WeaponProject): string {
     if (contactAuraCfg.kind !== DEFAULT_CONTACT_AURA.kind) {
       lines.push(`      kind = ${luaQuote(contactAuraCfg.kind)},`);
     }
-    if (builderIdentity && contactAuraCfg.target !== 'all') {
+    if (!usesMineAura && builderIdentity && contactAuraCfg.target !== 'all') {
       lines.push('      role_fn = sb.role,');
     }
     if (!contactAuraCfg.worms) lines.push('      worms = false,');
@@ -7050,6 +7070,50 @@ export function generateLuaCode(project: WeaponProject): string {
       lines.push(
         '      on_before_hit = function(o) if o and (o.hp ~= nil or o.kind == "worm") then zap.set_message_electric(20, 0, -4, true, 2) end end,',
       );
+    }
+    if (contactAuraCfg.explosion?.enabled) {
+      const exp = contactAuraCfg.explosion;
+      lines.push('      explosion = {');
+      lines.push(`        mode = ${luaQuote(exp.mode)},`);
+      lines.push(`        at = ${luaQuote(exp.at)},`);
+      lines.push(`        damage = ${Math.round(exp.damage)},`);
+      if (exp.mode === 'blast') {
+        lines.push(`        radius = ${formatNumber(exp.radius)},`);
+        lines.push(`        push_pct = ${Math.round(exp.pushPct)},`);
+        lines.push(`        terrain_radius = ${Math.round(exp.terrainRadius)},`);
+      } else {
+        lines.push(`        id = ${Math.round(exp.id)},`);
+        lines.push(`        below = ${exp.below ? 'true' : 'false'},`);
+      }
+      if (exp.skipDirectHit) {
+        lines.push('        skip_direct_hit = true,');
+      }
+      lines.push('      },');
+    }
+    if (contactAuraCfg.beam?.enabled) {
+      const bm = contactAuraCfg.beam;
+      const bPaths = BEAM_ART_STYLE_PATHS[bm.artStyle];
+      const { r, g, b } = hexToRgb(bm.color);
+      lines.push('      beam = {');
+      lines.push(`        sprite = ${luaQuote(bPaths.core)},`);
+      lines.push(`        glow_sprite = ${luaQuote(bPaths.glow)},`);
+      lines.push(`        orb_sprite = ${luaQuote(bPaths.orb)},`);
+      lines.push(`        path = ${luaQuote(bm.path)},`);
+      lines.push(`        points = ${Math.round(bm.points)},`);
+      lines.push(`        noise = ${formatNumber(bm.noise)},`);
+      lines.push(`        bulge = ${formatNumber(bm.bulge)},`);
+      lines.push(`        grow = ${Math.round(bm.growFrames)},`);
+      lines.push(`        hold = ${Math.round(bm.holdFrames)},`);
+      lines.push(`        fade = ${Math.round(bm.fadeFrames)},`);
+      lines.push(`        core_w = ${formatNumber(bm.coreWidth)},`);
+      lines.push(`        glow_w = ${formatNumber(bm.glowWidth)},`);
+      lines.push(`        glow_alpha = ${formatNumber(bm.glowAlpha)},`);
+      lines.push(`        r = ${r}, g = ${g}, b = ${b},`);
+      lines.push(`        rainbow = ${bm.rainbow ? 'true' : 'false'},`);
+      lines.push(`        flicker = ${bm.flicker ? 'true' : 'false'},`);
+      lines.push(`        tip_orb = ${bm.tipOrb ? 'true' : 'false'},`);
+      lines.push(`        depth = ${luaQuote(bm.depth)},`);
+      lines.push('      },');
     }
     lines.push('    }');
     lines.push('');

@@ -92,6 +92,7 @@ const WBCHECK = WBCHECK_CANDIDATES.find((path) => existsSync(path)) ?? null;
 const PENDING_ENGINE_KEYS = [
   'hold_as',
   'collects_crates',
+  'crosshair',
   'cluster_sprite',
   'cluster_homing_sprite',
   'cluster_homing',

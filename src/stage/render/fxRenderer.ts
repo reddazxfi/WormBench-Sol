@@ -20,9 +20,21 @@ import {
   drawPxEmitterState,
   type PxEmitterSim,
 } from '../../utils/previewRenderers/pxEmitterEngine';
-import { normalizeTintHex } from '../../utils/sheetTint';
+import { normalizeTintHex, quantizeTintHex } from '../../utils/sheetTint';
 import { GROUND_Y, TARGET_WORMS } from '../types';
 import type { TrajPoint } from '../sim/projectileSim';
+
+const DEFAULT_MERGED_FLIGHT_TRAIL = mergeFlightTrailConfig();
+const mergedFlightTrailCache = new WeakMap<object, FlightTrailConfig>();
+
+function resolveFlightTrail(rawCfg: FlightTrailConfig | undefined): FlightTrailConfig {
+ if (!rawCfg) return DEFAULT_MERGED_FLIGHT_TRAIL;
+ const hit = mergedFlightTrailCache.get(rawCfg);
+ if (hit) return hit;
+ const cfg = resolveFlightTrail(rawCfg);
+ mergedFlightTrailCache.set(rawCfg, cfg);
+ return cfg;
+}
 
 export interface FxAssetImages {
   beam: Partial<Record<BeamArtStyle, { core?: HTMLImageElement; glow?: HTMLImageElement }>>;
@@ -72,10 +84,12 @@ function lerpColorHex(hexA: string, hexB: string, t: number): string {
   const a = hexToRgb(hexA);
   const b = hexToRgb(hexB);
   const u = Math.max(0, Math.min(1, t));
-  return rgbToHex(
-    a.r + (b.r - a.r) * u,
-    a.g + (b.g - a.g) * u,
-    a.b + (b.b - a.b) * u,
+  return quantizeTintHex(
+    rgbToHex(
+      a.r + (b.r - a.r) * u,
+      a.g + (b.g - a.g) * u,
+      a.b + (b.b - a.b) * u,
+    ),
   );
 }
 
@@ -97,29 +111,27 @@ export function renderRibbonTrail(
   const every = Math.max(1, Math.min(10, Math.round(cfg.every || 2)));
   const vanish = Math.max(1, Math.min(10, Math.round(cfg.vanish || 2)));
 
-  const sampled: { x: number; y: number; idx: number }[] = [];
-  const capFrame = Math.min(localFrame, impactIdx);
-  for (let f = 1; f <= capFrame; f += 1) {
-    if (f % every === 0) {
-      const pt = traj[Math.min(traj.length - 1, f)];
-      if (pt) sampled.push({ x: pt.x, y: pt.y, idx: f });
-      if (sampled.length > maxPts) sampled.shift();
-    }
-  }
-  if (localFrame <= impactIdx) {
-    const head = traj[Math.min(traj.length - 1, localFrame)];
-    if (head && (sampled.length === 0 || sampled[sampled.length - 1].idx !== localFrame)) {
-      sampled.push({ x: head.x, y: head.y, idx: localFrame });
-      if (sampled.length > maxPts) sampled.shift();
-    }
-  }
-
-  let visible = sampled;
-  if (localFrame > impactIdx) {
-    const shedCount = Math.floor((localFrame - impactIdx) / vanish);
-    visible = visible.slice(shedCount);
-  }
-  if (visible.length < 2) return;
+   const sampled: { x: number; y: number; idx: number }[] = [];
+ const capFrame = Math.min(localFrame, impactIdx);
+ for (let f = 1; f <= capFrame; f += 1) {
+ if (f % every === 0) {
+ const pt = traj[Math.min(traj.length - 1, f)];
+ if (pt) sampled.push({ x: pt.x, y: pt.y, idx: f });
+ }
+ }
+ if (localFrame <= impactIdx) {
+ const head = traj[Math.min(traj.length - 1, localFrame)];
+ if (head && (sampled.length === 0 || sampled[sampled.length - 1].idx !== localFrame)) {
+ sampled.push({ x: head.x, y: head.y, idx: localFrame });
+ }
+ }
+ const tailStart = Math.max(0, sampled.length - maxPts);
+ let visible = tailStart > 0 ? sampled.slice(tailStart) : sampled;
+ if (localFrame > impactIdx) {
+ const shedCount = Math.floor((localFrame - impactIdx) / vanish);
+ visible = visible.slice(shedCount);
+ }
+if (visible.length < 2) return;
 
   drawPxRibbonTrail(ctx, {
     points: visible,
@@ -148,12 +160,14 @@ export function renderFlightParticles(
   const life = Math.max(2, Math.round(cfg.lifeFrames || 24));
   const burst = (cfg.power || 0) >= 40 ? 2 : 1;
   const maxSpawnFrame = Math.min(localFrame, impactIdx);
+ const minSf = Math.max(0, localFrame - life);
+ const firstSf = Math.ceil(minSf / every) * every;
 
   ctx.save();
   ctx.globalCompositeOperation = cfg.blend === 'add' ? 'lighter' : 'source-over';
   ctx.imageSmoothingEnabled = false;
 
-  for (let sf = 0; sf <= maxSpawnFrame; sf += every) {
+  for (let sf = firstSf; sf <= maxSpawnFrame; sf += every) {
     const age = localFrame - sf;
     if (age < 0 || age >= life) continue;
     const origin = traj[Math.min(traj.length - 1, sf)];

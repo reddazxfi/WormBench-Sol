@@ -18,6 +18,7 @@
   "Full unified range overview": "Общий вид всего полигона",
   "Generated Lua, mod.toml, profile, custom callbacks, carried Lua & dependencies": "Сгенерированный Lua, mod.toml, профиль, свои колбэки, перенесённый Lua и зависимости",
   "Held art grip, buffer/fire pose strips, worm_sprites, swing clip & muzzle flash": "Рукоять, полосы поз буфера/выстрела, worm_sprites, замах и вспышка дула",
+  "Hide Crosshair": "Скрыть прицел",
   "Hold": "Удержание",
   "Hold & Worm Poses": "Удержание и позы червяка",
   "Inspecting Aim Pose": "Осмотр позы прицела",

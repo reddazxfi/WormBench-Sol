@@ -1,7 +1,7 @@
 import type { EmitterConfig } from '../../types/weapon';
 import { EMITTER_PRESETS } from '../../data/emitter';
 import { emitterReachWidths, emitterTrailWidths } from '../previewSettings';
-import { hexOf, parseHexColour, tintedSheet } from '../sheetTint';
+import { getCachedCanvas, hexOf, parseHexColour, quantizeTintHex, setCachedCanvas, tintedSheet } from '../sheetTint';
 import type { PxExplosionSheets } from './pxExplosionRenderer';
 
 interface EmitterBolt {
@@ -394,12 +394,12 @@ export function drawPxEmitterState(
     colour: string,
   ): HTMLCanvasElement | undefined => {
     if (!image || !image.complete || image.naturalWidth === 0) return undefined;
-    const id = `${key}:${colour}`;
-    const hit = tintCache.get(id);
+    const id = `${key}:${quantizeTintHex(colour)}`;
+    const hit = getCachedCanvas(tintCache, id);
     if (hit) return hit;
-    if (tintCache.size > 320) tintCache.clear();
-    const canvas = tintedSheet(image, colour);
-    tintCache.set(id, canvas);
+    const canvas = setCachedCanvas(tintCache, id, tintedSheet(image, quantizeTintHex(colour)));
+    
+    
     return canvas;
   };
 
@@ -411,30 +411,33 @@ export function drawPxEmitterState(
         : emStyle === 'plasma'
           ? (`${sheetKey}_plasma` as const)
           : sheetKey;
-    const image = sheets[resolvedKey] ?? sheets[sheetKey];
-    if (!image || points.length < 2) return;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const count = closed ? points.length : points.length - 1;
-    for (let i = 0; i < count; i += 1) {
-      const a = points[i];
-      const b = points[(i + 1) % points.length];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const length = Math.hypot(dx, dy);
-      if (length < 0.05) continue;
-      const quad = tint(`emitter-${resolvedKey}`, image, a.colour);
-      if (!quad) continue;
-      const lineWidth = Math.max(0.4, (a.width + b.width) / 2);
-      ctx.globalAlpha = clamp01((a.alpha + b.alpha) / 2);
-      ctx.save();
-      ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
-      ctx.rotate(Math.atan2(dy, dx));
-      ctx.drawImage(quad, -(length + 0.6) / 2, -lineWidth / 2, length + 0.6, lineWidth);
-      ctx.restore();
-    }
-    ctx.restore();
-  };
+     const image = sheets[resolvedKey] ?? sheets[sheetKey];
+ if (!image || points.length < 2) return;
+ ctx.save();
+ ctx.globalCompositeOperation = 'lighter';
+ const base = ctx.getTransform();
+ const count = closed ? points.length : points.length - 1;
+ for (let i = 0; i < count; i += 1) {
+ const a = points[i];
+ const b = points[(i + 1) % points.length];
+ const dx = b.x - a.x;
+ const dy = b.y - a.y;
+ const length = Math.hypot(dx, dy);
+ const alpha = clamp01((a.alpha + b.alpha) / 2);
+ const lineWidth = Math.max(0.4, (a.width + b.width) / 2);
+ if (length < 0.05 || alpha <= 0.005 || lineWidth <= 0) continue;
+ const quad = tint(`emitter-${resolvedKey}`, image, a.colour);
+ if (!quad) continue;
+ const cos = dx / length;
+ const sin = dy / length;
+ ctx.setTransform(base);
+ ctx.transform(cos, sin, -sin, cos, (a.x + b.x) / 2, (a.y + b.y) / 2);
+ ctx.globalAlpha = alpha;
+ ctx.drawImage(quad, -(length + 0.6) / 2, -lineWidth / 2, length + 0.6, lineWidth);
+ }
+ ctx.setTransform(base);
+ ctx.restore();
+};
 
   // 1. Emitter's own ribbon trail
   if (cfg.trail.enabled && sim.trail.length >= 2) {

@@ -35,7 +35,7 @@ function fillTiled(
   w: number,
   h: number,
 ): void {
-  const pat = ctx.createPattern(tile, 'repeat');
+  const pat = getCachedPattern(ctx, tile);
   if (!pat) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -119,95 +119,87 @@ function drawGrassSide(
   ctx.restore();
 }
 
-/**
- * Renders the active `StageTheme` sky, parallax props, ground terrain, bridge
- * ledge, test wall, destructible craters, and bottom water strip.
- */
-export function renderStageBackdrop(
-  ctx: CanvasRenderingContext2D,
-  theme: StageTheme,
-  opts: {
-    showWall: boolean;
-    ambientTick: number;
-    craters: CraterHole[];
-    cam: { cx: number; cy: number; zoom: number };
-    viewW?: number;
-    viewH?: number;
-  },
+interface StaticTerrainEntry {
+ key: string;
+ canvas: HTMLCanvasElement;
+}
+
+const staticTerrainCache = new WeakMap<CanvasRenderingContext2D, StaticTerrainEntry>();
+const patternCache = new WeakMap<CanvasRenderingContext2D, WeakMap<HTMLCanvasElement, CanvasPattern | null>>();
+const assetStamps = new WeakMap<object, number>();
+let nextAssetStamp = 1;
+
+function assetStamp(asset: object | null | undefined): number {
+ if (!asset) return 0;
+ let stamp = assetStamps.get(asset);
+ if (stamp === undefined) {
+ stamp = nextAssetStamp;
+ nextAssetStamp += 1;
+ assetStamps.set(asset, stamp);
+ }
+ return stamp;
+}
+
+function getCachedPattern(ctx: CanvasRenderingContext2D, tile: HTMLCanvasElement): CanvasPattern | null {
+ let perCtx = patternCache.get(ctx);
+ if (!perCtx) {
+ perCtx = new WeakMap<HTMLCanvasElement, CanvasPattern | null>();
+ patternCache.set(ctx, perCtx);
+ }
+ if (perCtx.has(tile)) return perCtx.get(tile) ?? null;
+ const pattern = ctx.createPattern(tile, 'repeat');
+ perCtx.set(tile, pattern);
+ return pattern;
+}
+
+function craterSignature(craters: CraterHole[]): string {
+ let sig = String(craters.length);
+ for (const hole of craters) {
+ sig += `|${hole.x},${hole.y},${hole.radius},${hole.shape ?? ''},${hole.dx ?? ''},${hole.dy ?? ''}`;
+ }
+ return sig;
+}
+
+function getStaticTerrain(
+ ctx: CanvasRenderingContext2D,
+ theme: StageTheme,
+ showWall: boolean,
+ craters: CraterHole[],
+): HTMLCanvasElement {
+ const key = [
+ WORLD_W,
+ WORLD_H,
+ theme.id,
+ showWall ? 1 : 0,
+ assetStamp(theme.mapCanvas),
+ assetStamp(theme.grassStrip),
+ assetStamp(theme.terrainTile),
+ assetStamp(theme.soilTile),
+ theme.props?.length ?? 0,
+ craterSignature(craters),
+ ].join('|');
+ const cached = staticTerrainCache.get(ctx);
+ if (cached && cached.key === key) return cached.canvas;
+ const canvas = cached?.canvas ?? document.createElement('canvas');
+ if (canvas.width !== WORLD_W) canvas.width = WORLD_W;
+ if (canvas.height !== WORLD_H) canvas.height = WORLD_H;
+ const off = canvas.getContext('2d');
+ if (!off) return canvas;
+ off.setTransform(1, 0, 0, 1, 0, 0);
+ off.clearRect(0, 0, WORLD_W, WORLD_H);
+ off.imageSmoothingEnabled = false;
+ paintStaticTerrain(off, theme, showWall, craters);
+ staticTerrainCache.set(ctx, { key, canvas });
+ return canvas;
+}
+
+function paintStaticTerrain(
+ ctx: CanvasRenderingContext2D,
+ theme: StageTheme,
+ showWall: boolean,
+ craters: CraterHole[],
 ): void {
-  const { showWall, ambientTick, craters, cam } = opts;
-  const vw = Math.max(1, opts.viewW ?? WORLD_W);
-  const vh = Math.max(1, opts.viewH ?? WORLD_H);
-
-  // 1. Sky fill across full CSS viewport (screen space behind camera transform, zero letterboxing)
-  if (theme.skyCanvas && theme.skyCanvas.width > 0) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    const scale = Math.max(vw / theme.skyCanvas.width, vh / theme.skyCanvas.height);
-    const dw = theme.skyCanvas.width * scale;
-    const dh = theme.skyCanvas.height * scale;
-    ctx.drawImage(theme.skyCanvas, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
-    ctx.restore();
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, vh);
-    grad.addColorStop(0, theme.skyTop ?? '#071222');
-    grad.addColorStop(0.55, theme.skyMid ?? '#0d1e36');
-    grad.addColorStop(1, theme.skyBottom ?? '#152c4e');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, vw, vh);
-  }
-
-  // Sol Cosmos pixel starfield & solar eclipse silhouette
-  if (theme.isNight) {
-    ctx.save();
-    for (let i = 0; i < 64; i += 1) {
-      const sx = Math.floor(hash01(i * 19 + 3) * vw);
-      const sy = Math.floor(hash01(i * 37 + 11) * (vh * 0.68));
-      const twinkle = 0.45 + 0.55 * Math.sin(ambientTick * 0.05 + i * 1.3);
-      ctx.globalAlpha = twinkle * 0.85;
-      const color = i % 7 === 0 ? '#a855f7' : i % 3 === 0 ? '#7dd3fc' : '#f8fafc';
-      ctx.fillStyle = color;
-      if (i % 11 === 0) {
-        // Cross pixel star matching wormbench-sol-icon.png
-        ctx.fillRect(sx - 2, sy, 5, 1);
-        ctx.fillRect(sx, sy - 2, 1, 5);
-      } else {
-        ctx.fillRect(sx, sy, 2, 2);
-      }
-    }
-    // Distant crescent Sol emblem low on the horizon
-    const sunX = Math.round(vw * 0.75);
-    const sunY = Math.round(vh * 0.28);
-    ctx.globalAlpha = 0.22;
-    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 84);
-    glow.addColorStop(0, '#fde047');
-    glow.addColorStop(0.45, '#f59e0b');
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 84, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.globalAlpha = 0.34;
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = theme.skyMid ?? '#0d1e36';
-    ctx.beginPath();
-    ctx.arc(sunX + 9, sunY - 2, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Begin WORLD CAMERA TRANSFORM centered on live canvas viewport
-  ctx.save();
-  ctx.translate(Math.round(vw / 2), Math.round(vh / 2));
-  ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.cx, -cam.cy);
-
-  // If this is a custom WA PNG image map, render the map canvas directly
+ // If this is a custom WA PNG image map, render the map canvas directly
   if (theme.mapCanvas) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -392,7 +384,99 @@ export function renderStageBackdrop(
     ctx.restore();
   }
 
-  // Water strip at bottom of arena (extends generously below and sideways for tall/zoomed viewports)
+ 
+}
+/**
+ * Renders the active `StageTheme` sky, parallax props, ground terrain, bridge
+ * ledge, test wall, destructible craters, and bottom water strip.
+ */
+export function renderStageBackdrop(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  opts: {
+    showWall: boolean;
+    ambientTick: number;
+    craters: CraterHole[];
+    cam: { cx: number; cy: number; zoom: number };
+    viewW?: number;
+    viewH?: number;
+  },
+): void {
+  const { showWall, ambientTick, craters, cam } = opts;
+  const vw = Math.max(1, opts.viewW ?? WORLD_W);
+  const vh = Math.max(1, opts.viewH ?? WORLD_H);
+
+  // 1. Sky fill across full CSS viewport (screen space behind camera transform, zero letterboxing)
+  if (theme.skyCanvas && theme.skyCanvas.width > 0) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    const scale = Math.max(vw / theme.skyCanvas.width, vh / theme.skyCanvas.height);
+    const dw = theme.skyCanvas.width * scale;
+    const dh = theme.skyCanvas.height * scale;
+    ctx.drawImage(theme.skyCanvas, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
+    ctx.restore();
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, vh);
+    grad.addColorStop(0, theme.skyTop ?? '#071222');
+    grad.addColorStop(0.55, theme.skyMid ?? '#0d1e36');
+    grad.addColorStop(1, theme.skyBottom ?? '#152c4e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, vw, vh);
+  }
+
+  // Sol Cosmos pixel starfield & solar eclipse silhouette
+  if (theme.isNight) {
+    ctx.save();
+    for (let i = 0; i < 64; i += 1) {
+      const sx = Math.floor(hash01(i * 19 + 3) * vw);
+      const sy = Math.floor(hash01(i * 37 + 11) * (vh * 0.68));
+      const twinkle = 0.45 + 0.55 * Math.sin(ambientTick * 0.05 + i * 1.3);
+      ctx.globalAlpha = twinkle * 0.85;
+      const color = i % 7 === 0 ? '#a855f7' : i % 3 === 0 ? '#7dd3fc' : '#f8fafc';
+      ctx.fillStyle = color;
+      if (i % 11 === 0) {
+        // Cross pixel star matching wormbench-sol-icon.png
+        ctx.fillRect(sx - 2, sy, 5, 1);
+        ctx.fillRect(sx, sy - 2, 1, 5);
+      } else {
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+    // Distant crescent Sol emblem low on the horizon
+    const sunX = Math.round(vw * 0.75);
+    const sunY = Math.round(vh * 0.28);
+    ctx.globalAlpha = 0.22;
+    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 84);
+    glow.addColorStop(0, '#fde047');
+    glow.addColorStop(0.45, '#f59e0b');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 84, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = theme.skyMid ?? '#0d1e36';
+    ctx.beginPath();
+    ctx.arc(sunX + 9, sunY - 2, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Begin WORLD CAMERA TRANSFORM centered on live canvas viewport
+  ctx.save();
+  ctx.translate(Math.round(vw / 2), Math.round(vh / 2));
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.cx, -cam.cy);
+
+  ctx.drawImage(getStaticTerrain(ctx, theme, showWall, craters), 0, 0);
+
+ // Water strip at bottom of arena (extends generously below and sideways for tall/zoomed viewports)
   ctx.save();
   ctx.fillStyle = theme.waterColor;
   ctx.globalAlpha = 0.86;

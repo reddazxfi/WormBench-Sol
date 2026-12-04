@@ -46,7 +46,6 @@
   "Comma-separated millisecond gaps before each shot: entry 1 waits before shot 1, entry 2 waits between shot 1 & 2, etc. The last value repeats for remaining shots. Leave blank to use Initial Buffer + Subsequent Interval.": "Intervalos em milissegundos separados por vírgulas antes de cada disparo: a entrada 1 espera antes do 1, a 2 entre o 1 e o 2, etc. O último valor se repete. Vazio usa o buffer inicial + o intervalo seguinte.",
   "Configure the launched projectile donor, fuse handling, and mid-air manual detonation.": "Configura o doador do projétil lançado, o tratamento do pavio e a detonação manual no ar.",
   "Contact Aura": "Aura de contato",
-  "Contact Aura requires projectile flight": "A aura de contato precisa de voo de projétil",
   "Contact aura target": "Alvo da aura de contato",
   "Core Sharpness": "Nitidez do núcleo",
   "Crackle Noise": "Ruído de estalo",

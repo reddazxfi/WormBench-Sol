@@ -436,9 +436,10 @@ export async function importBundleWeapon(
     }
     if (
       key === 'on_place' &&
-      (features.project.emitter?.enabled || features.project.ribbonTrail?.enabled) &&
-      text.includes('fx.tracker{') &&
-      (text.includes('emitter_for(') || text.includes('mine_trail:'))
+      ((features.project.emitter?.enabled || features.project.ribbonTrail?.enabled) &&
+        text.includes('fx.tracker{') &&
+        (text.includes('emitter_for(') || text.includes('mine_trail:')) ||
+        (features.project.contactAura?.enabled && text.includes('AURA.attach_mine(')))
     ) {
       claimAbsorbed.push('on_place');
       continue;

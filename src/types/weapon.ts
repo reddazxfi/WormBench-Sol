@@ -1209,11 +1209,63 @@ export interface MuzzleFlashConfig {
 
 export type ContactAuraTarget = 'main' | 'bit' | 'all';
 export type ContactAuraHitKind = 'prod' | 'bullet' | 'drill' | 'fire' | 'arrow' | 'taze';
+export type ContactAuraExplosionMode = 'explode' | 'blast';
+export type ContactAuraExplosionAt = 'target' | 'source';
+
+/** Optional native explosion spawned on each Contact Aura hit (`wa.world.explode` or `wa.world.blast`). */
+export interface ContactAuraExplosionConfig {
+  enabled: boolean;
+  /** `'explode'` (`wa.world.explode`: sprite + sound + hole) or `'blast'` (`wa.world.blast`: custom radius/push/crater). */
+  mode: ContactAuraExplosionMode;
+  /** Spawn at the struck `'target'` or at the aura `'source'`. */
+  at: ContactAuraExplosionAt;
+  /** Explosion damage (0..10000). */
+  damage: number;
+  /** Blast radius in px (`mode === 'blast'`). */
+  radius: number;
+  /** Blast knockback multiplier pct (`mode === 'blast'`). */
+  pushPct: number;
+  /** Crater radius carved into terrain in px (`mode === 'blast'`, 0 = no crater). */
+  terrainRadius: number;
+  /** Native explosion visual/sound id (`mode === 'explode'`, e.g. 100 = 100-px boom). */
+  id: number;
+  /** Draw explosion animation behind worms (`mode === 'explode'`). */
+  below: boolean;
+  /** Skip the aura's own direct `:hit` call when the explosion itself deals the hit. */
+  skipDirectHit: boolean;
+}
+
+/** Optional additive hit-beam drawn from aura source to each struck target on contact. */
+export interface ContactAuraBeamConfig {
+  enabled: boolean;
+  artStyle: BeamArtStyle;
+  path: BeamPathKind;
+  /** Vertices along the bolt (2..32). */
+  points: number;
+  /** Lateral crackle offset for `'jagged'` path in px (0..40). */
+  noise: number;
+  /** Peak arc bow in px for `'arc'` path (-80..80). */
+  bulge: number;
+  /** Frames to reach target (0 = instant, 1..20 = semi-instant growth). */
+  growFrames: number;
+  /** Frames held at full reach before fading (0..40). */
+  holdFrames: number;
+  /** Fade-out frames after hold (1..60). */
+  fadeFrames: number;
+  coreWidth: number;
+  glowWidth: number;
+  glowAlpha: number;
+  color: string;
+  rainbow: boolean;
+  flicker: boolean;
+  tipOrb: boolean;
+  depth: BeamDepthBand;
+}
 
 /**
  * Contact Aura (`wf-lib/wfws_scripts`): Bulldozer-style per-tick proximity
- * damage and knockback around flying projectiles (without terrain digging),
- * hitting worms, mines, crates, oil drums, and solid actors (magnets, turrets).
+ * damage and knockback around flying projectiles or placed mines (without
+ * terrain digging), hitting worms, mines, crates, oil drums, and solid actors.
  */
 export interface ContactAuraConfig {
   enabled: boolean;
@@ -1231,6 +1283,8 @@ export interface ContactAuraConfig {
   oil: boolean;
   actors: boolean;
   spareShooter: boolean;
+  explosion?: ContactAuraExplosionConfig;
+  beam?: ContactAuraBeamConfig;
 }
 
 /**
@@ -2021,6 +2075,8 @@ export interface WeaponProject {
   muzzleFlash?: MuzzleFlashConfig;
   /** Per-tick contact damage and knockback aura (`wf-lib/wfws_scripts`). */
   contactAura?: ContactAuraConfig;
+  /** Hide WA's in-game aiming crosshair when this weapon is selected (`crosshair = false`). */
+  hideCrosshair?: boolean;
   /** Direct worm pose sheet overrides (`worm_sprites`), exclusive with `hold.enabled`. */
   wormSprites?: WormSpritesConfig;
   /** Uploaded PNG/GIF art for the record fields that accept pack paths. */

@@ -60,8 +60,16 @@ interface SerializedThemeRecord {
   skyPng?: Blob;
   backdropPng?: Blob;
   backdropFrames?: StageSpriteFrame[];
+  backdropFps?: number;
+  back2Png?: Blob;
+  back2Frames?: StageSpriteFrame[];
+  back2Fps?: number;
+  frontPng?: Blob;
+  frontFrames?: StageSpriteFrame[];
+  frontFps?: number;
   debrisPng?: Blob;
   debrisFrames?: StageSpriteFrame[];
+  debrisFps?: number;
   terrainPng?: Blob;
   soilPng?: Blob;
   grassPng?: Blob;
@@ -180,8 +188,16 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       skyPng: await canvasToBlob(theme.skyCanvas),
       backdropPng: await canvasToBlob(theme.backdropSheet),
       backdropFrames: theme.backdropFrames,
+      backdropFps: theme.backdropFps,
+      back2Png: await canvasToBlob(theme.back2Sheet),
+      back2Frames: theme.back2Frames,
+      back2Fps: theme.back2Fps,
+      frontPng: await canvasToBlob(theme.frontSheet),
+      frontFrames: theme.frontFrames,
+      frontFps: theme.frontFps,
       debrisPng: await canvasToBlob(theme.debrisSheet),
       debrisFrames: theme.debrisFrames,
+      debrisFps: theme.debrisFps,
       terrainPng: await canvasToBlob(theme.terrainTile),
       soilPng: await canvasToBlob(theme.soilTile),
       grassPng: await canvasToBlob(theme.grassStrip),
@@ -207,8 +223,9 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  } catch {
+  } catch (err) {
     // Non-fatal: theme still works for current session
+    console.warn('Failed to persist stage theme', err);
   }
 }
 
@@ -235,8 +252,16 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
         skyCanvas: await blobToCanvas(r.skyPng),
         backdropSheet: await blobToCanvas(r.backdropPng),
         backdropFrames: r.backdropFrames,
+        backdropFps: r.backdropFps,
+        back2Sheet: await blobToCanvas(r.back2Png),
+        back2Frames: r.back2Frames,
+        back2Fps: r.back2Fps,
+        frontSheet: await blobToCanvas(r.frontPng),
+        frontFrames: r.frontFrames,
+        frontFps: r.frontFps,
         debrisSheet: await blobToCanvas(r.debrisPng),
         debrisFrames: r.debrisFrames,
+        debrisFps: r.debrisFps,
         terrainTile: await blobToCanvas(r.terrainPng),
         soilTile: await blobToCanvas(r.soilPng),
         grassStrip: await blobToCanvas(r.grassPng),

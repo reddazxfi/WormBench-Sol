@@ -29,6 +29,8 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
   const hasRealArt = !!(
     theme.skyCanvas ||
     theme.backdropSheet ||
+    theme.back2Sheet ||
+    theme.frontSheet ||
     theme.mapCanvas ||
     theme.terrainTile ||
     theme.grassStrip
@@ -47,14 +49,20 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
 
     paintThemeSky(ctx, theme, W, H);
 
-    if (theme.backdropSheet && theme.backdropFrames && theme.backdropFrames.length > 0) {
-      const frame = theme.backdropFrames[0];
+    const layerBottom = Math.round(H * 0.9);
+    for (const layer of [
+      { sheet: theme.backdropSheet, frames: theme.backdropFrames },
+      { sheet: theme.back2Sheet, frames: theme.back2Frames },
+      { sheet: theme.frontSheet, frames: theme.frontFrames },
+    ]) {
+      if (!layer.sheet || !layer.frames || layer.frames.length === 0) continue;
+      const frame = layer.frames[0];
       const fit = W / 640;
       const dw = frame.w * fit;
       const dh = frame.h * fit;
-      const top = Math.round(H * 0.9) - dh;
+      const top = layerBottom - dh;
       for (let bx = 0; bx < W; bx += dw) {
-        ctx.drawImage(theme.backdropSheet, frame.x, frame.y, frame.w, frame.h, bx, top, dw, dh);
+        ctx.drawImage(layer.sheet, frame.x, frame.y, frame.w, frame.h, bx, top, dw, dh);
       }
     }
 

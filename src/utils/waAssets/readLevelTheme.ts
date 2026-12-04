@@ -1,4 +1,4 @@
-import type { StagePropAsset, StageTheme } from '../../stage/types';
+import type { StageTheme } from '../../stage/types';
 import { parseWaDir } from './readDir';
 import { decodeWaImg, imgToCanvas } from './readImg';
 import { decodeWaSpr, sprToSheet } from './readSpr';
@@ -55,7 +55,13 @@ export function loadWaLevelTheme(
 ): StageTheme {
   const entries = parseWaDir(levelDirBytes);
   const skyCanvas = decodeEntryCanvas(entries, 'gradient.img');
-  const backdrop = decodeEntrySpriteSheet(entries, 'back.spr');
+  // _back.spr overrides back.spr when both are present: it goes through the
+  // sprite loader and may be compressed, while back.spr is loaded raw.
+  const backdrop =
+    decodeEntrySpriteSheet(entries, '_back.spr') ??
+    decodeEntrySpriteSheet(entries, 'back.spr');
+  const back2 = decodeEntrySpriteSheet(entries, 'back2.spr');
+  const front = decodeEntrySpriteSheet(entries, 'front.spr');
   const debris = decodeEntrySpriteSheet(entries, 'debris.spr');
   const terrainTile = decodeEntryCanvas(entries, 'text.img');
   const soilTile = decodeEntryCanvas(entries, 'soil.img');
@@ -63,25 +69,6 @@ export function loadWaLevelTheme(
   const bridgeLeft = decodeEntryCanvas(entries, 'bridge-l.img');
   const bridgeMid = decodeEntryCanvas(entries, 'bridge.img');
   const bridgeRight = decodeEntryCanvas(entries, 'bridge-r.img');
-
-  const props: StagePropAsset[] = [];
-  const indexBytes = entries.get('index.txt');
-  if (indexBytes) {
-    const text = new TextDecoder('latin1').decode(indexBytes);
-    const names = text
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    // Pick a balanced spread of up to 5 scenic background props
-    const step = Math.max(1, Math.floor(names.length / 5));
-    for (let i = 0; i < names.length && props.length < 5; i += step) {
-      const propName = names[i];
-      const propCanvas = decodeEntryCanvas(entries, `${propName}.img`);
-      if (propCanvas) {
-        props.push({ name: propName, canvas: propCanvas });
-      }
-    }
-  }
 
   const slug = name
     .toLowerCase()
@@ -96,15 +83,22 @@ export function loadWaLevelTheme(
     skyCanvas,
     backdropSheet: backdrop?.canvas,
     backdropFrames: backdrop?.frames,
+    backdropFps: backdrop?.fps,
+    back2Sheet: back2?.canvas,
+    back2Frames: back2?.frames,
+    back2Fps: back2?.fps,
+    frontSheet: front?.canvas,
+    frontFrames: front?.frames,
+    frontFps: front?.fps,
     debrisSheet: debris?.canvas,
     debrisFrames: debris?.frames,
+    debrisFps: debris?.fps,
     terrainTile,
     soilTile,
     grassStrip,
     bridgeLeft,
     bridgeMid,
     bridgeRight,
-    props,
     waterColor: sampleWaterColor(waterDirBytes),
     gridColor: 'rgba(148, 163, 184, 0.08)',
   };

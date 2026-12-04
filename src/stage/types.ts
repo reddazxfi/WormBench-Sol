@@ -79,10 +79,20 @@ export interface StageTheme {
   backdropSheet?: HTMLCanvasElement;
   /** Source rects for each backdrop frame inside `backdropSheet`. */
   backdropFrames?: StageSpriteFrame[];
+  backdropFps?: number;
+  /** Animated rear layer (WA `back2.spr`) drawn behind the terrain. */
+  back2Sheet?: HTMLCanvasElement;
+  back2Frames?: StageSpriteFrame[];
+  back2Fps?: number;
+  /** Animated foreground layer (WA `front.spr`) drawn in front of the terrain. */
+  frontSheet?: HTMLCanvasElement;
+  frontFrames?: StageSpriteFrame[];
+  frontFps?: number;
   /** Dropping particle art (WA `debris.spr`) packed into one horizontal strip. */
   debrisSheet?: HTMLCanvasElement;
   /** Source rects for each debris animation frame inside `debrisSheet`. */
   debrisFrames?: StageSpriteFrame[];
+  debrisFps?: number;
   isNight?: boolean;
   terrainColor?: string;
   terrainCrustColor?: string;

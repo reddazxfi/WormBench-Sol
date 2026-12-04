@@ -82,31 +82,57 @@ export function paintThemeSky(
   ctx.fillRect(0, 0, viewportW, viewportH);
 }
 
+function paintTiledLayer(
+  ctx: CanvasRenderingContext2D,
+  sheet: HTMLCanvasElement | undefined,
+  frames: StageTheme['backdropFrames'],
+  ambientTick: number,
+  fps: number | undefined,
+  bottomY: number,
+  alpha: number,
+): void {
+  if (!sheet || !frames || frames.length === 0) return;
+  const delay = Math.max(1, fps ?? 6);
+  const frameIndex = frames.length > 1 ? Math.floor(ambientTick / delay) % frames.length : 0;
+  const frame = frames[frameIndex];
+  const scale = frame.w >= 900 ? 1 : 2;
+  const dw = frame.w * scale;
+  const dh = frame.h * scale;
+  if (dw <= 0 || dh <= 0) return;
+  const top = bottomY - dh;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = alpha;
+  for (let x = -2000; x < WORLD_W + 2000; x += dw) {
+    ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x, top, dw, dh);
+  }
+  ctx.restore();
+}
+
 /**
- * Draws the level backdrop art (`back.spr`) into the world, tiled
- * horizontally and anchored to the waterline like the game does.
+ * Draws the rear level art into the world: `_back.spr` or `back.spr` first,
+ * then the animated `back2.spr` layer. Both sit on the waterline like the
+ * game does.
  */
 function paintThemeBackdrop(
   ctx: CanvasRenderingContext2D,
   theme: StageTheme,
   ambientTick: number,
 ): void {
-  const sheet = theme.backdropSheet;
-  const frames = theme.backdropFrames;
-  if (!sheet || !frames || frames.length === 0) return;
-  const frameIndex = frames.length > 1 ? Math.floor(ambientTick / 6) % frames.length : 0;
-  const frame = frames[frameIndex];
-  const scale = 2;
-  const dw = frame.w * scale;
-  const dh = frame.h * scale;
-  if (dw <= 0 || dh <= 0) return;
-  const top = WATER_Y - dh;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  for (let x = -2000; x < WORLD_W + 2000; x += dw) {
-    ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x, top, dw, dh);
-  }
-  ctx.restore();
+  paintTiledLayer(ctx, theme.backdropSheet, theme.backdropFrames, ambientTick, theme.backdropFps, WATER_Y, 1);
+  paintTiledLayer(ctx, theme.back2Sheet, theme.back2Frames, ambientTick, theme.back2Fps, WATER_Y, 1);
+}
+
+/**
+ * Draws the animated front layer (`front.spr`) over the terrain, before the
+ * water strip covers its lower edge.
+ */
+function paintThemeFront(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+): void {
+  paintTiledLayer(ctx, theme.frontSheet, theme.frontFrames, ambientTick, theme.frontFps, WATER_Y, 1);
 }
 
 /**
@@ -125,6 +151,7 @@ function paintThemeDebris(
   const count = 20;
   const scale = 2;
   const span = WATER_Y + 160;
+  const delay = theme.debrisFps && theme.debrisFps > 0 ? theme.debrisFps : 6;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < count; i += 1) {
@@ -133,7 +160,7 @@ function paintThemeDebris(
     const y = -140 + ((phase + ambientTick * speed) % span);
     const sway = Math.sin(ambientTick * 0.03 + i * 1.7) * 22 + Math.sin(ambientTick * 0.011 + i * 3.1) * 12;
     const baseX = -400 + hash01(i * 97 + 11) * (WORLD_W + 800);
-    const frame = frames[(Math.floor(ambientTick / 6) + i * 5) % frames.length];
+    const frame = frames[(Math.floor(ambientTick / delay) + i * 5) % frames.length];
     ctx.globalAlpha = 0.5 + hash01(i * 17 + 3) * 0.4;
     ctx.drawImage(
       sheet,
@@ -332,37 +359,24 @@ function paintStaticTerrain(
     const dh = mh * fit;
     ctx.drawImage(theme.mapCanvas, (WORLD_W - dw) / 2, WATER_Y - dh, dw, dh);
     ctx.restore();
-  } else {
-    // Low-poly distant silhouettes (for built-in themes) or WA scenic props
-    if (theme.props && theme.props.length > 0) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.72;
-      const spacing = 220;
-      for (let i = 0; i < theme.props.length; i += 1) {
-        const prop = theme.props[i].canvas;
-        const px = 140 + i * spacing;
-        const py = GROUND_Y - prop.height + 8;
-        ctx.drawImage(prop, px, py);
-      }
-      ctx.restore();
-    } else {
-      ctx.save();
-      ctx.fillStyle = theme.isNight ? 'rgba(19, 39, 71, 0.72)' : 'rgba(125, 211, 252, 0.38)';
-      ctx.beginPath();
-      ctx.moveTo(-1600, GROUND_Y + 40);
-      ctx.lineTo(-400, 320);
-      ctx.lineTo(120, 294);
-      ctx.lineTo(310, 354);
-      ctx.lineTo(540, 256);
-      ctx.lineTo(750, 342);
-      ctx.lineTo(980, 276);
-      ctx.lineTo(1480, 346);
-      ctx.lineTo(2800, GROUND_Y + 40);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
+    // Low-poly distant silhouettes for built-in themes. WA object art from
+    // index.txt has no placement data in the archive, so it is never spread
+    // arbitrarily; the real layer art comes from back2.spr and front.spr.
+    ctx.save();
+    ctx.fillStyle = theme.isNight ? 'rgba(19, 39, 71, 0.72)' : 'rgba(125, 211, 252, 0.38)';
+    ctx.beginPath();
+    ctx.moveTo(-1600, GROUND_Y + 40);
+    ctx.lineTo(-400, 320);
+    ctx.lineTo(120, 294);
+    ctx.lineTo(310, 354);
+    ctx.lineTo(540, 256);
+    ctx.lineTo(750, 342);
+    ctx.lineTo(980, 276);
+    ctx.lineTo(1480, 346);
+    ctx.lineTo(2800, GROUND_Y + 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     // Main ground island body
     const slicedGrass = theme.grassStrip ? sliceWaGrassCanvas(theme.grassStrip) : null;

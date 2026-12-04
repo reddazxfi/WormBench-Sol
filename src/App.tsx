@@ -440,6 +440,32 @@ export default function App() {
       return 276;
     }
   });
+  const [pinnedHeights, setPinnedHeights] = useState<
+    Partial<Record<WorkbenchWindowId, number>>
+  >(() => {
+    try {
+      const raw = localStorage.getItem('wf_pinned_heights');
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const out: Partial<Record<WorkbenchWindowId, number>> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 120 && v <= 900) {
+          out[k as WorkbenchWindowId] = Math.round(v);
+        }
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('wf_pinned_heights', JSON.stringify(pinnedHeights));
+    } catch {
+      // Ignore storage write failures (private mode / quota)
+    }
+  }, [pinnedHeights]);
   const pinDockResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const rightSidebarResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const pinDockRef = useRef<HTMLElement | null>(null);
@@ -629,7 +655,10 @@ export default function App() {
       focusPinnedWindow(id);
     }
     const pos = defaultSpawnPos(id, windows.length);
-    setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
+    setWindows((prev) => [
+      ...prev,
+      { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned, pinnedHeight: pinnedHeights[id] },
+    ]);
   };
 
   const toggleWindow = (id: WorkbenchWindowId) => {
@@ -662,7 +691,10 @@ export default function App() {
       focusPinnedWindow(id);
     }
     const pos = defaultSpawnPos(id, windows.length);
-    setWindows((prev) => [...prev, { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned }]);
+    setWindows((prev) => [
+      ...prev,
+      { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned, pinnedHeight: pinnedHeights[id] },
+    ]);
   };
 
   const focusWindow = (id: WorkbenchWindowId) => {
@@ -700,7 +732,11 @@ export default function App() {
       if (remainingPinned === 0) setPinDockOpen(false);
     }
     setWindows((prev) =>
-      prev.map((w) => (w.id === id ? { ...w, pinned: !w.pinned, collapsed: false } : w)),
+      prev.map((w) =>
+        w.id === id
+          ? { ...w, pinned: !w.pinned, collapsed: false, pinnedHeight: w.pinnedHeight ?? pinnedHeights[id] }
+          : w,
+      ),
     );
   };
 
@@ -725,6 +761,16 @@ export default function App() {
         patch.pinnedHeight !== undefined
           ? Math.max(120, Math.min(900, Math.round(patch.pinnedHeight)))
           : undefined;
+      setPinnedHeights((prev) => {
+        if (nextPinnedH === undefined) {
+          if (!(id in prev)) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        }
+        if (prev[id] === nextPinnedH) return prev;
+        return { ...prev, [id]: nextPinnedH };
+      });
       setWindows((prev) =>
         prev.map((w) => (w.id === id ? { ...w, pinnedHeight: nextPinnedH } : w)),
       );

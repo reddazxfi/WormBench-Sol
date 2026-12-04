@@ -1,7 +1,7 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { readDir as tauriReadDir, readFile as tauriReadFile } from '@tauri-apps/plugin-fs';
-import type { StageTheme } from '../../stage/types';
+import type { StageSpriteFrame, StageTheme } from '../../stage/types';
 import { assetUrl } from '../assetUrl';
 import { loadWaLevelTheme } from './readLevelTheme';
 import { loadWaMapPng } from './readMapPng';
@@ -58,6 +58,10 @@ interface SerializedThemeRecord {
   gridColor: string;
   isNight?: boolean;
   skyPng?: Blob;
+  backdropPng?: Blob;
+  backdropFrames?: StageSpriteFrame[];
+  debrisPng?: Blob;
+  debrisFrames?: StageSpriteFrame[];
   terrainPng?: Blob;
   soilPng?: Blob;
   grassPng?: Blob;
@@ -174,6 +178,10 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       gridColor: theme.gridColor,
       isNight: theme.isNight,
       skyPng: await canvasToBlob(theme.skyCanvas),
+      backdropPng: await canvasToBlob(theme.backdropSheet),
+      backdropFrames: theme.backdropFrames,
+      debrisPng: await canvasToBlob(theme.debrisSheet),
+      debrisFrames: theme.debrisFrames,
       terrainPng: await canvasToBlob(theme.terrainTile),
       soilPng: await canvasToBlob(theme.soilTile),
       grassPng: await canvasToBlob(theme.grassStrip),
@@ -225,6 +233,10 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
         gridColor: r.gridColor,
         isNight: r.isNight,
         skyCanvas: await blobToCanvas(r.skyPng),
+        backdropSheet: await blobToCanvas(r.backdropPng),
+        backdropFrames: r.backdropFrames,
+        debrisSheet: await blobToCanvas(r.debrisPng),
+        debrisFrames: r.debrisFrames,
         terrainTile: await blobToCanvas(r.terrainPng),
         soilTile: await blobToCanvas(r.soilPng),
         grassStrip: await blobToCanvas(r.grassPng),

@@ -59,6 +59,13 @@ export interface StagePropAsset {
   canvas: HTMLCanvasElement;
 }
 
+export interface StageSpriteFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface StageTheme {
   id: string;
   name: string;
@@ -68,6 +75,14 @@ export interface StageTheme {
   skyMid?: string;
   skyBottom?: string;
   skyCanvas?: HTMLCanvasElement;
+  /** Level background art (WA `back.spr`) packed into one horizontal strip. */
+  backdropSheet?: HTMLCanvasElement;
+  /** Source rects for each backdrop frame inside `backdropSheet`. */
+  backdropFrames?: StageSpriteFrame[];
+  /** Dropping particle art (WA `debris.spr`) packed into one horizontal strip. */
+  debrisSheet?: HTMLCanvasElement;
+  /** Source rects for each debris animation frame inside `debrisSheet`. */
+  debrisFrames?: StageSpriteFrame[];
   isNight?: boolean;
   terrainColor?: string;
   terrainCrustColor?: string;

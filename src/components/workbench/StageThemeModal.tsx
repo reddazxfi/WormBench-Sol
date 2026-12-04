@@ -3,6 +3,7 @@ import { FolderOpen, Image as ImageIcon, Layers, Trash2, Upload, X } from 'lucid
 import type { StageTheme } from '../../stage/types';
 import { isDesktopBuild } from '../../utils/modExporter';
 import { sliceWaGrassCanvas } from '../../utils/waAssets/sliceGrass';
+import { paintThemeSky } from '../../stage/render/backdropRenderer';
 import {
   browseDesktopWaLevelFolder,
   loadDesktopWaLevel,
@@ -25,7 +26,13 @@ interface StageThemeModalProps {
 
 const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
   const ref = useRef<HTMLCanvasElement>(null);
-  const hasRealArt = !!(theme.skyCanvas || theme.mapCanvas || theme.terrainTile || theme.grassStrip);
+  const hasRealArt = !!(
+    theme.skyCanvas ||
+    theme.backdropSheet ||
+    theme.mapCanvas ||
+    theme.terrainTile ||
+    theme.grassStrip
+  );
 
   useEffect(() => {
     if (!hasRealArt) return;
@@ -38,14 +45,17 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
 
-    if (theme.skyCanvas && theme.skyCanvas.width > 0) {
-      ctx.drawImage(theme.skyCanvas, 0, 0, W, H);
-    } else {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, theme.skyTop ?? '#071222');
-      g.addColorStop(1, theme.skyBottom ?? '#152c4e');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    paintThemeSky(ctx, theme, W, H);
+
+    if (theme.backdropSheet && theme.backdropFrames && theme.backdropFrames.length > 0) {
+      const frame = theme.backdropFrames[0];
+      const fit = W / 640;
+      const dw = frame.w * fit;
+      const dh = frame.h * fit;
+      const top = Math.round(H * 0.9) - dh;
+      for (let bx = 0; bx < W; bx += dw) {
+        ctx.drawImage(theme.backdropSheet, frame.x, frame.y, frame.w, frame.h, bx, top, dw, dh);
+      }
     }
 
     if (theme.mapCanvas && theme.mapCanvas.width > 0) {

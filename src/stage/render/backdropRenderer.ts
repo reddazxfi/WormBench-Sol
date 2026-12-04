@@ -26,6 +26,129 @@ function hash01(seed: number): number {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
+/**
+ * Paints the level sky. WA stores its vertical gradient as an 8 px wide,
+ * palette-indexed strip: one source column per screen pixel, repeated
+ * horizontally. Drawing it through a transformed pattern reproduces that
+ * dithered gradient instead of stretching each column into a fat band.
+ */
+export function paintThemeSky(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  viewportW: number,
+  viewportH: number,
+): void {
+  const sky = theme.skyCanvas;
+  if (sky && sky.width > 0 && sky.height > 0) {
+    if (sky.width <= 16) {
+      const pattern = getCachedPattern(ctx, sky);
+      if (pattern) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const xScale = Math.max(1, Math.round(viewportW / 640));
+        const yScale = viewportH / sky.height;
+        try {
+          pattern.setTransform(new DOMMatrix([xScale, 0, 0, yScale, 0, 0]));
+        } catch {
+          // Very old canvas implementations reject pattern transforms; the
+          // stretched fallback below still shows the gradient.
+          ctx.restore();
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(sky, 0, 0, viewportW, viewportH);
+          ctx.restore();
+          return;
+        }
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, 0, viewportW, viewportH);
+        ctx.restore();
+        return;
+      }
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = sky.width > 16;
+    const scale = Math.max(viewportW / sky.width, viewportH / sky.height);
+    const dw = sky.width * scale;
+    const dh = sky.height * scale;
+    ctx.drawImage(sky, (viewportW - dw) / 2, (viewportH - dh) / 2, dw, dh);
+    ctx.restore();
+    return;
+  }
+  const grad = ctx.createLinearGradient(0, 0, 0, viewportH);
+  grad.addColorStop(0, theme.skyTop ?? '#071222');
+  grad.addColorStop(0.55, theme.skyMid ?? '#0d1e36');
+  grad.addColorStop(1, theme.skyBottom ?? '#152c4e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, viewportW, viewportH);
+}
+
+/**
+ * Draws the level backdrop art (`back.spr`) into the world, tiled
+ * horizontally and anchored to the waterline like the game does.
+ */
+function paintThemeBackdrop(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+): void {
+  const sheet = theme.backdropSheet;
+  const frames = theme.backdropFrames;
+  if (!sheet || !frames || frames.length === 0) return;
+  const frameIndex = frames.length > 1 ? Math.floor(ambientTick / 6) % frames.length : 0;
+  const frame = frames[frameIndex];
+  const scale = 2;
+  const dw = frame.w * scale;
+  const dh = frame.h * scale;
+  if (dw <= 0 || dh <= 0) return;
+  const top = WATER_Y - dh;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (let x = -2000; x < WORLD_W + 2000; x += dw) {
+    ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x, top, dw, dh);
+  }
+  ctx.restore();
+}
+
+/**
+ * Animates the level's dropping particle art (`debris.spr`). The game
+ * spawns these behind the terrain, so they drift down over the backdrop and
+ * disappear into the water line.
+ */
+function paintThemeDebris(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+): void {
+  const sheet = theme.debrisSheet;
+  const frames = theme.debrisFrames;
+  if (!sheet || !frames || frames.length === 0) return;
+  const count = 20;
+  const scale = 2;
+  const span = WATER_Y + 160;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < count; i += 1) {
+    const speed = 0.45 + hash01(i * 31 + 7) * 0.85;
+    const phase = hash01(i * 61 + 5) * span;
+    const y = -140 + ((phase + ambientTick * speed) % span);
+    const sway = Math.sin(ambientTick * 0.03 + i * 1.7) * 22 + Math.sin(ambientTick * 0.011 + i * 3.1) * 12;
+    const baseX = -400 + hash01(i * 97 + 11) * (WORLD_W + 800);
+    const frame = frames[(Math.floor(ambientTick / 6) + i * 5) % frames.length];
+    ctx.globalAlpha = 0.5 + hash01(i * 17 + 3) * 0.4;
+    ctx.drawImage(
+      sheet,
+      frame.x,
+      frame.y,
+      frame.w,
+      frame.h,
+      baseX + sway - (frame.w * scale) / 2,
+      y,
+      frame.w * scale,
+      frame.h * scale,
+    );
+  }
+  ctx.restore();
+}
 function fillTiled(
   ctx: CanvasRenderingContext2D,
   tile: HTMLCanvasElement,
@@ -402,22 +525,7 @@ export function renderStageBackdrop(
   const vh = Math.max(1, opts.viewH ?? WORLD_H);
 
   // 1. Sky fill across full CSS viewport (screen space behind camera transform, zero letterboxing)
-  if (theme.skyCanvas && theme.skyCanvas.width > 0) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    const scale = Math.max(vw / theme.skyCanvas.width, vh / theme.skyCanvas.height);
-    const dw = theme.skyCanvas.width * scale;
-    const dh = theme.skyCanvas.height * scale;
-    ctx.drawImage(theme.skyCanvas, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
-    ctx.restore();
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, vh);
-    grad.addColorStop(0, theme.skyTop ?? '#071222');
-    grad.addColorStop(0.55, theme.skyMid ?? '#0d1e36');
-    grad.addColorStop(1, theme.skyBottom ?? '#152c4e');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, vw, vh);
-  }
+  paintThemeSky(ctx, theme, vw, vh);
 
   // Sol Cosmos pixel starfield & solar eclipse silhouette
   if (theme.isNight) {
@@ -469,6 +577,8 @@ export function renderStageBackdrop(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.cx, -cam.cy);
 
+  paintThemeBackdrop(ctx, theme, ambientTick);
+  paintThemeDebris(ctx, theme, ambientTick);
   ctx.drawImage(getStaticTerrain(ctx, theme, showWall, craters), 0, 0);
 
  // Water strip at bottom of arena (extends generously below and sideways for tall/zoomed viewports)

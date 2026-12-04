@@ -1,6 +1,7 @@
 import type { StagePropAsset, StageTheme } from '../../stage/types';
 import { parseWaDir } from './readDir';
 import { decodeWaImg, imgToCanvas } from './readImg';
+import { decodeWaSpr, sprToSheet } from './readSpr';
 
 function decodeEntryCanvas(
   entries: Map<string, Uint8Array>,
@@ -11,6 +12,17 @@ function decodeEntryCanvas(
   const decoded = decodeWaImg(raw);
   if (!decoded) return undefined;
   return imgToCanvas(decoded);
+}
+
+function decodeEntrySpriteSheet(
+  entries: Map<string, Uint8Array>,
+  name: string,
+): ReturnType<typeof sprToSheet> | undefined {
+  const raw = entries.get(name.toLowerCase());
+  if (!raw) return undefined;
+  const decoded = decodeWaSpr(raw);
+  if (!decoded) return undefined;
+  return sprToSheet(decoded);
 }
 
 function sampleWaterColor(waterBytes?: Uint8Array): string {
@@ -43,6 +55,8 @@ export function loadWaLevelTheme(
 ): StageTheme {
   const entries = parseWaDir(levelDirBytes);
   const skyCanvas = decodeEntryCanvas(entries, 'gradient.img');
+  const backdrop = decodeEntrySpriteSheet(entries, 'back.spr');
+  const debris = decodeEntrySpriteSheet(entries, 'debris.spr');
   const terrainTile = decodeEntryCanvas(entries, 'text.img');
   const soilTile = decodeEntryCanvas(entries, 'soil.img');
   const grassStrip = decodeEntryCanvas(entries, 'grass.img');
@@ -80,6 +94,10 @@ export function loadWaLevelTheme(
     name: name.replace(/\s+#[0-9a-f]+$/i, '').trim() || name,
     source: 'user-wa-dir',
     skyCanvas,
+    backdropSheet: backdrop?.canvas,
+    backdropFrames: backdrop?.frames,
+    debrisSheet: debris?.canvas,
+    debrisFrames: debris?.frames,
     terrainTile,
     soilTile,
     grassStrip,

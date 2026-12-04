@@ -48,11 +48,13 @@ import { DEFAULT_CUSTOM_SOUNDS } from './data/soundPresets';
 import { DEFAULT_TERRAIN_STAMP } from './data/terrainStamp';
 import { DEFAULT_ROLE_ART } from './data/spriteBuilder';
 import { UnifiedStageCanvas } from './stage/UnifiedStageCanvas';
+import { loadStageLayout, saveStageLayout } from './stage/layout';
 import type { FlightRoleMode } from './stage/sim/projectileSim';
 import {
   createStageStatusBus,
   type CameraPreset,
   type PosePreviewMode,
+  type StageLayout,
   type StageHandle,
   type StageStatus,
   type StageStatusBus,
@@ -325,6 +327,11 @@ export default function App() {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>('stage');
   const [cameraZoom, setCameraZoom] = useState<number>(1.0);
   const [cameraPan, setCameraPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [stageLayout, setStageLayout] = useState<StageLayout>(() => loadStageLayout());
+
+  useEffect(() => {
+    saveStageLayout(stageLayout);
+  }, [stageLayout]);
   const [posePreview, setPosePreview] = useState<PosePreviewMode>('auto');
   const [previewFlightRole, setPreviewFlightRole] = useState<FlightRoleMode>('auto');
   const [aimDeg, setAimDeg] = useState(18);
@@ -1249,6 +1256,8 @@ export default function App() {
               ref={stageRef}
               project={project}
               theme={activeTheme}
+              layout={stageLayout}
+              onLayoutChange={setStageLayout}
               cameraPreset={cameraPreset}
               cameraZoom={cameraZoom}
               onCameraZoomChange={setCameraZoom}

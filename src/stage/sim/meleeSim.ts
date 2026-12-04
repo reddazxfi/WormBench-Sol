@@ -1,7 +1,7 @@
 import type { WeaponProject } from '../../types/weapon';
 import { DEFAULT_AIM_CLIP, evalClip, type ClipPose } from '../../data/aimClip';
 import { DEFAULT_MELEE, meleeScan, meleeStrikes } from '../../data/melee';
-import { SHOOTER_POS, TARGET_WORMS } from '../types';
+import { DEFAULT_STAGE_LAYOUT, type StageLayout } from '../types';
 
 export interface MeleeHitResult {
   tick: number;
@@ -35,7 +35,9 @@ export function evaluateMeleeSnapshot(
   aimDeg: number,
   facing: 1 | -1,
   swingTick: number,
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): MeleeSimSnapshot {
+  const shooter = layout.shooter;
   const clip = project.aimClip ?? DEFAULT_AIM_CLIP;
   const melee = { ...DEFAULT_MELEE, ...(project.melee ?? {}) };
   const totalFrames = Math.max(24, Math.round(clip.ticks || 24));
@@ -49,12 +51,12 @@ export function evaluateMeleeSnapshot(
   const dist = Math.max(12, melee.radius || 34);
   const halfW = Math.max(8, (melee.radius || 34) * 0.5);
   const halfH = Math.max(8, melee.width || 16);
-  const scanCenterX = SHOOTER_POS.x + scan.vx * (dist * 0.5);
-  const scanCenterY = SHOOTER_POS.y + scan.vy * (dist * 0.5);
+  const scanCenterX = shooter.x + scan.vx * (dist * 0.5);
+  const scanCenterY = shooter.y + scan.vy * (dist * 0.5);
 
   const strikesList = meleeStrikes(melee);
   const strikes: MeleeHitResult[] = strikesList.map((s) => {
-    const hitTargets = TARGET_WORMS.filter(
+    const hitTargets = layout.targets.filter(
       (w) =>
         Math.abs(w.x - scanCenterX) <= halfW + 14 &&
         Math.abs(w.y - scanCenterY) <= halfH + 14,

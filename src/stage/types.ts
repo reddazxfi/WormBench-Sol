@@ -104,6 +104,11 @@ export interface StageTargetWorm {
   label: string;
 }
 
+export interface StageLayout {
+  shooter: { x: number; y: number };
+  targets: StageTargetWorm[];
+}
+
 // Target #1 sits within melee scan range (~58 px ahead of shooter)
 // Target #2 sits on the elevated bridge/ledge
 // Target #3 sits downrange on the main island
@@ -112,6 +117,11 @@ export const TARGET_WORMS: StageTargetWorm[] = [
   { id: 2, x: 634, y: LEDGE.y - 13, elevated: true, label: 'Ledge' },
   { id: 3, x: 842, y: GROUND_Y - 13, elevated: false, label: 'Far' },
 ];
+
+export const DEFAULT_STAGE_LAYOUT: StageLayout = {
+  shooter: { ...SHOOTER_POS },
+  targets: TARGET_WORMS.map((target) => ({ ...target })),
+};
 
 export const CAMERA_PRESET_TARGETS: Record<
   CameraPreset,

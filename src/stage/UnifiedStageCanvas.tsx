@@ -51,20 +51,20 @@ import {
   type PxEmitterSim,
 } from '../utils/previewRenderers/pxEmitterEngine';
 import {
-  CAMERA_PRESET_TARGETS,
+  DEFAULT_STAGE_LAYOUT,
   GROUND_Y,
-  SHOOTER_POS,
-  TARGET_WORMS,
   WORLD_H,
   WORLD_W,
   type CameraPreset,
   type PosePreviewMode,
   type StageHandle,
+  type StageLayout,
   type StageStatus,
   type StageStatusBus,
   type StageTheme,
   type StageViewportMetrics,
 } from './types';
+import { hitTestWorm, moveWormTo, presetCenter, type StageWormHit } from './layout';
 import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
 import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
 import { renderUnifiedBeam, type BeamAssetSheets } from './render/beamRenderer';
@@ -112,6 +112,15 @@ interface MuzzleSimEntry {
  state: MuzzleLiveState;
  lastTick: number;
  sig: string;
+}
+
+interface WormDragState extends StageWormHit {
+ pointerId: number;
+ grabDx: number;
+ grabDy: number;
+ startClientX: number;
+ startClientY: number;
+ moved: boolean;
 }
 
 /**
@@ -201,6 +210,8 @@ function nativePackTrail(
 export interface UnifiedStageCanvasProps {
   project: WeaponProject;
   theme: StageTheme;
+  layout?: StageLayout;
+  onLayoutChange?: (layout: StageLayout) => void;
   cameraPreset: CameraPreset | null;
   cameraZoom: number;
   onCameraZoomChange: (zoom: number) => void;
@@ -250,6 +261,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     {
       project,
       theme,
+      layout = DEFAULT_STAGE_LAYOUT,
+      onLayoutChange,
       cameraPreset,
       cameraZoom,
       onCameraZoomChange,
@@ -280,6 +293,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const offRef = useRef<HTMLCanvasElement | null>(null);
     const tintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+ const layoutRef = useRef<StageLayout>(layout);
+ const draggingRef = useRef<WormDragState | null>(null);
+ const hoverWormRef = useRef<StageWormHit | null>(null);
+ const shotHoldRef = useRef(false);
  const emitterSimsRef = useRef<Map<string, EmitterSimEntry>>(new Map());
  const muzzleSimRef = useRef<MuzzleSimEntry | null>(null);
 
@@ -319,10 +336,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     }, []);
 
     // Smooth camera interpolation state
-    const lastCenterRef = useRef<{ cx: number; cy: number }>({
-      cx: CAMERA_PRESET_TARGETS[cameraPreset ?? 'stage'].cx,
-      cy: CAMERA_PRESET_TARGETS[cameraPreset ?? 'stage'].cy,
-    });
+    const lastCenterRef = useRef<{ cx: number; cy: number }>(
+      presetCenter(layoutRef.current, cameraPreset ?? 'stage'),
+    );
     const camRef = useRef({
       cx: lastCenterRef.current.cx + cameraPan.x,
       cy: lastCenterRef.current.cy + cameraPan.y,
@@ -333,10 +349,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     useEffect(() => {
       if (cameraPreset) {
-        lastCenterRef.current = {
-          cx: CAMERA_PRESET_TARGETS[cameraPreset].cx,
-          cy: CAMERA_PRESET_TARGETS[cameraPreset].cy,
-        };
+        lastCenterRef.current = presetCenter(layoutRef.current, cameraPreset);
       }
       targetCamRef.current = {
         cx: lastCenterRef.current.cx + cameraPan.x,
@@ -358,7 +371,12 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const [dragHover, setDragHover] = useState(false);
     const lastFireNonceRef = useRef(fireNonce);
 
-    const pointerModeRef = useRef<'none' | 'aim' | 'pan' | 'cursor' | 'pinch'>('none');
+    useEffect(() => {
+      if (!draggingRef.current) layoutRef.current = layout;
+      dirtyRef.current = true;
+    }, [layout]);
+
+    const pointerModeRef = useRef<'none' | 'aim' | 'pan' | 'cursor' | 'pinch' | 'worm'>('none');
     const panStartRef = useRef({ clientX: 0, clientY: 0, origPanX: 0, origPanY: 0 });
     const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
     const pinchRef = useRef<{ dist: number; cx: number; cy: number; origZoom: number; origPanX: number; origPanY: number } | null>(null);
@@ -585,8 +603,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     );
 
     const beamPlan = useMemo(
-      () => (isBeam ? buildBeamSimPlan(project, effectiveAimDeg, facing, showWall) : null),
-      [isBeam, project, effectiveAimDeg, facing, showWall],
+      () => (isBeam ? buildBeamSimPlan(project, effectiveAimDeg, facing, showWall, layout) : null),
+      [isBeam, project, effectiveAimDeg, facing, showWall, layout],
     );
 
     const projPlan = useMemo(
@@ -599,7 +617,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         !isFlame &&
         !isArmageddon &&
         !isSpecialTool
-          ? simulateProjectilesPlan(effectiveAimDeg, facing, project, showWall, previewRole)
+          ? simulateProjectilesPlan(effectiveAimDeg, facing, project, showWall, previewRole, layout)
           : null,
       [
         isBeam,
@@ -615,6 +633,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         project,
         showWall,
         previewRole,
+        layout,
       ],
     );
 
@@ -624,13 +643,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     );
 
     const hitscanRays = useMemo(
-      () => (isHitscan ? buildHitscanRays(project, effectiveAimDeg, facing, showWall) : []),
-      [isHitscan, project, effectiveAimDeg, facing, showWall],
+      () => (isHitscan ? buildHitscanRays(project, effectiveAimDeg, facing, showWall, layout) : []),
+      [isHitscan, project, effectiveAimDeg, facing, showWall, layout],
     );
 
     const flamePuffs = useMemo(
-      () => (isFlame ? buildFlameStream(effectiveAimDeg, facing) : []),
-      [isFlame, effectiveAimDeg, facing],
+      () => (isFlame ? buildFlameStream(effectiveAimDeg, facing, layout) : []),
+      [isFlame, effectiveAimDeg, facing, layout],
     );
 
     const meteors = useMemo(
@@ -660,6 +679,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     useEffect(() => {
       if (fireNonce !== lastFireNonceRef.current) {
         lastFireNonceRef.current = fireNonce;
+        shotHoldRef.current = false;
         shotTickRef.current = 0;
  dirtyRef.current = true;
       }
@@ -667,6 +687,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     useEffect(() => {
       if (scrubFrame !== null && scrubFrame >= 0) {
+        shotHoldRef.current = false;
         shotTickRef.current = Math.min(cycleFrames - 1, scrubFrame);
  dirtyRef.current = true;
       }
@@ -674,20 +695,36 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     
 
+    const focusPreset = useCallback(
+      (preset: CameraPreset) => {
+        const center = presetCenter(layoutRef.current, preset);
+        lastCenterRef.current = center;
+        targetCamRef.current = {
+          cx: center.cx + cameraPan.x,
+          cy: center.cy + cameraPan.y,
+          zoom: Math.max(0.25, Math.min(4.0, cameraZoom)),
+        };
+        dirtyRef.current = true;
+      },
+      [cameraPan.x, cameraPan.y, cameraZoom],
+    );
+
     useImperativeHandle(
       ref,
       () => ({
-        focusPreset: () => {},
+        focusPreset,
         replayShot: () => {
+ shotHoldRef.current = false;
  shotTickRef.current = 0;
  dirtyRef.current = true;
  },
  stepFrame: (delta: number) => {
+ shotHoldRef.current = false;
  shotTickRef.current = Math.max(0, Math.min(cycleFrames - 1, Math.max(shotTickRef.current, 0) + delta));
  dirtyRef.current = true;
  },
       }),
-      [cycleFrames],
+      [cycleFrames, focusPreset],
     );
 
     
@@ -764,7 +801,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     const clientToWorld = (clientX: number, clientY: number) => {
       const canvas = canvasRef.current;
-      if (!canvas) return { wx: SHOOTER_POS.x + 120, wy: SHOOTER_POS.y };
+      if (!canvas) {
+        const shooter = layoutRef.current.shooter;
+        return { wx: shooter.x + 120, wy: shooter.y };
+      }
       const rect = canvas.getBoundingClientRect();
       const viewW = rect.width || viewportSize.width;
       const viewH = rect.height || viewportSize.height;
@@ -786,10 +826,74 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         });
         return;
       }
-      const dx = Math.max(8, (wx - SHOOTER_POS.x) * facing);
-      const dy = SHOOTER_POS.y - wy;
+      const shooter = layoutRef.current.shooter;
+      const dx = Math.max(8, (wx - shooter.x) * facing);
+      const dy = shooter.y - wy;
       const deg = Math.round(Math.max(-60, Math.min(72, (Math.atan2(dy, dx) * 180) / Math.PI)));
       onAimChange(deg);
+    };
+
+    const setStageCursor = (cursor: 'crosshair' | 'grab' | 'grabbing') => {
+      const canvas = canvasRef.current;
+      if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    };
+
+    const updateWormHover = (clientX: number, clientY: number) => {
+      if (draggingRef.current || activePointersRef.current.size > 0) return;
+      const { wx, wy } = clientToWorld(clientX, clientY);
+      const hit = hitTestWorm(layoutRef.current, wx, wy);
+      const previous = hoverWormRef.current;
+      const same =
+        (previous?.kind ?? null) === (hit?.kind ?? null) &&
+        (previous?.id ?? null) === (hit?.id ?? null);
+      hoverWormRef.current = hit;
+      setStageCursor(hit ? 'grab' : 'crosshair');
+      if (!same) dirtyRef.current = true;
+    };
+
+    const dragWormTo = (drag: WormDragState, clientX: number, clientY: number) => {
+      if (!drag.moved) return;
+      const { wx, wy } = clientToWorld(clientX, clientY);
+      const next = moveWormTo(
+        layoutRef.current,
+        drag.kind,
+        drag.id,
+        wx - drag.grabDx,
+        wy - drag.grabDy,
+      );
+      layoutRef.current = next;
+      const moved =
+        drag.kind === 'shooter'
+          ? next.shooter
+          : next.targets.find((target) => target.id === drag.id);
+      if (moved) hoverWormRef.current = { kind: drag.kind, id: drag.id, x: moved.x, y: moved.y };
+      setStageCursor('grabbing');
+      dirtyRef.current = true;
+    };
+
+    const endWormDrag = (commit: boolean, refocus = true) => {
+      const drag = draggingRef.current;
+      if (!drag) return;
+      draggingRef.current = null;
+      shotHoldRef.current = false;
+      try {
+        containerRef.current?.releasePointerCapture(drag.pointerId);
+      } catch {
+        // The pointer may already be released by the browser.
+      }
+      if (commit && drag.moved && onLayoutChange) {
+        const current = layoutRef.current;
+        onLayoutChange({
+          shooter: { ...current.shooter },
+          targets: current.targets.map((target) => ({ ...target })),
+        });
+      }
+      if (drag.moved && autoLoopRef.current && playingRef.current) {
+        shotTickRef.current = 0;
+      }
+      if (refocus && drag.moved && cameraPreset) focusPreset(cameraPreset);
+      setStageCursor(hoverWormRef.current ? 'grab' : 'crosshair');
+      dirtyRef.current = true;
     };
 
     useEffect(() => {
@@ -854,12 +958,23 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       };
 
       // Precompute craters for active impacts in this frame
+      const stageLayout = layoutRef.current;
+      const activeBeamPlan = isBeam
+        ? draggingRef.current?.moved
+          ? buildBeamSimPlan(project, effectiveAimDeg, facing, showWall, stageLayout)
+          : beamPlan
+        : null;
+      const activeProjPlan = projPlan
+        ? draggingRef.current?.moved
+          ? simulateProjectilesPlan(effectiveAimDeg, facing, project, showWall, previewRole, stageLayout)
+          : projPlan
+        : null;
       const craters: CraterHole[] = [];
       const ff = shotTick >= 0 ? shotTick - 6 : -99;
       const blastRadius = Math.max(20, Math.min(120, (Number(project.body.damage) || 45) * 1.15));
 
-      if (beamPlan && shotTick >= 0) {
-        const { beam, dispatchFrames, beamLife, primaryRay } = beamPlan;
+      if (activeBeamPlan && shotTick >= 0) {
+        const { beam, dispatchFrames, beamLife, primaryRay } = activeBeamPlan;
         const cutShape = beam.cutShape ?? 'circle';
         if (primaryRay.hitTerrain && (cutShape !== 'circle' || beam.cutRadius > 0)) {
           for (const df of dispatchFrames) {
@@ -876,8 +991,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             }
           }
         }
-      } else if (projPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
-        for (const r of projPlan.rounds) {
+      } else if (activeProjPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+        for (const r of activeProjPlan.rounds) {
           const lf = ff - r.dispatchFrame;
           // Carve digging tunnel segments while burrowing underground
           for (let dIdx = 0; dIdx <= Math.min(lf, r.impactIdx); dIdx += 3) {
@@ -939,16 +1054,24 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.cx, -cam.cy);
 
+      const liveShooter = stageLayout.shooter;
+      const liveTargets = stageLayout.targets;
+
+      if (Math.abs(liveShooter.y - (GROUND_Y - 13)) <= 6) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.fillRect(liveShooter.x - 22, GROUND_Y, 44, 3);
+      }
+
       if (showGrid) {
         renderCalibrationGrid(ctx, theme.gridColor, cam.zoom);
       }
       if (showGuides) {
-        renderAimClampArc(ctx, project, facing, cam.zoom);
+        renderAimClampArc(ctx, project, facing, cam.zoom, liveShooter);
       }
 
       // Compute target states and shooter pose role
       const targetStates = new Map<number, TargetWormVisualState>();
-      for (const w of TARGET_WORMS) {
+      for (const w of liveTargets) {
         targetStates.set(w.id, { hurting: false, hurtAge: 0 });
       }
 
@@ -975,42 +1098,42 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       // ---------------------------------------------------------------------
       // ARCHETYPE A: BEAM
       // ---------------------------------------------------------------------
-      if (beamPlan) {
+      if (activeBeamPlan) {
         const bf = shotTick >= 0 ? shotTick - 6 : -99;
-        const isBuffering = bf >= 0 && bf < beamPlan.firstWaitFrames;
+        const isBuffering = bf >= 0 && bf < activeBeamPlan.firstWaitFrames;
         let lastFire = -1;
-        for (const df of beamPlan.dispatchFrames) {
+        for (const df of activeBeamPlan.dispatchFrames) {
           if (bf >= df) lastFire = df;
         }
-        const isFiring = lastFire >= 0 && bf - lastFire < Math.max(6, beamPlan.beam.growFrames + 6);
+        const isFiring = lastFire >= 0 && bf - lastFire < Math.max(6, activeBeamPlan.beam.growFrames + 6);
         const autoRole: HoldPoseRole = isBuffering ? 'buffer' : isFiring ? 'firing' : 'aim';
         shooterRole = posePreview === 'auto' ? autoRole : posePreview;
         shooterRoleFrame =
           posePreview !== 'auto'
             ? ambientTick
             : Math.max(0, isBuffering ? bf : bf - Math.max(0, lastFire));
-        muzzleDispatchAbs = beamPlan.dispatchFrames.map((df) => 6 + df);
+        muzzleDispatchAbs = activeBeamPlan.dispatchFrames.map((df) => 6 + df);
 
         const anyBeamActive =
           shotTick >= 0 &&
-          beamPlan.dispatchFrames.some(
-            (df) => bf >= df && bf - df < beamPlan.beam.growFrames + beamPlan.beam.holdFrames,
+          activeBeamPlan.dispatchFrames.some(
+            (df) => bf >= df && bf - df < activeBeamPlan.beam.growFrames + activeBeamPlan.beam.holdFrames,
           );
-        for (const id of beamPlan.hitTargetIds) {
+        for (const id of activeBeamPlan.hitTargetIds) {
           if (anyBeamActive) {
             targetStates.set(id, {
               hurting: true,
               hurtAge: Math.max(0, lastFire >= 0 ? (bf - lastFire) % 14 : 0),
-              damageText: `-${beamPlan.beam.damageMin}`,
+              damageText: `-${activeBeamPlan.beam.damageMin}`,
               poisonDose: expActive ? expCfg.poisonPower : 0,
               tazed: expActive && expCfg.damageType === 'electric',
             });
           }
         }
 
-        if (showGuides) renderBeamHurtGuide(ctx, beamPlan, facing, cam.zoom);
+        if (showGuides) renderBeamHurtGuide(ctx, activeBeamPlan, facing, cam.zoom);
 
-        for (const w of TARGET_WORMS) {
+        for (const w of liveTargets) {
           renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
         }
 
@@ -1020,10 +1143,12 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           role: shooterRole,
           roleFrame: shooterRoleFrame,
           ambientTick,
+          shooter: liveShooter,
+
           images: actorImages,
         });
 
-        renderUnifiedBeam(ctx, project, beamPlan, {
+        renderUnifiedBeam(ctx, project, activeBeamPlan, {
           shotTick,
           ambientTick,
           aimDeg: effectiveAimDeg,
@@ -1033,6 +1158,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           sheets: beamSheetsRef.current,
           pxSheets,
           tintCache: tintCacheRef.current,
+          layout: stageLayout,
         });
       }
       // ---------------------------------------------------------------------
@@ -1040,7 +1166,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       // ---------------------------------------------------------------------
       else if (isMelee) {
         const swingFrame = shotTick >= 0 ? Math.max(0, shotTick - 4) : 0;
-        const snap = evaluateMeleeSnapshot(project, effectiveAimDeg, facing, swingFrame);
+        const snap = evaluateMeleeSnapshot(project, effectiveAimDeg, facing, swingFrame, layoutRef.current);
         shooterRole = posePreview === 'auto' ? 'aim' : posePreview;
         shooterRoleFrame = swingFrame;
         swingPoseOverride = shotTick >= 0 || posePreview === 'firing' ? snap.swingPose : null;
@@ -1066,7 +1192,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
         if (showGuides) renderMeleeScanGuide(ctx, snap, cam.zoom);
 
-        for (const w of TARGET_WORMS) {
+        for (const w of liveTargets) {
           renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
         }
 
@@ -1077,6 +1203,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           roleFrame: shooterRoleFrame,
           ambientTick,
           swingPoseOverride,
+          shooter: liveShooter,
+
           images: actorImages,
         });
       }
@@ -1116,7 +1244,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             if (lf >= 0 && lf < r.impactIdx && auraCfg && auraCfg.worms && auraCfg.target !== 'bit') {
               const cur = r.traj[Math.min(r.traj.length - 1, lf)];
               if (cur) {
-                for (const w of TARGET_WORMS) {
+                for (const w of liveTargets) {
                   if (
                     Math.abs(w.x - cur.x) <= auraCfg.radius + 14 &&
                     Math.abs(w.y - cur.y) <= auraCfg.radius + 14
@@ -1133,7 +1261,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             }
             if (lf >= r.impactIdx && lf < r.impactIdx + 24) {
               const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
-              for (const w of TARGET_WORMS) {
+              for (const w of liveTargets) {
                 if (Math.hypot(w.x - imp.x, w.y - imp.y) <= blastRadius + 24) {
                   targetStates.set(w.id, {
                     hurting: true,
@@ -1146,7 +1274,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           }
         }
 
-        for (const w of TARGET_WORMS) {
+        for (const w of liveTargets) {
           renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
         }
 
@@ -1156,6 +1284,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           role: posePreview === 'auto' ? 'aim' : posePreview,
           roleFrame: ambientTick,
           ambientTick,
+          shooter: liveShooter,
+
           images: actorImages,
         });
 
@@ -1228,6 +1358,7 @@ renderEmitterState(ctx, pSim, emitterCfg, fxAssets, tintCacheRef.current);
                 stampImgRef.current,
                 showGuides,
                 cam.zoom,
+                liveTargets,
               );
             }
             if (ribbonOnMain && project.ribbonTrail) {
@@ -1414,7 +1545,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
       // ---------------------------------------------------------------------
       else {
         if (isTeleport) {
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
@@ -1423,6 +1554,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
           // Ghost destination reticle
@@ -1437,7 +1570,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           ctx.fill();
           ctx.restore();
         } else if (isDrop) {
-          const mx = SHOOTER_POS.x + facing * 18;
+          const mx = liveShooter.x + facing * 18;
           const my = GROUND_Y - 5;
           const isDyn = !!project.body?.fuse;
           const triggerAt = isDyn ? 55 : 42;
@@ -1452,7 +1585,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             });
           }
 
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
@@ -1461,6 +1594,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
 
@@ -1531,7 +1666,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               damageText: `-${Math.round(Number(project.body?.damage ?? 6))}`,
             });
           }
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
@@ -1540,6 +1675,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: posePreview === 'auto' ? (shotTick >= 0 && shotTick < 44 ? 'firing' : 'aim') : posePreview,
             roleFrame: shotTick,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
           if (shotTick >= 0) {
@@ -1580,7 +1717,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               ...(hitDamage > 0 ? { damageText: `-${hitDamage}` } : {}),
             });
           }
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           renderShooterWorm(ctx, offRef.current, project, {
@@ -1594,6 +1731,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 : posePreview,
             roleFrame: shotTick,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
           if (shotTick >= 0) {
@@ -1603,12 +1742,12 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               shotTick,
               effectiveAimDeg,
               facing,
-              SHOOTER_POS.x,
-              SHOOTER_POS.y - 8,
+              liveShooter.x,
+              liveShooter.y - 8,
             );
           }
         } else if (isArmageddon) {
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             const hit = shotTick >= 40 && shotTick <= 70;
             if (hit) {
               targetStates.set(w.id, {
@@ -1625,6 +1764,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: posePreview === 'auto' ? 'aim' : posePreview,
             roleFrame: ambientTick,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
           if (shotTick >= 0) {
@@ -1701,7 +1842,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               }
             }
           }
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
           const lastGun = hitscanRays.reduce(
@@ -1722,6 +1863,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: shooterRole,
             roleFrame: Math.max(0, gunAge),
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
           if (shotTick >= 0) {
@@ -1756,9 +1899,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
             ctx.restore();
           }
-        } else if (projPlan) {
+        } else if (activeProjPlan) {
           // Projectile / Fire Sequential / Stamp
-          const { guide, rounds, firstWaitFrames, dispatchFrames } = projPlan;
+          const { guide, rounds, firstWaitFrames, dispatchFrames } = activeProjPlan;
           const stampEnabled = !!project.terrainStamp?.enabled;
           const stampPierce = stampEnabled && !!project.terrainStamp?.impact?.enabled;
           const auraCfg =
@@ -1801,6 +1944,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                   stampImgRef.current,
                   showGuides,
                   cam.zoom,
+                liveTargets,
                 );
               }
             }
@@ -1808,7 +1952,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
           // Target worm hits
           if (shotTick >= 0) {
-            for (const w of TARGET_WORMS) {
+            for (const w of liveTargets) {
               let bestAge = -1;
               let dmgText: string | undefined;
               for (const r of rounds) {
@@ -1891,7 +2035,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
           }
 
-          for (const w of TARGET_WORMS) {
+          for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
           }
 
@@ -1925,6 +2069,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             role: shooterRole,
             roleFrame: shooterRoleFrame,
             ambientTick,
+            shooter: liveShooter,
+
             images: actorImages,
           });
 
@@ -2666,12 +2812,12 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
         const emOffX = Number(emitterCfg.offsetX ?? 0);
         const emOffY = Number(emitterCfg.offsetY ?? 0);
         const mx =
-          SHOOTER_POS.x +
+          liveShooter.x +
           facing * s * emOffX +
           facing * c * emOffY +
           (Number(emitterCfg.posX) || 0) * facing;
         const my =
-          SHOOTER_POS.y +
+          liveShooter.y +
           c * emOffX -
           s * emOffY +
           (Number(emitterCfg.posY) || 0);
@@ -2695,8 +2841,8 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
       if (muzzleCfg.enabled && shotTick >= 0 && muzzleDispatchAbs.length > 0) {
         const aimT = Math.max(0, Math.min(1, 0.5 + effectiveAimDeg / 180));
         const mp = computeMuzzlePoint(aimT, facing === 1, muzzleCfg.forward, muzzleCfg.side, muzzleCfg.lift);
-        const ox = SHOOTER_POS.x + mp.x;
-        const oy = SHOOTER_POS.y + mp.y;
+        const ox = liveShooter.x + mp.x;
+        const oy = liveShooter.y + mp.y;
  const dispatchSet = new Set(muzzleDispatchAbs);
  const maxT = Math.min(240, shotTick);
         const mState = stepMuzzleToTick(
@@ -2734,6 +2880,26 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
         );
         drawMuzzleBursts(ctx, mState, muzzleBurstSheets, tintCacheRef.current, ox, oy);
 
+      }
+
+      // Drag affordance: a small amber ring around the grabbed or hovered
+      // worm. It is canvas-only, so it adds no UI copy or translations.
+      const ringWorm = draggingRef.current ?? hoverWormRef.current;
+      if (ringWorm) {
+        const point =
+          ringWorm.kind === 'shooter'
+            ? liveShooter
+            : liveTargets.find((target) => target.id === ringWorm.id);
+        if (point) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+          ctx.lineWidth = (draggingRef.current ? 1.8 : 1.3) / cam.zoom;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       // Drop sims for entities that are no longer active so the cache cannot grow
@@ -2797,7 +2963,7 @@ useEffect(() => {
  if (cur >= 0) {
  const next = cur + 1;
  shotTickRef.current = next >= cycleFramesRef.current ? (autoLoopRef.current ? 0 : -1) : next;
- } else if (autoLoopRef.current) {
+ } else if (autoLoopRef.current && !draggingRef.current && !shotHoldRef.current) {
  shotTickRef.current = 0;
  }
  acc -= STEP_MS;
@@ -2852,6 +3018,7 @@ useEffect(() => {
           if ((e.target as HTMLElement).closest('button, input, select')) return;
           activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (activePointersRef.current.size === 2) {
+            if (draggingRef.current) endWormDrag(true, false);
             const pts = Array.from(activePointersRef.current.values());
             const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
             const cx = (pts[0].x + pts[1].x) / 2;
@@ -2879,12 +3046,49 @@ useEffect(() => {
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             return;
           }
+          const { wx, wy } = clientToWorld(e.clientX, e.clientY);
+          const hit = hitTestWorm(layoutRef.current, wx, wy);
+          if (hit) {
+            pointerModeRef.current = 'worm';
+            draggingRef.current = {
+              ...hit,
+              pointerId: e.pointerId,
+              grabDx: wx - hit.x,
+              grabDy: wy - hit.y,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              moved: false,
+            };
+            hoverWormRef.current = hit;
+            setStageCursor('grabbing');
+            try {
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            } catch {
+              // Synthetic pointers can reject capture; the drag still tracks moves.
+            }
+            dirtyRef.current = true;
+            return;
+          }
           pointerModeRef.current = isAirstrike || isTeleport ? 'cursor' : 'aim';
           updateAimOrCursorFromPointer(e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
           if (activePointersRef.current.has(e.pointerId)) {
             activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+          const drag = draggingRef.current;
+          if (drag && drag.pointerId === e.pointerId) {
+            if (!drag.moved) {
+              const travel = Math.hypot(
+                e.clientX - drag.startClientX,
+                e.clientY - drag.startClientY,
+              );
+              if (travel < 3) return;
+              drag.moved = true;
+              shotTickRef.current = -1;
+            }
+            dragWormTo(drag, e.clientX, e.clientY);
+            return;
           }
           if (pointerModeRef.current === 'pinch' && activePointersRef.current.size >= 2 && pinchRef.current) {
             const pts = Array.from(activePointersRef.current.values());
@@ -2919,9 +3123,16 @@ useEffect(() => {
           }
           if (pointerModeRef.current === 'aim' || pointerModeRef.current === 'cursor') {
             updateAimOrCursorFromPointer(e.clientX, e.clientY);
+          } else if (pointerModeRef.current === 'none' && activePointersRef.current.size === 0) {
+            updateWormHover(e.clientX, e.clientY);
           }
         }}
         onPointerUp={(e) => {
+          const drag = draggingRef.current;
+          if (drag && drag.pointerId === e.pointerId) {
+            dragWormTo(drag, e.clientX, e.clientY);
+            endWormDrag(true, true);
+          }
           activePointersRef.current.delete(e.pointerId);
           if (activePointersRef.current.size < 2) {
             pinchRef.current = null;
@@ -2929,17 +3140,28 @@ useEffect(() => {
           }
           if (activePointersRef.current.size === 0) {
             pointerModeRef.current = 'none';
+            updateWormHover(e.clientX, e.clientY);
           }
         }}
         onPointerCancel={(e) => {
+          if (draggingRef.current && draggingRef.current.pointerId === e.pointerId) {
+            endWormDrag(true, false);
+          }
           activePointersRef.current.delete(e.pointerId);
           pinchRef.current = null;
           pointerModeRef.current = 'none';
         }}
         onPointerLeave={(e) => {
-          if (pointerModeRef.current !== 'pan' && pointerModeRef.current !== 'pinch') {
+          if (
+            pointerModeRef.current !== 'pan' &&
+            pointerModeRef.current !== 'pinch' &&
+            pointerModeRef.current !== 'worm'
+          ) {
             activePointersRef.current.delete(e.pointerId);
             pointerModeRef.current = 'none';
+            hoverWormRef.current = null;
+            setStageCursor('crosshair');
+            dirtyRef.current = true;
           }
         }}
         className={`relative select-none overflow-hidden touch-none ${className}`}

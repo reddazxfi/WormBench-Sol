@@ -5,7 +5,13 @@ import {
   mergeFireSequenceConfig,
   supportsFireSequence,
 } from '../../data/fireSequence';
-import { GROUND_Y, SHOOTER_POS, TARGET_WORMS, WALL_TOP_Y, WALL_X } from '../types';
+import {
+  DEFAULT_STAGE_LAYOUT,
+  GROUND_Y,
+  WALL_TOP_Y,
+  WALL_X,
+  type StageLayout,
+} from '../types';
 
 export const JAG_N = 9;
 
@@ -95,13 +101,15 @@ export function traceBeamRay(
   showWall: boolean,
   rangeOverride?: number,
   stopOnFirstWorm = false,
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): BeamRayCast {
+  const shooter = layout.shooter;
   const rad = (-aimDeg * Math.PI) / 180;
   const dx = Math.cos(rad) * facing;
   const dy = Math.sin(rad);
   const so = beam.standoff > 0 ? beam.standoff : 4;
-  let ox = SHOOTER_POS.x + beam.offsetX + dx * so;
-  let oy = SHOOTER_POS.y + beam.offsetY + dy * so;
+  let ox = shooter.x + beam.offsetX + dx * so;
+  let oy = shooter.y + beam.offsetY + dy * so;
 
   const range = Math.min(rangeOverride ?? beam.range, 780);
   let maxDist = range;
@@ -112,27 +120,27 @@ export function traceBeamRay(
   if (beam.stopOnTerrain) {
     // Safety trace from worm center to muzzle edge so terrain inside standoff
     // or offset cannot be bypassed.
-    const sx = ox - SHOOTER_POS.x;
-    const sy = oy - SHOOTER_POS.y;
+    const sx = ox - shooter.x;
+    const sy = oy - shooter.y;
     let blockT: number | null = null;
     if (showWall && Math.abs(sx) > 1e-6) {
-      const tw = (WALL_X - SHOOTER_POS.x) / sx;
+      const tw = (WALL_X - shooter.x) / sx;
       if (tw >= 0 && tw <= 1) {
-        const wy = SHOOTER_POS.y + sy * tw;
+        const wy = shooter.y + sy * tw;
         if (wy >= WALL_TOP_Y && wy <= GROUND_Y) {
           blockT = tw;
         }
       }
     }
     if (Math.abs(sy) > 1e-6 && sy > 0) {
-      const tg = (GROUND_Y - SHOOTER_POS.y) / sy;
+      const tg = (GROUND_Y - shooter.y) / sy;
       if (tg >= 0 && tg <= 1 && (blockT === null || tg < blockT)) {
         blockT = tg;
       }
     }
     if (blockT !== null) {
-      ox = SHOOTER_POS.x + sx * blockT;
-      oy = SHOOTER_POS.y + sy * blockT;
+      ox = shooter.x + sx * blockT;
+      oy = shooter.y + sy * blockT;
       maxDist = 0;
       hitTerrain = true;
       blockedBySafety = true;
@@ -161,7 +169,7 @@ export function traceBeamRay(
     const traceR = Math.min(64, Math.max(0, beam.width));
     const tanHalf = Math.tan((beam.coneAngleDeg * Math.PI) / 180);
     let bestAlong = maxDist;
-    for (const w of TARGET_WORMS) {
+    for (const w of layout.targets) {
       const along = (w.x - ox) * dx + (w.y - oy) * dy;
       const perp = Math.abs((w.x - ox) * -dy + (w.y - oy) * dx);
       const halfW =
@@ -211,6 +219,7 @@ export function buildBeamSimPlan(
   aimDeg: number,
   facing: 1 | -1,
   showWall: boolean,
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): BeamSimPlan {
   const beam = mergeBeamConfig(project.beam);
   const seq =
@@ -227,7 +236,15 @@ export function buildBeamSimPlan(
   const lastDf = sched.dispatchFrames[sched.dispatchFrames.length - 1] ?? sched.firstWaitFrames;
   const totalFrames = Math.max(84, 6 + lastDf + beamLife + 28);
 
-  const primaryRay = traceBeamRay(beam, aimDeg, facing, showWall, undefined, beam.hurtMode === 'first');
+  const primaryRay = traceBeamRay(
+    beam,
+    aimDeg,
+    facing,
+    showWall,
+    undefined,
+    beam.hurtMode === 'first',
+    layout,
+  );
   const tanHalf = Math.tan((beam.coneAngleDeg * Math.PI) / 180);
   const hitTargetIds: number[] = [];
   if (beam.hurtMode === 'first') {
@@ -235,7 +252,7 @@ export function buildBeamSimPlan(
       hitTargetIds.push(primaryRay.hitWormId);
     }
   } else if (beam.hurtMode !== 'none') {
-    for (const w of TARGET_WORMS) {
+    for (const w of layout.targets) {
       const along = (w.x - primaryRay.ox) * primaryRay.dx + (w.y - primaryRay.oy) * primaryRay.dy;
       const perp = Math.abs(
         (w.x - primaryRay.ox) * -primaryRay.dy + (w.y - primaryRay.oy) * primaryRay.dx,
@@ -259,6 +276,7 @@ export function buildBeamSimPlan(
     showWall,
     pbRange,
     false,
+    layout,
   );
 
   return {

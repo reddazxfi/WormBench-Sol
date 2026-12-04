@@ -5,7 +5,14 @@ import {
   mergeFireSequenceConfig,
   supportsFireSequence,
 } from '../../data/fireSequence';
-import { GROUND_Y, LEDGE, SHOOTER_POS, TARGET_WORMS, WALL_TOP_Y, WALL_X } from '../types';
+import {
+  DEFAULT_STAGE_LAYOUT,
+  GROUND_Y,
+  LEDGE,
+  WALL_TOP_Y,
+  WALL_X,
+  type StageLayout,
+} from '../types';
 import { recordField } from '../../utils/recordField';
 
 export type FlightRoleMode =
@@ -73,6 +80,7 @@ function simulateClusterBitArc(
   targetIdx: number,
   isHomingBit: boolean,
   showWall: boolean,
+  layout: StageLayout,
 ): Omit<SimulatedClusterBit, 'dispatchFrame'> {
   const traj: TrajPoint[] = [];
   let px = startX;
@@ -82,7 +90,7 @@ function simulateClusterBitArc(
   let impactIdx = -1;
   let impactSurface: SimulatedClusterBit['impactSurface'] = 'ground';
   let hitWormId: number | undefined;
-  const homingTarget = TARGET_WORMS[targetIdx % TARGET_WORMS.length];
+  const homingTarget = layout.targets[targetIdx % layout.targets.length];
 
   for (let i = 0; i < 64; i += 1) {
     const homingActive = isHomingBit && i >= 9;
@@ -128,7 +136,7 @@ function simulateClusterBitArc(
     }
 
     if (i > 6) {
-      const hit = TARGET_WORMS.find((w) => Math.hypot(w.x - px, w.y - py) < 18);
+      const hit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 18);
       if (hit) {
         traj.push({ x: px, y: py, vx, vy, homingActive });
         impactIdx = i;
@@ -159,6 +167,7 @@ function simulateIllustrativeArc(
     vxJitter?: number;
     vyJitter?: number;
     previewRole?: FlightRoleMode;
+    layout?: StageLayout;
   },
 ): {
   traj: TrajPoint[];
@@ -166,6 +175,8 @@ function simulateIllustrativeArc(
   impactSurface: 'ground' | 'ledge' | 'wall' | 'worm' | 'air';
   hitWormId?: number;
 } {
+  const layout = opts?.layout ?? DEFAULT_STAGE_LAYOUT;
+  const shooter = layout.shooter;
   const rad = (-angleDeg * Math.PI) / 180;
   const dx = Math.cos(rad) * facing;
   const dy = Math.sin(rad);
@@ -203,11 +214,11 @@ function simulateIllustrativeArc(
   const standoffDx = velocityLength > 0.0001 ? vx / velocityLength : dx;
   const standoffDy = velocityLength > 0.0001 ? vy / velocityLength : dy;
   const ox = isRoam
-    ? SHOOTER_POS.x + facing * 12
-    : SHOOTER_POS.x + standoffDx * standoff + offX;
+    ? shooter.x + facing * 12
+    : shooter.x + standoffDx * standoff + offX;
   const oy = isRoam
     ? GROUND_Y - 5
-    : SHOOTER_POS.y + standoffDy * standoff + offY;
+    : shooter.y + standoffDy * standoff + offY;
   const traj: TrajPoint[] = [];
 
   let px = ox;
@@ -217,7 +228,7 @@ function simulateIllustrativeArc(
   let hitWormId: number | undefined;
   let digTicks = 0;
 
-  const homingTarget = TARGET_WORMS[1];
+  const homingTarget = layout.targets[1];
   const armFrame = isHoming
     ? Math.max(8, Math.min(22, Math.round((Number(project.body.homing_arm_ms) || 300) / 20)))
     : 999;
@@ -256,7 +267,7 @@ function simulateIllustrativeArc(
         }
         traj.push({ x: px, y: py, vx, vy, grounded: !hopping && py >= GROUND_Y - 6 });
         if (i > 16) {
-          const wormHit = TARGET_WORMS.find((w) => Math.hypot(w.x - px, w.y - py) < 20);
+          const wormHit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 20);
           if (wormHit && i > 52) {
             impactIdx = i;
             impactSurface = 'worm';
@@ -282,7 +293,7 @@ function simulateIllustrativeArc(
         px += vx;
         py = Math.max(120, Math.min(GROUND_Y - 8, py + vy));
         if (i > 24) {
-          const wormHit = TARGET_WORMS.find((w) => Math.hypot(w.x - px, w.y - py) < 22);
+          const wormHit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 22);
           if (wormHit) {
             traj.push({ x: px, y: py, vx, vy, grounded: false });
             impactIdx = i;
@@ -383,7 +394,7 @@ function simulateIllustrativeArc(
     }
 
     if (!isBounce && !isDig && i > 8) {
-      const wormHit = TARGET_WORMS.find((w) => Math.hypot(w.x - px, w.y - py) < 18);
+      const wormHit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 18);
       if (wormHit) {
         traj.push({ x: px, y: py, vx, vy, homingActive });
         impactIdx = i;
@@ -403,6 +414,7 @@ function attachClustersIfNeeded(
   project: WeaponProject,
   showWall: boolean,
   previewRole: FlightRoleMode,
+  layout: StageLayout,
 ): SimulatedRound {
   const showClusters =
     project.burst === 'clusters' ||
@@ -434,7 +446,7 @@ function attachClustersIfNeeded(
     const spread = (count > 1 ? c / (count - 1) - 0.5 : 0) * 1.55;
     const vx0 = Math.sin(spread) * 4.8 + (isHomingBit ? 1.2 : 0);
     const vy0 = -Math.cos(spread) * 5.2 - 1.5;
-    const bitSim = simulateClusterBitArc(imp.x, imp.y, vx0, vy0, c, isHomingBit, showWall);
+    const bitSim = simulateClusterBitArc(imp.x, imp.y, vx0, vy0, c, isHomingBit, showWall, layout);
     clusterBits.push({ dispatchFrame: bitDispatch, ...bitSim });
   }
 
@@ -447,6 +459,7 @@ export function simulateProjectilesPlan(
   project: WeaponProject,
   showWall: boolean,
   previewRole: FlightRoleMode = 'auto',
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): ProjectileSimPlan {
   const seqCfg =
     project.fireSequence?.enabled && supportsFireSequence(project)
@@ -455,6 +468,7 @@ export function simulateProjectilesPlan(
 
   const baseGuide = simulateIllustrativeArc(aimDeg, facing, project, showWall, {
     previewRole,
+    layout,
     ...(seqCfg
       ? {
           speedOverride: seqCfg.speed,
@@ -473,6 +487,7 @@ export function simulateProjectilesPlan(
       project,
       showWall,
       previewRole,
+      layout,
     );
     const bitEnd =
       round.clusterBits?.reduce(
@@ -537,12 +552,14 @@ export function simulateProjectilesPlan(
         vxJitter,
         vyJitter,
         previewRole,
+        layout,
       });
       const round = attachClustersIfNeeded(
         { dispatchFrame: df, ...sim },
         project,
         showWall,
         previewRole,
+        layout,
       );
       const bitEnd =
         round.clusterBits?.reduce(

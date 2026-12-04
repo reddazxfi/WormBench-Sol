@@ -21,7 +21,7 @@ import {
   type PxEmitterSim,
 } from '../../utils/previewRenderers/pxEmitterEngine';
 import { normalizeTintHex, quantizeTintHex } from '../../utils/sheetTint';
-import { GROUND_Y, TARGET_WORMS } from '../types';
+import { GROUND_Y, TARGET_WORMS, type StageTargetWorm } from '../types';
 import type { TrajPoint } from '../sim/projectileSim';
 
 const DEFAULT_MERGED_FLIGHT_TRAIL = mergeFlightTrailConfig();
@@ -278,12 +278,13 @@ export function renderTerrainStampAt(
   stampImg: HTMLImageElement | null | undefined,
   showGuides: boolean,
   camZoom: number,
+  targets: StageTargetWorm[] = TARGET_WORMS,
 ): void {
   if (!stamp.enabled) return;
 
   const clearance = Math.max(0, Number(stamp.wormClearance) || 0);
   if (clearance > 0) {
-    const blocked = TARGET_WORMS.some(
+    const blocked = targets.some(
       (w) => Math.abs(w.x - ix) <= clearance && Math.abs(w.y - iy) <= clearance,
     );
     if (blocked) {

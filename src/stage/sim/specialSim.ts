@@ -1,13 +1,13 @@
 import type { WeaponProject } from '../../types/weapon';
 import { recordField } from '../../utils/recordField';
 import {
+  DEFAULT_STAGE_LAYOUT,
   GROUND_Y,
   LEDGE,
-  SHOOTER_POS,
-  TARGET_WORMS,
   WALL_TOP_Y,
   WALL_X,
   WORLD_W,
+  type StageLayout,
 } from '../types';
 
 export interface HitscanRaySample {
@@ -48,7 +48,9 @@ export function buildHitscanRays(
   aimDeg: number,
   facing: 1 | -1,
   showWall: boolean,
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): HitscanRaySample[] {
+  const shooter = layout.shooter;
   const rays: HitscanRaySample[] = [];
   // Native gun fields. gun.bullets is the number of sequential shots per
   // trigger, gun.burst_size the pellets per shot, and the two spread fields
@@ -88,8 +90,8 @@ export function buildHitscanRays(
       const rad = (-(aimDeg + shotSpread + pelletAngle) * Math.PI) / 180;
       const dx = Math.cos(rad) * facing;
       const dy = Math.sin(rad);
-      const x0 = SHOOTER_POS.x + dx * 12;
-      const y0 = SHOOTER_POS.y + dy * 12;
+      const x0 = shooter.x + dx * 12;
+      const y0 = shooter.y + dy * 12;
 
       let maxDist = 720;
       if (hitsTerrain && showWall && dx > 0.05) {
@@ -106,7 +108,7 @@ export function buildHitscanRays(
 
       let hitWormId: number | undefined;
       if (hitsWorms) {
-        for (const w of TARGET_WORMS) {
+        for (const w of layout.targets) {
           const along = (w.x - x0) * dx + (w.y - y0) * dy;
           const perp = Math.abs((w.x - x0) * -dy + (w.y - y0) * dx);
           if (along > 0 && along < maxDist && perp <= 15) {
@@ -132,7 +134,9 @@ export function buildHitscanRays(
 export function buildFlameStream(
   aimDeg: number,
   facing: 1 | -1,
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): FlamePuffSample[] {
+  const shooter = layout.shooter;
   const puffs: FlamePuffSample[] = [];
   const rad = (-aimDeg * Math.PI) / 180;
   const dx = Math.cos(rad) * facing;
@@ -142,8 +146,8 @@ export function buildFlameStream(
     const speed = 7.4 + hash01(i * 19 + 3) * 2.2;
     puffs.push({
       spawnFrame: i,
-      x0: SHOOTER_POS.x + dx * 12,
-      y0: SHOOTER_POS.y + dy * 12,
+      x0: shooter.x + dx * 12,
+      y0: shooter.y + dy * 12,
       vx: (dx + jitter) * speed,
       vy: (dy + jitter * 0.7) * speed,
     });

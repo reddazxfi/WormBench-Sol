@@ -39,13 +39,14 @@ export function renderAimClampArc(
   project: WeaponProject,
   facing: 1 | -1,
   camZoom: number,
+  shooter: { x: number; y: number } = SHOOTER_POS,
 ): void {
   const clamp = project.hold?.aimClamp;
   if (!clamp?.enabled) return;
   const upRad = (-Math.max(0, Math.min(90, Number(clamp.up) || 0)) * Math.PI) / 180;
   const downRad = (Math.max(0, Math.min(90, Number(clamp.down) || 0)) * Math.PI) / 180;
   ctx.save();
-  ctx.translate(SHOOTER_POS.x, SHOOTER_POS.y);
+  ctx.translate(shooter.x, shooter.y);
   ctx.scale(facing, 1);
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
   ctx.lineWidth = 1.4 / camZoom;

@@ -6,6 +6,7 @@ import {
   drawPxExplosionBurst,
   type PxExplosionSheets,
 } from '../../utils/previewRenderers/pxExplosionRenderer';
+import { DEFAULT_STAGE_LAYOUT, type StageLayout } from '../types';
 import {
   beamEaseGrow,
   beamKinkAt,
@@ -154,6 +155,7 @@ export function renderUnifiedBeam(
     sheets: BeamAssetSheets;
     pxSheets: PxExplosionSheets;
     tintCache: Map<string, HTMLCanvasElement>;
+    layout?: StageLayout;
   },
 ): void {
   const {
@@ -166,6 +168,7 @@ export function renderUnifiedBeam(
     sheets,
     pxSheets,
     tintCache,
+    layout = DEFAULT_STAGE_LAYOUT,
   } = opts;
   const { beam, firstWaitFrames, dispatchFrames, pellets, spreadDeg, beamLife, primaryRay } = plan;
 
@@ -395,6 +398,7 @@ export function renderUnifiedBeam(
         showWall,
         undefined,
         beam.hurtMode === 'first',
+        layout,
       );
       const growFrac =
         beam.growFrames > 0 ? beamEaseGrow((age + 1) / beam.growFrames, beam.growEase) : 1;

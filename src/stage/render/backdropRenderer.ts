@@ -2,7 +2,6 @@ import { sliceWaGrassCanvas, type SlicedWaGrass } from '../../utils/waAssets/sli
 import {
   GROUND_Y,
   LEDGE,
-  SHOOTER_POS,
   WALL_TOP_Y,
   WALL_X,
   WATER_Y,
@@ -279,10 +278,6 @@ function paintStaticTerrain(
       ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
       ctx.fillRect(islandLeft, GROUND_Y, islandWidth, 4);
     }
-
-    // Shooter terrace highlight marker
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.fillRect(SHOOTER_POS.x - 22, GROUND_Y, 44, 3);
 
     // Elevated Bridge / Ledge for Target #2
     if (theme.bridgeMid) {

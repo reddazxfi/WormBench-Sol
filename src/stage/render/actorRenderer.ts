@@ -38,10 +38,20 @@ export function renderShooterWorm(
     roleFrame: number;
     ambientTick: number;
     swingPoseOverride?: ClipPose | null;
+    shooter?: { x: number; y: number };
     images: StageActorImages;
   },
 ): void {
-  const { aimDeg, facing, role, roleFrame, ambientTick, swingPoseOverride, images } = opts;
+  const {
+    aimDeg,
+    facing,
+    role,
+    roleFrame,
+    ambientTick,
+    swingPoseOverride,
+    shooter = SHOOTER_POS,
+    images,
+  } = opts;
 
   if (offCanvas.width !== OFF_SIZE || offCanvas.height !== OFF_SIZE) {
     offCanvas.width = OFF_SIZE;
@@ -176,7 +186,7 @@ export function renderShooterWorm(
 
   const actorScale = 1.0;
   ctx.save();
-  ctx.translate(SHOOTER_POS.x, SHOOTER_POS.y);
+  ctx.translate(shooter.x, shooter.y);
   ctx.scale(facing, 1);
   ctx.imageSmoothingEnabled = false;
   const drawW = OFF_SIZE * actorScale;

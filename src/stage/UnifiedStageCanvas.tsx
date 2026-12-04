@@ -67,7 +67,12 @@ import {
 import { hitTestWorm, moveWormTo, presetCenter, type StageWormHit } from './layout';
 import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
 import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
-import { renderUnifiedBeam, type BeamAssetSheets } from './render/beamRenderer';
+import {
+  renderContactAuraBeams,
+  renderUnifiedBeam,
+  type BeamAssetSheets,
+  type ContactAuraBeamInstance,
+} from './render/beamRenderer';
 import { renderUnifiedAirstrike } from './render/airstrikeRenderer';
 import {
   renderEmitterState,
@@ -383,6 +388,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
     // Static & dynamic image assets
     const beamSheetsRef = useRef<BeamAssetSheets>({});
+    const auraBeamsRef = useRef<ContactAuraBeamInstance[]>([]);
     const starImgRef = useRef<HTMLImageElement | null>(null);
     const cloudImgRef = useRef<HTMLImageElement | null>(null);
     const blobImgRef = useRef<HTMLImageElement | null>(null);
@@ -972,6 +978,57 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       const craters: CraterHole[] = [];
       const ff = shotTick >= 0 ? shotTick - 6 : -99;
       const blastRadius = Math.max(20, Math.min(120, (Number(project.body.damage) || 45) * 1.15));
+      // Contact Aura hit beams: one zap per contact tick, drawn from the aura
+      // source (round, cluster bit, air strike bomb) TO the struck worm.
+      const contactAuraBeamCfg =
+        project.contactAura?.enabled && supportsContactAura(project)
+          ? mergeContactAuraConfig(project.contactAura).beam
+          : undefined;
+      const auraBeamCfg = contactAuraBeamCfg?.enabled ? contactAuraBeamCfg : null;
+      const auraBeamGrow = auraBeamCfg
+        ? Math.max(0, Math.min(20, Math.round(auraBeamCfg.growFrames)))
+        : 0;
+      const auraBeamLife = auraBeamCfg
+        ? Math.max(1, auraBeamCfg.growFrames + auraBeamCfg.holdFrames + auraBeamCfg.fadeFrames)
+        : 0;
+      if (auraBeamCfg && ff >= 0) {
+        auraBeamsRef.current = auraBeamsRef.current.filter(
+          (b) => b.born <= ff && ff - b.born < auraBeamLife,
+        );
+        while (auraBeamsRef.current.length > 96) auraBeamsRef.current.shift();
+      } else if (auraBeamsRef.current.length > 0) {
+        auraBeamsRef.current.length = 0;
+      }
+      const pushAuraBeam = (
+        sourceKey: string,
+        targetKey: string,
+        sx: number,
+        sy: number,
+        tx: number,
+        ty: number,
+        backfill?: { x: number; y: number }[],
+      ) => {
+        if (!auraBeamCfg || ff < 0) return;
+        const list = auraBeamsRef.current;
+        const steps = backfill ? Math.min(auraBeamGrow, backfill.length - 1) : 0;
+        for (let k = steps; k >= 0; k -= 1) {
+          const born = ff - k;
+          if (born < 0) continue;
+          const id = `${sourceKey}|${targetKey}|${born}`;
+          if (list.some((b) => b.id === id)) continue;
+          const p = backfill?.[k] ?? { x: sx, y: sy };
+          list.push({
+            id,
+            x0: p.x,
+            y0: p.y,
+            x1: tx,
+            y1: ty,
+            born,
+            seed: ((list.length + 1) * 977 + born * 131 + 1) % 65521 + 1,
+          });
+        }
+        while (list.length > 96) list.shift();
+      };
 
       if (activeBeamPlan && shotTick >= 0) {
         const { beam, dispatchFrames, beamLife, primaryRay } = activeBeamPlan;
@@ -1239,11 +1296,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         if (shotTick >= 0) {
           const auraActive = !!project.contactAura?.enabled && supportsContactAura(project);
           const auraCfg = auraActive ? mergeContactAuraConfig(project.contactAura) : null;
-          for (const r of airPlan.bombRounds) {
+          for (let brIdx = 0; brIdx < airPlan.bombRounds.length; brIdx += 1) {
+            const r = airPlan.bombRounds[brIdx];
             const lf = shotTick - r.dispatchFrame;
             if (lf >= 0 && lf < r.impactIdx && auraCfg && auraCfg.worms && auraCfg.target !== 'bit') {
               const cur = r.traj[Math.min(r.traj.length - 1, lf)];
               if (cur) {
+                const backfill: { x: number; y: number }[] = [];
+                for (let k = 0; k <= auraBeamGrow; k += 1) {
+                  const p = r.traj[Math.max(0, Math.min(r.traj.length - 1, lf - k))];
+                  backfill.push(p ?? cur);
+                }
                 for (const w of liveTargets) {
                   if (
                     Math.abs(w.x - cur.x) <= auraCfg.radius + 14 &&
@@ -1255,6 +1318,15 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
                       damageText: auraCfg.damage > 0 ? `-${auraCfg.damage}` : undefined,
                       tazed: auraCfg.kind === 'taze',
                     });
+                    pushAuraBeam(
+                      `air:${brIdx}:${r.dispatchFrame}`,
+                      `w:${w.id}`,
+                      cur.x,
+                      cur.y,
+                      w.x,
+                      w.y,
+                      backfill,
+                    );
                   }
                 }
               }
@@ -1644,6 +1716,19 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               ctx.arc(mx, my, Math.max(20, project.body?.proximity || 40), 0, Math.PI * 2);
               ctx.stroke();
               ctx.restore();
+              if (project.contactAura?.enabled && supportsContactAura(project)) {
+                const auraCfg = mergeContactAuraConfig(project.contactAura);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(mx, my, auraCfg.radius + 6, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+                ctx.fill();
+                ctx.setLineDash([4, 3]);
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+                ctx.lineWidth = 1.2 / cam.zoom;
+                ctx.stroke();
+                ctx.restore();
+              }
             }
           } else if (expActive) {
             renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
@@ -1992,7 +2077,14 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 });
               } else if (auraCfg && auraCfg.worms) {
                 let auraTouchAge = -1;
-                for (const r of rounds) {
+                let auraSrc: {
+                  x: number;
+                  y: number;
+                  key: string;
+                  backfill: { x: number; y: number }[];
+                } | null = null;
+                for (let rIdx = 0; rIdx < rounds.length && auraTouchAge < 0; rIdx += 1) {
+                  const r = rounds[rIdx];
                   const lf = ff - r.dispatchFrame;
                   if (lf >= 0 && lf <= r.impactIdx && auraCfg.target !== 'bit') {
                     const pt = r.traj[Math.min(r.traj.length - 1, lf)];
@@ -2002,11 +2094,22 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       Math.abs(w.y - pt.y) <= auraCfg.radius + 14
                     ) {
                       auraTouchAge = lf % 14;
-                      break;
+                      const backfill: { x: number; y: number }[] = [];
+                      for (let k = 0; k <= auraBeamGrow; k += 1) {
+                        const src = r.traj[Math.max(0, Math.min(r.traj.length - 1, lf - k))];
+                        backfill.push(src ?? pt);
+                      }
+                      auraSrc = {
+                        x: pt.x,
+                        y: pt.y,
+                        key: `round:${rIdx}:${r.dispatchFrame}`,
+                        backfill,
+                      };
                     }
                   }
                   if (auraTouchAge < 0 && auraCfg.target !== 'main' && r.clusterBits) {
-                    for (const bit of r.clusterBits) {
+                    for (let bIdx = 0; bIdx < r.clusterBits.length; bIdx += 1) {
+                      const bit = r.clusterBits[bIdx];
                       const blf = ff - bit.dispatchFrame;
                       if (blf >= 0 && blf <= bit.impactIdx) {
                         const bpt = bit.traj[Math.min(bit.traj.length - 1, blf)];
@@ -2016,12 +2119,22 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                           Math.abs(w.y - bpt.y) <= auraCfg.radius + 14
                         ) {
                           auraTouchAge = blf % 14;
+                          const backfill: { x: number; y: number }[] = [];
+                          for (let k = 0; k <= auraBeamGrow; k += 1) {
+                            const src = bit.traj[Math.max(0, Math.min(bit.traj.length - 1, blf - k))];
+                            backfill.push(src ?? bpt);
+                          }
+                          auraSrc = {
+                            x: bpt.x,
+                            y: bpt.y,
+                            key: `bit:${rIdx}:${bIdx}:${bit.dispatchFrame}`,
+                            backfill,
+                          };
                           break;
                         }
                       }
                     }
                   }
-                  if (auraTouchAge >= 0) break;
                 }
                 if (auraTouchAge >= 0) {
                   targetStates.set(w.id, {
@@ -2030,6 +2143,17 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                     damageText: auraCfg.damage > 0 ? `-${auraCfg.damage}` : undefined,
                     tazed: auraCfg.kind === 'taze',
                   });
+                  if (auraSrc) {
+                    pushAuraBeam(
+                      auraSrc.key,
+                      `w:${w.id}`,
+                      auraSrc.x,
+                      auraSrc.y,
+                      w.x,
+                      w.y,
+                      auraSrc.backfill,
+                    );
+                  }
                 }
               }
             }
@@ -2798,6 +2922,14 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
         }
       }
 
+      // Contact Aura hit beams (source = weapon/round, target = struck worm)
+      if (auraBeamCfg && auraBeamsRef.current.length > 0) {
+        renderContactAuraBeams(ctx, auraBeamCfg, auraBeamsRef.current, {
+          tick: ff,
+          sheets: beamSheetsRef.current,
+          tintCache: tintCacheRef.current,
+        });
+      }
       // Muzzle Emitter (`px_effects` exact 50 Hz sim anchored at muzzle)
       if (
         emitterCfg.enabled &&

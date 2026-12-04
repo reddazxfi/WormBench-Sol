@@ -1,4 +1,9 @@
-import type { BeamArtStyle, BeamSpriteRole, WeaponProject } from '../../types/weapon';
+import type {
+  BeamArtStyle,
+  BeamSpriteRole,
+  ContactAuraBeamConfig,
+  WeaponProject,
+} from '../../types/weapon';
 import { mergeBeamPreBufferConfig } from '../../data/beam';
 import { DEFAULT_EXPLOSION_EFFECT } from '../../data/explosionPresets';
 import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../../utils/sheetTint';
@@ -785,4 +790,130 @@ export function renderUnifiedBeam(
   }
 }
 
+export interface ContactAuraBeamInstance {
+  id: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  born: number;
+  seed: number;
+}
+
+/**
+ * Contact Aura hit beams (`scripts.contact_aura.beam`), drawn from the aura
+ * source (flying round, cluster bit, or air strike bomb) TO the struck worm.
+ * Mirrors the SDK painter: additive glow + core ribbon, per-vertex jagged
+ * kinks, rainbow tint and tip orb, with grow/hold/fade timing in 50 Hz ticks.
+ */
+export function renderContactAuraBeams(
+  ctx: CanvasRenderingContext2D,
+  cfg: ContactAuraBeamConfig,
+  beams: readonly ContactAuraBeamInstance[],
+  opts: {
+    tick: number;
+    sheets: BeamAssetSheets;
+    tintCache: Map<string, HTMLCanvasElement>;
+  },
+): void {
+  if (beams.length === 0) return;
+  const style = opts.sheets[cfg.artStyle] ?? opts.sheets.classic ?? {};
+  const life = Math.max(1, cfg.growFrames + cfg.holdFrames + cfg.fadeFrames);
+  const n = Math.max(2, Math.min(32, Math.round(cfg.points)));
+  const coreW = Math.max(1, cfg.coreWidth);
+  const glowW = Math.max(0, cfg.glowWidth);
+  const glowAlpha = Math.max(0, Math.min(1, cfg.glowAlpha));
+  const baseHex = normalizeTintHex(cfg.color);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = false;
+
+  for (const b of beams) {
+    const age = opts.tick - b.born;
+    if (age < 0 || age >= life) continue;
+
+    let alpha = 1;
+    const fadeAge = age - (cfg.growFrames + cfg.holdFrames);
+    if (fadeAge >= 0 && cfg.fadeFrames > 0) {
+      alpha = Math.max(0, 1 - (fadeAge + 1) / cfg.fadeFrames);
+    }
+    if (cfg.flicker) {
+      const fl = 0.5 + 0.5 * hash01(b.seed + age * 19);
+      alpha *= 0.7 + 0.3 * fl;
+    }
+    if (alpha <= 0.001) continue;
+
+    const dx = b.x1 - b.x0;
+    const dy = b.y1 - b.y0;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) continue;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const nx = -uy;
+    const ny = ux;
+
+    const growFrac = cfg.growFrames > 0 ? Math.min(1, (age + 1) / cfg.growFrames) : 1;
+    const headDist = Math.max(1, dist * growFrac);
+    const hx = b.x0 + ux * headDist;
+    const hy = b.y0 + uy * headDist;
+
+    const colorHex = cfg.rainbow
+      ? hslToHex((((opts.tick * 11 + b.seed * 7) % 360) + 360) % 360)
+      : baseHex;
+    const coreTint = getTinted(opts.tintCache, style.core, colorHex);
+    const glowTint = getTinted(opts.tintCache, style.glow, colorHex);
+
+    const jagVals =
+      cfg.path === 'jagged'
+        ? beamKinks(b.seed + (cfg.flicker ? Math.floor(age / 2) : 0) * 97, n)
+        : null;
+    const pts: { x: number; y: number; frac: number; d: number }[] = [];
+    for (let i = 0; i < n; i += 1) {
+      const t = n > 1 ? i / (n - 1) : 0;
+      const d = headDist * t;
+      let off = 0;
+      if (cfg.path === 'arc') off = Math.sin(t * Math.PI) * cfg.bulge * growFrac;
+      else if (cfg.path === 'jagged') off = (jagVals?.[i] ?? 0) * cfg.noise;
+      pts.push({
+        x: b.x0 + ux * d + nx * off,
+        y: b.y0 + uy * d + ny * off,
+        frac: t,
+        d,
+      });
+    }
+
+    if (glowW > 0) {
+      drawRibbonStrip(ctx, pts, glowW, glowW, 1, glowTint, colorHex, alpha * glowAlpha);
+    }
+    if (coreW > 0) {
+      drawRibbonStrip(ctx, pts, coreW, coreW, 1, coreTint, colorHex, alpha);
+    }
+
+    if (cfg.tipOrb) {
+      const orbR = Math.max(5, coreW * 1.4);
+      const orbTint = getTinted(opts.tintCache, style.orb, colorHex);
+      const orbWhite = getTinted(opts.tintCache, style.orb, '#ffffff');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (orbTint) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.75));
+        ctx.drawImage(orbTint, hx - orbR * 1.4, hy - orbR * 1.4, orbR * 2.8, orbR * 2.8);
+      }
+      if (orbWhite) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.95));
+        ctx.drawImage(orbWhite, hx - orbR * 0.7, hy - orbR * 0.7, orbR * 1.4, orbR * 1.4);
+      } else {
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.fillStyle = colorHex;
+        ctx.beginPath();
+        ctx.arc(hx, hy, orbR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
 export { rainbowHexAt };

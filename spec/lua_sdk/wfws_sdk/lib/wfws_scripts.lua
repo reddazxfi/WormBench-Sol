@@ -96,6 +96,31 @@ local function turn_worm()
   return nil
 end
 
+local function matching_worm(candidate)
+  if type(candidate) ~= "table" and type(candidate) ~= "userdata" then return nil end
+  local cid = candidate.id
+  if cid == nil or cid == 0 then return nil end
+  if not (wa and wa.worms and wa.worms.all) then return nil end
+  local all = wa.worms.all()
+  if not all then return nil end
+  for _, w in ipairs(all) do
+    if w.id == cid then return w end
+  end
+  return nil
+end
+
+local function living_worm()
+  if not (wa and wa.worms and wa.worms.all) then return nil end
+  local all = wa.worms.all()
+  if not all then return nil end
+  local first
+  for _, w in ipairs(all) do
+    if w.turn then return w end
+    if not first and (w.hp == nil or w.hp > 0) then first = w end
+  end
+  return first
+end
+
 -- Bulldozer-style Minkowski box push: expands a square box (+/- half) around
 -- the missile by each body's collision radius (`body_r`) and computes directional
 -- knockback impulse (`force`) plus optional vertical lift (`lift`).
@@ -381,6 +406,7 @@ function M.contact_aura(spec)
   local classified = {}
   local hit_stamp = {}
   local main_seen = {}
+  local claimed_mines = {}
   local tick_count = 0
 
   local function forget_source(key)
@@ -451,12 +477,18 @@ function M.contact_aura(spec)
     end
   end
 
-  local function trigger_contact_fx(mx, my, tx, ty, blast_owner, now)
+  local function trigger_contact_fx(mx, my, tx, ty, blast_owner, now, target_obj, armed_before_hit)
     if exp_spec then
       local bx = (exp_at == "source") and mx or tx
       local by = (exp_at == "source") and my or ty
       if exp_mode == "blast" then
         if wa.world and wa.world.blast then
+          if on_before_hit and not armed_before_hit then
+            local before_target = (target_obj and (target_obj.hp ~= nil or target_obj.kind == "worm"))
+              and target_obj
+              or { kind = "worm", id = (target_obj and target_obj.id) or 0 }
+            pcall(on_before_hit, before_target)
+          end
           local blast_args = {
             owner = blast_owner,
             x = bx,
@@ -489,7 +521,7 @@ function M.contact_aura(spec)
     end
   end
 
-  local function scan_aura(source_id, mx, my, owner_worm, self_mine_id, now)
+  local function scan_aura(source_id, mx, my, owner_worm, self_mine_id, now, self_actor_id)
     last_seen[source_id] = now
     gc_stale(now)
 
@@ -513,7 +545,7 @@ function M.contact_aura(spec)
       end
     end
 
-    local shooter = owner_worm or turn_worm()
+    local shooter = matching_worm(owner_worm) or turn_worm()
     local spare_id = (spare_shooter and shooter and shooter.id ~= nil) and shooter.id or nil
     local blast_owner = (shooter and shooter.hp and shooter.hp > 0) and shooter or "none"
 
@@ -528,13 +560,17 @@ function M.contact_aura(spec)
               if vx ~= nil then
                 local has_direct = damage > 0 or math.abs(vx) > 1e-6 or math.abs(vy) > 1e-6
                 if has_direct or exp_spec or beam_spec then
+                  local armed = false
                   if not exp_skip_hit and has_direct then
-                    if on_before_hit then pcall(on_before_hit, w) end
+                    if on_before_hit then
+                      pcall(on_before_hit, w)
+                      armed = true
+                    end
                     local spec_hit = { amount = damage, vx = vx, vy = vy }
                     if hit_kind ~= nil then spec_hit.kind = hit_kind end
                     w:hit(spec_hit)
                   end
-                  trigger_contact_fx(mx, my, w.x, w.y, blast_owner, now)
+                  trigger_contact_fx(mx, my, w.x, w.y, blast_owner, now, w, armed)
                   mark_hit(cd_map, key, now)
                 end
               end
@@ -557,7 +593,7 @@ function M.contact_aura(spec)
                   if on_before_hit then pcall(on_before_hit, o) end
                   o:hit(damage, vx, vy, hit_kind)
                 end
-                trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now)
+                trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now, o, false)
                 mark_hit(cd_map, key, now)
               end
             end
@@ -578,7 +614,7 @@ function M.contact_aura(spec)
                 if on_before_hit then pcall(on_before_hit, o) end
                 o:hit(damage, vx, vy, hit_kind)
               end
-              trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now)
+              trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now, o, false)
               mark_hit(cd_map, key, now)
             end
           end
@@ -598,7 +634,7 @@ function M.contact_aura(spec)
                 if on_before_hit then pcall(on_before_hit, o) end
                 o:hit(damage, vx, vy, hit_kind)
               end
-              trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now)
+              trigger_contact_fx(mx, my, o.x, o.y, blast_owner, now, o, false)
               mark_hit(cd_map, key, now)
             end
           end
@@ -613,19 +649,22 @@ function M.contact_aura(spec)
       end
       if ok_list and all_actors then
         for idx, a in ipairs(all_actors) do
-          if a and a.x ~= nil and a.y ~= nil and a.hit ~= nil and not a.dead and a.solid ~= false then
+          if a and a.x ~= nil and a.y ~= nil and a.hit ~= nil and not a.dead and a.solid ~= false and a.visible ~= false and not (self_actor_id ~= nil and a.id == self_actor_id) then
             local key = target_key("actor", a, idx)
             if can_hit(cd_map, key, now) then
               local vx, vy = push_of(mx, my, a.x, a.y, half, r_actor, force, lift)
               if vx ~= nil then
                 if exp_skip_hit then
-                  trigger_contact_fx(mx, my, a.x, a.y, blast_owner, now)
-                  mark_hit(cd_map, key, now)
+                  local ok_hit, did_hit = pcall(a.hit, a, 0, 0, 0, hit_kind)
+                  if ok_hit and did_hit ~= false then
+                    trigger_contact_fx(mx, my, a.x, a.y, blast_owner, now, a, false)
+                    mark_hit(cd_map, key, now)
+                  end
                 else
                   if on_before_hit then pcall(on_before_hit, a) end
                   local ok_hit, did_hit = pcall(a.hit, a, damage, vx, vy, hit_kind)
                   if ok_hit and did_hit ~= false then
-                    trigger_contact_fx(mx, my, a.x, a.y, blast_owner, now)
+                    trigger_contact_fx(mx, my, a.x, a.y, blast_owner, now, a, false)
                     mark_hit(cd_map, key, now)
                   end
                 end
@@ -654,23 +693,29 @@ function M.contact_aura(spec)
     local mine_id = nil
     local latch_age = 0
     local ax, ay = tonumber(px) or 0, tonumber(py) or 0
+    local real_owner = turn_worm() or matching_worm(owner)
+    local spawn_owner = real_owner or living_worm() or "none"
     wa.actors.spawn({
       sprite = false,
-      x = ax,
-      y = ay,
+      visible = false,
+      x = 0,
+      y = 0,
+      gravity = 0,
       persist = true,
-      owner = owner,
+      drown = false,
+      owner = spawn_owner,
       on = function(a)
         local mines = wa.mines.all()
         local found = nil
         if mine_id == nil then
-          local best_d2 = 24 * 24
+          local best_d2 = nil
+          local max_d2 = 32 * 32
           if mines then
             for _, m in ipairs(mines) do
-              if m and m.x ~= nil and m.y ~= nil then
+              if m and m.id ~= nil and claimed_mines[m.id] == nil and m.x ~= nil and m.y ~= nil then
                 local dx, dy = m.x - ax, m.y - ay
                 local d2 = dx * dx + dy * dy
-                if d2 <= best_d2 then
+                if d2 <= max_d2 and (not best_d2 or d2 < best_d2 or (d2 == best_d2 and m.id > found.id)) then
                   best_d2 = d2
                   found = m
                 end
@@ -679,9 +724,10 @@ function M.contact_aura(spec)
           end
           if found and found.id ~= nil then
             mine_id = found.id
+            claimed_mines[mine_id] = true
           else
             latch_age = latch_age + 1
-            if latch_age > 2 then a:remove() end
+            if latch_age > 30 then a:remove() end
             return
           end
         else
@@ -694,14 +740,13 @@ function M.contact_aura(spec)
             end
           end
           if not found then
+            claimed_mines[mine_id] = nil
             forget_source("mine:" .. tostring(mine_id))
             a:remove()
             return
           end
         end
-        a.x = found.x
-        a.y = found.y
-        scan_aura("mine:" .. tostring(mine_id), found.x, found.y, owner, mine_id, frame_now())
+        scan_aura("mine:" .. tostring(mine_id), found.x, found.y, real_owner, mine_id, frame_now(), a.id)
       end,
     })
   end

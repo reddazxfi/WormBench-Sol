@@ -134,10 +134,18 @@ def py_record_blast(spec):
 
 
 def py_spawn_actor(spec):
+    owner = spec["owner"]
+    if owner is None or (not isinstance(owner, str) and int(owner["id"] or 0) == 0):
+        raise RuntimeError("wa.actors.spawn: invalid or zero owner")
     a = lua.table_from({
         "id": 9000 + len(ACTORS),
         "x": float(spec["x"] or 0),
         "y": float(spec["y"] or 0),
+        "gravity": spec["gravity"],
+        "drown": spec["drown"],
+        "persist": bool(spec["persist"]),
+        "visible": True if spec["visible"] is None else bool(spec["visible"]),
+        "owner": owner,
         "dead": False,
         "solid": False,
         "_on": spec["on"],
@@ -572,6 +580,139 @@ check(
     and mine_beam_count == 4  # glow+core * 2 hits
     and removed_actor,
     f"hits={HITS}, beam_ribbons={mine_beam_count}, removed={removed_actor}",
+)
+
+# Case 9: Unusable id=0 owner fallback, gravity=0/drown=false, delayed mine latch (>2 frames), and dual-mine claim isolation
+py_reset()
+WORMS.append(make_worm(1, 100, 100, 100, True))   # turn worm (fallback owner)
+WORMS.append(make_worm(2, 109, 100, 100, False))  # enemy worm in range
+bad_owner = lua.table_from({"id": 0, "x": 100, "y": 100})
+aura_handle_9 = scripts.contact_aura(to_lua({
+    "weapon": "w.mineaura_delayed",
+    "mine_only": True,
+    "radius": 12,
+    "damage": 5,
+    "hit_cooldown": 10,
+}))
+aura_handle_9.attach_mine(100, 100, bad_owner)
+aura_handle_9.attach_mine(100, 100, bad_owner)
+spawn_ok = (
+    len(ACTORS) == 2
+    and all(a["gravity"] == 0 and a["drown"] is False and a["persist"] is True for a in ACTORS)
+    and all(int(a["owner"]["id"]) == 1 for a in ACTORS)
+)
+# Step 5 frames before the mines appear (past old latch_age > 2 limit)
+for f in range(5):
+    STATE["frame"] = f
+    step_actors()
+still_alive_waiting = all(not bool(a["dead"]) for a in ACTORS)
+mine_a = make_obj("mine", 501, 100, 100)
+mine_b = make_obj("mine", 502, 101, 100)
+MINES.extend([mine_a, mine_b])
+STATE["frame"] = 5
+step_actors()
+delayed_hits = [h for h in HITS if h["cat"] == "worm" and h["id"] == 2]
+# Both mines latched separate mine ids -> enemy worm hit once by mine_a and once by mine_b, while owner spared
+owner_hit = any(h["cat"] == "worm" and h["id"] == 1 for h in HITS)
+MINES.remove(mine_a)
+STATE["frame"] = 6
+step_actors()
+one_removed = sum(1 for a in ACTORS if bool(a["dead"])) == 1
+MINES.remove(mine_b)
+STATE["frame"] = 7
+step_actors()
+both_removed = all(bool(a["dead"]) for a in ACTORS)
+check(
+    "case 9: attach_mine handles id=0 owner fallback, sets gravity=0/drown=false, latches after >2 frames, and isolates dual mines",
+    spawn_ok
+    and still_alive_waiting
+    and len(delayed_hits) == 2
+    and not owner_hit
+    and one_removed
+    and both_removed,
+    f"spawn_ok={spawn_ok}, waiting={still_alive_waiting}, hits={HITS}, one_removed={one_removed}, both_removed={both_removed}",
+)
+
+# Case 10: Non-worm non-zero owner (id=999) + bodyless/hidden actors with skip_direct_hit + explosion
+py_reset()
+WORMS.append(make_worm(1, 100, 100, 100, True))   # placing turn worm right next to mine
+WORMS.append(make_worm(2, 220, 100, 100, False))  # enemy worm out of range
+ACTORS.append(make_actor(22, 102, 100, False))    # bodyless actor in range
+hidden_solid = make_actor(23, 102, 100, True)
+hidden_solid["visible"] = False
+ACTORS.append(hidden_solid)                       # hidden actor in range
+non_worm_owner = lua.table_from({"id": 999, "x": 100, "y": 100})
+mine_10 = make_obj("mine", 601, 100, 100)
+MINES.append(mine_10)
+aura_handle_10 = scripts.contact_aura(to_lua({
+    "weapon": "w.mineaura_exp",
+    "mine_only": True,
+    "radius": 20,
+    "damage": 5,
+    "hit_cooldown": 10,
+    "explosion": {
+        "mode": "blast",
+        "at": "source",
+        "damage": 35,
+        "radius": 45,
+        "push_pct": 100,
+        "terrain_radius": 20,
+        "skip_direct_hit": True,
+    },
+}))
+aura_handle_10.attach_mine(100, 100, non_worm_owner)
+tracker_actor = ACTORS[-1]
+step_actors()
+check(
+    "case 10: non-worm id=999 resolves to real turn worm, spares owner, and bodyless/hidden actors never trigger skip_direct_hit explosions",
+    int(tracker_actor["owner"]["id"]) == 1
+    and len(HITS) == 0
+    and len(BLASTS) == 0
+    and len(EXPLOSIONS) == 0
+    and not bool(tracker_actor["dead"]),
+    f"owner={tracker_actor['owner']['id']}, hits={HITS}, blasts={BLASTS}, explosions={EXPLOSIONS}, dead={tracker_actor['dead']}",
+)
+
+# Case 11: kind='taze' + explosion.mode='blast' + skip_direct_hit=True still arms on_before_hit before blast
+py_reset()
+WORMS.append(make_worm(2, 105, 100, 100, False))
+CRATES.append(make_obj("crate", 31, 106, 100))
+blast_before_snapshots = []
+
+
+def record_taze_before(o):
+    BEFORE_HITS.append((o["kind"], int(o["id"]), len(BLASTS)))
+    blast_before_snapshots.append(len(BLASTS))
+
+
+scripts.contact_aura(to_lua({
+    "weapon": "w.taze_blast",
+    "kind": "taze",
+    "damage": 15,
+    "radius": 10,
+    "mines": False,
+    "oil": False,
+    "actors": False,
+    "explosion": {
+        "mode": "blast",
+        "at": "target",
+        "damage": 20,
+        "radius": 32,
+        "push_pct": 100,
+        "terrain_radius": 0,
+        "skip_direct_hit": True,
+    },
+    "on_before_hit": record_taze_before,
+}))
+step_missile(801, "w.taze_blast", 100, 100)
+check(
+    "case 11: skip_direct_hit + blast still calls on_before_hit before wa.world.blast with kind='taze'",
+    len(HITS) == 0
+    and len(BLASTS) == 2
+    and all(b.get("kind") == "taze" for b in BLASTS)
+    and BEFORE_HITS == [("worm", 2, 0), ("worm", 31, 1)]
+    and blast_before_snapshots == [0, 1],
+    f"hits={HITS}, blasts={BLASTS}, before={BEFORE_HITS}",
 )
 
 print()

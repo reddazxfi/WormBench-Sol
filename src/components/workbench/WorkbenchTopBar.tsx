@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  HelpCircle,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -38,6 +39,7 @@ interface WorkbenchTopBarProps {
   onToggleRight: () => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
   mobileSearchSignal?: number;
+  onOpenHelp: () => void;
 }
 
 interface QuickFindEntry {
@@ -65,6 +67,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
   onToggleRight,
   searchInputRef,
   mobileSearchSignal = 0,
+  onOpenHelp,
 }) => {
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = searchInputRef ?? localInputRef;
@@ -355,6 +358,17 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         </button>
 
         <LanguagePicker className="hidden sm:block" />
+
+        <button
+          type="button"
+          onClick={onOpenHelp}
+          title={__t("Help, tutorial & shortcuts")}
+          aria-label={__t("Open Help and Tutorial")}
+          className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+        >
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">{__t("Help")}</span>
+        </button>
 
         <button
           type="button"

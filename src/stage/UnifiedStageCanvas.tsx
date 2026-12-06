@@ -304,6 +304,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
  const shotHoldRef = useRef(false);
  const emitterSimsRef = useRef<Map<string, EmitterSimEntry>>(new Map());
  const muzzleSimRef = useRef<MuzzleSimEntry | null>(null);
+ const standaloneBlastAgeRef = useRef<number>(-1);
+ const standaloneBlastSeedRef = useRef<number>(9100);
+ const standaloneBlastMaxFramesRef = useRef<number>(75);
+ standaloneBlastMaxFramesRef.current = Math.max(60, Math.round(project.explosionEffect?.duration ?? 30) + 45);
 
     const [viewportSize, setViewportSize] = useState<{ width: number; height: number; dpr: number }>({
       width: WORLD_W,
@@ -532,12 +536,18 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       );
       const roamFlight1 = project.roamConfig?.flight_1;
       const roamFlight2 = project.roamConfig?.flight_2;
-      stockSheepARef.current = loadImg(
-        stockSpritePreviewFor(roamFlight1 !== 0 ? roamFlight1 : roamFlight2 !== 0 ? roamFlight2 : 653)
-          ?.url,
-        bump,
-      );
-      stockSheepBRef.current = loadImg(stockSpritePreviewFor(roamFlight2)?.url, bump);
+      const hasNativeRoamFlight =
+        !project.roamConfig?.grounded &&
+        (Number(roamFlight1 || 0) > 0 || Number(roamFlight2 || 0) > 0);
+      stockSheepARef.current = hasNativeRoamFlight
+        ? loadImg(
+            stockSpritePreviewFor(roamFlight1 !== 0 ? roamFlight1 : roamFlight2)?.url,
+            bump,
+          )
+        : null;
+      stockSheepBRef.current = hasNativeRoamFlight
+        ? loadImg(stockSpritePreviewFor(roamFlight2)?.url, bump)
+        : null;
       const digConfig = effectiveDigConfig(project);
       const digIds = digSpriteIds(digConfig);
       stockDigImgsRef.current = new Map(
@@ -727,6 +737,11 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
  stepFrame: (delta: number) => {
  shotHoldRef.current = false;
  shotTickRef.current = Math.max(0, Math.min(cycleFrames - 1, Math.max(shotTickRef.current, 0) + delta));
+ dirtyRef.current = true;
+ },
+ triggerExplosion: () => {
+ standaloneBlastAgeRef.current = 0;
+ standaloneBlastSeedRef.current += 97;
  dirtyRef.current = true;
  },
       }),
@@ -2228,7 +2243,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               const isRoamStage = project.action === 'roam' || previewRole === 'roam';
               const curSample = r.traj[Math.min(r.traj.length - 1, lf)];
               const activePrimaryTrail =
-                isRoamStage && roamRole.mode === 'builder' && roamRole.trail?.enabled
+                isRoamStage && curSample?.roamFlying && roamRole.mode === 'builder' && roamRole.trail?.enabled
                   ? { cfg: roamRole.trail, sheet: roamTrailSheetRef.current }
                   : curSample?.digging && digRole.mode !== 'native' && digRole.trail?.enabled
                     ? { cfg: digRole.trail, sheet: digTrailSheetRef.current }
@@ -2338,34 +2353,43 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       : project.roamSheets?.flight2?.preview
                         ? project.roamSheets.flight2
                         : undefined;
-                  const stockFlightMeta =
-                    stockSpritePreviewFor(project.roamConfig?.flight_1) ??
-                    stockSpritePreviewFor(project.roamConfig?.flight_2) ??
-                    stockSpritePreviewFor(653);
+                  const hasNativeRoamFlight =
+                    !project.roamConfig?.grounded &&
+                    (Number(project.roamConfig?.flight_1 || 0) > 0 ||
+                      Number(project.roamConfig?.flight_2 || 0) > 0);
+                  const stockFlightMeta = hasNativeRoamFlight
+                    ? (stockSpritePreviewFor(project.roamConfig?.flight_1) ??
+                      stockSpritePreviewFor(project.roamConfig?.flight_2))
+                    : undefined;
                   const upload1 = project.roamSheets?.flight1?.preview
                     ? sheepARef.current
                     : null;
                   const upload2 = project.roamSheets?.flight2?.preview
                     ? sheepBRef.current
                     : null;
-                  const sheepA = upload1 ?? upload2 ?? stockSheepARef.current;
+                  const sheepA = upload1 ?? upload2 ?? (hasNativeRoamFlight ? stockSheepARef.current : null);
                   const sheepB = upload1 && upload2 ? upload2 : null;
-                  const sheepImg = !cur.grounded && (sheepA || sheepB)
-                    ? Math.floor(lf / 4) % 2 === 0
-                      ? (sheepA ?? sheepB)
-                      : (sheepB ?? sheepA)
-                    : null;
+                  const isRoamFlying = !!cur.roamFlying;
+                  const sheepImg =
+                    isRoamFlying && (sheepA || sheepB)
+                      ? Math.floor(lf / 4) % 2 === 0
+                        ? (sheepA ?? sheepB)
+                        : (sheepB ?? sheepA)
+                      : null;
                   // Native sheep pick a cell from the heading and never rotate;
-                  // builder art honors its own anim, including roam. The old
-                  // branch forced roam on the primary sheet, which spun every
-                  // upload and hid the native body behind the placeholder.
-                  const nativeRole = roamRole.mode !== 'builder' && !(roamRole.mode === 'inherit' && builderActive);
+                  // builder art honors its own anim, including roam. Only switch
+                  // to takeoff/flight art when `cur.roamFlying` is true so ground
+                  // hops keep the walking body with roamTilt.
                   const bodyAsset = project.packArt?.strike_sprite;
                   const bodyFrames = Math.max(1, Math.round(bodyAsset?.frames ?? 1));
                   const stockRoamBody = stockSpritePreviewFor(
                     recordField(project, 'missile.sprite', project.body.sprite),
                   );
-                  if (nativeRole && sheepImg) {
+                  if (isRoamFlying && roamRole.mode === 'builder') {
+                    drawWithRole(roamRole, roamImgRef.current);
+                  } else if (isRoamFlying && roamRole.mode === 'inherit' && builderActive && msCfg) {
+                    drawWithRole(msCfg, missileImgRef.current);
+                  } else if (isRoamFlying && sheepImg) {
                     drawNativeStrip(ctx, sheepImg, {
                       x: cur.x,
                       y: cur.y,
@@ -2375,9 +2399,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       frames: flightSheet?.frames ?? stockFlightMeta?.frames,
                       directional: true,
                     });
-                  } else if (roamRole.mode === 'builder') {
-                    drawWithRole(roamRole, roamImgRef.current);
-                  } else if (roamRole.mode === 'inherit' && builderActive && msCfg) {
+                  } else if (builderActive && msCfg) {
                     drawWithRole(msCfg, missileImgRef.current);
                   } else if (packMissileImgRef.current && packMissileImgRef.current.complete && packMissileImgRef.current.naturalWidth > 0) {
                     if (bodyFrames >= 8) {
@@ -3040,6 +3062,18 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
  if (!activeEmitterSimIds.has(id)) emitterSimsRef.current.delete(id);
  }
  if (!activeEmitterSimIds.has('muzzle')) muzzleSimRef.current = null;
+ if (standaloneBlastAgeRef.current >= 0) {
+ renderExplosionBurst(
+ ctx,
+ Math.round(cam.cx),
+ Math.round(cam.cy),
+ standaloneBlastAgeRef.current,
+ { ...expCfg, enabled: true },
+ fxAssets,
+ tintCacheRef.current,
+ standaloneBlastSeedRef.current,
+ );
+ }
  reportStatus(shotTick);
  ctx.restore();
     }, [
@@ -3086,10 +3120,12 @@ useEffect(() => {
  const tick = (now: number) => {
  const dt = Math.min(100, Math.max(0, now - last));
  last = now;
- if (playingRef.current) {
+ const wantsTick = playingRef.current || standaloneBlastAgeRef.current >= 0;
+ if (wantsTick) {
  acc += dt;
  let steps = 0;
  while (acc >= STEP_MS && steps < 3) {
+ if (playingRef.current) {
  ambientTickRef.current += 1;
  const cur = shotTickRef.current;
  if (cur >= 0) {
@@ -3097,6 +3133,12 @@ useEffect(() => {
  shotTickRef.current = next >= cycleFramesRef.current ? (autoLoopRef.current ? 0 : -1) : next;
  } else if (autoLoopRef.current && !draggingRef.current && !shotHoldRef.current) {
  shotTickRef.current = 0;
+ }
+ }
+ if (standaloneBlastAgeRef.current >= 0) {
+ const nextAge = standaloneBlastAgeRef.current + 1;
+ standaloneBlastAgeRef.current =
+ nextAge >= standaloneBlastMaxFramesRef.current ? -1 : nextAge;
  }
  acc -= STEP_MS;
  steps += 1;

@@ -71,15 +71,17 @@ interface WorkbenchPanelBodyProps {
     opts?: { subTab?: string; focusCamera?: boolean },
   ) => void;
   onFocusStage: (preset: CameraPreset) => void;
+  onTriggerExplosion?: () => void;
 }
 
 const EffectsWindowContent: React.FC<{
   project: WeaponProject;
   onChange: (patch: Partial<WeaponProject>) => void;
   onFocusStage: (preset: CameraPreset) => void;
+  onTriggerExplosion?: () => void;
   subTab?: string;
   onChangeSubTab?: (tab: string) => void;
-}> = ({ project, onChange, onFocusStage, subTab, onChangeSubTab }) => {
+}> = ({ project, onChange, onFocusStage, onTriggerExplosion, subTab, onChangeSubTab }) => {
   const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'; label: string; active: boolean }[] = [];
   if (supportsRibbonTrail(project)) {
     tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
@@ -162,6 +164,7 @@ const EffectsWindowContent: React.FC<{
           onChange={onChange}
           hidePreview
           onFocusStage={() => onFocusStage('targets')}
+          onTriggerExplosion={onTriggerExplosion}
         />
       )}
       {cur === 'emitter' && (
@@ -278,6 +281,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
   onUpdateWeapon,
   onOpenWindow,
   onFocusStage,
+  onTriggerExplosion,
 }) => {
   if (id === 'loadout') {
     return (
@@ -325,6 +329,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
         project={project}
         onChange={onUpdateWeapon}
         onFocusStage={onFocusStage}
+        onTriggerExplosion={onTriggerExplosion}
         subTab={subTab}
         onChangeSubTab={onChangeSubTab}
       />
@@ -386,6 +391,7 @@ interface WorkbenchWindowManagerProps {
     opts?: { subTab?: string; focusCamera?: boolean },
   ) => void;
   onFocusStage: (preset: CameraPreset) => void;
+  onTriggerExplosion?: () => void;
   mode?: 'floating-only' | 'pinned-only' | 'all';
   highlightedPinnedId?: WorkbenchWindowId | null;
 }
@@ -410,6 +416,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   onResizeWindow,
   onOpenWindow,
   onFocusStage,
+  onTriggerExplosion,
   mode = 'floating-only',
   highlightedPinnedId = null,
 }) => {
@@ -608,6 +615,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                     onUpdateWeapon={onUpdateWeapon}
                     onOpenWindow={onOpenWindow}
                     onFocusStage={onFocusStage}
+                    onTriggerExplosion={onTriggerExplosion}
                   />
                 </div>
 
@@ -754,6 +762,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                     onUpdateWeapon={onUpdateWeapon}
                     onOpenWindow={onOpenWindow}
                     onFocusStage={onFocusStage}
+                    onTriggerExplosion={onTriggerExplosion}
                   />
                 </div>
                 <div

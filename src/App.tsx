@@ -89,6 +89,7 @@ import {
 } from './components/workbench/WorkbenchWindowManager';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
 import { WorkbenchHelpModal } from './components/workbench/WorkbenchHelpModal';
+import { WorkbenchRolePreviewStrip } from './components/workbench/WorkbenchRolePreviewStrip';
 import { t as __t, useLocale, count , Rich } from './i18n';
 
 /**
@@ -1231,6 +1232,7 @@ export default function App() {
           onToggleRight={() => setRightOpen((v) => !v)}
           searchInputRef={searchInputRef}
           mobileSearchSignal={mobileSearchSignal}
+          onOpenHelp={() => setIsHelpModalOpen(true)}
         />
 
         {importWarnings.length > 0 && (
@@ -1310,7 +1312,17 @@ export default function App() {
               onToggleGuides={() => setShowGuides((v) => !v)}
               showWall={showWall}
               onToggleWall={() => setShowWall((v) => !v)}
-              onOpenHelp={() => setIsHelpModalOpen(true)}
+            />
+          );
+
+          const renderRoleStrip = (
+            <WorkbenchRolePreviewStrip
+              project={project}
+              previewRole={previewFlightRole}
+              onSelectRole={(role) => {
+                setPreviewFlightRole(role);
+                triggerFire();
+              }}
             />
           );
 
@@ -1454,6 +1466,7 @@ export default function App() {
                       onUpdateWeapon={updateProject}
                       onOpenWindow={openOrFocusWindow}
                       onFocusStage={selectCameraPreset}
+                      onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
                     />
                   </div>
                 ) : mobileTab === 'tools' ? (
@@ -1526,6 +1539,7 @@ export default function App() {
                 <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                   {renderStageCanvas}
                   {renderStageTopBar}
+                  {renderRoleStrip}
                   {!pinDockOpen && pinnedWindows.length > 0 && (
                     <button
                       type="button"
@@ -1562,6 +1576,7 @@ export default function App() {
                     onResizeWindow={resizeWindow}
                     onOpenWindow={openOrFocusWindow}
                     onFocusStage={selectCameraPreset}
+                    onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
                   />
                   {renderHud(false)}
                 </main>
@@ -1647,6 +1662,7 @@ export default function App() {
                           onResizeWindow={resizeWindow}
                           onOpenWindow={openOrFocusWindow}
                           onFocusStage={selectCameraPreset}
+                          onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
                         />
                       ) : (
                         <div
@@ -1730,6 +1746,7 @@ export default function App() {
                   <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                     {renderStageCanvas}
                     {renderStageTopBar}
+                    {renderRoleStrip}
                   </main>
                   {renderHud(true)}
                 </div>

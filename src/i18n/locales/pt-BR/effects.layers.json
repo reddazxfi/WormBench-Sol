@@ -165,5 +165,7 @@
   "Tip orb flash": "Clarão de orbe na ponta",
   "WA Explode": "Explosão WA",
   "WA explosion graphic preset id (e.g. 100 = medium, 150 = banana/dynamite).": "ID da predefinição gráfica de explosão do WA (ex.: 100 = média, 150 = banana/dinamite).",
-  "explode spawns WA's full explosion sprite/sound/crater; blast deals custom radius damage, knockback and crater.": "explode gera o sprite, som e cratera completos do WA; blast causa dano, repulsão e cratera personalizados."
+  "explode spawns WA's full explosion sprite/sound/crater; blast deals custom radius damage, knockback and crater.": "explode gera o sprite, som e cratera completos do WA; blast causa dano, repulsão e cratera personalizados.",
+  "Explode": "Explodir",
+  "Preview custom explosion in the middle of the stage": "Testar explosão personalizada no centro do palco"
 }

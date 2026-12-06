@@ -52,6 +52,7 @@ export interface StageHandle {
   focusPreset: (preset: CameraPreset) => void;
   replayShot: () => void;
   stepFrame: (delta: number) => void;
+  triggerExplosion: () => void;
 }
 
 export interface StagePropAsset {

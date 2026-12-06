@@ -166,5 +166,7 @@
   "Tip orb flash": "Вспышка сферы на конце",
   "WA Explode": "Взрыв WA",
   "WA explosion graphic preset id (e.g. 100 = medium, 150 = banana/dynamite).": "ID графики взрыва WA (напр. 100 = средний, 150 = банан/динамит).",
-  "explode spawns WA's full explosion sprite/sound/crater; blast deals custom radius damage, knockback and crater.": "explode создаёт полный спрайт, звук и воронку WA; blast наносит настраиваемый урон по радиусу, отбрасывание и воронку."
+  "explode spawns WA's full explosion sprite/sound/crater; blast deals custom radius damage, knockback and crater.": "explode создаёт полный спрайт, звук и воронку WA; blast наносит настраиваемый урон по радиусу, отбрасывание и воронку.",
+  "Explode": "Взрыв",
+  "Preview custom explosion in the middle of the stage": "Показать свой взрыв в центре сцены"
 }

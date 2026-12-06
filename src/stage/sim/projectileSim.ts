@@ -33,6 +33,7 @@ export interface TrajPoint {
   digging?: boolean;
   homingActive?: boolean;
   grounded?: boolean;
+  roamFlying?: boolean;
 }
 
 export interface SimulatedClusterBit {
@@ -265,7 +266,7 @@ function simulateIllustrativeArc(
           px = 110;
           vx = Math.abs(vx);
         }
-        traj.push({ x: px, y: py, vx, vy, grounded: !hopping && py >= GROUND_Y - 6 });
+        traj.push({ x: px, y: py, vx, vy, grounded: true, roamFlying: false });
         if (i > 16) {
           const wormHit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 20);
           if (wormHit && i > 52) {
@@ -280,7 +281,7 @@ function simulateIllustrativeArc(
 
       // Flying Super Sheep: short walk on ground (0..13), then swoops into air
       const launched = i >= 14;
-      traj.push({ x: px, y: py, vx, vy, grounded: !launched });
+      traj.push({ x: px, y: py, vx, vy, grounded: !launched, roamFlying: launched });
       if (!launched) {
         px += vx;
         py = GROUND_Y - 5;
@@ -295,7 +296,7 @@ function simulateIllustrativeArc(
         if (i > 24) {
           const wormHit = layout.targets.find((w) => Math.hypot(w.x - px, w.y - py) < 22);
           if (wormHit) {
-            traj.push({ x: px, y: py, vx, vy, grounded: false });
+            traj.push({ x: px, y: py, vx, vy, grounded: false, roamFlying: true });
             impactIdx = i;
             impactSurface = 'worm';
             hitWormId = wormHit.id;
@@ -304,7 +305,7 @@ function simulateIllustrativeArc(
         }
         if (showWall && px >= WALL_X - 10) {
           px = WALL_X - 10;
-          traj.push({ x: px, y: py, vx, vy, grounded: false });
+          traj.push({ x: px, y: py, vx, vy, grounded: false, roamFlying: true });
           impactIdx = i;
           impactSurface = 'wall';
           break;

@@ -27,7 +27,7 @@ import {
   UnitNumberInput,
   buildTooltip,
 } from './RecordEditor';
-import { AlertTriangle, Sparkles, Volume2, Zap } from 'lucide-react';
+import { AlertTriangle, Flame, Sparkles, Volume2, Zap } from 'lucide-react';
 import { t as __t , Rich } from '../i18n';
 
 const RIBBON_DEFAULT: RibbonTrailConfig = {
@@ -101,6 +101,7 @@ interface CardProps {
   onChange: (updated: Partial<WeaponProject>) => void;
   hidePreview?: boolean;
   onFocusStage?: () => void;
+  onTriggerExplosion?: () => void;
 }
 
 const inputClass =
@@ -513,7 +514,7 @@ function BurstNumField({
   );
 }
 
-export function ExplosionEffectCard({ project, onChange, hidePreview = false, onFocusStage }: CardProps) {
+export function ExplosionEffectCard({ project, onChange, hidePreview = false, onFocusStage, onTriggerExplosion }: CardProps) {
   if (!supportsExplosionEffect(project)) return null;
   const isBeam = project.fireType === 'beam';
   const fx: ExplosionEffectConfig = project.explosionEffect ?? DEFAULT_EXPLOSION_EFFECT;
@@ -538,23 +539,36 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
             : 'Shockwave ring and squashed lens rendered from on_explode using beam, beam_glow, and optional smoke sheets.'
         }
         right={
-          <label
-            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
-              fx.enabled
-                ? 'border-forge-400/70 bg-forge-50/70 dark:border-forge-600/60 dark:bg-forge-950/35'
-                : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:hover:border-stone-600'
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={fx.enabled}
-              onChange={(e) => update({ enabled: e.target.checked })}
-              className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
-            />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              {isBeam ? __t('Enable Impact Explosion') : __t('Enable Burst')}
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            {onTriggerExplosion && (
+              <button
+                type="button"
+                onClick={onTriggerExplosion}
+                title={__t("Preview custom explosion in the middle of the stage")}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-stone-950 shadow-xs transition-colors hover:bg-amber-400 cursor-pointer whitespace-nowrap"
+              >
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{__t("Explode")}</span>
+              </button>
+            )}
+            <label
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
+                fx.enabled
+                  ? 'border-forge-400/70 bg-forge-50/70 dark:border-forge-600/60 dark:bg-forge-950/35'
+                  : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:hover:border-stone-600'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={fx.enabled}
+                onChange={(e) => update({ enabled: e.target.checked })}
+                className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+              />
+              <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                {isBeam ? __t('Enable Impact Explosion') : __t('Enable Burst')}
+              </span>
+            </label>
+          </div>
         }
       />
 

@@ -1,0 +1,820 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import type { FlightRoleArt, MissileAnimType, PackArtAsset, WeaponProject } from '../../types/weapon';
+import type { FlightRoleMode } from '../../stage/sim/projectileSim';
+import {
+  DEFAULT_DIG_ROLE_ART,
+  DEFAULT_ROAM_ROLE_ART,
+  DEFAULT_ROAM_TILT,
+  DEFAULT_ROLE_ART,
+  bitActionOf,
+} from '../../data/spriteBuilder';
+import { takeoverMissileActive } from '../../data/airstrike';
+import { recordField } from '../../utils/recordField';
+import { stockSpritePreviewFor } from '../../utils/stockSpritePreview';
+import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../../utils/digSpriteSequence';
+import { resolvePreviewSpriteStrip } from '../../utils/sheetFrames';
+import { assetUrl } from '../../utils/assetUrl';
+import {
+  drawFlightSprite,
+  drawNativeStrip,
+  drawPackArtProjectile,
+  evaluateFlightSpritePose,
+  type FlightTrajectorySample,
+} from '../../stage/render/flightSpriteRenderer';
+import normalIconSrc from '../../../spec/normal.png';
+import homingIconSrc from '../../../spec/hmissil1.png';
+import clustersIconSrc from '../../../spec/clusters.png';
+import homingClustletsIconSrc from '../../../spec/homing_clustlets.png';
+import roamIconSrc from '../../../spec/sspsheep1.png';
+import digIconSrc from '../../../spec/dig.png';
+import { t as __t } from '../../i18n';
+
+interface WorkbenchRolePreviewStripProps {
+  project: WeaponProject;
+  previewRole: FlightRoleMode;
+  onSelectRole: (role: FlightRoleMode) => void;
+}
+
+type RoleId = Exclude<FlightRoleMode, 'auto'>;
+
+interface RoleSpec {
+  id: RoleId;
+  label: string;
+  icon: string;
+  badge: string;
+  title: string;
+  kind: 'spb' | 'native' | 'super-native' | 'dig-native' | 'roam-native';
+  roleCfg?: Pick<
+    FlightRoleArt,
+    'anim' | 'frames' | 'fps' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror'
+  >;
+  isDig?: boolean;
+  isRoamCycle?: boolean;
+  url?: string;
+  altUrl?: string;
+  altFrames?: number;
+  frames?: number;
+  fps?: number;
+  packAsset?: PackArtAsset;
+  columns?: number;
+  recordAnim?: number;
+  digIds?: number[];
+  digConfig?: ReturnType<typeof effectiveDigConfig>;
+}
+
+const CANVAS_SIZE = 48;
+const DEFAULT_FALLBACK_URL = assetUrl('assets/defaults/default_hand_grenade.png');
+
+const ANIM_BADGE_MAP: Record<MissileAnimType, string> = {
+  track: 'Track',
+  rotation: 'Spin',
+  slow: 'Slow',
+  medium: 'Med',
+  fast: 'Fast',
+  roam: 'Roam',
+  none: 'Still',
+};
+
+function nativeAnimBadge(animNum: number): string {
+  const mode = Math.round(animNum);
+  if (mode === 2) return 'Track';
+  if (mode === 4) return 'Upright';
+  return 'Spin';
+}
+
+function buildSyntheticTraj(
+  mode: 'track' | 'spin' | 'roam',
+  tick: number,
+): { traj: FlightTrajectorySample[]; hopOffsetY: number } {
+  if (mode === 'track') {
+    const traj: FlightTrajectorySample[] = [];
+    for (let i = 0; i <= tick; i += 1) {
+      traj.push({ vx: 4, vy: -4, grounded: false });
+    }
+    return { traj, hopOffsetY: 0 };
+  }
+
+  if (mode === 'roam') {
+    const traj: FlightTrajectorySample[] = [];
+    for (let i = 0; i <= tick; i += 1) {
+      const phase = i % 40;
+      if (phase >= 16 && phase <= 31) {
+        const vy = -5.2 + (phase - 16) * 0.65;
+        traj.push({ vx: 3.5, vy, grounded: true });
+      } else {
+        traj.push({ vx: 3.5, vy: 0, grounded: true });
+      }
+    }
+    const curPhase = tick % 40;
+    const hopOffsetY =
+      curPhase >= 16 && curPhase <= 31
+        ? -Math.sin(((curPhase - 16) / 15) * Math.PI) * 5
+        : 0;
+    return { traj, hopOffsetY };
+  }
+
+  const traj: FlightTrajectorySample[] = [];
+  for (let i = 0; i <= tick; i += 1) {
+    traj.push({ vx: 4, vy: 0, grounded: false });
+  }
+  return { traj, hopOffsetY: 0 };
+}
+
+function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
+  const specs: RoleSpec[] = [];
+  const msCfg = project.missileSprite;
+  const isAirstrike = project.fireType === 'cursor' && !project.teleport;
+  const spbMainOn = isAirstrike ? takeoverMissileActive(project) : !!msCfg?.enabled;
+  const behaviorArt = project.behaviorArt ?? {};
+  const bitFlight = project.bitFlight ?? DEFAULT_ROLE_ART;
+
+  const mainRecordSprite =
+    project.fireType === 'arrow' && project.recordOverrides?.['missile.sprite'] === undefined
+      ? 'arrow'
+      : recordField(project, 'missile.sprite', project.body.sprite);
+  const mainStock = stockSpritePreviewFor(mainRecordSprite);
+  const mainPack = project.packArt?.strike_sprite;
+  const mainRecordAnim = Number(recordField(project, 'missile.animation', 0));
+
+  // 1. Main
+  if (spbMainOn && msCfg) {
+    specs.push({
+      id: 'primary',
+      label: __t('Main'),
+      icon: normalIconSrc,
+      badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
+      title: __t('Primary projectile (Sprite Builder)'),
+      kind: 'spb',
+      roleCfg: msCfg,
+      isRoamCycle: msCfg.anim === 'roam',
+      url: msCfg.sheetPreview || DEFAULT_FALLBACK_URL,
+    });
+  } else {
+    const url = mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL;
+    specs.push({
+      id: 'primary',
+      label: __t('Main'),
+      icon: normalIconSrc,
+      badge: mainPack || mainStock ? nativeAnimBadge(mainRecordAnim) : 'Default',
+      title: __t('Primary projectile (Native sprite)'),
+      kind: 'native',
+      url,
+      frames: mainPack?.frames ?? mainStock?.frames ?? 1,
+      fps: mainPack?.fps ?? mainStock?.fps ?? 15,
+      packAsset: mainPack,
+      columns: isAirstrike && mainPack ? 8 : 1,
+      recordAnim: mainRecordAnim,
+    });
+  }
+
+  // 2. Primary Homing
+  if (!isAirstrike && project.action === 'homing') {
+    const homingRole = behaviorArt.homing ?? DEFAULT_ROLE_ART;
+    if (spbMainOn && msCfg && homingRole.mode === 'builder') {
+      specs.push({
+        id: 'homing',
+        label: __t('Home'),
+        icon: homingIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[homingRole.anim] ?? 'Spin'}`,
+        title: __t('Homing guidance (Sprite Builder)'),
+        kind: 'spb',
+        roleCfg: homingRole,
+        isRoamCycle: homingRole.anim === 'roam',
+        url: homingRole.sheetPreview || DEFAULT_FALLBACK_URL,
+      });
+    } else if (spbMainOn && msCfg && homingRole.mode === 'inherit') {
+      specs.push({
+        id: 'homing',
+        label: __t('Home'),
+        icon: homingIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
+        title: __t('Homing guidance (Inherits Main SPB)'),
+        kind: 'spb',
+        roleCfg: msCfg,
+        isRoamCycle: msCfg.anim === 'roam',
+        url: msCfg.sheetPreview || DEFAULT_FALLBACK_URL,
+      });
+    } else {
+      const hStock = stockSpritePreviewFor(recordField(project, 'missile.homing.sprite', ''));
+      const hAnim = Number(recordField(project, 'missile.homing.animation', mainRecordAnim));
+      const fallbackUrl = mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL;
+      specs.push({
+        id: 'homing',
+        label: __t('Home'),
+        icon: homingIconSrc,
+        badge: hStock ? nativeAnimBadge(hAnim) : 'Native',
+        title: __t('Homing guidance (Native sprite)'),
+        kind: 'native',
+        url: hStock?.url || fallbackUrl,
+        frames: hStock?.frames ?? (mainPack?.frames ?? mainStock?.frames ?? 1),
+        fps: hStock?.fps ?? (mainPack?.fps ?? mainStock?.fps ?? 15),
+        packAsset: !hStock ? mainPack : undefined,
+        recordAnim: hAnim,
+      });
+    }
+  }
+
+  // 3. Cluster Bits
+  const clustersOn = project.burst === 'clusters';
+  let bitSpbOwner: { cfg: RoleSpec['roleCfg']; url: string } | null = null;
+  if (clustersOn) {
+    if (spbMainOn && msCfg && bitFlight.mode === 'builder') {
+      const bitUrl = bitFlight.sheetPreview || DEFAULT_FALLBACK_URL;
+      bitSpbOwner = { cfg: bitFlight, url: bitUrl };
+      specs.push({
+        id: 'clusters',
+        label: __t('Bits'),
+        icon: clustersIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[bitFlight.anim] ?? 'Spin'}`,
+        title: __t('Cluster bits (Sprite Builder)'),
+        kind: 'spb',
+        roleCfg: bitFlight,
+        isRoamCycle: bitFlight.anim === 'roam',
+        url: bitUrl,
+      });
+    } else if (spbMainOn && msCfg && bitFlight.mode === 'inherit') {
+      const mainUrl = msCfg.sheetPreview || DEFAULT_FALLBACK_URL;
+      bitSpbOwner = { cfg: msCfg, url: mainUrl };
+      specs.push({
+        id: 'clusters',
+        label: __t('Bits'),
+        icon: clustersIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
+        title: __t('Cluster bits (Inherits Main SPB)'),
+        kind: 'spb',
+        roleCfg: msCfg,
+        isRoamCycle: msCfg.anim === 'roam',
+        url: mainUrl,
+      });
+    } else {
+      const cPack = project.packArt?.cluster_sprite;
+      const cStock = stockSpritePreviewFor(
+        recordField(project, 'clusters.bit.sprite', project.body.clustlet.sprite),
+      );
+      const cAnim = Number(
+        recordField(project, 'clusters.bit.animation', project.body.clustlet.animation ?? 0),
+      );
+      specs.push({
+        id: 'clusters',
+        label: __t('Bits'),
+        icon: clustersIconSrc,
+        badge: cPack || cStock ? nativeAnimBadge(cAnim) : 'Default',
+        title: __t('Cluster bits (Native sprite)'),
+        kind: 'native',
+        url: cPack?.previewUrl || cStock?.url || DEFAULT_FALLBACK_URL,
+        frames: cPack?.frames ?? cStock?.frames ?? 1,
+        fps: cPack?.fps ?? cStock?.fps ?? 15,
+        packAsset: cPack,
+        recordAnim: cAnim,
+      });
+    }
+  }
+
+  // 4. Homing Cluster Bits
+  const bitAction = bitActionOf(project);
+  if (clustersOn && bitAction === 'homing') {
+    const homingBitRole = behaviorArt.homing_bit ?? DEFAULT_ROLE_ART;
+    if (spbMainOn && msCfg && homingBitRole.mode === 'builder') {
+      specs.push({
+        id: 'homing_bit',
+        label: __t('HomeBit'),
+        icon: homingClustletsIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[homingBitRole.anim] ?? 'Spin'}`,
+        title: __t('Homing cluster bits (Sprite Builder)'),
+        kind: 'spb',
+        roleCfg: homingBitRole,
+        isRoamCycle: homingBitRole.anim === 'roam',
+        url: homingBitRole.sheetPreview || DEFAULT_FALLBACK_URL,
+      });
+    } else if (spbMainOn && msCfg && homingBitRole.mode === 'inherit' && bitSpbOwner) {
+      specs.push({
+        id: 'homing_bit',
+        label: __t('HomeBit'),
+        icon: homingClustletsIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[bitSpbOwner.cfg?.anim ?? 'rotation'] ?? 'Spin'}`,
+        title: __t('Homing cluster bits (Inherits Bits SPB)'),
+        kind: 'spb',
+        roleCfg: bitSpbOwner.cfg,
+        isRoamCycle: bitSpbOwner.cfg?.anim === 'roam',
+        url: bitSpbOwner.url,
+      });
+    } else {
+      const hbPack = project.packArt?.cluster_homing_sprite;
+      const hbStock = stockSpritePreviewFor(
+        recordField(project, 'clusters.bit.homing.sprite', project.body.clustlet.homing_sprite ?? 0),
+      );
+      const hbAnim = Number(
+        recordField(
+          project,
+          'clusters.bit.homing.animation',
+          project.body.clustlet.homing_animation ?? project.body.clustlet.animation ?? 0,
+        ),
+      );
+      specs.push({
+        id: 'homing_bit',
+        label: __t('HomeBit'),
+        icon: homingClustletsIconSrc,
+        badge: hbPack || hbStock ? nativeAnimBadge(hbAnim) : 'Native',
+        title: __t('Homing cluster bits (Native sprite)'),
+        kind: 'native',
+        url: hbPack?.previewUrl || hbStock?.url || DEFAULT_FALLBACK_URL,
+        frames: hbPack?.frames ?? hbStock?.frames ?? 1,
+        fps: hbPack?.fps ?? hbStock?.fps ?? 15,
+        packAsset: hbPack,
+        recordAnim: hbAnim,
+      });
+    }
+  }
+
+  // 5. Roam / Super Sheep
+  if (!isAirstrike && project.action === 'roam') {
+    const roamRole = behaviorArt.roam ?? { ...DEFAULT_ROAM_ROLE_ART, mode: 'inherit' as const };
+    const hasNativeTakeoff =
+      !project.roamConfig?.grounded &&
+      (Number(project.roamConfig?.flight_1 || 0) > 0 ||
+        Number(project.roamConfig?.flight_2 || 0) > 0 ||
+        !!project.roamSheets?.flight1?.preview ||
+        !!project.roamSheets?.flight2?.preview);
+    const hasFlightTakeoff =
+      !project.roamConfig?.grounded &&
+      (hasNativeTakeoff || roamRole.mode === 'builder');
+
+    if (hasFlightTakeoff) {
+      if (spbMainOn && msCfg && roamRole.mode === 'builder') {
+        specs.push({
+          id: 'roam',
+          label: __t('Super'),
+          icon: roamIconSrc,
+          badge: `SPB · ${ANIM_BADGE_MAP[roamRole.anim] ?? 'Roam'}`,
+          title: __t('Super Sheep flight (Sprite Builder)'),
+          kind: 'spb',
+          roleCfg: roamRole,
+          isRoamCycle: roamRole.anim === 'roam',
+          url: roamRole.sheetPreview || DEFAULT_FALLBACK_URL,
+        });
+      } else if (spbMainOn && msCfg && roamRole.mode === 'inherit') {
+        specs.push({
+          id: 'roam',
+          label: __t('Super'),
+          icon: roamIconSrc,
+          badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
+          title: __t('Super Sheep flight (Inherits Main SPB)'),
+          kind: 'spb',
+          roleCfg: msCfg,
+          isRoamCycle: msCfg.anim === 'roam',
+          url: msCfg.sheetPreview || DEFAULT_FALLBACK_URL,
+        });
+      } else {
+        const up1 = project.roamSheets?.flight1;
+        const up2 = project.roamSheets?.flight2;
+        const st1 = stockSpritePreviewFor(project.roamConfig?.flight_1);
+        const st2 = stockSpritePreviewFor(project.roamConfig?.flight_2);
+        const primaryUrl = up1?.preview || up2?.preview || st1?.url || st2?.url || DEFAULT_FALLBACK_URL;
+        const altUrl = up1?.preview && up2?.preview ? up2.preview : (!up1 && !up2 && st1?.url && st2?.url && st1.url !== st2.url ? st2.url : undefined);
+        specs.push({
+          id: 'roam',
+          label: __t('Super'),
+          icon: roamIconSrc,
+          badge: 'Super',
+          title: __t('Super Sheep flight (cycles directional sheet)'),
+          kind: 'super-native',
+          url: primaryUrl,
+          altUrl,
+          frames: up1?.frames ?? up2?.frames ?? st1?.frames ?? st2?.frames ?? 32,
+          altFrames: up2?.frames ?? st2?.frames,
+          fps: up1?.fps ?? up2?.fps ?? st1?.fps ?? st2?.fps ?? 24,
+        });
+      }
+    } else if (spbMainOn && msCfg) {
+      specs.push({
+        id: 'roam',
+        label: __t('Roam'),
+        icon: roamIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Roam'}`,
+        title: __t('Grounded roam walk and jump (Sprite Builder)'),
+        kind: 'spb',
+        roleCfg: msCfg,
+        isRoamCycle: true,
+        url: msCfg.sheetPreview || DEFAULT_FALLBACK_URL,
+      });
+    } else {
+      specs.push({
+        id: 'roam',
+        label: __t('Roam'),
+        icon: roamIconSrc,
+        badge: 'Walk/Hop',
+        title: __t('Grounded roam walk and jump (Native sprite)'),
+        kind: 'roam-native',
+        url: mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL,
+        frames: mainPack?.frames ?? mainStock?.frames ?? 1,
+        fps: mainPack?.fps ?? mainStock?.fps ?? 15,
+        packAsset: mainPack,
+        recordAnim: mainRecordAnim,
+      });
+    }
+  }
+
+  // 6. Dig
+  const hasDig =
+    (!isAirstrike && project.action === 'dig') || (clustersOn && bitAction === 'dig');
+  if (hasDig) {
+    const digRole = behaviorArt.dig ?? DEFAULT_DIG_ROLE_ART;
+    const digUsesBitSheet =
+      project.action !== 'dig' && clustersOn && bitAction === 'dig';
+    const owner = digUsesBitSheet && bitSpbOwner ? bitSpbOwner : msCfg ? { cfg: msCfg, url: msCfg.sheetPreview || DEFAULT_FALLBACK_URL } : null;
+    if (spbMainOn && owner && digRole.mode !== 'native') {
+      const ownerFrames = owner.cfg?.frames ?? 1;
+      specs.push({
+        id: 'dig',
+        label: __t('Dig'),
+        icon: digIconSrc,
+        badge: `SPB · ${ANIM_BADGE_MAP[digRole.anim] ?? 'Track'}`,
+        title: __t('Digging state (Sprite Builder)'),
+        kind: 'spb',
+        roleCfg: {
+          ...digRole,
+          frames: digRole.frames > 1 ? digRole.frames : ownerFrames,
+        },
+        isDig: true,
+        isRoamCycle: digRole.anim === 'roam',
+        url: owner.url,
+      });
+    } else {
+      const digConfig = effectiveDigConfig(project);
+      const digIds = digSpriteIds(digConfig);
+      const firstDigMeta = digIds.length > 0 ? stockSpritePreviewFor(digIds[0]) : undefined;
+      specs.push({
+        id: 'dig',
+        label: __t('Dig'),
+        icon: digIconSrc,
+        badge: digIds.length > 0 ? 'Native' : 'Default',
+        title: __t('Digging state (Native sprites)'),
+        kind: 'dig-native',
+        url: firstDigMeta?.url || mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL,
+        digIds,
+        digConfig,
+      });
+    }
+  }
+
+  return specs;
+}
+
+const RoleMiniCanvas: React.FC<{
+  spec: RoleSpec;
+  project: WeaponProject;
+  tickRef: React.MutableRefObject<number>;
+  imgCache: React.MutableRefObject<Map<string, HTMLImageElement>>;
+  assetEpoch: number;
+}> = ({ spec, project, tickRef, imgCache, assetEpoch }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastDrawTick = -1;
+
+    const draw = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const tick = tickRef.current;
+      if (tick === lastDrawTick) {
+        raf = window.requestAnimationFrame(draw);
+        return;
+      }
+      lastDrawTick = tick;
+
+      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      ctx.imageSmoothingEnabled = false;
+
+      const msCfg = project.missileSprite;
+      const cx = CANVAS_SIZE / 2;
+      const cy = CANVAS_SIZE / 2;
+
+      if (spec.kind === 'spb' && spec.roleCfg) {
+        const img = spec.url ? imgCache.current.get(spec.url) : undefined;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const animMode = spec.roleCfg.anim || 'rotation';
+          const trajKind =
+            spec.isRoamCycle || animMode === 'roam'
+              ? 'roam'
+              : animMode === 'track'
+                ? 'track'
+                : 'spin';
+          const synthTick = trajKind === 'roam' ? (tick % 40) : (tick % 180);
+          const { traj, hopOffsetY } = buildSyntheticTraj(trajKind, synthTick);
+          const pose = evaluateFlightSpritePose(
+            traj,
+            synthTick,
+            spec.roleCfg,
+            {
+              size: msCfg?.size ?? 1,
+              angle: msCfg?.angle ?? 0,
+              offsetX: 0,
+              offsetY: 0,
+              roamTilt: msCfg?.roamTilt ?? DEFAULT_ROAM_TILT,
+            },
+            !!spec.isDig,
+          );
+          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, pose.frames, {
+            columns: 1,
+          });
+          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH) * pose.scaleMult);
+          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+          drawFlightSprite(
+            ctx,
+            img,
+            { ...pose, scaleMult: pose.scaleMult * fit },
+            cx,
+            cy + hopOffsetY,
+          );
+        }
+      } else if (spec.kind === 'super-native') {
+        const useAlt = spec.altUrl && Math.floor(tick / 4) % 2 === 1;
+        const chosenUrl = useAlt ? spec.altUrl : spec.url;
+        const img = chosenUrl ? imgCache.current.get(chosenUrl) : undefined;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const frames = useAlt ? (spec.altFrames ?? spec.frames ?? 32) : (spec.frames ?? 32);
+          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+            columns: spec.columns ?? 1,
+          });
+          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+          drawNativeStrip(ctx, img, {
+            x: cx,
+            y: cy,
+            tick,
+            frames: strip.frames,
+            fps: spec.fps ?? 24,
+            animate: true,
+            scale: fit,
+          });
+        }
+      } else if (spec.kind === 'dig-native') {
+        const digTick = tick % 28;
+        const digId = spec.digConfig ? digSpriteIdAt(spec.digConfig, digTick) : undefined;
+        const digMeta = digId !== undefined ? stockSpritePreviewFor(digId) : undefined;
+        const chosenUrl = digMeta?.url || spec.url;
+        const img = chosenUrl ? imgCache.current.get(chosenUrl) : undefined;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const frames = digMeta?.frames ?? 1;
+          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+            columns: spec.columns ?? 1,
+          });
+          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+          const synth = buildSyntheticTraj('spin', digTick);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(fit, fit);
+          drawPackArtProjectile(ctx, img, {
+            x: 0,
+            y: 0,
+            vx: 4,
+            vy: 0,
+            tick: digTick,
+            traj: synth.traj,
+            frames,
+            fps: digMeta?.fps ?? 15,
+            recordAnimation: 4,
+            animate: frames > 1,
+            columns: 1,
+          });
+          ctx.restore();
+        }
+      } else {
+        const img = spec.url ? imgCache.current.get(spec.url) : undefined;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const isRoam = spec.kind === 'roam-native';
+          const recAnim = spec.recordAnim ?? 0;
+          const synthMode = isRoam ? 'roam' : recAnim === 2 ? 'track' : 'spin';
+          const synthTick = synthMode === 'roam' ? (tick % 40) : (tick % 180);
+          const { traj, hopOffsetY } = buildSyntheticTraj(synthMode, synthTick);
+          const frames = spec.frames ?? 1;
+          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+            columns: spec.columns ?? 1,
+          });
+          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+
+          ctx.save();
+          ctx.translate(cx, cy + hopOffsetY);
+          ctx.scale(fit, fit);
+          if (isRoam && frames >= 8) {
+            drawNativeStrip(ctx, img, {
+              x: 0,
+              y: 0,
+              vx: 3.5,
+              vy: 0,
+              tick: synthTick,
+              frames,
+              fps: spec.fps ?? 15,
+              directional: true,
+            });
+          } else {
+            drawPackArtProjectile(ctx, img, {
+              x: 0,
+              y: 0,
+              vx: synthMode === 'track' ? 4 : 3.5,
+              vy: synthMode === 'track' ? -4 : 0,
+              tick: synthTick,
+              traj,
+              asset: spec.packAsset,
+              frames,
+              fps: spec.fps ?? 15,
+              recordAnimation: recAnim,
+              columns: spec.columns ?? 1,
+            });
+          }
+          ctx.restore();
+        }
+      }
+
+      raf = window.requestAnimationFrame(draw);
+    };
+
+    raf = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(raf);
+  }, [spec, project, tickRef, imgCache, assetEpoch]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={CANVAS_SIZE}
+      height={CANVAS_SIZE}
+      className="h-11 w-11 shrink-0"
+      style={{ imageRendering: 'pixelated' }}
+    />
+  );
+};
+
+export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps> = ({
+  project,
+  previewRole,
+  onSelectRole,
+}) => {
+  const [collapsed, setCollapsed] = useState(false);
+  const [assetEpoch, setAssetEpoch] = useState(0);
+  const tickRef = useRef(0);
+  const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+
+  const supported =
+    project.fireType === 'power' ||
+    project.fireType === 'arrow' ||
+    (project.fireType === 'cursor' && !project.teleport);
+
+  const specs = useMemo(
+    () => (supported ? buildRoleSpecs(project) : []),
+    [supported, project],
+  );
+
+  // Preload all referenced sprite URLs
+  useEffect(() => {
+    if (!supported) return;
+    const urls = new Set<string>();
+    for (const s of specs) {
+      if (s.url) urls.add(s.url);
+      if (s.altUrl) urls.add(s.altUrl);
+      if (s.digIds) {
+        for (const id of s.digIds) {
+          const meta = stockSpritePreviewFor(id);
+          if (meta?.url) urls.add(meta.url);
+        }
+      }
+    }
+
+    let cancelled = false;
+    for (const url of urls) {
+      if (imgCacheRef.current.has(url)) continue;
+      const img = new Image();
+      img.onload = () => {
+        if (!cancelled) setAssetEpoch((n) => n + 1);
+      };
+      img.onerror = () => {
+        if (!cancelled) setAssetEpoch((n) => n + 1);
+      };
+      img.src = url;
+      imgCacheRef.current.set(url, img);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [supported, specs]);
+
+  // Shared 50 Hz ticker for all role mini-canvases
+  useEffect(() => {
+    if (!supported || collapsed) return;
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    const step = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - last));
+      last = now;
+      acc += dt;
+      let steps = 0;
+      while (acc >= 20 && steps < 3) {
+        tickRef.current += 1;
+        acc -= 20;
+        steps += 1;
+      }
+      if (steps >= 3) acc = 0;
+      raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [supported, collapsed]);
+
+  if (!supported || specs.length === 0) return null;
+
+  return (
+    <div
+      role="region"
+      aria-label={__t('Per-role sprite preview')}
+      className="absolute right-2.5 top-2.5 z-20 hidden sm:flex flex-col items-end gap-1"
+    >
+      <div
+        className="flex flex-col overflow-hidden rounded-xl border shadow-lg"
+        style={{
+          backgroundColor: 'var(--wb-hud)',
+          borderColor: 'var(--wb-border)',
+        }}
+      >
+        <div
+          className="flex items-center justify-between gap-2 border-b px-2 py-1"
+          style={{ borderColor: 'var(--wb-border)' }}
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
+            {__t('Sprites')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? __t('Expand sprite role previews') : __t('Collapse sprite role previews')}
+            title={collapsed ? __t('Expand sprite role previews') : __t('Collapse sprite role previews')}
+            className="rounded p-0.5 text-stone-500 hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
+          >
+            {collapsed ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        {!collapsed && (
+          <div className="flex flex-wrap items-stretch justify-end gap-1 p-1.5 max-w-[360px] sm:max-w-[460px]">
+            {specs.map((spec) => {
+              const selected = previewRole === spec.id;
+              return (
+                <button
+                  key={spec.id}
+                  type="button"
+                  aria-pressed={selected}
+                  title={spec.title}
+                  onClick={() => onSelectRole(selected ? 'auto' : spec.id)}
+                  className={`group flex w-[68px] flex-col items-center gap-0.5 rounded-lg border px-1 py-1 text-center transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-forge-500 bg-forge-500/15 ring-1 ring-forge-500/60'
+                      : 'border-stone-200/90 bg-white/75 hover:border-forge-400/70 dark:border-stone-700/80 dark:bg-stone-950/75 dark:hover:border-forge-500/60'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-center gap-1">
+                    <img
+                      src={spec.icon}
+                      alt=""
+                      width={12}
+                      height={12}
+                      className="h-3 w-3 shrink-0 object-contain"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    <span className="truncate text-[10px] font-bold text-stone-800 dark:text-stone-100">
+                      {spec.label}
+                    </span>
+                  </div>
+
+                  <div className="flex h-11 w-11 items-center justify-center rounded-md bg-stone-900/85 dark:bg-stone-900">
+                    <RoleMiniCanvas
+                      spec={spec}
+                      project={project}
+                      tickRef={tickRef}
+                      imgCache={imgCacheRef}
+                      assetEpoch={assetEpoch}
+                    />
+                  </div>
+
+                  <span className="w-full truncate font-mono text-[9px] font-medium text-stone-500 dark:text-stone-400">
+                    {spec.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

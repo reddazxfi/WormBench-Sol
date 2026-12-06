@@ -357,7 +357,6 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     aimClip: {
       enabled: true,
       ticks: 16,
-      finish: 'endTurn',
       keys: [],
       echo: { enabled: false, count: 0, every: 1, fade: 0.6, blend: 'alpha' },
     } as WeaponProject['aimClip'],
@@ -405,7 +404,6 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     aimClip: {
       enabled: true,
       ticks: 16,
-      finish: 'endTurn',
       keys: [],
       echo: { enabled: false, count: 0, every: 1, fade: 0.6, blend: 'alpha' },
     } as WeaponProject['aimClip'],
@@ -454,7 +452,6 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     aimClip: {
       enabled: true,
       ticks: 16,
-      finish: 'endTurn',
       keys: [{ t: 8, angle: 0, dx: 0, dy: 0, scale: 1, alpha: 1, ease: 'out_quad' }],
       echo: { enabled: false, count: 0, every: 1, fade: 0.6, blend: 'alpha' },
     } as WeaponProject['aimClip'],
@@ -1273,7 +1270,6 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     aimClip: {
       enabled: true,
       ticks: 16,
-      finish: 'endTurn',
       keys: [{ t: 4, angle: 0, dx: 0, dy: 0, scale: 1, alpha: 1, ease: 'out_quad' }],
       echo: { enabled: false, count: 0, every: 1, fade: 0.6, blend: 'alpha' },
     } as WeaponProject['aimClip'],

@@ -1097,7 +1097,6 @@ return {
   const clip = p.aimClip;
   near('WF 47: the clip imports enabled', clip?.enabled, true);
   near('WF 47: the clip length', clip?.ticks, 16);
-  near('WF 47: the finish', clip?.finish, 'none');
   near('WF 47: the keys come back', clip?.keys.length, 4);
   near('WF 47: the strike key angle', clip?.keys[2]?.angle, 60);
   near('WF 47: the strike key easing', clip?.keys[2]?.ease, 'out_cubic');
@@ -1517,11 +1516,11 @@ return {
   // WA hands the turn over when the shot it fired is gone or the retreat runs
   // out, so a ghost that detonated on contact at the worm's feet still ended the
   // turn a frame after the swing. A nonzero `fuse` is also WA's "timed, not
-  // impact detonated" switch, so the ghost lives the donor/retreat window.
+  // impact detonated" switch, and it must outlive every scheme retreat.
   check(
-    'WF 50: the ghost outlives the retreat window',
-    lua.includes('fuse = 3000,'),
-    'a contact-detonated ghost ends the turn before the scheme retreat window is seen',
+    'WF 50: the ghost outlives every scheme retreat',
+    lua.includes('fuse = 3600000,'),
+    'a short ghost fuse ends the turn before the scheme retreat window is seen',
   );
   const ownRetreat: WeaponProject = {
     ...full,
@@ -1529,9 +1528,9 @@ return {
   };
   const ownRetreatLua = generateLuaCode(ownRetreat);
   check(
-    'WF 50: an author retreat moves the fuse with it',
-    ownRetreatLua.includes('retreat = 8000,') && ownRetreatLua.includes('fuse = 8000,'),
-    'the window and the ghost lifetime disagreed, so the shorter one ended the turn',
+    'WF 50: an author retreat does not shorten the ghost',
+    ownRetreatLua.includes('retreat = 8000,') && ownRetreatLua.includes('fuse = 3600000,'),
+    'the ghost timed out before the retreat window, so the weapon ended the turn',
   );
   check(
     'WF 50: the clip leaves the turn to the game',

@@ -1,5 +1,22 @@
 # WormBench Weapon Studio, Engineering Notes (API 5 / WormBench 1.0 RC3)
 
+### Turn time belongs to the scheme, not the swing
+
+The aim clip's `finish` option is gone. It existed only to call
+`wa.world.set_turn_clock(0)` when a swing ended, and that made the weapon decide
+whether the turn was over. `AimClipConfig` no longer has the field, the editor
+no longer imports it from old bundles, `wfws_swing.lua` no longer has the branch,
+and the generator does not write it. Old bundles that still carry
+`finish = "end_turn"` import with the field ignored and export without it.
+
+The melee ghost also had a shorter clock than the scheme. Its fuse was tied to
+the record's retreat (3000 ms by default), so a scheme with a longer retreat saw
+the turn end when the ghost expired, not when the scheme said. The ghost now
+uses a fixed long fuse, `3600000` ms, so it survives every scheme retreat and
+turn timer; WA still removes it when the turn actually ends. Turn flow is the
+scheme's and the record's native handling, never a timer inside the clip or the
+ghost.
+
 ### The Flame Thrower gets its own record group
 
 Sprays are WA's own family (fire type 1, method 1) and the engine's `flame_thrower`
@@ -2861,7 +2878,8 @@ so nothing leaves the worm: no projectile, no ammo change, no WA shot. That
 leaves turn flow to the clip, so `finish = "end_turn"` calls
 `wa.world.set_turn_clock(0)` when the last tick passes. `finish = "none"` is for
 a weapon whose hit box or custom `on_fire` ends the shot itself, which is where
-the melee plan's next phase goes.
+the melee plan's next phase goes. Superseded: the `finish` option and the clock
+call were removed; the scheme and native handling own turn flow.
 
 **Alpha needed no blend mode.** `wa.draw.quad` takes 0xAARRGGBB and
 `gpu.rs::quad_tint` premultiplies it, so a key below 1 simply fades the art. The
@@ -3296,7 +3314,7 @@ and stops the turn timer, so a long swing cannot run the turn out. The aim and
 facing at the press are latched for the whole clip, the art draws at full size
 (the 20-frame aim draw-out belongs to aiming, not to a cut), and at the end the
 worm is handed back with `worm:release(0, 0)` before `finish = "end_turn"` ends
-the turn.
+the turn. Superseded: the `finish` clock call was removed entirely.
 
 Two smaller bugs surfaced in the same pass:
 
@@ -5221,7 +5239,8 @@ ghost that detonated on contact at the worm's feet still ended the turn a frame
 after the swing. The record now writes `fuse = 5000` beside `retreat = 5000` (a
 nonzero `fuse` is WA's "timed, not impact detonated" switch), and the author's own
 `handling.retreat` moves both numbers together. It pops harmlessly, invisibly, at
-the moment the turn ends anyway.
+the moment the turn ends anyway. Superseded: the ghost now uses a fixed long fuse
+so it cannot time out before the scheme retreat (see the top section).
 
 `check_mod_import.ts` pins the three halves (no `eat_fire`, the ghost rows, no
 `finish`), the WF 50 entry in `test_pack/README.md` states what a player should
@@ -5370,7 +5389,7 @@ is the engine's geometry and sampling rather than an approximation.
 - Added a shared poison dose model (`src/data/poison.ts`, `PoisonDoseField.tsx`) using WA's native `worm:poison(n)` status call rather than an invalid `"poison"` hit kind:
   - `custom_explosion.lua` doses live worms within `max(blast_radius, visual_radius)` after `wa.world.blast`, matching the **Poison** preset (`mode = "blast"`, `poisonPower = 2`, matching `grenade.lua`).
   - `wfws_firing.lua` doses struck worms once per beam (`b.poisoned` guard so burn DoT ticks do not stack), `STAMP_HIT` calls `o:poison` on worm pierce, and melee callbacks append `victim:poison(n)` after hits.
-- Stopped melee claims from zeroing the turn clock (`not entry.melee` guards `finish = "end_turn"` in `wfws_sprite_builder.lua` / `wfws_swing.lua`), letting WA end the turn from its invisible ghost shot and effective retreat fuse window.
+- Stopped melee claims from zeroing the turn clock (`not entry.melee` guards `finish = "end_turn"` in `wfws_sprite_builder.lua` / `wfws_swing.lua`), letting WA end the turn from its invisible ghost shot and effective retreat fuse window. Superseded: `finish` and the clock call are gone, and the ghost fuse now outlives the scheme retreat.
 
 ### Swing/melee split (`wfws_swing.lua`) and native Tauri zip save (`wfws.sdk` 1.1.3)
 

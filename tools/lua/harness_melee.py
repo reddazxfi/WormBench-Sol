@@ -254,7 +254,6 @@ def build_spec(weapon="test.bat", weap_rotation=1, aim_clamp=None, follow_swing=
         "frames": 1,
         "swing": lua.table_from({
             "ticks": 16,
-            "finish": "end_turn",
             "keys": lua.table_from([
                 lua.table_from({"t": 0, "angle": 0, "dx": 0, "dy": 0, "scale": 1}),
                 lua.table_from({"t": 8, "angle": swing_angle, "dx": 0, "dy": 0, "scale": 1}),
@@ -377,7 +376,7 @@ check("no second take while swinging", len([e for e in EVENTS if e[0] == "take"]
 for n in range(12, 20):
     step(n, space=True)
 check("the clip releases the worm", ("release", 0, 0) in EVENTS)
-check("a melee swing ignores finish = end_turn", ("turn_clock", 0) not in EVENTS)
+check("a melee swing never touches the turn clock", ("turn_clock", 0) not in EVENTS)
 check("one take, one release",
       len([e for e in EVENTS if e[0] == "release"]) == 1,
       str([e for e in EVENTS if e[0] in ("take", "release")]))

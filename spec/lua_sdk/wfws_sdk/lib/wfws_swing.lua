@@ -27,7 +27,7 @@ end
 -- added to the drawn one, a dx/dy in sheet pixels, a size multiplier, an
 -- optional strip frame and alpha, and the easing that reaches it. `M.clip_pose`
 -- is a pure function of the ticks since the press, which is what keeps the two
--- halves honest: the simulation decides *when* (the key edge, the finish) and
+-- halves honest: the simulation decides *when* (the key edge, the clip end) and
 -- the draw decides *how it looks*, from the same arithmetic the editor's
 -- preview runs. Nothing here reads the render clock, and nothing writes state
 -- from inside `wa.on.draw`.
@@ -120,7 +120,6 @@ function M.prepare_clip(clip)
   return {
     keys = keys,
     ticks = math.max(1, math.floor(clip.ticks or keys[#keys].t or 1)),
-    finish = clip.finish,
     -- The trail behind a swing: the same clip evaluated at earlier ticks, each
     -- ghost fainter than the last. Nothing is recorded, because the pose is a
     -- pure function of the tick, so a ghost costs one `clip_pose` and one quad.
@@ -477,14 +476,8 @@ function M.ensure(hold_entries, clamp_aim)
               wa.log(("[melee] swing done: %d ticks, %d hit(s)")
                 :format(entry.clip.ticks, st.hits or 0))
             end
-            -- A melee swing fires a ghost shot and WA owns the turn; zeroing
-            -- the clock here would skip the retreat window and end the turn
-            -- the frame the clip ran out. `finish` belongs to a clip-only
-            -- weapon that ate the fire and has nothing else to end it.
-            if not entry.melee and entry.clip.finish == "end_turn"
-              and wa.world.set_turn_clock then
-              --wa.world.set_turn_clock(0)
-            end
+            -- The clip ends here. The scheme and the weapon's native handling
+            -- own turn flow, so nothing in the swing changes the turn clock.
           end
         elseif holds and space and not st.space then
           -- One press, one swing: the edge is the turn player's synchronised

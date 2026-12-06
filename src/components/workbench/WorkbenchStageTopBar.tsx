@@ -1,5 +1,5 @@
 import React from 'react';
-import { Grid3X3, Maximize2, Minus, Plus, Shield, Target, Zap } from 'lucide-react';
+import { Grid3X3, HelpCircle, Maximize2, Minus, Plus, Shield, Target } from 'lucide-react';
 import type { CameraPreset } from '../../stage/types';
 import { t as __t } from '../../i18n';
 
@@ -15,7 +15,7 @@ interface WorkbenchStageTopBarProps {
   onToggleGuides: () => void;
   showWall: boolean;
   onToggleWall: () => void;
-  onFire: () => void;
+  onOpenHelp: () => void;
 }
 
 const CAM_PRESETS: { id: CameraPreset; label: string; title: string }[] = [
@@ -38,7 +38,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
   onToggleGuides,
   showWall,
   onToggleWall,
-  onFire,
+  onOpenHelp,
 }) => {
   const zoomPct = Math.round(cameraZoom * 100);
 
@@ -184,15 +184,16 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
 
       <div className="h-4 w-px bg-stone-200 dark:bg-stone-700/80" aria-hidden="true" />
 
-      {/* Fire trigger */}
+      {/* Help trigger */}
       <button
         type="button"
-        onClick={onFire}
-        title={__t("Fire / replay weapon sequence (Space)")}
-        className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-bold text-stone-950 shadow-xs transition-colors hover:bg-amber-400 cursor-pointer whitespace-nowrap"
+        onClick={onOpenHelp}
+        title={__t("Help, tutorial & shortcuts")}
+        aria-label={__t("Open Help and Tutorial")}
+        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-500/22 dark:border-sky-400/40 dark:text-sky-200 dark:hover:bg-sky-500/30 cursor-pointer whitespace-nowrap"
       >
-        <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{__t("Fire")}</span>
+        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{__t("Help")}</span>
       </button>
     </div>
   );

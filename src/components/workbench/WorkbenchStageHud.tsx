@@ -6,8 +6,8 @@ import {
   Play,
   Plus,
   Repeat,
-  RotateCcw,
   StepForward,
+  Zap,
 } from 'lucide-react';
 import type { PosePreviewMode, StageStatus, StageStatusBus } from '../../stage/types';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
@@ -19,7 +19,7 @@ interface WorkbenchStageHudProps {
   onStepFrame: () => void;
   autoLoop: boolean;
   onToggleLoop: () => void;
-  onReplay: () => void;
+  onFire: () => void;
   statusBus: StageStatusBus;
   onScrubFrame: (frame: number) => void;
   posePreview: PosePreviewMode;
@@ -75,7 +75,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
   onStepFrame,
   autoLoop,
   onToggleLoop,
-  onReplay,
+  onFire,
   statusBus,
   onScrubFrame,
   posePreview,
@@ -148,12 +148,13 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
 
         <button
           type="button"
-          onClick={onReplay}
-          aria-label={__t("Replay shot")}
-          title={__t("Replay shot (Space)")}
-          className="shrink-0 rounded-md border border-stone-200 bg-white p-1 text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
+          onClick={onFire}
+          aria-label={__t("Fire weapon")}
+          title={__t("Fire weapon (Space)")}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500 px-2 py-1 text-[10px] font-bold text-stone-950 shadow-xs transition-colors hover:bg-amber-400 cursor-pointer whitespace-nowrap"
         >
-          <RotateCcw className="h-3 w-3" />
+          <Zap className="h-3 w-3" aria-hidden="true" />
+          <span>{__t("Fire")}</span>
         </button>
 
         <StageScrubber statusBus={statusBus} onScrubFrame={onScrubFrame} compact />
@@ -278,13 +279,13 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
 
         <button
           type="button"
-          onClick={onReplay}
-          aria-label={__t("Replay shot")}
-          title={__t("Replay shot (Space)")}
-          className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
+          onClick={onFire}
+          aria-label={__t("Fire weapon")}
+          title={__t("Fire weapon (Space)")}
+          className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-1 text-[11px] font-bold text-stone-950 shadow-xs transition-colors hover:bg-amber-400 cursor-pointer whitespace-nowrap"
         >
-          <RotateCcw className="h-3 w-3" />
-          <span className="hidden sm:inline">{__t("Replay")}</span>
+          <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{__t("Fire")}</span>
         </button>
 
         <StageScrubber statusBus={statusBus} onScrubFrame={onScrubFrame} />

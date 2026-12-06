@@ -69,6 +69,10 @@ export interface AimEchoConfig {
   blend: 'alpha' | 'add';
 }
 
+/**
+ * A clip animates the held art only. It never ends the turn: the scheme and
+ * the weapon's native handling own when the turn ends.
+ */
 export interface AimClipConfig {
   enabled: boolean;
   /** Length of the swing in 50 Hz ticks (20 ms each). */
@@ -76,14 +80,6 @@ export interface AimClipConfig {
   keys: AimClipKey[];
   /** The ghost trail drawn behind the swing. */
   echo: AimEchoConfig;
-  /**
-   * What happens when the clip runs out. `endTurn` hands the turn back
-   * (`wa.world.set_turn_clock(0)`) because the claim eats WA's fire, so
-   * without it the worm would sit in its aim pose with no way out. A melee
-   * claim ignores it: its ghost shot lets WA end the turn on the retreat
-   * clock, and zeroing that clock would skip the window the player keeps.
-   */
-  finish: 'none' | 'endTurn';
 }
 
 /** The easing names, in the order the select shows them. */
@@ -203,7 +199,6 @@ export const DEFAULT_AIM_ECHO: AimEchoConfig = {
 export const DEFAULT_AIM_CLIP: AimClipConfig = {
   enabled: false,
   ticks: 16,
-  finish: 'none',
   echo: { ...DEFAULT_AIM_ECHO },
   keys: [
     { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, alpha: 1, ease: 'out_quad' },

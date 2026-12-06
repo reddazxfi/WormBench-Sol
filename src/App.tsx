@@ -56,8 +56,6 @@ import {
   type PosePreviewMode,
   type StageLayout,
   type StageHandle,
-  type StageStatus,
-  type StageStatusBus,
   type StageTheme,
   type StageViewportMetrics,
 } from './stage/types';
@@ -90,40 +88,8 @@ import {
   type FloatingWindowState,
 } from './components/workbench/WorkbenchWindowManager';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
+import { WorkbenchHelpModal } from './components/workbench/WorkbenchHelpModal';
 import { t as __t, useLocale, count , Rich } from './i18n';
-
-const StageReadoutPill: React.FC<{
-  statusBus: StageStatusBus;
-  aimDeg: number;
-  themeName: string;
-}> = ({ statusBus, aimDeg, themeName }) => {
-  const [status, setStatus] = useState<StageStatus>(() => statusBus.get());
-
-  useEffect(() => {
-    setStatus(statusBus.get());
-    return statusBus.subscribe(setStatus);
-  }, [statusBus]);
-
-  return (
-    <div
-      className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[10px] text-stone-700 shadow-sm tabular-nums dark:text-stone-200"
-      style={{
-        backgroundColor: 'var(--wb-hud)',
-        borderColor: 'var(--wb-border)',
-      }}
-    >
-      <span className="font-semibold">{__t(status.label)}</span>
-      <span className="text-stone-400" aria-hidden="true">·</span>
-      <span>{__t('Aim')} {aimDeg > 0 ? `+${aimDeg}°` : `${aimDeg}°`}</span>
-      <span className="hidden text-stone-400 xl:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-500 dark:text-stone-400 xl:inline">
-        {themeName}
-      </span>
-      <span className="hidden text-stone-400 2xl:inline" aria-hidden="true">·</span>
-      <span className="hidden text-stone-400 2xl:inline">{__t("Wheel: Zoom · Shift/Right-Drag: Pan")}</span>
-    </div>
-  );
-};
 
 /**
  * A fresh project is WA's own Grenade.
@@ -248,6 +214,7 @@ export default function App() {
   const [isModBrowserOpen, setIsModBrowserOpen] = useState(false);
   const [isPxlModalOpen, setIsPxlModalOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
   const [pxlLibraries, setPxlLibraries] = useState<PxlLibrary[]>([]);
   const [activePxlScope, setActivePxlScope] = useState<PxlActiveScope | undefined>(undefined);
   const [pickerRequest, setPickerRequest] = useState<PxlPickerRequest | null>(null);
@@ -861,7 +828,8 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'p') {
         setPlaying((p) => !p);
       } else if (e.key === 'Escape') {
-        if (isThemeModalOpen) setIsThemeModalOpen(false);
+        if (isHelpModalOpen) setIsHelpModalOpen(false);
+        else if (isThemeModalOpen) setIsThemeModalOpen(false);
         else {
           const floatingOnly = windows.filter((w) => !w.pinned);
           if (floatingOnly.length > 0) {
@@ -877,7 +845,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isThemeModalOpen, windows, panels, isDesktop]);
+  }, [isHelpModalOpen, isThemeModalOpen, windows, panels, isDesktop]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1342,7 +1310,7 @@ export default function App() {
               onToggleGuides={() => setShowGuides((v) => !v)}
               showWall={showWall}
               onToggleWall={() => setShowWall((v) => !v)}
-              onFire={triggerFire}
+              onOpenHelp={() => setIsHelpModalOpen(true)}
             />
           );
 
@@ -1360,7 +1328,7 @@ export default function App() {
               }}
               autoLoop={autoLoop}
               onToggleLoop={() => setAutoLoop((v) => !v)}
-              onReplay={triggerFire}
+              onFire={triggerFire}
               statusBus={stageStatusBus}
               onScrubFrame={(frame) => {
                 setPlaying(false);
@@ -1558,11 +1526,6 @@ export default function App() {
                 <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                   {renderStageCanvas}
                   {renderStageTopBar}
-                  <StageReadoutPill
-                    statusBus={stageStatusBus}
-                    aimDeg={aimDeg}
-                    themeName={activeTheme.name}
-                  />
                   {!pinDockOpen && pinnedWindows.length > 0 && (
                     <button
                       type="button"
@@ -1767,11 +1730,6 @@ export default function App() {
                   <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                     {renderStageCanvas}
                     {renderStageTopBar}
-                    <StageReadoutPill
-                      statusBus={stageStatusBus}
-                      aimDeg={aimDeg}
-                      themeName={activeTheme.name}
-                    />
                   </main>
                   {renderHud(true)}
                 </div>
@@ -1785,11 +1743,6 @@ export default function App() {
               <main ref={viewportRef} className="relative h-[42vh] min-h-[180px] shrink-0 overflow-hidden">
                 {renderStageCanvas}
                 {renderStageTopBar}
-                <StageReadoutPill
-                  statusBus={stageStatusBus}
-                  aimDeg={aimDeg}
-                  themeName={activeTheme.name}
-                />
               </main>
               {renderHud(true)}
               {renderMobileDrawer('border-t')}
@@ -1813,6 +1766,11 @@ export default function App() {
         />
 
         {/* Modals */}
+        <WorkbenchHelpModal
+          open={isHelpModalOpen}
+          onClose={() => setIsHelpModalOpen(false)}
+        />
+
         <StageThemeModal
           open={isThemeModalOpen}
           onClose={() => setIsThemeModalOpen(false)}

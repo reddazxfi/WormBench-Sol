@@ -1906,7 +1906,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 16,
-        finish: 'none',
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
           { t: 4, angle: -25, dx: -2, dy: 2, scale: 1, ease: 'in_quad' },
@@ -1951,7 +1950,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 20,
-        finish: 'none',
         echo: { enabled: true, count: 5, every: 3, fade: 0.6, blend: 'add' },
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
@@ -2038,7 +2036,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 16,
-        finish: 'none',
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
           { t: 4, angle: -25, dx: -2, dy: 2, scale: 1, ease: 'in_quad' },
@@ -2069,9 +2066,9 @@ const TESTS: TestCase[] = [
       },
     }),
     intent:
-      'The melee strike: Space swings the held art, and on the hit frame the scan box the panel draws in red is tested against the living worms in front of the striker. The swing takes the worm (`worm:take{ turn = "freeze" }`), so the clip is the clock rather than WA`s worm states, and the weapon fires for real: an invisible ghost shot (no art, no trail, no blast, no damage, no sound) is what lets WA take the ammo, play its launch step and end the turn by its own rules, with a 5 s retreat window.',
+      'The melee strike: Space swings the held art, and on the hit frame the scan box the panel draws in red is tested against the living worms in front of the striker. The swing takes the worm (`worm:take{ turn = "freeze" }`), so the clip is the clock rather than WA`s worm states, and the weapon fires for real: an invisible ghost shot (no art, no trail, no blast, no damage, no sound) is what lets WA take the ammo, play its launch step and end the turn by its own rules.',
     expect:
-      'Pressing Space freezes the worm and plays all 16 ticks of the swing, a worm standing in the box (in front, within the reach and the arc) takes 24 damage on tick 8 and is thrown away from the striker with a little lift, the swinger is never hit, and each worm only takes it once per swing. One ammo is used, nothing visible leaves the worm (the shot has no art, no trail, no blast and no damage), and the turn ends when WA says so: the retreat window (5 s) is the control kept until the ghost dies or Space is pressed. The hit itself is silent (the default `hit_sound = 0`), while a swing that takes nobody plays the default whiff, `miss_sound = 96`, at the striker.',
+      'Pressing Space freezes the worm and plays all 16 ticks of the swing, a worm standing in the box (in front, within the reach and the arc) takes 24 damage on tick 8 and is thrown away from the striker with a little lift, the swinger is never hit, and each worm only takes it once per swing. One ammo is used, nothing visible leaves the worm (the shot has no art, no trail, no blast and no damage), and the turn ends when WA says so: the scheme retreat window is the control kept after the swing. The hit itself is silent (the default `hit_sound = 0`), while a swing that takes nobody plays the default whiff, `miss_sound = 96`, at the striker.',
     watch:
       'No damage at all (the `melee` table not registered because `sb.hold` took the engine path, the hit frame past the end of the clip, or the swing never starting: the log would then show no `swing at tick` line), nothing drawn for the whole clip while the strike lands (the draw pass comparing worm handles instead of `worm.id`), the animation playing for one frame and stopping (the clip still gated on an aim state instead of the swing), damage on every frame the box overlaps (the once-per-worm table not resetting per swing), the swinger hurting itself (spare_shooter), a worm behind the striker taking it (the scan vector mirrored wrongly, so the box points backwards on one side), a sheep or any art flying out of the worm (the record is not a ghost: check `missile.sprite = 0` and `action = "none"`), a boom or a crater (the ghost still blasts), or the turn hanging with no end (no retreat window and no `after_use`). Set `log = true` (it is on here) and read the `[melee]` lines.',
   },
@@ -2097,7 +2094,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 24,
-        finish: 'none',
         // A cut that goes one way and comes back, so a strike per swing angle is
         // visible: the clip's own angle turns each box.
         keys: [
@@ -2139,7 +2135,7 @@ const TESTS: TestCase[] = [
     intent:
       'A three-hit melee combo: the swing lands one strike at frame 8, another at 16 and a finisher at 22, each with its own damage and throw, each following the clip`s angle at its own frame. `hits = { { frame, damage, power, lift }, ... }` in the `sb.hold` spec; the `hit` callback receives the strike as its fourth argument so it can use `hit.damage`.',
     expect:
-      'One Space press, three separate hits on a worm standing in the box: 10 damage, then 12, then 16 (38 in all), thrown harder by each, with the third lifting the victim. Each hit lands once, on its own tick; the swing plays its full 24 ticks, and the turn ends by its own rules once the ghost shot it fired resolves. Each landed strike plays its own sample when it names one (id 6, then id 32) and `hit_sound` (96) otherwise, at the victim, and a strike that takes nobody plays `miss_sound` at the striker, so a swing into thin air is heard as a whiff. Read the `[melee] hit n/3 at frame ...` lines.',
+      'One Space press, three separate hits on a worm standing in the box: 10 damage, then 12, then 16 (38 in all), thrown harder by each, with the third lifting the victim. Each hit lands once, on its own tick; the swing plays its full 24 ticks, and the turn ends by its own rules once the scheme retreat runs out. Each landed strike plays its own sample when it names one (id 6, then id 32) and `hit_sound` (96) otherwise, at the victim, and a strike that takes nobody plays `miss_sound` at the striker, so a swing into thin air is heard as a whiff. Read the `[melee] hit n/3 at frame ...` lines.',
     watch:
       'One hit only (the SDK reading `hit_frame` and ignoring `hits`), all three landing on the same tick (the strikes not sorted, or `tick >=` compared against the wrong frame), the same damage three times (the callback ignoring its fourth argument), every strike throwing the same (per-hit `power`/`lift` not read), a worm hit twice by one strike (`once` not kept per strike), the swing ending after the first hit, three sounds on a single landed strike (the sound played per worm instead of per strike), one sample for all three strikes (a row own `sound`/`wav`/`priority` not read, so every strike plays the weapon hit sound), or no whiff on an empty swing (`miss_sound` dropped, or `wa.sound` missing from the engine build).',
   },
@@ -2168,7 +2164,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 16,
-        finish: 'none',
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
           { t: 8, angle: 45, dx: 2, dy: -2, scale: 1.1, ease: 'out_cubic' },
@@ -2555,7 +2550,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 16,
-        finish: 'none',
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
           { t: 16, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
@@ -2615,7 +2609,6 @@ const TESTS: TestCase[] = [
       aimClip: {
         enabled: true,
         ticks: 20,
-        finish: 'none',
         keys: [
           { t: 0, angle: 0, dx: 0, dy: 0, scale: 1, ease: 'out_quad' },
           { t: 8, angle: -55, dx: 2, dy: -4, scale: 1.08, ease: 'out_cubic' },

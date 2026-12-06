@@ -244,7 +244,6 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
     aimClip: {
       enabled: true,
       ticks: 20,
-      finish: 'endTurn',
       keys: [{ t: 0, angle: 0, dx: 0, dy: 0, scale: 1 }],
     } as unknown as WeaponProject['aimClip'],
     melee: {

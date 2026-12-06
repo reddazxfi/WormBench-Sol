@@ -4039,9 +4039,9 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesSwing && !meleeGhost) {
     // Space plays the clip instead of firing. WA's dispatch is eaten, so
-    // nothing leaves the worm; the clip's `finish` hands the turn back. A melee
-    // claim does the opposite: it fires a ghost shot so WA, not the clip, owns
-    // the turn (see `meleeGhost`).
+    // nothing leaves the worm. The clip never ends the turn itself: the scheme
+    // and the weapon's native handling own turn flow. A melee claim fires a
+    // ghost shot so WA, not the clip, owns it (see `meleeGhost`).
     lines.push('      eat_fire = true,');
   }
 
@@ -4510,12 +4510,11 @@ export function generateLuaCode(project: WeaponProject): string {
   handlingInt('handling.shots', 'shots');
   handlingBool('handling.ends_turn', 'ends_turn');
   handlingInt('handling.retreat', 'retreat');
-  // A melee's ghost shot lifetime is aligned to the effective retreat window
-  // (author override when present, otherwise the donor/scheme baseline), without
-  // hardcoding a `handling.retreat` override so the scheme owns turn flow.
-  const ghostWindowMs = meleeGhost
-    ? Math.max(500, Math.round(Number(override('handling.retreat') ?? baseOverrides['handling.retreat'] ?? 3000)))
-    : 0;
+  // A melee's ghost shot only exists so WA takes the ammo and runs its own
+  // launch and retreat. Its fuse must outlive every scheme retreat and turn
+  // timer, or the shot would vanish first and end the turn on the weapon's
+  // clock. WA removes the shot at turn end, so a long fuse is safe.
+  const ghostFuseMs = meleeGhost ? 3_600_000 : 0;
   if (handlingRows.length > 0) {
     lines.push('      handling = {');
     lines.push(...handlingRows);
@@ -4747,13 +4746,11 @@ export function generateLuaCode(project: WeaponProject): string {
     // `fuse` (0x8C) and `countdown` (0x88) are separate native timers.
     const fuseChanged = bodyChanged('fuse') || bodyChanged('fuse_time_ms');
     if (meleeGhost) {
-      // The ghost has to outlive the retreat. WA hands the turn over the moment
-      // the shot it fired is gone, so a missile that dies on contact with the
-      // ground at the worm's feet ends the turn a frame after the swing and the
-      // retreat window is never seen. A nonzero `fuse` is also WA's "timed, not
-      // impact detonated" switch, so the ghost lives the window and then pops
-      // harmlessly (`power = 0`, no sound), letting the scheme/turn rules finish.
-      lines.push(`        fuse = ${ghostWindowMs},`);
+      // WA hands the turn over the moment the shot it fired is gone, so the
+      // ghost must not time out during the scheme's retreat. A nonzero `fuse`
+      // is also WA's "timed, not impact detonated" switch, and WA removes the
+      // shot when the turn actually ends.
+      lines.push(`        fuse = ${ghostFuseMs},`);
     } else if (usesAirstrikeMissile) {
       // `wa.weapons.launch` reads the missile's lifetime from `missile.fuse` (`0`
       // detonates on spawn), so never emit `fuse = 0` inside an airstrike

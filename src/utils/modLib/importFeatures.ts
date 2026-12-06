@@ -1355,7 +1355,7 @@ export async function readBundleFeatures(args: {
           }
         : {}),
     };
-    // `swing = { ticks, finish, keys = { { t, angle, dx, dy, ... } } }`: the
+    // `swing = { ticks, keys = { { t, angle, dx, dy, ... } } }`: the
     // Space clip `sb.hold` plays on the held art. Keys are data, so they read
     // back exactly; an unrecognised easing falls back to the default.
     const swingTable = isTable(holdTable.swing)
@@ -1402,7 +1402,6 @@ export async function readBundleFeatures(args: {
         project.aimClip = {
           enabled: true,
           ticks: Math.max(1, Math.round(num(swingTable.ticks) ?? keys[keys.length - 1].t)),
-          finish: str(swingTable.finish) === 'end_turn' ? 'endTurn' : 'none',
           keys,
           echo,
         };

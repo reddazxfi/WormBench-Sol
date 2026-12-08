@@ -34,6 +34,7 @@ export const STAMP_MAX_CELL = 256;
  * the stamped picture, not in a `utility` record group.
  */
 export function supportsTerrainStamp(project: WeaponProject): boolean {
+  if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     (project.fireType === 'cursor' &&

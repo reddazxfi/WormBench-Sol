@@ -8,13 +8,16 @@
  * the loader refuses the sheet and the sprite is missing for the whole weapon,
  * which is why the editor warns before an export can carry it.
  */
+/** The most frames a builder sheet control accepts. */
+export const MAX_SHEET_FRAMES = 128;
+
 export interface FrameFit {
   /** `height / frames`, floored, in pixels. */
   cell: number;
   /** Pixels left over by the division; 0 means the sheet slices evenly. */
   remainder: number;
   ok: boolean;
-  /** Frame counts (2..64) that divide the height evenly, for the suggestion. */
+  /** Frame counts (2..128) that divide the height evenly, for the suggestion. */
   divisors: number[];
 }
 
@@ -26,7 +29,7 @@ export function frameFit(
   if (!width || !height || !frames || frames <= 1) return null;
   const remainder = height % frames;
   const divisors: number[] = [];
-  for (let n = 2; n <= Math.min(64, height); n += 1) {
+  for (let n = 2; n <= Math.min(MAX_SHEET_FRAMES, height); n += 1) {
     if (height % n === 0) divisors.push(n);
   }
   return { cell: Math.floor(height / frames), remainder, ok: remainder === 0, divisors };

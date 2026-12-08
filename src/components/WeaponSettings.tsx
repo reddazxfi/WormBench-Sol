@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WeaponOptionsPanel } from './WeaponOptionsPanel';
 import { WeaponProject, FireType } from '../types/weapon';
 import { STOCK_BY_ID, STOCK_WEAPONS, StockWeaponInfo } from '../data/stockWeapons';
@@ -9,6 +9,7 @@ import { recordField } from '../utils/recordField';
 import { DEFAULT_MELEE } from '../data/melee';
 import { DEFAULT_BEAM, applyBeamHoldDefaults, cloneBeamConfig } from '../data/beam';
 import { SpritePickButton } from './SpritePickButton';
+import { fitPanelIconFile, isValidPanelIconSize } from '../utils/panelIconFit';
 import {
   AlertTriangle,
   Image as ImageIcon,
@@ -125,6 +126,12 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
 }) => {
   const iconInputRef = useRef<HTMLInputElement>(null);
   const [showHandling, setShowHandling] = useState(false);
+  const [iconDims, setIconDims] = useState<{ w: number; h: number } | null>(null);
+  const [iconResizedNote, setIconResizedNote] = useState<string | null>(null);
+  useEffect(() => {
+    setIconResizedNote(null);
+    if (!project.customIconPreview) setIconDims(null);
+  }, [project.id, project.customIconPreview]);
   // The id box keeps the typed text (spaces and capitals included) while it is
   // being edited, and shows the slugged id again on blur.
   const [idDraft, setIdDraft] = useState<string | null>(null);
@@ -158,25 +165,45 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
     []
   );
 
-  const applyIconFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
+  const applyIconFile = async (file: File) => {
+    try {
+      const fitted = await fitPanelIconFile(file);
+      setIconDims({ w: fitted.width, h: fitted.height });
+      setIconResizedNote(
+        fitted.resized
+          ? `Fitted ${fitted.originalWidth}x${fitted.originalHeight} to 32x32`
+          : null,
+      );
       onChange({
-        customIconFile: file,
-        customIconPreview: reader.result as string,
+        customIconFile: fitted.file,
+        customIconPreview: fitted.dataUrl,
         panel_icon: 'custom',
       });
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setIconDims(null);
+        setIconResizedNote(null);
+        onChange({
+          customIconFile: file,
+          customIconPreview: reader.result as string,
+          panel_icon: 'custom',
+        });
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleIconUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    applyIconFile(file);
+    void applyIconFile(file);
   };
 
   const removeCustomIcon = () => {
+    setIconDims(null);
+    setIconResizedNote(null);
     onChange({
       customIconFile: undefined,
       customIconPreview: undefined,
@@ -276,6 +303,11 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 <img
                   src={project.customIconPreview}
                   alt={__t("Custom weapon icon")}
+                  onLoad={(e) => {
+                    const w = e.currentTarget.naturalWidth;
+                    const h = e.currentTarget.naturalHeight;
+                    if (w > 0 && h > 0) setIconDims({ w, h });
+                  }}
                   className="h-8 w-8 object-contain"
                   style={{ imageRendering: 'pixelated' }}
                 />
@@ -286,7 +318,14 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
               )}
             </div>
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{__t("Panel Icon")}</div>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <span>{__t("Panel Icon")}</span>
+                {iconDims && project.customIconFile && (
+                  <span className="font-mono text-[10px] font-normal text-stone-400">
+                    {iconDims.w}x{iconDims.h}
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-1">
                 <input
                   ref={iconInputRef}
@@ -306,7 +345,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 <SpritePickButton
                   accept="image"
                   label={__t("Pick Panel Icon")}
-                  onPick={(file) => applyIconFile(file)}
+                  onPick={(file) => void applyIconFile(file)}
                 />
                 {project.customIconFile && (
                   <button
@@ -320,6 +359,21 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   </button>
                 )}
               </div>
+              {project.customIconFile && iconDims && !isValidPanelIconSize(iconDims.w, iconDims.h) ? (
+                <div className="flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{__t("Panel icons must be 32x32 or <=24x24")}</span>
+                  <button
+                    type="button"
+                    onClick={() => void applyIconFile(project.customIconFile!)}
+                    className="rounded border border-amber-400/60 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 cursor-pointer"
+                  >
+                    {__t("Fit 32x32")}
+                  </button>
+                </div>
+              ) : iconResizedNote ? (
+                <div className="text-[10px] text-stone-500 dark:text-stone-400">{iconResizedNote}</div>
+              ) : null}
             </div>
           </div>
 
@@ -476,6 +530,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 onChange({
                   fireType: nextType,
                   teleport: false,
+                  // The canister style belongs to a thrown power record. Leaving
+                  // that family drops the four-word record with it.
+                  ...(nextType === 'power' ? {} : { canister: undefined }),
                   slot: defaultDonor,
                   based_on: defaultDonor,
                   panel_icon: project.customIconFile ? project.panel_icon : defaultDonor,
@@ -589,6 +646,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   onChange({
                     fireType: 'melee',
                     teleport: false,
+                    canister: undefined,
                     // A melee weapon wants a power record WA still fires, so the
                     // worm gets an aim phase for the swing to take over.
                     slot: MELEE_OPTION.defaultDonor,
@@ -653,39 +711,53 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         </div>
 
         {/* Imported .wep Override Strip */}
-        {project.wepFile && (
-          <label className="flex items-center gap-2.5 rounded-lg border border-forge-200 bg-forge-50/50 px-3 py-2 cursor-pointer dark:border-forge-900/60 dark:bg-forge-950/20">
-            <input
-              type="checkbox"
-              checked={!!project.useWepFile}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                if (checked && !project.wepBaseline) {
-                  onChange({
-                    useWepFile: true,
-                    wepBaseline: {
-                      body: { ...project.body, clustlet: { ...project.body.clustlet } },
-                      action: project.action,
-                      burst: project.burst,
-                      recordOverrides: { ...project.recordOverrides },
-                      missileSprite: { ...project.missileSprite },
-                      roamConfig: { ...project.roamConfig },
-                      digConfig: { ...project.digConfig },
-                      fireConfig: { ...project.fireConfig },
-                      specialSubtype: project.specialSubtype,
-                    },
-                  });
-                } else {
-                  onChange({ useWepFile: checked });
-                }
-              }}
-              className="rounded text-forge-600 focus:ring-forge-500"
-            />
-            <span className="text-xs text-stone-700 dark:text-stone-300">
-<Rich text="Use imported <code>{path}</code> as base record (unchanged fields stay in the .wep)" vars={{ path: `weps/${sanitizeWepFileName(project.wepFileName || project.wepFile.name)}` }} />
-            </span>
-          </label>
-        )}
+        {project.wepFile && (() => {
+          const canisterLocked = !!project.canister;
+          const wepPath = `weps/${sanitizeWepFileName(project.wepFileName || project.wepFile.name)}`;
+          return (
+            <label
+              className={`flex items-center gap-2.5 rounded-lg border border-forge-200 bg-forge-50/50 px-3 py-2 dark:border-forge-900/60 dark:bg-forge-950/20 ${
+                canisterLocked ? 'cursor-default' : 'cursor-pointer'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={canisterLocked ? true : !!project.useWepFile}
+                disabled={canisterLocked}
+                onChange={(e) => {
+                  if (canisterLocked) return;
+                  const checked = e.target.checked;
+                  if (checked && !project.wepBaseline) {
+                    onChange({
+                      useWepFile: true,
+                      wepBaseline: {
+                        body: { ...project.body, clustlet: { ...project.body.clustlet } },
+                        action: project.action,
+                        burst: project.burst,
+                        recordOverrides: { ...project.recordOverrides },
+                        missileSprite: { ...project.missileSprite },
+                        roamConfig: { ...project.roamConfig },
+                        digConfig: { ...project.digConfig },
+                        fireConfig: { ...project.fireConfig },
+                        specialSubtype: project.specialSubtype,
+                      },
+                    });
+                  } else {
+                    onChange({ useWepFile: checked });
+                  }
+                }}
+                className="rounded text-forge-600 focus:ring-forge-500 disabled:opacity-60"
+              />
+              <span className="text-xs text-stone-700 dark:text-stone-300">
+                {canisterLocked ? (
+                  <Rich text="Use imported <code>{path}</code> as base record (required for Gas Canister; four canister words are patched on export)" vars={{ path: wepPath }} />
+                ) : (
+                  <Rich text="Use imported <code>{path}</code> as base record (unchanged fields stay in the .wep)" vars={{ path: wepPath }} />
+                )}
+              </span>
+            </label>
+          );
+        })()}
 
         {/* Row 3: Match Rules Bar */}
         <div className="space-y-2.5 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">

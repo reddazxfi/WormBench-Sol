@@ -40,7 +40,7 @@ TRAIL = os.path.join(SDK_DIR, 'wfws_trail.lua')
 lua = LuaRuntime(unpack_returned_tuples=True)
 
 # ---------------------------------------------------------------- the fake wa ---
-WORLD = {"frame": 0, "keys": {"space": False}}
+WORLD = {"frame": 0, "keys": {"space": False}, "solid": False}
 # The worms `wa.worms.all()` lists; the one with `turn` is the follower's owner.
 # Empty is a real state: a worm that has lost control is still flying its shot.
 WORMS = []
@@ -76,6 +76,8 @@ wa.random = lambda *a: 0
 wa.draw = lua.table()
 wa.draw.quad = lambda *a: None
 wa.draw.fraction = lambda: 0.0
+wa.land = lua.table()
+wa.land.solid = lambda x, y: bool(WORLD["solid"])
 
 
 def make_brush(spec):
@@ -433,6 +435,246 @@ if TRAIL_BOXES:
     check("each particle is seven values", len(TRAIL_BOXES[0]) % 7 == 0)
     check("the particle uses the trail cell", TRAIL_BOXES[0][2] == 16 and TRAIL_BOXES[0][3] == 16)
     check("the trail frame is in range", 0 <= TRAIL_BOXES[0][5] <= 1, str(TRAIL_BOXES[0][5]))
+
+# ---- Mid-flight swap: after time threshold or key press ----------------------
+# 1. Time threshold trigger (`trigger = "time"`, `after_ms = 60`)
+swap_time = lua.table_from({
+    "trigger": "time",
+    "after_ms": 60,
+    "sheet": "sprites/test/swap.png",
+    "anim": "track",
+})
+flight("test.swap_time", track=False, swap=swap_time)
+looked = len(LOOKS)
+step(101, 0, "test.swap_time")  # 20 ms
+step(101, 0, "test.swap_time")  # 40 ms
+check("time swap holds base sheet before after_ms", len(LOOKS) == looked, repr(LOOKS[looked:]))
+step(101, 0, "test.swap_time")  # 60 ms
+check(
+    "time swap switches to swap sheet at after_ms via look",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/swap.png",
+    repr(LOOKS[looked:]),
+)
+
+# 2. Spacebar trigger (`trigger = "space"`): must arm after launch release
+swap_space = lua.table_from({
+    "trigger": "space",
+    "sheet": "sprites/test/swap_space.png",
+    "anim": "rotation",
+})
+flight("test.swap_space", track=False, swap=swap_space)
+looked = len(LOOKS)
+WORLD["keys"]["space"] = True  # still held from firing
+step(102, 0, "test.swap_space")
+step(102, 0, "test.swap_space")
+check("space swap ignores Space held at launch", len(LOOKS) == looked, repr(LOOKS[looked:]))
+WORLD["keys"]["space"] = False  # release arms swap
+step(102, 0, "test.swap_space")
+check("space swap stays on base while released", len(LOOKS) == looked, repr(LOOKS[looked:]))
+WORLD["keys"]["space"] = True  # press triggers swap
+step(102, 0, "test.swap_space")
+check(
+    "space swap switches sheet on next Space press",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/swap_space.png",
+    repr(LOOKS[looked:]),
+)
+WORLD["keys"]["space"] = False
+
+# 3. Either trigger (`trigger = "either"`, `after_ms = 100`) swaps early on Space
+swap_either = lua.table_from({
+    "trigger": "either",
+    "after_ms": 100,
+    "sheet": "sprites/test/swap_either.png",
+    "anim": "none",
+})
+flight("test.swap_either", track=False, swap=swap_either)
+looked = len(LOOKS)
+step(103, 0, "test.swap_either")  # 20 ms, space=False arms
+WORLD["keys"]["space"] = True
+step(103, 0, "test.swap_either")  # 40 ms < 100 ms, space press swaps early
+check(
+    "either swap switches early on Space press before after_ms",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/swap_either.png",
+    repr(LOOKS[looked:]),
+)
+WORLD["keys"]["space"] = False
+
+# 4. Key-name triggers (`shift` and numeric `digit`)
+swap_shift = lua.table_from({
+    "trigger": "shift",
+    "sheet": "sprites/test/swap_shift.png",
+    "anim": "track",
+})
+flight("test.swap_shift", track=False, swap=swap_shift)
+looked = len(LOOKS)
+WORLD["keys"]["shift"] = True  # held at spawn
+step(104, 0, "test.swap_shift")
+check("shift swap ignores Shift held at launch", len(LOOKS) == looked, repr(LOOKS[looked:]))
+WORLD["keys"]["shift"] = False
+step(104, 0, "test.swap_shift")  # armed
+WORLD["keys"]["shift"] = True
+step(104, 0, "test.swap_shift")
+check(
+    "shift swap switches sheet on Shift press after release",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/swap_shift.png",
+    repr(LOOKS[looked:]),
+)
+WORLD["keys"]["shift"] = False
+
+swap_digit = lua.table_from({
+    "trigger": "digit",
+    "sheet": "sprites/test/swap_digit.png",
+    "anim": "track",
+})
+flight("test.swap_digit", track=False, swap=swap_digit)
+looked = len(LOOKS)
+step(105, 0, "test.swap_digit")  # digit=None -> armed
+WORLD["keys"]["digit"] = 0
+step(105, 0, "test.swap_digit")  # digit=0 (~= nil) -> triggers!
+check(
+    "digit swap treats digit=0 as pressed (~= nil)",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/swap_digit.png",
+    repr(LOOKS[looked:]),
+)
+WORLD["keys"].pop("digit", None)
+
+# 5. Per-role swaps (`bits`, `homing`, `bits.homing`, `roam`, `dig`) and `bits = "inherit"`
+flight(
+    "test.swap_roles",
+    track=False,
+    is_bit=lambda m: m["id"] >= 200,
+    swap=lua.table_from({"trigger": "time", "after_ms": 40, "sheet": "sprites/test/main_swap.png"}),
+    homing=lua.table_from({
+        "arm": 60,
+        "time": 200,
+        "sheet": "sprites/test/homing.png",
+        "swap": lua.table_from({"trigger": "q", "sheet": "sprites/test/homing_swap.png"}),
+    }),
+    bits=lua.table_from({
+        "sheet": "sprites/test/bit.png",
+        "swap": lua.table_from({"trigger": "ctrl", "sheet": "sprites/test/bit_swap.png"}),
+        "homing": lua.table_from({
+            "arm": 40,
+            "time": 200,
+            "sheet": "sprites/test/homing_bit.png",
+            "swap": lua.table_from({"trigger": "tab", "sheet": "sprites/test/homing_bit_swap.png"}),
+        }),
+    }),
+)
+looked = len(LOOKS)
+step(106, 0, "test.swap_roles")   # 20ms: main, q/ctrl/tab armed
+step(106, 0, "test.swap_roles")   # 40ms: main swaps to main_swap
+check(
+    "main role swaps independently at 40 ms",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/main_swap.png",
+    repr(LOOKS[looked:]),
+)
+step(106, 0, "test.swap_roles")   # 60ms: homing window starts (homing.png)
+WORLD["keys"]["q"] = True
+step(106, 0, "test.swap_roles")   # 80ms: homing role swaps on Q
+WORLD["keys"]["q"] = False
+check(
+    "homing role swaps on Q inside homing window",
+    LOOKS[-1][1] == "sprites/test/homing_swap.png",
+    repr(LOOKS[looked:]),
+)
+step(201, 0, "test.swap_roles")   # 20ms: bit, arms ctrl/tab
+WORLD["keys"]["ctrl"] = True
+step(201, 0, "test.swap_roles")   # 40ms: homing_bit starts
+WORLD["keys"]["ctrl"] = False
+WORLD["keys"]["tab"] = True
+step(201, 0, "test.swap_roles")   # 60ms: homing_bit swaps on Tab
+WORLD["keys"]["tab"] = False
+check(
+    "homing_bit role swaps on Tab independently of main",
+    LOOKS[-1][1] == "sprites/test/homing_bit_swap.png",
+    repr(LOOKS[looked:]),
+)
+
+# `bits = "inherit"` inherits `main.swap` independently per missile id
+flight(
+    "test.inherit_swap",
+    track=False,
+    is_bit=lambda m: m["id"] >= 300,
+    bits="inherit",
+    swap=lua.table_from({"trigger": "alt", "sheet": "sprites/test/inherit_swap.png"}),
+)
+looked = len(LOOKS)
+step(110, 0, "test.inherit_swap")  # main arms alt
+step(301, 0, "test.inherit_swap")  # bit arms alt
+WORLD["keys"]["alt"] = True
+step(110, 0, "test.inherit_swap")
+step(301, 0, "test.inherit_swap")
+WORLD["keys"]["alt"] = False
+check(
+    "bits = 'inherit' lets both main and bit trigger main.swap independently",
+    len(LOOKS) - looked == 2
+    and LOOKS[-2][1] == "sprites/test/inherit_swap.png"
+    and LOOKS[-1][1] == "sprites/test/inherit_swap.png",
+    repr(LOOKS[looked:]),
+)
+
+# `roam` role swap + `dig` role swap + swap trail inheritance
+TRAIL_BRUSHES.clear()
+TRAIL_BOXES.clear()
+flight(
+    "test.roam_dig_swap",
+    track=False,
+    roam=lua.table_from({
+        "walk": 900,
+        "fly": 699,
+        "sheet": "sprites/test/roam.png",
+        "swap": lua.table_from({"trigger": "jump", "sheet": "sprites/test/roam_swap.png"}),
+    }),
+    trail=lua.table_from({"sheet": "sprites/test/base_trail.png", "rate": 1}),
+    dig=lua.table_from({
+        "anim": "track",
+        "swap": lua.table_from({"trigger": "time", "after_ms": 20, "sheet": "sprites/test/dig_swap.png"}),
+    }),
+)
+looked = len(LOOKS)
+step(111, 900, "test.roam_dig_swap")  # walk frame (WA draws)
+WORLD["keys"]["space"] = True
+step(111, 699, "test.roam_dig_swap")  # takeoff -> roam.png, jump armed
+WORLD["keys"]["space"] = False
+WORLD["keys"]["jump"] = True
+step(111, 699, "test.roam_dig_swap")  # roam swaps on W (jump)
+WORLD["keys"]["jump"] = False
+check(
+    "roam role swaps on W (jump) after takeoff",
+    any(s == "sprites/test/roam_swap.png" for _, s in LOOKS[looked:]),
+    repr(LOOKS[looked:]),
+)
+
+# Dig swap + trail inheritance
+flight(
+    "test.dig_swap",
+    track=False,
+    trail=lua.table_from({"sheet": "sprites/test/base_trail.png", "rate": 1}),
+    dig=lua.table_from({
+        "anim": "track",
+        "trail": lua.table_from({"sheet": "sprites/test/dig_trail.png", "rate": 1}),
+        "swap": lua.table_from({"trigger": "time", "after_ms": 40, "sheet": "sprites/test/dig_swap.png"}),
+    }),
+)
+looked = len(LOOKS)
+WORLD["solid"] = True
+step(112, 0, "test.dig_swap")  # 20ms: spawns base sheet while digging
+step(112, 0, "test.dig_swap")  # 40ms: swaps to dig_swap.png via look
+WORLD["solid"] = False
+check(
+    "dig role swaps to dig_swap.png while digging",
+    len(LOOKS) - looked >= 1 and LOOKS[-1][1] == "sprites/test/dig_swap.png",
+    repr(LOOKS[looked:]),
+)
+TRAIL_BOXES.clear()
+for fn in DRAW_HOOKS:
+    fn()
+check(
+    "dig.swap without its own trail inherits dig.trail",
+    len(TRAIL_BOXES) >= 1 and any(b.spec.get("sprite") == "sprites/test/dig_trail.png" for b in TRAIL_BRUSHES),
+    str([b.spec.get("sprite") for b in TRAIL_BRUSHES]),
+)
 
 if fails > 0:
     print(f"\n{fails} check(s) failed")

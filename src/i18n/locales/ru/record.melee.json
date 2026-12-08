@@ -54,5 +54,9 @@
   "Upward lift on this strike's throw, in px per frame (positive is up).": "Подъём при броске этого удара, в px за кадр (положительное значение вверх).",
   "Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8.": "Приоритет канала: большее значение может вытеснить меньшее, когда пул каналов заполнен. Собственное значение движка по умолчанию 8.",
   "WA id or your own WAV": "ID WA или свой WAV",
-  "WA's own sample id, used while no WAV is loaded. 0 is silent.": "Собственный id сэмпла WA, используется, пока не загружен WAV. 0 означает тишину."
+  "WA's own sample id, used while no WAV is loaded. 0 is silent.": "Собственный id сэмпла WA, используется, пока не загружен WAV. 0 означает тишину.",
+  "Actors": "Акторы",
+  "Choose which entity classes the melee scan box hurts when a strike lands.": "Выберите классы объектов, которым зона удара ближнего боя наносит урон.",
+  "Hit Targets": "Цели удара",
+  "Actors and objects inside the scan box receive a native hit with the strike damage, throw, and hit kind.": "Акторы и объекты внутри зоны получают встроенный удар с уроном, отбрасыванием и типом удара."
 }

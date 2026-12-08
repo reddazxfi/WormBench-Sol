@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { FlightRoleArt, MissileAnimType } from '../types/weapon';
 import { t as __t , Rich } from '../i18n';
+import { MAX_SHEET_FRAMES } from '../utils/sheetFrames';
 
 const ANIM_OPTIONS: { id: MissileAnimType; label: string }[] = [
   { id: 'track', label: 'Track trajectory' },
@@ -218,9 +219,9 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
             </div>
             {(
               [
-                { key: 'frames' as const, label: 'Frames', min: 1, max: 64, step: 1 },
+                { key: 'frames' as const, label: 'Frames', min: 1, max: MAX_SHEET_FRAMES, step: 1 },
                 { key: 'fps' as const, label: 'FPS', min: 1, max: 50, step: 1 },
-                { key: 'animSpeed' as const, label: 'Anim speed', min: 0.1, max: 10, step: 0.1 },
+                { key: 'animSpeed' as const, label: 'Anim speed', min: 0.001, max: 10, step: 0.001 },
                 { key: 'spinRate' as const, label: 'Spin rate', min: 0.1, max: 5, step: 0.1 },
                 { key: 'scale' as const, label: 'Scale', min: 0.2, max: 3, step: 0.1 },
                 { key: 'z' as const, label: 'Depth (z)', min: 0, max: 20, step: 0.5 },

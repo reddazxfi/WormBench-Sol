@@ -7,11 +7,14 @@ import type {
 
 /**
  * `wf-lib/wfws_firing` fires a burst from one `on_fire`. It needs a weapon whose
- * `on_fire` the engine runs: a missile, a thrown weapon, a gun or a special.
+ * `on_fire` the engine runs: a missile, a thrown weapon, a gun, or cursor teleport.
  * Air strikes drop bombs from the aircraft rather than firing from a worm slot,
- * and melee claims already own `on_fire` for their ghost shot.
+ * melee claims already own `on_fire` for their ghost shot, and special weapons
+ * (such as Armageddon, Fire Punch, utilities) use WA's dedicated special routines.
  */
 export function supportsFireSequence(project: WeaponProject): boolean {
+  if (project.canister) return false;
+  if (project.fireType === 'special') return false;
   if (project.fireType === 'cursor' && !project.teleport) return false;
   if (project.fireType === 'melee' || project.melee?.enabled) return false;
   return true;

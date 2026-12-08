@@ -139,6 +139,7 @@ export const DEFAULT_EXPLOSION_EFFECT: ExplosionEffectConfig = {
   hole: 45,
   sound: 'default',
   damageType: 'blast',
+  excludeOwner: false,
   poisonPower: 0,
   preset: 'electric',
   ...EXPLOSION_PRESETS.electric.patch,

@@ -219,5 +219,16 @@
   "Whether the hurt pass affects only worms or also mines, crates, barrels, and graves.": "Se a passagem de dano afeta só vermes ou também minas, caixas, barris e túmulos.",
   "Width & Charge Taper": "Largura e afinamento da carga",
   "Width multiplier reached at 100% buffer charge (e.g. 1.5 swells thicker right before discharge).": "Multiplicador de largura a 100% de carga (por exemplo, 1.5 engrossa pouco antes de descarregar).",
-  "Worms Only": "Somente vermes"
+  "Worms Only": "Somente vermes",
+  "Gas Canister Record": "Registro do cilindro de gás",
+  "WA reads exactly four words for a thrown canister: the two sprite slots the Project X script overrides, the disease points each exposure adds, and the damage cap. The bytes after them are launcher leftovers this weapon class never reads, so the editor keeps them untouched and patches these four values into the original <code>.wep</code> on export.": "O WA lê exatamente quatro palavras para um cilindro lançado: os dois slots de sprite que o script do Project X sobrescreve, os pontos de doença adicionados a cada exposição e o limite de dano. Os bytes seguintes são sobras de lançador que esta classe nunca lê, então o editor os mantém intactos e aplica esses quatro valores no <code>.wep</code> original ao exportar.",
+  "Sprite Inactive": "Sprite inativo",
+  "Sprite drawn while the canister lies on the ground. Project X overrides slot 555 with canoff.png.": "Sprite desenhado enquanto o cilindro fica no chão. O Project X sobrescreve o slot 555 com canoff.png.",
+  "Sprite Active": "Sprite ativo",
+  "Sprite drawn while the canister flies. Project X overrides slot 556 with canon.png.": "Sprite desenhado enquanto o cilindro voa. O Project X sobrescreve o slot 556 com canon.png.",
+  "Disease Points": "Pontos de doença",
+  "Poison or disease applied by one exposure to the gas. 0 leaves worms unharmed by the cloud.": "Veneno ou doença aplicada por uma exposição ao gás. 0 deixa os vermes ilesos na nuvem.",
+  "Max Damage": "Dano máximo",
+  "The most damage one canister can deal. The shipped record uses 50, matching the observed hit.": "O maior dano que um cilindro pode causar. O registro original usa 50, correspondendo ao acerto observado.",
+  "The <code>.wep</code> records these as <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> and <code>MaxDamage</code>. They are patched at export, not written as Lua record overrides, because WormBench's missile keys land in bytes a canister never reads.": "O <code>.wep</code> grava isso como <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> e <code>MaxDamage</code>. Eles são corrigidos na exportação e não escritos como sobrescritas Lua de registro, porque as chaves de míssil do WormBench caem em bytes que o cilindro nunca lê."
 }

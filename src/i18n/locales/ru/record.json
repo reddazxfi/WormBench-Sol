@@ -219,5 +219,16 @@
   "Whether the hurt pass affects only worms or also mines, crates, barrels, and graves.": "Затрагивает ли проход урона только червяков или также мины, ящики, бочки и могилы.",
   "Width & Charge Taper": "Ширина и сужение заряда",
   "Width multiplier reached at 100% buffer charge (e.g. 1.5 swells thicker right before discharge).": "Множитель ширины при 100% заряда (например, 1.5 утолщает прямо перед выстрелом).",
-  "Worms Only": "Только червяки"
+  "Worms Only": "Только червяки",
+  "Gas Canister Record": "Запись газовой гранаты",
+  "WA reads exactly four words for a thrown canister: the two sprite slots the Project X script overrides, the disease points each exposure adds, and the damage cap. The bytes after them are launcher leftovers this weapon class never reads, so the editor keeps them untouched and patches these four values into the original <code>.wep</code> on export.": "WA читает ровно четыре слова для брошенной гранаты: два слота спрайтов, переопределяемых скриптом Project X, очки болезни за контакт с газом и предел урона. Последующие байты это остатки ракетницы, которые этот класс не читает, поэтому редактор не трогает их и записывает эти четыре значения прямо в исходный <code>.wep</code> при экспорте.",
+  "Sprite Inactive": "Спрайт в покое",
+  "Sprite drawn while the canister lies on the ground. Project X overrides slot 555 with canoff.png.": "Спрайт, отображаемый пока граната лежит на земле. Project X переопределяет слот 555 на canoff.png.",
+  "Sprite Active": "Активный спрайт",
+  "Sprite drawn while the canister flies. Project X overrides slot 556 with canon.png.": "Спрайт, отображаемый в полёте. Project X переопределяет слот 556 на canon.png.",
+  "Disease Points": "Очки болезни",
+  "Poison or disease applied by one exposure to the gas. 0 leaves worms unharmed by the cloud.": "Яд или болезнь, накладываемые при контакте с газом. 0 оставляет червяков невредимыми в облаке.",
+  "Max Damage": "Макс. урон",
+  "The most damage one canister can deal. The shipped record uses 50, matching the observed hit.": "Максимальный урон, который может нанести одна граната. В исходной записи указано 50.",
+  "The <code>.wep</code> records these as <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> and <code>MaxDamage</code>. They are patched at export, not written as Lua record overrides, because WormBench's missile keys land in bytes a canister never reads.": "Файл <code>.wep</code> хранит эти поля как <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> и <code>MaxDamage</code>. Они обновляются при экспорте напрямую, а не через Lua-переопределения, потому что ключи ракеты WormBench попадают в байты, которые граната не читает."
 }

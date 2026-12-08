@@ -20,7 +20,9 @@ import type { WeaponProject } from '../../types/weapon';
 import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fireSequence';
 import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
+import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import {
   supportsExplosionEffect,
@@ -71,6 +73,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     project.body?.fuse,
     fireSeqMissile,
     project.specialSubtype,
+    !!project.canister,
   );
 
   const panels: WorkbenchPanelDef[] = [
@@ -209,6 +212,8 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     supportsExplosionEffect(project) ||
     supportsEmitter(project) ||
     supportsTerrainStamp(project) ||
+    supportsDigLand(project) ||
+    supportsOwnerRide(project) ||
     (CONTACT_AURA_UI_ENABLED && supportsContactAura(project));
   if (hasFxLibs) {
     panels.push({
@@ -218,8 +223,8 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       group: 'FX',
       icon: Sparkles,
       hint: CONTACT_AURA_UI_ENABLED
-        ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp & contact aura'
-        : 'Ribbon trail, explosion burst/blast, live emitter & terrain stamp',
+        ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land, owner ride & contact aura'
+        : 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land & owner ride',
       defaultSize: 'wide',
       cameraPreset: 'targets',
       activeDot:
@@ -227,6 +232,8 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         !!project.explosionEffect?.enabled ||
         !!project.emitter?.enabled ||
         !!project.terrainStamp?.enabled ||
+        !!project.digLand?.enabled ||
+        !!project.ownerRide?.enabled ||
         (CONTACT_AURA_UI_ENABLED && !!project.contactAura?.enabled),
       keywords: [
         'ribbon',
@@ -244,6 +251,14 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         'stamp',
         'pierce',
         'clearance',
+        'dig',
+        'tunnel',
+        'carve',
+        'cut',
+        'ride',
+        'teleport',
+        'rodeo',
+        'owner',
         ...(CONTACT_AURA_UI_ENABLED
           ? ['aura', 'contact aura', 'damage aura', 'bulldozer', 'knockback', 'magnet', 'turret']
           : []),
@@ -261,8 +276,14 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         ...(supportsTerrainStamp(project)
           ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]
           : []),
+        ...(supportsDigLand(project)
+          ? [{ id: 'dig', label: 'Dig Land', keywords: ['dig', 'land', 'cut', 'tunnel', 'carve', 'circle', 'every'] }]
+          : []),
         ...(CONTACT_AURA_UI_ENABLED && supportsContactAura(project)
           ? [{ id: 'aura', label: 'Contact Aura', keywords: ['aura', 'damage aura', 'contact aura', 'hit mask', 'bulldozer', 'knockback', 'shove', 'ram', 'push', 'magnet', 'turret', 'actor'] }]
+          : []),
+        ...(supportsOwnerRide(project)
+          ? [{ id: 'ride', label: 'Owner Ride', keywords: ['ride', 'rodeo', 'teleport', 'warp', 'dismount', 'owner'] }]
           : []),
       ],
     });

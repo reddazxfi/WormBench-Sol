@@ -56,19 +56,18 @@ export function buildHitscanRays(
   // trigger, gun.burst_size the pellets per shot, and the two spread fields
   // are total cones in degrees. The old preview read invented gun.shots and
   // gun.pellets keys, so every imported firearm showed four generic rays.
-  const bullets = Math.max(1, Math.min(40, Math.round(Number(recordField(project, 'gun.bullets', 1)))));
+  const bullets = Math.max(1, Math.min(50, Math.round(Number(recordField(project, 'gun.bullets', 1)))));
   const pellets = Math.max(1, Math.min(40, Math.round(Number(recordField(project, 'gun.burst_size', 1)))));
   const spreadDeg = Math.max(0, Number(recordField(project, 'gun.spread_deg', 0)));
   const pelletSpreadDeg = Math.max(0, Number(recordField(project, 'gun.burst_spread_deg', 0)));
-  // A zero interval means "no reload delay", not "every round on the same
-  // frame": WA still spends a tick per shot, and the automatic weapons in the
-  // stock donor table (uzi, minigun) store 0 there. Keep at least one 50 Hz
-  // frame between rounds so a burst reads as a burst instead of one shotgun
-  // blast. A positive interval is rounded to the engine's 20 ms steps.
-  const intervalFrames = Math.max(
-    1,
-    Math.round(Number(recordField(project, 'gun.shot_interval_ms', 0)) / 20),
-  );
+  // Match WA 3.8.1's gun state machine (`setup_PreFiring` 0x517850 ->
+  // `handle_PreFiring` 0x517C04 -> `handle_PostFiring` 0x5182B1): 1 tick in
+  // state 0x69 to fire, then at least 1 tick in state 0x6A subtracting 20 ms
+  // per tick from `gun.shot_interval_ms` until `<= 0` before returning to 0x69.
+  // So 0 ms (Uzi/Minigun) = 2 ticks (40 ms), 63 ms (Burst Rifle) = 5 ticks
+  // (100 ms), and 500 ms (Handgun) = 26 ticks (520 ms).
+  const shotIntervalMs = Math.max(0, Number(recordField(project, 'gun.shot_interval_ms', 0)));
+  const intervalFrames = 1 + (shotIntervalMs <= 0 ? 1 : Math.ceil(shotIntervalMs / 20));
 
   const hits = recordField(project, 'gun.hits', undefined) as
     | Record<string, boolean>

@@ -1,6 +1,8 @@
 import type {
   BehaviorArtKey,
   FlightRoleArt,
+  FlightSpriteSwapConfig,
+  FlightSwapKey,
   MissileAnimType,
   WeaponProject,
   WormSpritePoseKey,
@@ -61,6 +63,44 @@ export const DEFAULT_ROAM_ROLE_ART: FlightRoleArt = {
  * like `track`, so these limits are only the walk.
  */
 export const DEFAULT_ROAM_TILT = { up: 25, down: 25, rest: 90 };
+
+/**
+ * Every key the swap dropdown offers, in the order it lists them. `jump` is
+ * the engine's name for W, not the Space key WA's worm jumps on.
+ */
+export const FLIGHT_SWAP_KEYS: {
+  id: FlightSwapKey;
+  name: string;
+  hint: string;
+}[] = [
+  { id: 'space', name: 'Space', hint: 'The jump key the worm already uses.' },
+  { id: 'jump', name: 'W', hint: 'The engine calls the W key "jump".' },
+  { id: 'shift', name: 'Shift', hint: 'Held for a long jump in WA.' },
+  { id: 'q', name: 'Q', hint: 'The weapon selection key.' },
+  { id: 'ctrl', name: 'Ctrl', hint: 'The change-worm key.' },
+  { id: 'tab', name: 'Tab', hint: 'The change-weapon key.' },
+  { id: 'alt', name: 'Alt', hint: 'Held for team chat.' },
+  { id: 'digit', name: 'Any number', hint: 'Digits 0 to 9, the fuse keys.' },
+];
+
+/** True when the trigger waits for a key rather than the clock alone. */
+export function flightSwapIsKey(trigger: string): boolean {
+  return trigger !== 'time' && trigger !== 'either';
+}
+
+export const DEFAULT_FLIGHT_SWAP: FlightSpriteSwapConfig = {
+  enabled: false,
+  trigger: 'time',
+  afterMs: 600,
+  anim: 'rotation',
+  frames: 1,
+  fps: 15,
+  animSpeed: 1,
+  spinRate: 1,
+  scale: 1,
+  mirror: true,
+  z: 5,
+};
 
 /** The `anim` selector, in the order the cards list it. */
 export const MISSILE_ANIM_OPTIONS: { id: MissileAnimType; name: string; sub: string }[] = [
@@ -312,6 +352,7 @@ export function resolveBehaviorStates(project: WeaponProject): ResolvedBehaviorS
 
 /** True when the primary flight builder is on (bits and states hang off it). */
 export function primaryBuilderOn(project: WeaponProject): boolean {
+  if (project.canister) return false;
   // A native air strike has no placed missile for the builder to follow: its
   // munitions are built from the strike's own record copy. When Lua airstrike
   // takeover is on with a missile payload, the rounds launch through this

@@ -18,6 +18,7 @@ import m16 from './data.schema2.json';
 import m17 from './data.presets.json';
 import m18 from './data.components1.json';
 import m19 from './data.components2.json';
+import m20 from './late3.json';
 import plurals from './plurals.json';
 
 const messages: Record<string, string> = {
@@ -40,6 +41,7 @@ const messages: Record<string, string> = {
   ...m17,
   ...m18,
   ...m19,
+  ...m20,
 };
 
 const catalog: Catalog = {

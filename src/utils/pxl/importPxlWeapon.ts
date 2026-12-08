@@ -160,6 +160,12 @@ export function importPxlWeapon(
   const displayName = weapon.name || parsed.name || weapon.itemName;
   const idSlug = slugId(weapon.id || displayName, 'pxl_weapon');
   const fullId = `${DEFAULT_ID_NAMESPACE}.${idSlug}`;
+  // A PXL embeds the record bytes, but `parseWepBinary` only decodes them. Only
+  // canisters require carrying the original `.wep` (their four-word style has
+  // no named Lua record keys); normal PXL weapons export via `copy_from`.
+  const wepFile = parsed.projectState.canister
+    ? new File([copy], wepName, { type: 'application/octet-stream' })
+    : parsed.wepFile;
 
   const summary: string[] = [...parsed.summary];
   const project: Partial<WeaponProject> & { replaceProject: true } = {
@@ -167,9 +173,9 @@ export function importPxlWeapon(
     replaceProject: true,
     id: fullId,
     name: displayName,
-    wepFile: parsed.wepFile,
-    wepFileName: parsed.wepFileName,
-    useWepFile: true,
+    wepFile,
+    wepFileName: wepFile ? wepName : parsed.wepFileName,
+    useWepFile: !!wepFile,
   };
 
   // 1. Panel icon

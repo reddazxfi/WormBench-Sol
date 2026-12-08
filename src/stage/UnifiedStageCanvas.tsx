@@ -2,6 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import type {
   BeamArtStyle,
   BeamSpriteRole,
+  FlightSpriteSwapConfig,
   FlightTrailConfig,
   PackArtAsset,
   WeaponProject,
@@ -14,8 +15,10 @@ import {
 import { nativeAirstrikeConfig } from '../data/airstrike';
 import { renderSpecialToolPreview } from './render/specialToolRenderer';
 import { mergeContactAuraConfig, supportsContactAura } from '../data/contactAura';
+import { mergeDigLandConfig, supportsDigLand } from '../data/digLand';
 import { DEFAULT_EMITTER } from '../data/emitter';
 import { mergeFireSequenceConfig, supportsFireSequence } from '../data/fireSequence';
+import { mergeOwnerRideConfig, supportsOwnerRide } from '../data/ownerRide';
 import { DEFAULT_FLIGHT_TRAIL } from '../data/flightTrail';
 import { DEFAULT_MUZZLE_FLASH } from '../data/muzzleFlash';
 import { DEFAULT_EXPLOSION_EFFECT } from '../data/explosionPresets';
@@ -24,7 +27,23 @@ import {
   DEFAULT_ROAM_ROLE_ART,
   DEFAULT_ROLE_ART,
   bitActionOf,
+  flightSwapIsKey,
 } from '../data/spriteBuilder';
+
+function swapTriggeredAt(
+  sw: FlightSpriteSwapConfig | undefined,
+  tick: number,
+  impactTick: number,
+  allowKey: boolean,
+): boolean {
+  if (!sw?.enabled) return false;
+  const trig = sw.trigger || 'time';
+  const timeHit = tick * 20 >= Math.max(0, sw.afterMs ?? 0);
+  const keyHit = allowKey && tick >= Math.max(8, Math.round(impactTick * 0.45));
+  if (trig === 'time') return timeHit;
+  if (trig === 'either') return timeHit || keyHit;
+  return keyHit;
+}
 import {
   HAND_LOWER_SRC,
   HAND_MID_SRC,
@@ -95,7 +114,14 @@ import { simulateProjectilesPlan, type FlightRoleMode } from './sim/projectileSi
 import { evaluateMeleeSnapshot } from './sim/meleeSim';
 import { buildUnifiedAirstrikePlan } from './sim/airstrikeSim';
 import { buildArmageddonMeteors, buildFlameStream, buildHitscanRays } from './sim/specialSim';
-import { drawFlightSprite, drawNativeStrip, drawPackArtProjectile, evaluateFlightSpritePose, evaluateRecordAnimation } from './render/flightSpriteRenderer';
+import {
+  drawFlightSprite,
+  drawNativeStrip,
+  drawPackArtProjectile,
+  evaluateFlightSpritePose,
+  evaluateRecordAnimation,
+  evaluateStationaryFlightSpritePose,
+} from './render/flightSpriteRenderer';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
@@ -416,11 +442,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const stockWormAimRef = useRef<HTMLImageElement | null>(null);
     const stockWormFireRef = useRef<HTMLImageElement | null>(null);
     const missileImgRef = useRef<HTMLImageElement | null>(null);
+    const swapImgRef = useRef<HTMLImageElement | null>(null);
     const bitImgRef = useRef<HTMLImageElement | null>(null);
+    const bitSwapImgRef = useRef<HTMLImageElement | null>(null);
     const homingImgRef = useRef<HTMLImageElement | null>(null);
+    const homingSwapImgRef = useRef<HTMLImageElement | null>(null);
     const homingBitImgRef = useRef<HTMLImageElement | null>(null);
+    const homingBitSwapImgRef = useRef<HTMLImageElement | null>(null);
     const roamImgRef = useRef<HTMLImageElement | null>(null);
+    const roamSwapImgRef = useRef<HTMLImageElement | null>(null);
   const digImgRef = useRef<HTMLImageElement | null>(null);
+  const digSwapImgRef = useRef<HTMLImageElement | null>(null);
     const sheepARef = useRef<HTMLImageElement | null>(null);
     const sheepBRef = useRef<HTMLImageElement | null>(null);
     const packMissileImgRef = useRef<HTMLImageElement | null>(null);
@@ -502,11 +534,17 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         bump,
       );
       missileImgRef.current = loadImg(project.missileSprite?.sheetPreview, bump);
+      swapImgRef.current = loadImg(project.missileSprite?.swap?.sheetPreview, bump);
       bitImgRef.current = loadImg(project.bitFlight?.sheetPreview, bump);
+      bitSwapImgRef.current = loadImg(project.bitFlight?.swap?.sheetPreview, bump);
       homingImgRef.current = loadImg(project.behaviorArt?.homing?.sheetPreview, bump);
+      homingSwapImgRef.current = loadImg(project.behaviorArt?.homing?.swap?.sheetPreview, bump);
       homingBitImgRef.current = loadImg(project.behaviorArt?.homing_bit?.sheetPreview, bump);
+      homingBitSwapImgRef.current = loadImg(project.behaviorArt?.homing_bit?.swap?.sheetPreview, bump);
       roamImgRef.current = loadImg(project.behaviorArt?.roam?.sheetPreview, bump);
+      roamSwapImgRef.current = loadImg(project.behaviorArt?.roam?.swap?.sheetPreview, bump);
       digImgRef.current = loadImg(project.behaviorArt?.dig?.sheetPreview, bump);
+      digSwapImgRef.current = loadImg(project.behaviorArt?.dig?.swap?.sheetPreview, bump);
       sheepARef.current = loadImg(project.roamSheets?.flight1?.preview, bump);
       sheepBRef.current = loadImg(project.roamSheets?.flight2?.preview, bump);
       packMissileImgRef.current = loadImg(project.packArt?.strike_sprite?.previewUrl, bump);
@@ -1064,6 +1102,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           }
         }
       } else if (activeProjPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+        const digLandCfg =
+          project.digLand?.enabled && supportsDigLand(project)
+            ? mergeDigLandConfig(project.digLand)
+            : null;
         for (const r of activeProjPlan.rounds) {
           const lf = ff - r.dispatchFrame;
           // Carve digging tunnel segments while burrowing underground
@@ -1073,6 +1115,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               craters.push({ x: pt.x, y: pt.y, radius: 14 });
             }
           }
+          if (digLandCfg && digLandCfg.target !== 'bit') {
+            const maxIdx = Math.min(lf, r.impactIdx);
+            for (let dIdx = digLandCfg.delay; dIdx <= maxIdx; dIdx += digLandCfg.every) {
+              const pt = r.traj[dIdx];
+              if (pt) craters.push({ x: pt.x, y: pt.y, radius: digLandCfg.radius });
+            }
+          }
           if (lf >= r.impactIdx && lf < r.impactIdx + 50) {
             const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
             craters.push({ x: imp.x, y: imp.y, radius: blastRadius * 0.56 });
@@ -1080,6 +1129,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           if (r.clusterBits) {
             for (const b of r.clusterBits) {
               const blf = ff - b.dispatchFrame;
+              if (digLandCfg && digLandCfg.target !== 'main') {
+                const maxBIdx = Math.min(blf, b.impactIdx);
+                for (let dIdx = digLandCfg.delay; dIdx <= maxBIdx; dIdx += digLandCfg.every) {
+                  const bpt = b.traj[dIdx];
+                  if (bpt) craters.push({ x: bpt.x, y: bpt.y, radius: digLandCfg.radius });
+                }
+              }
               if (blf >= b.impactIdx && blf < b.impactIdx + 36) {
                 const bImp = b.traj[b.impactIdx] ?? b.traj[b.traj.length - 1];
                 craters.push({ x: bImp.x, y: bImp.y, radius: Math.max(14, blastRadius * 0.32) });
@@ -1088,8 +1144,19 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           }
         }
       } else if (airPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+        const digLandCfg =
+          project.digLand?.enabled && supportsDigLand(project)
+            ? mergeDigLandConfig(project.digLand)
+            : null;
         for (const r of airPlan.bombRounds) {
           const lf = shotTick - r.dispatchFrame;
+          if (digLandCfg && digLandCfg.target !== 'bit') {
+            const maxIdx = Math.min(lf, r.impactIdx);
+            for (let dIdx = digLandCfg.delay; dIdx <= maxIdx; dIdx += digLandCfg.every) {
+              const pt = r.traj[dIdx];
+              if (pt) craters.push({ x: pt.x, y: pt.y, radius: digLandCfg.radius });
+            }
+          }
           if (lf >= r.impactIdx && lf < r.impactIdx + 44) {
             const imp = r.traj[r.impactIdx] ?? r.traj[r.traj.length - 1];
             craters.push({ x: imp.x, y: imp.y, radius: blastRadius * 0.5 });
@@ -1701,11 +1768,45 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
  activeEmitterSimIds.add('mine:0');
  renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
+            const dropCfg = project.missileSprite;
+            const swDrop = dropCfg?.swap;
+            const swDropReady =
+              shotTick >= 0 &&
+              swapTriggeredAt(swDrop, shotTick, triggerAt, isDyn) &&
+              !!swapImgRef.current &&
+              swapImgRef.current.complete &&
+              swapImgRef.current.naturalWidth > 0;
+            const customDropImg = swDropReady ? swapImgRef.current : missileImgRef.current;
+            const activeDropRole = swDropReady && swDrop ? swDrop : dropCfg;
             const stockDrop = stockSpritePreviewFor(
               recordField(project, 'missile.sprite', project.body.sprite),
             );
             const stockDropImg = stockMainImgRef.current;
-            if (stockDrop && stockDropImg && stockDropImg.complete && stockDropImg.naturalWidth > 0) {
+            if (
+              dropCfg?.enabled &&
+              dropCfg.mode === 'custom' &&
+              activeDropRole &&
+              customDropImg &&
+              customDropImg.complete &&
+              customDropImg.naturalWidth > 0
+            ) {
+              // A timed fuse or mine at rest uses the builder's stationary pose
+              // (no spin from dummy velocity) and keeps cycling sheet frames.
+              const dropTick = Math.max(0, Math.floor(shotTick));
+              const pose = evaluateStationaryFlightSpritePose(
+                dropTick,
+                facing,
+                activeDropRole,
+                {
+                  size: dropCfg.size ?? 1,
+                  angle: dropCfg.angle ?? 0,
+                  offsetX: dropCfg.offsetX ?? 0,
+                  offsetY: dropCfg.offsetY ?? 0,
+                  roamTilt: dropCfg.roamTilt,
+                },
+              );
+              drawFlightSprite(ctx, customDropImg, pose, mx, my);
+            } else if (stockDrop && stockDropImg && stockDropImg.complete && stockDropImg.naturalWidth > 0) {
               drawNativeStrip(ctx, stockDropImg, {
                 x: mx,
                 y: my,
@@ -2202,16 +2303,88 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               : Math.max(0, isSeqBuf ? ff : ff - Math.max(0, lastShotDf));
           muzzleDispatchAbs = dispatchFrames.map((df) => 6 + df);
 
-          renderShooterWorm(ctx, offRef.current, project, {
-            aimDeg: effectiveAimDeg,
-            facing,
-            role: shooterRole,
-            roleFrame: shooterRoleFrame,
-            ambientTick,
-            shooter: liveShooter,
+          const rideActive =
+            posePreview === 'auto' &&
+            !!project.ownerRide?.enabled &&
+            supportsOwnerRide(project) &&
+            shotTick >= 0 &&
+            rounds.length > 0;
+          const rideCfg = rideActive ? mergeOwnerRideConfig(project.ownerRide) : null;
+          let hideShooterForRide = false;
+          let shooterPosOverride = liveShooter;
+          let shooterFacingOverride: 1 | -1 = facing;
+          let teleportWarpAge = -1;
+          let teleportArrival = liveShooter;
 
-            images: actorImages,
-          });
+          if (rideCfg) {
+            const r0 = rounds[0];
+            const lf0 = ff - r0.dispatchFrame;
+            const imp0 = r0.traj[r0.impactIdx] ?? r0.traj[r0.traj.length - 1];
+            const ox = (rideCfg.offsetX ?? 0) * facing;
+            const oy = rideCfg.offsetY ?? 0;
+
+            if (rideCfg.mode === 'ride') {
+              if (lf0 >= 0 && lf0 <= r0.impactIdx) {
+                const cur0 = r0.traj[Math.min(r0.traj.length - 1, lf0)] ?? imp0;
+                if (cur0 && Math.abs(cur0.vx) > 0.05) {
+                  shooterFacingOverride = cur0.vx < 0 ? -1 : 1;
+                }
+                const mountOx = (rideCfg.offsetX ?? 0) * shooterFacingOverride;
+                if (!rideCfg.visible) {
+                  hideShooterForRide = true;
+                } else if (cur0) {
+                  shooterPosOverride = { x: cur0.x + mountOx, y: cur0.y + oy };
+                }
+              } else if (lf0 > r0.impactIdx && imp0) {
+                shooterPosOverride = {
+                  x: imp0.x + ox,
+                  y: Math.min(GROUND_Y - 13, imp0.y + oy),
+                };
+              }
+            } else if (rideCfg.mode === 'teleport' && lf0 > r0.impactIdx && imp0) {
+              teleportArrival = {
+                x: imp0.x + ox,
+                y: Math.min(GROUND_Y - 13, imp0.y + oy),
+              };
+              shooterPosOverride = teleportArrival;
+              const age = lf0 - r0.impactIdx;
+              if (age >= 0 && age <= 15) {
+                teleportWarpAge = age;
+              }
+            }
+          }
+
+          if (!hideShooterForRide) {
+            renderShooterWorm(ctx, offRef.current, project, {
+              aimDeg: effectiveAimDeg,
+              facing: shooterFacingOverride,
+              role: shooterRole,
+              roleFrame: shooterRoleFrame,
+              ambientTick,
+              shooter: shooterPosOverride,
+              images: actorImages,
+            });
+          }
+
+          if (teleportWarpAge >= 0) {
+            const p = teleportWarpAge / 15;
+            const alpha = Math.max(0, 1 - p);
+            for (const spot of [liveShooter, teleportArrival]) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.globalAlpha = alpha * 0.85;
+              ctx.strokeStyle = '#38bdf8';
+              ctx.lineWidth = Math.max(1, 2.5 * (1 - p * 0.6));
+              ctx.beginPath();
+              ctx.arc(spot.x, spot.y, 8 + p * 22, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = 'rgba(125, 211, 252, 0.35)';
+              ctx.beginPath();
+              ctx.arc(spot.x, spot.y, Math.max(2, 10 * (1 - p)), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
 
           // Active projectiles + Trails + Round Emitters + Explosions
           if (shotTick >= 0) {
@@ -2386,9 +2559,17 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                     recordField(project, 'missile.sprite', project.body.sprite),
                   );
                   if (isRoamFlying && roamRole.mode === 'builder') {
-                    drawWithRole(roamRole, roamImgRef.current);
+                    if (swapTriggeredAt(roamRole.swap, lf, r.impactIdx, true) && roamRole.swap) {
+                      drawWithRole(roamRole.swap, roamSwapImgRef.current);
+                    } else {
+                      drawWithRole(roamRole, roamImgRef.current);
+                    }
                   } else if (isRoamFlying && roamRole.mode === 'inherit' && builderActive && msCfg) {
-                    drawWithRole(msCfg, missileImgRef.current);
+                    if (swapTriggeredAt(msCfg.swap, lf, r.impactIdx, true) && msCfg.swap) {
+                      drawWithRole(msCfg.swap, swapImgRef.current);
+                    } else {
+                      drawWithRole(msCfg, missileImgRef.current);
+                    }
                   } else if (isRoamFlying && sheepImg) {
                     drawNativeStrip(ctx, sheepImg, {
                       x: cur.x,
@@ -2400,7 +2581,11 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       directional: true,
                     });
                   } else if (builderActive && msCfg) {
-                    drawWithRole(msCfg, missileImgRef.current);
+                    if (swapTriggeredAt(msCfg.swap, lf, r.impactIdx, true) && msCfg.swap) {
+                      drawWithRole(msCfg.swap, swapImgRef.current);
+                    } else {
+                      drawWithRole(msCfg, missileImgRef.current);
+                    }
                   } else if (packMissileImgRef.current && packMissileImgRef.current.complete && packMissileImgRef.current.naturalWidth > 0) {
                     if (bodyFrames >= 8) {
                       // Native direction strips pick a cell from the heading.
@@ -2497,17 +2682,21 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                     drawWithRole({ ...DEFAULT_ROAM_ROLE_ART, anim: 'none' }, null);
                   }
                 } else if (cur.digging && digRole.mode === 'builder') {
-                  drawWithRole(
-                    {
-                      ...digRole,
-                      frames:
-                        digRole.frames > 1
-                          ? digRole.frames
-                          : (msCfg?.frames ?? 1),
-                    },
-                    digImgRef.current,
-                    true,
-                  );
+                  if (swapTriggeredAt(digRole.swap, lf, r.impactIdx, true) && digRole.swap) {
+                    drawWithRole(digRole.swap, digSwapImgRef.current);
+                  } else {
+                    drawWithRole(
+                      {
+                        ...digRole,
+                        frames:
+                          digRole.frames > 1
+                            ? digRole.frames
+                            : (msCfg?.frames ?? 1),
+                      },
+                      digImgRef.current,
+                      true,
+                    );
+                  }
                 } else if (cur.digging && digRole.mode === 'native') {
                   const firstDig = r.traj.findIndex((sample) => sample.digging);
                   const digTick = Math.max(0, lf - (firstDig >= 0 ? firstDig : lf));
@@ -2537,14 +2726,23 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                     drawWithRole(DEFAULT_DIG_ROLE_ART, null, true);
                   }
                 } else if (cur.homingActive && homingRole.mode === 'builder') {
-                  drawWithRole(homingRole, homingImgRef.current);
+                  if (swapTriggeredAt(homingRole.swap, lf, r.impactIdx, true) && homingRole.swap) {
+                    drawWithRole(homingRole.swap, homingSwapImgRef.current);
+                  } else {
+                    drawWithRole(homingRole, homingImgRef.current);
+                  }
                 } else if (
                   builderActive &&
                   msCfg &&
                   !(cur.digging && digRole.mode === 'native') &&
                   !(cur.homingActive && homingRole.mode === 'native')
                 ) {
-                  drawWithRole(msCfg, missileImgRef.current);
+                  const sw = msCfg.swap;
+                  if (swapTriggeredAt(sw, lf, r.impactIdx, true) && sw) {
+                    drawWithRole(sw, swapImgRef.current);
+                  } else {
+                    drawWithRole(msCfg, missileImgRef.current);
+                  }
                 } else if (packMissileImgRef.current && packMissileImgRef.current.complete && packMissileImgRef.current.naturalWidth > 0) {
                   const primaryAnim = Number(recordField(project, 'missile.animation', 0));
                   const primaryHomingAnim = Number(recordField(project, 'missile.homing.animation', primaryAnim));
@@ -2789,11 +2987,25 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         }
                       };
                       if (bitCur?.homingActive && homingBitRole.mode === 'builder') {
-                        drawBitWithRole(homingBitRole, homingBitImgRef.current);
+                        if (swapTriggeredAt(homingBitRole.swap, blf, bit.impactIdx, true) && homingBitRole.swap) {
+                          drawBitWithRole(homingBitRole.swap, homingBitSwapImgRef.current);
+                        } else {
+                          drawBitWithRole(homingBitRole, homingBitImgRef.current);
+                        }
                       } else if (bitFlight.mode === 'builder') {
-                        drawBitWithRole(bitFlight, bitImgRef.current);
+                        if (swapTriggeredAt(bitFlight.swap, blf, bit.impactIdx, true) && bitFlight.swap) {
+                          drawBitWithRole(bitFlight.swap, bitSwapImgRef.current);
+                        } else {
+                          drawBitWithRole(bitFlight, bitImgRef.current);
+                        }
                       } else if (bitFlight.mode === 'inherit' && msCfg?.enabled) {
-                        drawBitWithRole(msCfg, missileImgRef.current);
+                        if (swapTriggeredAt(bitFlight.swap, blf, bit.impactIdx, true) && bitFlight.swap) {
+                          drawBitWithRole(bitFlight.swap, bitSwapImgRef.current);
+                        } else if (swapTriggeredAt(msCfg.swap, blf, bit.impactIdx, true) && msCfg.swap) {
+                          drawBitWithRole(msCfg.swap, swapImgRef.current);
+                        } else {
+                          drawBitWithRole(msCfg, missileImgRef.current);
+                        }
                       } else {
                         const bitAnim = Number(
                           recordField(

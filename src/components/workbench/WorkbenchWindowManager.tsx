@@ -21,9 +21,13 @@ import {
   CustomSoundsCard,
 } from '../EffectsCards';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
+import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import { ContactAuraCard } from '../ContactAuraCard';
+import { DigLandCard } from '../DigLandCard';
+import { OwnerRideCard } from '../OwnerRideCard';
 import { WeaponSettings } from '../WeaponSettings';
 import { WeaponOptionsPanel } from '../WeaponOptionsPanel';
 import { HoldPreview, type FlightSlotRole } from '../HoldPreview';
@@ -82,7 +86,7 @@ const EffectsWindowContent: React.FC<{
   subTab?: string;
   onChangeSubTab?: (tab: string) => void;
 }> = ({ project, onChange, onFocusStage, onTriggerExplosion, subTab, onChangeSubTab }) => {
-  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'; label: string; active: boolean }[] = [];
+  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride'; label: string; active: boolean }[] = [];
   if (supportsRibbonTrail(project)) {
     tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
   }
@@ -95,20 +99,26 @@ const EffectsWindowContent: React.FC<{
   if (supportsTerrainStamp(project)) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
   }
+  if (supportsDigLand(project)) {
+    tabs.push({ id: 'dig', label: 'Dig Land', active: !!project.digLand?.enabled });
+  }
   if (CONTACT_AURA_UI_ENABLED && supportsContactAura(project)) {
     tabs.push({ id: 'aura', label: 'Contact Aura', active: !!project.contactAura?.enabled });
   }
-  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura'>(
+  if (supportsOwnerRide(project)) {
+    tabs.push({ id: 'ride', label: 'Owner Ride', active: !!project.ownerRide?.enabled });
+  }
+  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride'>(
     tabs[0]?.id ?? 'trail',
   );
 
   useEffect(() => {
     if (subTab && tabs.some((t) => t.id === subTab)) {
-      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura');
+      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride');
     }
   }, [subTab]);
 
-  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'aura' | undefined) ?? localSub;
+  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | undefined) ?? localSub;
   const cur = tabs.some((t) => t.id === requested) ? requested : tabs[0]?.id;
 
   if (tabs.length === 0) {
@@ -176,7 +186,9 @@ const EffectsWindowContent: React.FC<{
         />
       )}
       {cur === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
+      {cur === 'dig' && <DigLandCard project={project} onChange={onChange} />}
       {cur === 'aura' && <ContactAuraCard project={project} onChange={onChange} />}
+      {cur === 'ride' && <OwnerRideCard project={project} onChange={onChange} />}
     </div>
   );
 };

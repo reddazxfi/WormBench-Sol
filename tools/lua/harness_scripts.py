@@ -35,6 +35,7 @@ HITS = []
 BEFORE_HITS = []
 EXPLOSIONS = []
 BLASTS = []
+CUTS = []
 RIBBONS = []
 QUADS = []
 ROLES = {}
@@ -42,6 +43,7 @@ ROLES = {}
 
 def py_reset():
     STATE["frame"] = 0
+    STATE["water"] = 900.0
     HOOKS["missile_frame"].clear()
     HOOKS["draw"].clear()
     WORMS.clear()
@@ -53,6 +55,7 @@ def py_reset():
     BEFORE_HITS.clear()
     EXPLOSIONS.clear()
     BLASTS.clear()
+    CUTS.clear()
     RIBBONS.clear()
     QUADS.clear()
     ROLES.clear()
@@ -198,6 +201,14 @@ lua.globals()._py = lua.table_from({
     "record_hit": py_record_hit,
     "record_explode": py_record_explode,
     "record_blast": py_record_blast,
+    "record_cut": lambda spec: CUTS.append({
+        "frame": STATE["frame"],
+        "x": float(spec["x"]),
+        "y": float(spec["y"]),
+        "shape": str(spec["shape"]),
+        "radius": float(spec["radius"] or 0),
+    }),
+    "water": lambda: STATE.get("water", 900.0),
     "spawn_actor": py_spawn_actor,
     "draw_ribbon": py_draw_ribbon,
     "draw_quad": py_draw_quad,
@@ -208,8 +219,12 @@ wa = {
   depth = { BEHIND = 10, OBJECTS = 20, EFFECTS = 30, FRONT = 40 },
   world = {
     frame = function() return _py.frame() end,
+    water = function() return _py.water() end,
     explode = function(spec) _py.record_explode(spec) end,
     blast = function(spec) _py.record_blast(spec) end,
+  },
+  land = {
+    cut = function(spec) _py.record_cut(spec) return true end,
   },
   on = {
     missile_frame = function(fn, opts) _py.reg_missile_frame(fn, opts) end,
@@ -266,13 +281,24 @@ make_obj = lua.globals()["make_obj"]
 make_actor = lua.globals()["make_actor"]
 
 
-def step_missile(mid, weapon, x, y, bit=None):
-    m = {"id": mid, "weapon": weapon, "phase": "pre", "x": x, "y": y}
+def step_missile(mid, weapon, x, y, bit=None, phase="pre"):
+    m = {"id": mid, "weapon": weapon, "phase": phase, "x": x, "y": y}
     if bit is not None:
         m["bit"] = bit
     lm = lua.table_from(m)
     for fn in list(HOOKS["missile_frame"]):
         fn(lm)
+    STATE["frame"] += 1
+
+
+def step_missile_pre_post(mid, weapon, x, y, bit=None):
+    for ph in ("pre", "post"):
+        m = {"id": mid, "weapon": weapon, "phase": ph, "x": x, "y": y}
+        if bit is not None:
+            m["bit"] = bit
+        lm = lua.table_from(m)
+        for fn in list(HOOKS["missile_frame"]):
+            fn(lm)
     STATE["frame"] += 1
 
 
@@ -713,6 +739,45 @@ check(
     and BEFORE_HITS == [("worm", 2, 0), ("worm", 31, 1)]
     and blast_before_snapshots == [0, 1],
     f"hits={HITS}, blasts={BLASTS}, before={BEFORE_HITS}",
+)
+
+# Case 12: scripts.dig_land every N physics ticks, delay, water guard, and pre/post dedup
+py_reset()
+STATE["water"] = 500.0
+scripts.dig_land(to_lua({
+    "weapon": "w.dig",
+    "target": "main",
+    "radius": 18,
+    "every": 2,
+    "delay": 1,
+}))
+for tick, (mx, my) in enumerate([(100, 300), (110, 300), (120, 300), (130, 300), (140, 300), (150, 498)], start=1):
+    step_missile_pre_post(901, "w.dig", mx, my)
+# Ticks 1 skipped (delay=1); ticks 2 & 4 cut; tick 6 at y=498 skipped by water-4 guard (<496)
+check(
+    "case 12: dig_land honors delay=1, every=2, post-only dedup, circle radius=18, and water guard",
+    len(CUTS) == 2
+    and [(int(c["x"]), c["shape"], int(c["radius"])) for c in CUTS] == [(110, "circle", 18), (130, "circle", 18)],
+    f"cuts={CUTS}",
+)
+
+# Case 13: scripts.dig_land target='bit' with role_fn only carves cluster bits
+py_reset()
+ROLES[910] = "main"
+ROLES[911] = "bit"
+scripts.dig_land(to_lua({
+    "weapon": "w.dig_bits",
+    "target": "bit",
+    "radius": 10,
+    "every": 1,
+    "role_fn": lambda mid: ROLES.get(int(mid)),
+}))
+step_missile_pre_post(910, "w.dig_bits", 200, 200)
+step_missile_pre_post(911, "w.dig_bits", 240, 210)
+check(
+    "case 13: dig_land target='bit' with role_fn skips main and cuts only cluster bits",
+    len(CUTS) == 1 and int(CUTS[0]["x"]) == 240 and int(CUTS[0]["radius"]) == 10,
+    f"cuts={CUTS}",
 )
 
 print()

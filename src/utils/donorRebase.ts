@@ -78,7 +78,7 @@ export function rebaseToDonor(project: WeaponProject, donorSlot: string): Weapon
     // A donor the table does not know: keep every value and let the generator
     // treat it as "no baseline" (it writes the whole record rather than
     // silently inheriting a donor nobody can diff against).
-    return { ...project, based_on: donorSlot };
+    return { ...project, based_on: donorSlot, canister: undefined };
   }
 
   const old: WepBaseline | undefined = project.donorBaseline;
@@ -96,6 +96,7 @@ export function rebaseToDonor(project: WeaponProject, donorSlot: string): Weapon
     ...project,
     based_on: donorSlot,
     donorBaseline: next,
+    canister: undefined,
     fireType: armageddon ? 'special' : project.fireType,
     body: { ...body, clustlet },
     action: rebaseValue(next.action, project.action, old?.action),

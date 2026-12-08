@@ -33,6 +33,7 @@ import {
   BEAM_PRESETS,
 } from '../src/data/beam';
 import { CONTACT_AURA_KINDS, CONTACT_AURA_TARGETS } from '../src/data/contactAura';
+import { DIG_LAND_TARGETS } from '../src/data/digLand';
 import { EMITTER_PRESETS } from '../src/data/emitter';
 import { EXPLOSION_PRESETS } from '../src/data/explosionPresets';
 import { BEAM_SEQUENCE_PRESETS, FIRE_SEQUENCE_PRESETS } from '../src/data/fireSequence';
@@ -211,6 +212,10 @@ function extractDynamicDataKeys(): {
   for (const k of CONTACT_AURA_KINDS) {
     add(presets, k.label);
     add(presets, k.hint);
+  }
+  for (const t of DIG_LAND_TARGETS) {
+    add(presets, t.label);
+    add(presets, t.hint);
   }
   for (const p of Object.values(EMITTER_PRESETS)) {
     add(presets, p.label);

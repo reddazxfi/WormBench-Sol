@@ -31,6 +31,11 @@ interface RibbonTrailPreviewProps {
  * every `every` game frames up to `max` points, draws additive `beam.png` and
  * `beam_glow.png` quads along the segments, then sheds the tail at `vanish`
  * frames per point after impact so fading behaviour is visible immediately.
+ *
+ * The head stops moving at the impact, which is what a round that is hit or
+ * lands standing still does: it gets no further missile frame, so the tail is
+ * all that is left to animate. It posts one point every `vanish` frames so the
+ * retract follows the module's own `trail.remaining`.
  */
 export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -45,9 +50,10 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
   const every = Math.max(1, Math.min(10, Math.round(config.every || 2)));
   const vanish = Math.max(1, Math.min(10, Math.round(config.vanish || 2)));
 
-  // Flight runs 72 ticks (~1.44s at 50 Hz), then sheds all sampled points + 15-tick pause.
+  // Flight runs 72 ticks (~1.44s at 50 Hz), then the tail sheds point by point.
+  // A number box can hold `0.5`, and rounding that up would shed at half speed.
   const flightTicks = 72;
-  const totalTicks = flightTicks + maxPts * vanish + 18;
+  const totalTicks = flightTicks + Math.ceil(maxPts * Math.max(1, vanish)) + 18;
 
   useEffect(() => {
     let cancelled = false;
@@ -117,8 +123,11 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
     }
 
     if (tick > flightTicks) {
+      // The same arithmetic as `trail.remaining(t, now)`: one point per
+      // `vanish` frames from the oldest end, and a fractional `vanish` counts
+      // up rather than down, so the tail never retracts faster than asked.
       const post = tick - flightTicks;
-      const shed = Math.floor(post / vanish);
+      const shed = Math.floor(post / Math.max(1, vanish));
       for (let s = 0; s < shed && pts.length > 0; s += 1) {
         pts.shift();
       }

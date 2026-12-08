@@ -233,5 +233,7 @@
   "Whether WA plays a native sound when the meteor explodes.": "Se o WA reproduz um som nativo quando o meteoro explode.",
   "Which entities end the flight and detonate the meteor.": "Quais entidades encerram o voo e detonam o meteoro.",
   "Writes 0 to sheep.flight_1/2 and drops roam from the flight builder, so WA never takes off. Turn this off to fly with the builder's sentinel art or the two native sheets.": "Escreve 0 em sheep.flight_1/2 e remove roam do construtor de voo, então o WA nunca decola. Desative para voar com a arte sentinela do construtor ou as duas folhas nativas.",
-  "Writes the trail block when on; leaves the donor trail alone when off.": "Escreve o bloco de rastro quando ativo; deixa o rastro do doador intacto quando desligado."
+  "Writes the trail block when on; leaves the donor trail alone when off.": "Escreve o bloco de rastro quando ativo; deixa o rastro do doador intacto quando desligado.",
+  "Gas Canister": "Cilindro de gás",
+  "Sprites, disease points and the canister damage cap": "Sprites, pontos de doença e limite de dano do cilindro"
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Blocks, CircleDot, ListOrdered, Orbit, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
+import { Blocks, CircleDot, ListOrdered, Navigation, Orbit, Pickaxe, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
 import type { WeaponProject } from '../types/weapon';
 import {
   CustomSoundsCard,
@@ -12,10 +12,14 @@ import {
   supportsRibbonTrail,
 } from './EffectsCards';
 import { ContactAuraCard } from './ContactAuraCard';
+import { DigLandCard } from './DigLandCard';
 import { EmitterCard } from './EmitterCard';
 import { FireSequenceCard } from './FireSequenceCard';
+import { OwnerRideCard } from './OwnerRideCard';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../data/contactAura';
+import { supportsDigLand } from '../data/digLand';
 import { supportsEmitter } from '../data/emitter';
+import { supportsOwnerRide } from '../data/ownerRide';
 import { TerrainStampCard } from './TerrainStampCard';
 import { supportsFireSequence } from '../data/fireSequence';
 import { supportsTerrainStamp } from '../data/terrainStamp';
@@ -26,7 +30,7 @@ interface Props {
   onChange: (updated: Partial<WeaponProject>) => void;
 }
 
-type EffectTabId = 'trail' | 'explosion' | 'emitter' | 'sounds' | 'sequence' | 'stamp' | 'aura';
+type EffectTabId = 'trail' | 'explosion' | 'emitter' | 'sounds' | 'sequence' | 'stamp' | 'dig' | 'aura' | 'ride';
 
 interface EffectTabDef {
   id: EffectTabId;
@@ -94,6 +98,15 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
         active: !!project.terrainStamp?.enabled,
       });
     }
+    if (supportsDigLand(project)) {
+      list.push({
+        id: 'dig',
+        label: 'Dig Land',
+        hint: 'Carve a circular hole every N physics frames along projectile flight (wa.land.cut)',
+        icon: Pickaxe,
+        active: !!project.digLand?.enabled,
+      });
+    }
     if (CONTACT_AURA_UI_ENABLED && supportsContactAura(project)) {
       list.push({
         id: 'aura',
@@ -101,6 +114,15 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
         hint: 'Per-tick proximity damage & knockback aura (worms, objects, magnets, turrets)',
         icon: CircleDot,
         active: !!project.contactAura?.enabled,
+      });
+    }
+    if (supportsOwnerRide(project)) {
+      list.push({
+        id: 'ride',
+        label: 'Owner Ride',
+        hint: 'Have the firing worm ride the projectile or teleport on impact',
+        icon: Navigation,
+        active: !!project.ownerRide?.enabled,
       });
     }
     if (supportsFireSequence(project)) {
@@ -194,7 +216,9 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
             {currentTab === 'sounds' && <CustomSoundsCard project={project} onChange={onChange} />}
             {currentTab === 'sequence' && <FireSequenceCard project={project} onChange={onChange} />}
             {currentTab === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
+            {currentTab === 'dig' && <DigLandCard project={project} onChange={onChange} />}
             {currentTab === 'aura' && <ContactAuraCard project={project} onChange={onChange} />}
+            {currentTab === 'ride' && <OwnerRideCard project={project} onChange={onChange} />}
           </div>
         </>
       )}

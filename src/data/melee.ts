@@ -1,4 +1,19 @@
-import type { MeleeConfig, MeleeHit } from '../types/weapon';
+import type { MeleeConfig, MeleeHit, MeleeHitTargets } from '../types/weapon';
+
+export const DEFAULT_MELEE_HIT_TARGETS: MeleeHitTargets = {
+  worms: true,
+  actors: true,
+  mines: false,
+  crates: false,
+  oil: false,
+};
+
+export function meleeHitTargets(melee?: Pick<MeleeConfig, 'hitTargets'>): MeleeHitTargets {
+  return {
+    ...DEFAULT_MELEE_HIT_TARGETS,
+    ...(melee?.hitTargets ?? {}),
+  };
+}
 
 /**
  * The melee strike's numbers and geometry.
@@ -37,6 +52,7 @@ export const DEFAULT_MELEE: MeleeConfig = {
   hitSound: { id: 0, priority: 10 },
   missSound: { id: 96, priority: 8 },
   oncePerTarget: true,
+  hitTargets: { ...DEFAULT_MELEE_HIT_TARGETS },
   spareShooter: true,
   log: false,
 };

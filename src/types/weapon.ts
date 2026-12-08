@@ -108,6 +108,20 @@ export interface ClustletConfig {
   homing_trail_bubbles?: number;
 }
 
+/*
+ * The Gas Canister's own record style (`CanisterStyle` in the PX format).
+ * Unlike a launcher, the record carries exactly four integers after the
+ * throw header: the two sprite slots the PX script overrides, the disease
+ * points each gas exposure adds, and the most damage one canister can deal.
+ * The bytes after `max_damage` are not part of this layout.
+ */
+export interface CanisterRecord {
+  sprite_inactive: number;
+  sprite_active: number;
+  disease_points: number;
+  max_damage: number;
+}
+
 export interface BodyConfig {
   sprite: string;
   damage: number;
@@ -378,6 +392,15 @@ export type MeleePushMode = 'aim' | 'fixed';
 /** The hit kind the strike hands to `worm:hurt`. */
 export type MeleeKind = 'normal' | 'taze';
 
+/** Entity classes scanned by a melee strike box (`wfws_swing.lua`). */
+export interface MeleeHitTargets {
+  worms: boolean;
+  actors: boolean;
+  mines: boolean;
+  crates: boolean;
+  oil: boolean;
+}
+
 /**
  * One strike of a melee swing. A swing can land several (a three-hit combo), each
  * on its own tick of the clip, with its own damage and throw. The box is the same
@@ -466,6 +489,8 @@ export interface MeleeConfig {
   poisonPower: number;
   /** Hit each worm once per swing, not once per frame the box is live. */
   oncePerTarget: boolean;
+  /** Which entity classes the melee scan box hurts (`worms`, `actors`, `mines`, `crates`, `oil`). */
+  hitTargets?: MeleeHitTargets;
   /** Leave the firing worm out of its own strike. */
   spareShooter: boolean;
   /**
@@ -842,6 +867,8 @@ export interface ExplosionEffectConfig {
   sound: 'default' | 'none' | number;
   /** Hit kind the custom blast sends: `blast` (plain) or `electric` (taze). */
   damageType: ExplosionDamageType;
+  /** Skip the firing owner worm in `blast.explode` (damage, knockback, poison). */
+  excludeOwner?: boolean;
   /**
    * `worm:poison(n)` dose applied by the custom blast to every live worm in its
    * radius. `0` is off. Poison is a status, not a hit kind: the blast still
@@ -1103,8 +1130,24 @@ export type MissileAnimType =
    *  and resting at a fixed angle when the animal has no speed (on the ground). */
   | 'roam';
 
-/** The flight role a custom brush trail is attached to. */
-export type FlightTrailRoleKey = 'main' | 'bit' | 'homing' | 'homing_bit' | 'roam' | 'dig';
+/**
+ * The flight role a custom brush trail is attached to. The `*_swap` keys are
+ * the swapped art's own brush: a swap can change the trail, and the two brushes
+ * are different files, so they get their own pool and sheet.
+ */
+export type FlightTrailRoleKey =
+  | 'main'
+  | 'bit'
+  | 'homing'
+  | 'homing_bit'
+  | 'roam'
+  | 'dig'
+  | 'main_swap'
+  | 'bit_swap'
+  | 'homing_swap'
+  | 'homing_bit_swap'
+  | 'roam_swap'
+  | 'dig_swap';
 export type FlightTrailPlayMode = 'lifetime' | 'loop' | 'pingpong' | 'random';
 export type FlightTrailRotateMode = 'none' | 'random' | 'align' | 'missile';
 export type FlightTrailDepth = 'BEHIND' | 'EFFECTS' | 'FRONT';
@@ -1236,6 +1279,42 @@ export interface ContactAuraExplosionConfig {
 }
 
 /** Optional additive hit-beam drawn from aura source to each struck target on contact. */
+export type OwnerRideMode = 'ride' | 'teleport';
+
+export interface OwnerRideConfig {
+  enabled: boolean;
+  mode: OwnerRideMode;
+  /** Keep the whole owner worm visible (`worm.visible`) while riding. */
+  visible: boolean;
+  /** Horizontal offset from projectile center (pixels, flipped by facing). */
+  offsetX: number;
+  /** Vertical offset from projectile center (pixels). */
+  offsetY: number;
+  /** Guard `worm:carry` / `worm:warp` against terrain clipping (`reachable` + safe landing). */
+  terrainGuard: boolean;
+  /** Pass missile velocity to `worm:release(vx, vy)` on dismount instead of zero. */
+  inheritVelocity: boolean;
+  /** Pressing dismount key mid-flight dismounts early. */
+  dismountOnSpace: boolean;
+  /** Which key dismounts early when `dismountOnSpace` is enabled (defaults to `'space'`). */
+  dismountKey?: FlightSwapKey;
+}
+
+export type DigLandTarget = 'main' | 'bit' | 'all';
+
+/** Periodic circular terrain cut along projectiles (`scripts.dig_land`). */
+export interface DigLandConfig {
+  enabled: boolean;
+  /** Which projectiles dig terrain: `'main'`, `'bit'`, or `'all'`. */
+  target: DigLandTarget;
+  /** Circle cut radius in pixels (`1..200`). */
+  radius: number;
+  /** Carve every N physics frames (`50 Hz` ticks, `1..250`). */
+  every: number;
+  /** Initial alive physics frames to skip before the first cut (`0..250`). */
+  delay: number;
+}
+
 export interface ContactAuraBeamConfig {
   enabled: boolean;
   artStyle: BeamArtStyle;
@@ -1388,7 +1467,17 @@ export interface FlightRoleArt {
   scale: number;
   mirror: boolean;
   z: number;
+  /** Role art nudged inside its own cell, in sheet pixels. */
+  offsetX?: number;
+  offsetY?: number;
   trail?: FlightTrailConfig;
+  /**
+   * This role's own "Change sprite to": the art it becomes mid-flight, with
+   * every parameter of its own (sheet, animation, offset, trail, key). Opt-in
+   * even in `inherit` mode, so a bit that keeps the round's sheet can still
+   * swap to a different one on a key press.
+   */
+  swap?: FlightSpriteSwapConfig;
 }
 
 /**
@@ -1403,6 +1492,56 @@ export type BehaviorArtKey =
   | 'roam'
   | 'roam_flight'
   | 'gas';
+
+/**
+ * The key a mid-flight swap can wait for. These are the names `wa.world.keys()`
+ * carries, so the builder reads one table field instead of guessing bindings;
+ * `digit` is the number 0..9 of the digit held (any digit swaps).
+ */
+export type FlightSwapKey =
+  | 'space'
+  | 'jump'
+  | 'shift'
+  | 'q'
+  | 'ctrl'
+  | 'tab'
+  | 'alt'
+  | 'digit';
+
+/**
+ * What makes the swap happen: a wall of flight time (`time`), a key (`space`,
+ * `shift`, ... the name is the key), or whichever comes first (`either`).
+ */
+export type FlightSwapTrigger = 'time' | 'either' | FlightSwapKey;
+
+/**
+ * Which builder window owns a swap. `main` keeps the historic
+ * `flight_swap.png`; every other role gets its own sheet so two windows can
+ * carry different art without sharing a file.
+ */
+export type FlightSwapRole = 'main' | 'bit' | 'homing' | 'homing_bit' | 'roam' | 'dig';
+
+export interface FlightSpriteSwapConfig {
+  enabled: boolean;
+  trigger: FlightSwapTrigger;
+  afterMs: number;
+  sheetFile?: File;
+  sheetPreview?: string;
+  anim: MissileAnimType;
+  frames: number;
+  pingpong?: boolean;
+  fps: number;
+  animSpeed: number;
+  spinRate: number;
+  scale: number;
+  mirror: boolean;
+  z: number;
+  /** The swapped art nudged inside its own cell, in sheet pixels. */
+  offsetX?: number;
+  offsetY?: number;
+  /** The swapped art's own brush trail, once it is the one being drawn. */
+  trail?: FlightTrailConfig;
+}
 
 export interface MissileSpriteConfig {
   enabled: boolean;
@@ -1449,6 +1588,8 @@ export interface MissileSpriteConfig {
    * `rest` when it stops. Emitted as `tilt` on the `sb.flight` call.
    */
   roamTilt?: { up: number; down: number; rest: number };
+  /** Mid-flight sprite swap after a time threshold or Spacebar press. */
+  swap?: FlightSpriteSwapConfig;
   /** Emit `log = true` in `sb.flight`: one log line per missile's first
    *  frames with what the identity test saw. A debugging aid. */
   logIdentity?: boolean;
@@ -2044,6 +2185,13 @@ export interface WeaponProject {
   /** Per-behaviour art for the WFWS builder, keyed by the state it matches. */
   behaviorArt: Partial<Record<BehaviorArtKey, FlightRoleArt>>;
   roamConfig: RoamActionConfig;
+  /**
+   * The Gas Canister body (`fireType === 'power'` plus activation Throw and
+   * throw action Canister). Its record keeps its own four-word style instead of
+   * a missile body, so this is what the canister panel edits and what the
+   * exporter patches into the original `.wep`.
+   */
+  canister?: CanisterRecord;
   /** The roaming animal's two flying sheets (`sheep_sprites`). Optional so an
    *  older saved project (or a scratch script) needs no migration. */
   roamSheets?: RoamSheetsConfig;
@@ -2075,6 +2223,10 @@ export interface WeaponProject {
   muzzleFlash?: MuzzleFlashConfig;
   /** Per-tick contact damage and knockback aura (`wf-lib/wfws_scripts`). */
   contactAura?: ContactAuraConfig;
+  /** Owner rides or teleports to the projectile (`wf-lib/wfws_scripts`). */
+  ownerRide?: OwnerRideConfig;
+  /** Periodic terrain circle cut along projectile flight (`wf-lib/wfws_scripts`). */
+  digLand?: DigLandConfig;
   /** Hide WA's in-game aiming crosshair when this weapon is selected (`crosshair = false`). */
   hideCrosshair?: boolean;
   /** Direct worm pose sheet overrides (`worm_sprites`), exclusive with `hold.enabled`. */

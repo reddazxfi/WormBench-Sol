@@ -31,6 +31,9 @@ import {
   holdNeedsAimLayer,
   holdSheetPath,
   missileFlightSheetPath,
+  flightSwapSheetPath,
+  activeFlightSwaps,
+  activeSwapTrails,
   muzzleFlashSheetPath,
   flightTrailSheetPath,
   packArtPath,
@@ -61,6 +64,7 @@ import {
   dedupeSheets,
 } from './sheetDedupe';
 import { checkLua } from './luaCheck';
+import { patchCanisterWep } from './canisterWep';
 import { t as __t } from '../i18n';
 import { ID_MAX, isUnderNamespace } from './weaponId';
 import {
@@ -117,8 +121,19 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
   // The original Project X record, when the weapon is declared with `wep`
   // instead of `copy_from`. The engine reads it relative to the bundle root.
   const wepPath = wepBundlePath(project);
+  if (project.canister && (!wepPath || !project.wepFile)) {
+    throw new Error(
+      'A Gas Canister needs its original .wep file: its four-word style has no Lua record keys to rebuild it from.',
+    );
+  }
   if (wepPath && project.wepFile) {
-    plain.push({ path: wepPath, source: project.wepFile });
+    // A canister keeps its own four-word style, and the engine has no record
+    // key for those words. Patch the original file instead of emitting named
+    // missile overrides that would land in the launcher bytes it ignores.
+    const source = project.canister
+      ? patchCanisterWep(await project.wepFile.arrayBuffer(), project.canister)
+      : project.wepFile;
+    plain.push({ path: wepPath, source });
   }
 
   // Custom Icon
@@ -179,6 +194,18 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
   // WFWS builder roles. A builder row without an upload ships the same default
   // art as the primary, so a declared path never points at a missing file.
   if (primaryBuilderOn(project)) {
+    // Every window's swapped sheet: a swap that never had art uploaded ships
+    // the same default strip as the primary, so the declared path always exists.
+    for (const entry of activeFlightSwaps(project)) {
+      const swapBlob = entry.swap.sheetFile
+        ? entry.swap.sheetFile
+        : await createDefaultMissileSheet(
+            project,
+            entry.swap.anim || 'rotation',
+            entry.swap.frames,
+          );
+      addSheet(flightSwapSheetPath(project, entry.role), swapBlob);
+    }
     if (bitBuilderMode(project) === 'builder') {
       const bitBlob = project.bitFlight.sheetFile
         ? project.bitFlight.sheetFile
@@ -216,7 +243,7 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
     }
     // Custom brush trails. No upload means the soft default puff, so every
     // declared trail path has bytes in the ZIP even before art is chosen.
-    for (const entry of activeFlightTrails(project)) {
+    for (const entry of [...activeFlightTrails(project), ...activeSwapTrails(project)]) {
       const blob = entry.trail.sheetFile ?? (await createDefaultTrailSheet());
       addSheet(flightTrailSheetPath(project, entry.role), blob);
     }

@@ -398,18 +398,18 @@ const lines = (...rows: string[]) => rows.join(nl);
   );
 }
 
-// ---- the four real bundles, when they are on disk ------------------------
+// ---- four stable wf-lib weapons, when installed on disk -----------------
 {
-  const MODS = 'D:/Worms Armageddon/WormBench/Mods';
+  const MODS = 'D:/Worms Armageddon/WormBench/Mods/wf-lib';
   const wanted: [string, string][] = [
-    ['conductor', 'conductor/weapons/conductor.lua'],
-    ['pulsar', 'pulsar/weapons/pulsar.lua'],
-    ['railgun', 'railgun/weapons/railgun.lua'],
-    ['vortex', 'vortex/weapons/vortex.lua'],
+    ['antifire_suit', 'mole_shopper/weapons/antifire_suit.lua'],
+    ['golden_grenade', 'mole_shopper/weapons/golden_grenade.lua'],
+    ['buffalo_of_lies', 'px/weapons/buffalo_of_lies.lua'],
+    ['bullet_time', 'utilities/weapons/bullet_time.lua'],
   ];
   const present = wanted.filter(([, path]) => existsSync(join(MODS, path)));
   if (present.length === 0) {
-    console.log('skip  the four real bundles are not on this machine');
+    console.log('skip  the four wf-lib bundles are not on this machine');
   } else {
     for (const [name, path] of present) {
       const code = readFileSync(join(MODS, path), 'utf8');
@@ -426,41 +426,60 @@ const lines = (...rows: string[]) => rows.join(nl);
         split.registrations.every(
           (registration) =>
             registration.options === null ||
-            (registration.event === 'worm_message' &&
-              registration.options.includes('msgs =')),
+            (registration.event === 'worm_message' && registration.options.includes('msgs =')) ||
+            (registration.event === 'body_move' && registration.options.includes('kinds =')),
         ),
         split.registrations
           .filter((r) => r.options !== null)
           .map((r) => `${r.event}:${r.options}`)
           .join(' | '),
       );
-      // The counts M0's and the plan's evidence rest on.
       const expected: Record<string, { events: string; hooks: string }> = {
-        conductor: { events: 'draw,worm_message', hooks: 'on_fire' },
-        pulsar: { events: 'missile_frame,missile_frame,missile_frame', hooks: 'on_explode' },
-        railgun: { events: 'missile_frame,missile_frame', hooks: 'on_explode' },
-        vortex: { events: 'missile_frame,draw', hooks: 'on_explode' },
+        antifire_suit: {
+          events: 'hurt,worm_message,death,turn_cleanup,draw',
+          hooks: 'on_fire',
+        },
+        golden_grenade: {
+          events: 'missile_frame,draw',
+          hooks: 'on_explode',
+        },
+        buffalo_of_lies: {
+          events: 'missile_frame,worm_message',
+          hooks: 'on_fire,on_explode',
+        },
+        bullet_time: {
+          events: 'worm_message,worm_message,turn_start,turn_retreat,turn_end,turn_cleanup,draw',
+          hooks: 'on_fire',
+        },
       };
       check(
-        `${name}: its registrations are the ones the plan counted`,
+        `${name}: its registrations match expected wf-lib events`,
         split.registrations.map((r) => r.event).join(',') === expected[name].events,
         split.registrations.map((r) => r.event).join(','),
       );
       check(
-        `${name}: its claim hooks are the ones the plan counted`,
+        `${name}: its claim hooks match expected wf-lib hooks`,
         Object.keys(split.hooks).join(',') === expected[name].hooks,
         Object.keys(split.hooks).join(','),
       );
-      // M1.5: which of its registrations a panel already writes back.
       const own = ownOutputOf(split);
       const ownExpectations: Record<string, { own: string; foreign: string }> = {
-        conductor: { own: '', foreign: 'draw,worm_message' },
-        pulsar: {
-          own: 'ribbon-trail,interval-sound',
-          foreign: 'missile_frame',
+        antifire_suit: {
+          own: '',
+          foreign: 'hurt,worm_message,death,turn_cleanup,draw',
         },
-        railgun: { own: 'ribbon-trail,interval-sound', foreign: '' },
-        vortex: { own: 'ribbon-trail', foreign: 'draw' },
+        golden_grenade: {
+          own: '',
+          foreign: 'missile_frame,draw',
+        },
+        buffalo_of_lies: {
+          own: '',
+          foreign: 'missile_frame,worm_message',
+        },
+        bullet_time: {
+          own: '',
+          foreign: 'worm_message,worm_message,turn_start,turn_retreat,turn_end,turn_cleanup,draw',
+        },
       };
       check(
         `${name}: its own emissions are recognised`,
@@ -474,25 +493,46 @@ const lines = (...rows: string[]) => rows.join(nl);
         own.foreign.map((registration) => registration.event).join(',') || 'none',
       );
     }
-    const conductor = present.some(([name]) => name === 'conductor')
-      ? splitModule(readFileSync(join(MODS, 'conductor/weapons/conductor.lua'), 'utf8'))
+    const antifire = present.some(([name]) => name === 'antifire_suit')
+      ? splitModule(readFileSync(join(MODS, 'mole_shopper/weapons/antifire_suit.lua'), 'utf8'))
       : null;
-    const filtered = conductor?.registrations.find((r) => r.event === 'worm_message');
-    check(
-      'conductor: its msgs filter is carried with the call',
-      filtered?.options?.includes('wa.msg.FIRE_WEAPON') === true,
-      filtered?.options ?? 'no worm_message registration',
-    );
-    check(
-      'conductor: and only its own event gets one',
-      conductor?.registrations.filter((r) => r.options !== null).length === 1,
-      conductor?.registrations.map((r) => `${r.event}:${r.options}`).join(' | '),
-    );
-    check(
-      'conductor: its own on_fire body is whole',
-      (conductor?.hooks.on_fire?.length ?? 0) > 500,
-      String(conductor?.hooks.on_fire?.length ?? 0),
-    );
+    if (antifire) {
+      const wormMsg = antifire.registrations.find((r) => r.event === 'worm_message');
+      check(
+        'antifire_suit: its msgs filter is carried with the call',
+        wormMsg?.options?.includes('wa.msg.FRAME_FINISH') === true &&
+          wormMsg?.options?.includes('wa.msg.TURN_STARTED') === true,
+        wormMsg?.options ?? 'none',
+      );
+      check(
+        'antifire_suit: only its worm_message registration carries options',
+        antifire.registrations.filter((r) => r.options !== null).length === 1,
+        antifire.registrations.map((r) => `${r.event}:${r.options}`).join(' | '),
+      );
+      check(
+        'antifire_suit: its own on_fire body is whole',
+        (antifire.hooks.on_fire?.length ?? 0) > 400,
+        String(antifire.hooks.on_fire?.length ?? 0),
+      );
+    }
+    const bulletTime = present.some(([name]) => name === 'bullet_time')
+      ? splitModule(readFileSync(join(MODS, 'utilities/weapons/bullet_time.lua'), 'utf8'))
+      : null;
+    if (bulletTime) {
+      const filteredMsgs = bulletTime.registrations.filter(
+        (r) => r.event === 'worm_message' && r.options?.includes('msgs ='),
+      );
+      check(
+        'bullet_time: both worm_message filters carry msgs options',
+        filteredMsgs.length === 2,
+        bulletTime.registrations.map((r) => `${r.event}:${r.options}`).join(' | '),
+      );
+      check(
+        'bullet_time: its own on_fire body is whole',
+        (bulletTime.hooks.on_fire?.length ?? 0) > 250,
+        String(bulletTime.hooks.on_fire?.length ?? 0),
+      );
+    }
   }
 }
 

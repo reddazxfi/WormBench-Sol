@@ -11,6 +11,8 @@ import {
   EmitterConfig,
   ExplosionEffectConfig,
   FlightRoleArt,
+  FlightSpriteSwapConfig,
+  FlightSwapRole,
   FlightTrailConfig,
   FlightTrailRoleKey,
   HoldConfig,
@@ -44,6 +46,16 @@ import {
   mergeContactAuraConfig,
   supportsContactAura,
 } from '../data/contactAura';
+import {
+  DEFAULT_OWNER_RIDE,
+  mergeOwnerRideConfig,
+  supportsOwnerRide,
+} from '../data/ownerRide';
+import {
+  DEFAULT_DIG_LAND,
+  mergeDigLandConfig,
+  supportsDigLand,
+} from '../data/digLand';
 import { clampPoisonPower, poisonCall } from '../data/poison';
 import {
   ARMAGEDDON_METEOR_PATHS,
@@ -52,7 +64,7 @@ import {
   COLLISION_FLAGS,
   isArmageddonDonor,
 } from '../data/recordSchema';
-import { meleeStrikes } from '../data/melee';
+import { DEFAULT_MELEE_HIT_TARGETS, meleeHitTargets, meleeStrikes } from '../data/melee';
 import {
   airstrikeActive,
   mergeAirstrikeConfig,
@@ -1120,6 +1132,9 @@ function emitExplosionEffectLines(opts: {
     if (explosionPoison > 0) {
       blastRows.push(`${inner}poison = ${explosionPoison},`);
     }
+    if (e.excludeOwner) {
+      blastRows.push(`${inner}exclude_owner = true,`);
+    }
     if (!usesExplosionSound) {
       if (e.sound === 'default') blastRows.push(`${inner}sound = true,`);
       else if (typeof e.sound === 'number') blastRows.push(`${inner}sound = ${e.sound},`);
@@ -1581,6 +1596,21 @@ export function missileFlightSheetPath(project: WeaponProject): string {
   return `sprites/${sanitizeModFolder(project.id)}/missile.png`;
 }
 
+/**
+ * Bundle path of one role's mid-flight swapped sheet. The primary keeps the
+ * historic `flight_swap.png` so bundles and the test pack do not churn; every
+ * other window gets `<role>_swap.png` so two swaps never share one file.
+ */
+export function flightSwapSheetPath(project: WeaponProject, role: FlightSwapRole): string {
+  const stem = role === 'main' ? 'flight' : role;
+  return `sprites/${sanitizeModFolder(project.id)}/${stem}_swap.png`;
+}
+
+/** Bundle path of the primary's swapped sheet. */
+export function missileSwapSheetPath(project: WeaponProject): string {
+  return flightSwapSheetPath(project, 'main');
+}
+
 /** Bundle path of the cluster-bit WFWS flight sheet. */
 export function bitFlightSheetPath(project: WeaponProject): string {
   return `sprites/${sanitizeModFolder(project.id)}/bit_flight.png`;
@@ -1752,7 +1782,10 @@ function homingWindowRow(
 
 /** The `sb.flight` keys shared by the primary, bit and state roles. */
 function roleArtRows(
-  cfg: Pick<FlightRoleArt, 'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z'>,
+  cfg: Pick<
+    FlightRoleArt,
+    'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
+  >,
   indent: string,
 ): string[] {
   const rows = [`${indent}anim = ${luaQuote(cfg.anim || 'rotation')},`];
@@ -1773,6 +1806,54 @@ function roleArtRows(
   if (cfg.z !== undefined && cfg.z !== 5) {
     rows.push(`${indent}z = ${formatNumber(cfg.z)},`);
   }
+  if (cfg.offsetX || cfg.offsetY) {
+    rows.push(
+      `${indent}offset = { x = ${formatNumber(cfg.offsetX ?? 0)}, y = ${formatNumber(cfg.offsetY ?? 0)} },`,
+    );
+  }
+  return rows;
+}
+
+/** True when the trigger waits for a key rather than the clock. */
+function swapTriggerIsKey(trigger: string): boolean {
+  return trigger !== 'time' && trigger !== 'either';
+}
+
+/**
+ * One role's `swap = { ... }` table: the art that window becomes, with the
+ * same parameters a role owns (sheet, animation, offset, its own brush). The
+ * trigger is the key's own name, so `trigger = "shift"` is Shift and the old
+ * `trigger = "space"` keeps its meaning.
+ */
+function flightSwapRows(
+  art: { swap?: FlightSpriteSwapConfig } | undefined,
+  project: WeaponProject,
+  role: FlightSwapRole,
+  indent: string,
+): string[] {
+  const sw = art?.swap;
+  if (!sw?.enabled) return [];
+  const trigger = sw.trigger || 'time';
+  const rows = [
+    `${indent}swap = {`,
+    `${indent}  trigger = ${luaQuote(trigger)},`,
+  ];
+  // A key on its own needs no clock; `time` and `either` both do.
+  if (!swapTriggerIsKey(trigger)) {
+    rows.push(`${indent}  after_ms = ${Math.max(0, Math.round(sw.afterMs ?? 0))},`);
+  }
+  rows.push(`${indent}  sheet = ${luaQuote(flightSwapSheetPath(project, role))},`);
+  for (const row of roleArtRows(sw, `${indent}  `)) rows.push(row);
+  if (sw.trail?.enabled) {
+    for (const row of flightTrailRows(
+      sw.trail,
+      flightTrailSheetPath(project, `${role}_swap`),
+      `${indent}  `,
+    )) {
+      rows.push(row);
+    }
+  }
+  rows.push(`${indent}},`);
   return rows;
 }
 
@@ -1876,6 +1957,7 @@ const POSE_BY_SPRITE_DONORS = new Set([
  */
 export function holdAsFor(project: WeaponProject): string | undefined {
   if (project.holdAs) return project.holdAs;
+  if (project.canister) return undefined;
   if (project.hold?.enabled || project.melee?.enabled) return undefined;
   const donorName = (project.based_on || project.slot || 'grenade').replace(/^stock\./, '');
   const own = project.recordOverrides?.['missile.sprite'];
@@ -1926,6 +2008,53 @@ export function holdAsFor(project: WeaponProject): string | undefined {
     return hint ? `stock.${hint}` : 'stock.cluster_bomb';
   }
   return undefined;
+}
+
+/**
+ * Every window ("Editing Role") whose swap is switched on, in the order the
+ * panel lists them. A swap is opt-in per window: the art it becomes is its own
+ * sheet even when the window inherits its normal art from the round, which is
+ * why the inheriting bit is gated on the bit role existing rather than on it
+ * owning a sheet of its own.
+ */
+export function activeFlightSwaps(
+  project: WeaponProject,
+): { role: FlightSwapRole; swap: FlightSpriteSwapConfig }[] {
+  const flags = wfwsRoleFlags(project);
+  if (!flags.builderOn) return [];
+  const art = (key: BehaviorArtKey) => project.behaviorArt?.[key];
+  const out: { role: FlightSwapRole; swap: FlightSpriteSwapConfig }[] = [];
+  const add = (role: FlightSwapRole, row: { swap?: FlightSpriteSwapConfig } | undefined) => {
+    if (row?.swap?.enabled) out.push({ role, swap: row.swap });
+  };
+  add('main', project.missileSprite);
+  // The bit role exists in both `builder` and `inherit`. An inheriting bit that
+  // opts into a swap writes its own table, so the swap has somewhere to live.
+  if (flags.bitMode !== null) add('bit', project.bitFlight);
+  if (flags.homing) add('homing', art('homing'));
+  if (flags.bitHoming) add('homing_bit', art('homing_bit'));
+  if (flags.roam) add('roam', art('roam'));
+  const digActive =
+    flags.digUsesBuilder &&
+    (project.action === 'dig' ||
+      (flags.bitMode !== null && flags.clusters && flags.bitAction === 'dig'));
+  if (digActive) add('dig', art('dig'));
+  return out;
+}
+
+/** The swapped art's own brushes, one per window that opted in. */
+export function activeSwapTrails(
+  project: WeaponProject,
+): { role: FlightTrailRoleKey; trail: FlightTrailConfig }[] {
+  const out: { role: FlightTrailRoleKey; trail: FlightTrailConfig }[] = [];
+  for (const entry of activeFlightSwaps(project)) {
+    if (!entry.swap.trail?.enabled) continue;
+    out.push({
+      role: (entry.role + '_swap') as FlightTrailRoleKey,
+      trail: mergeFlightTrailConfig(entry.swap.trail),
+    });
+  }
+  return out;
 }
 
 export function wfwsRoleFlags(project: WeaponProject) {
@@ -2488,6 +2617,10 @@ export function generateLuaCode(project: WeaponProject): string {
   // "taze" kind alone is a Prod to it and nothing more.
   const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
   const contactAuraCfg = usesContactAura ? mergeContactAuraConfig(project.contactAura) : undefined;
+  const usesOwnerRide = !!project.ownerRide?.enabled && supportsOwnerRide(project);
+  const ownerRideCfg = usesOwnerRide ? mergeOwnerRideConfig(project.ownerRide) : undefined;
+  const usesDigLand = !!project.digLand?.enabled && supportsDigLand(project);
+  const digLandCfg = usesDigLand ? mergeDigLandConfig(project.digLand) : undefined;
   const usesElectricAura = usesContactAura && contactAuraCfg!.kind === 'taze';
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
   const meleePoison = project.melee?.enabled ? clampPoisonPower(project.melee.poisonPower) : 0;
@@ -2669,7 +2802,7 @@ export function generateLuaCode(project: WeaponProject): string {
   if (usesMuzzleFlash) {
     lines.push('local particle = require("wf-lib/wfws_trail")');
   }
-  if (usesContactAura) {
+  if (usesContactAura || usesOwnerRide || usesDigLand) {
     lines.push('local scripts = require("wf-lib/wfws_scripts")');
   }
   if (usesZap) {
@@ -3066,6 +3199,7 @@ export function generateLuaCode(project: WeaponProject): string {
         holdRows.push(`  width = ${formatNumber(Math.max(0, melee.width))},`);
         holdRows.push(`  follow_swing = ${melee.followSwing === false ? 'false' : 'true'},`);
         holdRows.push(`  hit_frame = ${hitFrame},`);
+        holdRows.push(`  damage = ${damage},`);
         if (melee.pushMode === 'fixed') {
           holdRows.push(
             `  push = { x = ${formatNumber(melee.pushVx)}, y = ${formatNumber(melee.pushVy)} },`,
@@ -3127,6 +3261,19 @@ export function generateLuaCode(project: WeaponProject): string {
         meleeSoundRows('miss', melee.missSound);
         if (melee.oncePerTarget === false) holdRows.push('  once = false,');
         if (melee.spareShooter === false) holdRows.push('  spare_shooter = false,');
+        if (melee.kind === 'taze') holdRows.push('  hit_kind = "taze",');
+        const targets = meleeHitTargets(melee);
+        if (
+          targets.worms !== DEFAULT_MELEE_HIT_TARGETS.worms ||
+          targets.actors !== DEFAULT_MELEE_HIT_TARGETS.actors ||
+          targets.mines !== DEFAULT_MELEE_HIT_TARGETS.mines ||
+          targets.crates !== DEFAULT_MELEE_HIT_TARGETS.crates ||
+          targets.oil !== DEFAULT_MELEE_HIT_TARGETS.oil
+        ) {
+          holdRows.push(
+            `  targets = { worms = ${targets.worms}, actors = ${targets.actors}, mines = ${targets.mines}, crates = ${targets.crates}, oil = ${targets.oil} },`,
+          );
+        }
         // The only way to tell a swing that never started from one that tested
         // an empty box: the tick, the scan vector and every worm it took.
         if (melee.log) holdRows.push('  log = true,');
@@ -3999,6 +4146,9 @@ export function generateLuaCode(project: WeaponProject): string {
   if (usesMineAura) {
     lines.push('    local AURA');
   }
+  if (usesOwnerRide) {
+    lines.push('    local RIDE');
+  }
   lines.push(extraAssignments.length > 0 ? '    local rec = {' : '    wa.weapons.replace{');
   lines.push(`      name = ${luaQuote(project.name)},`);
   const wepPath = wepBundlePath(project);
@@ -4114,6 +4264,9 @@ export function generateLuaCode(project: WeaponProject): string {
   if (extraHandPath) packSprites.push(luaQuote(extraHandPath));
   if (usesMissileSprite) {
     packSprites.push(luaQuote(missileFlightSheetPath(project)));
+    for (const entry of activeFlightSwaps(project)) {
+      packSprites.push(luaQuote(flightSwapSheetPath(project, entry.role)));
+    }
     if (bitMode === 'builder') {
       packSprites.push(luaQuote(bitFlightSheetPath(project)));
     }
@@ -4129,6 +4282,10 @@ export function generateLuaCode(project: WeaponProject): string {
     }
     if (roamRole) packSprites.push(luaQuote(behaviorStateSheetPath(project, 'roam')));
     for (const entry of activeFlightTrails(project)) {
+      const quoted = luaQuote(flightTrailSheetPath(project, entry.role));
+      if (!packSprites.includes(quoted)) packSprites.push(quoted);
+    }
+    for (const entry of activeSwapTrails(project)) {
       const quoted = luaQuote(flightTrailSheetPath(project, entry.role));
       if (!packSprites.includes(quoted)) packSprites.push(quoted);
     }
@@ -4685,7 +4842,7 @@ export function generateLuaCode(project: WeaponProject): string {
     }
   } else if (
     usesFireSeqNestedProj ||
-    project.fireType === 'power' ||
+    (project.fireType === 'power' && !project.canister) ||
     // A melee claim borrows a power record for its aim phase (the Sheep
     // Launcher's), so it carries `missile` edits like any projectile: the ghost
     // shot is one (see `meleeGhost`).
@@ -6066,6 +6223,19 @@ export function generateLuaCode(project: WeaponProject): string {
   const meteorGroupLines = (): string[] => {
     type Node = { value?: unknown; children?: Map<string, Node> };
     const values = new Map<string, unknown>();
+    const normalizeMeteorVal = (path: string, value: unknown): unknown => {
+      if (isSpriteField(path) && (value === '' || value === '0')) return 0;
+      return value;
+    };
+    const isInactiveActionField = (path: string, active: string): boolean => {
+      const rel = path.slice(ARMAGEDDON_METEOR_PREFIX.length);
+      return (
+        (rel.startsWith('bounce.') && active !== 'bounce') ||
+        (rel.startsWith('homing.') && active !== 'homing') ||
+        (rel.startsWith('roam.') && active !== 'roam') ||
+        (rel.startsWith('dig.') && active !== 'dig')
+      );
+    };
     // A missile donor carries missile bytes 4 words after the meteor body, so a
     // subtype-24 claim on a non-Armageddon donor must write the whole meteor or
     // the engine reads the donor's missile words as meteor fields. The stock
@@ -6075,14 +6245,15 @@ export function generateLuaCode(project: WeaponProject): string {
       const fallbackBody = stockDonorBaseline('armageddon')?.recordOverrides;
       if (fallbackBody) {
         for (const path of ARMAGEDDON_METEOR_PATHS) {
+          if (isInactiveActionField(path, action)) continue;
           const value = fallbackBody[path];
-          if (value !== undefined) values.set(path, value);
+          if (value !== undefined) values.set(path, normalizeMeteorVal(path, value));
         }
       }
     }
     for (const path of ARMAGEDDON_METEOR_PATHS) {
       const value = override(path);
-      if (value !== undefined) values.set(path, value);
+      if (value !== undefined) values.set(path, normalizeMeteorVal(path, value));
     }
     // The action lives in `project.action` (the missile panels own it the same
     // way). When it changes, the destination group shares the donor's slab and
@@ -6248,11 +6419,23 @@ export function generateLuaCode(project: WeaponProject): string {
   }
 
   // Hold Art & Direct Worm Pose Sprites (can be enabled individually or combined)
+  // Dynamite-style donors return WA's `wdynlnk*` hold sheet whenever Sprite
+  // Builder `hold` is used without overriding `hold_as`; `holds.PX_POSTURE`
+  // only maps `weaponlnk*`/`wthrow*`, leaving WA's dynamite stick behind the held
+  // sprite. Map `wdynlnk*` and aim poses to `holds.PX_LEVEL` (straight-ahead
+  // frame 16 of `aim.png`, no dynamite).
+  const usesPlacedDynPosture =
+    usesHold &&
+    !project.melee?.enabled &&
+    (project.fireType === 'power' || (project.fireType === 'drop' && !!project.body.fuse)) &&
+    (donorName === 'dynamite' || (project.fireType === 'drop' && !!project.body.fuse)) &&
+    (gateSubtype === undefined || !HOLD_FIRE_MODE_SUBTYPES.has(Number(gateSubtype)));
   if (usesHold) {
     if (usesWormSprites) {
       const customByKey = new Map(wormPoseEntries.map((e) => [e.key, e.path]));
       const hasCustomLnk = customByKey.has('weaponlnk');
       const hasCustomThrow = customByKey.has('wthrow');
+      const fallbackLnk = usesPlacedDynPosture ? 'holds.PX_LEVEL' : 'holds.PX_POSTURE';
       const baseKeys: WormSpritePoseKey[] = [
         'weaponlnk',
         'weaponlnku',
@@ -6262,6 +6445,18 @@ export function generateLuaCode(project: WeaponProject): string {
         'wthrowd',
       ];
       lines.push('      worm_sprites = {');
+      if (usesPlacedDynPosture) {
+        for (const [dynKey, lnkKey] of [
+          ['wdynlnk', 'weaponlnk'],
+          ['wdynlnku', 'weaponlnku'],
+          ['wdynlnkd', 'weaponlnkd'],
+        ] as const) {
+          const customPath = customByKey.get(lnkKey) ?? customByKey.get('weaponlnk');
+          lines.push(
+            `        ${dynKey} = ${customPath ? luaQuote(customPath) : `holds.PX_LEVEL.${lnkKey}`},`,
+          );
+        }
+      }
       for (const key of baseKeys) {
         const customPath = customByKey.get(key);
         if (customPath) {
@@ -6271,7 +6466,8 @@ export function generateLuaCode(project: WeaponProject): string {
             ((key === 'weaponlnku' || key === 'weaponlnkd') && hasCustomLnk) ||
             ((key === 'wthrowu' || key === 'wthrowd') && hasCustomThrow);
           if (!skipUpDown) {
-            lines.push(`        ${key} = holds.PX_POSTURE.${key},`);
+            const mod = key.startsWith('weaponlnk') ? fallbackLnk : 'holds.PX_POSTURE';
+            lines.push(`        ${key} = ${mod}.${key},`);
           }
         }
       }
@@ -6281,6 +6477,18 @@ export function generateLuaCode(project: WeaponProject): string {
           lines.push(`        ${key} = ${luaQuote(customPath)},`);
         }
       }
+      lines.push('      },');
+    } else if (usesPlacedDynPosture) {
+      lines.push('      worm_sprites = {');
+      lines.push('        wdynlnk = holds.PX_LEVEL.weaponlnk,');
+      lines.push('        wdynlnku = holds.PX_LEVEL.weaponlnku,');
+      lines.push('        wdynlnkd = holds.PX_LEVEL.weaponlnkd,');
+      lines.push('        weaponlnk = holds.PX_LEVEL.weaponlnk,');
+      lines.push('        weaponlnku = holds.PX_LEVEL.weaponlnku,');
+      lines.push('        weaponlnkd = holds.PX_LEVEL.weaponlnkd,');
+      lines.push('        wthrow = holds.PX_POSTURE.wthrow,');
+      lines.push('        wthrowu = holds.PX_POSTURE.wthrowu,');
+      lines.push('        wthrowd = holds.PX_POSTURE.wthrowd,');
       lines.push('      },');
     } else {
       lines.push('      worm_sprites = holds.PX_POSTURE,');
@@ -6447,7 +6655,8 @@ export function generateLuaCode(project: WeaponProject): string {
     usesExplosionSound ||
     hasCustomExplodeCode ||
     usesImpactDamage ||
-    usesTerrainStamp;
+    usesTerrainStamp ||
+    usesOwnerRide;
   if (hasExplodeHook) {
     const parts = [
       usesExplosionEffect ? 'effects-SDK burst' : '',
@@ -6456,6 +6665,11 @@ export function generateLuaCode(project: WeaponProject): string {
       hasSnippetExplodeCode ? 'custom Lua logic' : '',
       usesImpactDamage ? 'impact damage' : '',
       usesTerrainStamp ? 'terrain stamp' : '',
+      usesOwnerRide
+        ? ownerRideCfg?.mode === 'teleport'
+          ? 'owner teleport'
+          : 'owner dismount'
+        : '',
     ].filter(Boolean).join(' + ');
     lines.push(`      -- Explosion hook: merged ${parts}.`);
     lines.push('      on_explode = { on = function(ev)');
@@ -6469,9 +6683,17 @@ export function generateLuaCode(project: WeaponProject): string {
       if (fxTarget === 'bit') {
         if (builderIdentity) {
           lines.push('        local explode_role = sb.role and ev.missile and sb.role(ev.missile) or nil');
-          lines.push('        if explode_role ~= "bit" then return end');
+          lines.push(
+            usesOwnerRide
+              ? '        if explode_role ~= "bit" then if RIDE then RIDE.on_explode(ev) end; return end'
+              : '        if explode_role ~= "bit" then return end',
+          );
         } else {
-          lines.push('        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end');
+          lines.push(
+            usesOwnerRide
+              ? '        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then if RIDE then RIDE.on_explode(ev) end; return end'
+              : '        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end',
+          );
         }
       }
     } else if (usesExplosionEffect && fxTarget !== 'all') {
@@ -6486,7 +6708,9 @@ export function generateLuaCode(project: WeaponProject): string {
         lines.push(
           fxTarget === 'main'
             ? '        if explode_role == "bit" then return end'
-            : '        if explode_role ~= "bit" then return end',
+            : usesOwnerRide
+              ? '        if explode_role ~= "bit" then if RIDE then RIDE.on_explode(ev) end; return end'
+              : '        if explode_role ~= "bit" then return end',
         );
       } else {
         lines.push(
@@ -6599,6 +6823,9 @@ export function generateLuaCode(project: WeaponProject): string {
       } else {
         stampRows('        ');
       }
+    }
+    if (usesOwnerRide) {
+      lines.push('        if RIDE then RIDE.on_explode(ev) end');
     }
     lines.push('      end },');
   }
@@ -6726,6 +6953,8 @@ export function generateLuaCode(project: WeaponProject): string {
     }
     for (const row of roleTrailRows(m, project, 'main', '      ')) lines.push(row);
 
+    for (const row of flightSwapRows(m, project, 'main', '      ')) lines.push(row);
+
     // Cluster-bit art. `inherit` gives the bits the primary sheet; a builder
     // role gets its own. Anything else leaves WA's bit sprite alone.
     if (bitMode === 'builder') {
@@ -6744,16 +6973,28 @@ export function generateLuaCode(project: WeaponProject): string {
         for (const row of roleTrailRows(project.behaviorArt!.homing_bit, project, 'homing_bit', '          ')) {
           lines.push(row);
         }
+        for (const row of flightSwapRows(project.behaviorArt?.homing_bit, project, 'homing_bit', '          ')) {
+          lines.push(row);
+        }
         lines.push('        },');
       }
       for (const row of roleTrailRows(project.bitFlight, project, 'bit', '        ')) lines.push(row);
+      for (const row of flightSwapRows(project.bitFlight, project, 'bit', '        ')) lines.push(row);
       lines.push('      },');
     } else if (bitMode === 'inherit') {
-      if (bitHomingBuilder || project.bitFlight?.trail?.enabled) {
+      // A swap is the one thing an inheriting bit must own: its art is the
+      // round's, but the sheet it becomes is its own, so the table form is
+      // written as soon as either window opts in.
+      if (
+        bitHomingBuilder ||
+        project.bitFlight?.trail?.enabled ||
+        project.bitFlight?.swap?.enabled
+      ) {
         lines.push('      bits = {');
         lines.push(`        sheet = ${luaQuote(missileFlightSheetPath(project))},`);
         for (const row of roleArtRows(m, '        ')) lines.push(row);
         for (const row of roleTrailRows(project.bitFlight, project, 'bit', '        ')) lines.push(row);
+        for (const row of flightSwapRows(project.bitFlight, project, 'bit', '        ')) lines.push(row);
         if (bitHomingBuilder) {
           lines.push('        homing = {');
           lines.push(
@@ -6764,6 +7005,9 @@ export function generateLuaCode(project: WeaponProject): string {
             lines.push(row);
           }
           for (const row of roleTrailRows(project.behaviorArt!.homing_bit, project, 'homing_bit', '          ')) {
+            lines.push(row);
+          }
+          for (const row of flightSwapRows(project.behaviorArt?.homing_bit, project, 'homing_bit', '          ')) {
             lines.push(row);
           }
           lines.push('        },');
@@ -6785,6 +7029,9 @@ export function generateLuaCode(project: WeaponProject): string {
       for (const row of roleTrailRows(project.behaviorArt!.homing, project, 'homing', '        ')) {
         lines.push(row);
       }
+      for (const row of flightSwapRows(project.behaviorArt?.homing, project, 'homing', '        ')) {
+        lines.push(row);
+      }
       lines.push('      },');
     }
 
@@ -6794,10 +7041,12 @@ export function generateLuaCode(project: WeaponProject): string {
     if (zeroMainDig || zeroBitDig) {
       const digRows = digArtOverrideRows(project.behaviorArt?.dig, '        ');
       const digTrail = roleTrailRows(project.behaviorArt?.dig, project, 'dig', '        ');
-      if (digRows.length > 0 || digTrail.length > 0) {
+      const digSwap = flightSwapRows(project.behaviorArt?.dig, project, 'dig', '        ');
+      if (digRows.length > 0 || digTrail.length > 0 || digSwap.length > 0) {
         lines.push('      dig = {');
         for (const row of digRows) lines.push(row);
         for (const row of digTrail) lines.push(row);
+        for (const row of digSwap) lines.push(row);
         lines.push('      },');
       } else {
         lines.push('      dig = true,');
@@ -6843,6 +7092,7 @@ export function generateLuaCode(project: WeaponProject): string {
         lines.push(`        sheet = ${luaQuote(behaviorStateSheetPath(project, 'roam'))},`);
         for (const row of roleArtRows(roamArt, '        ')) lines.push(row);
         for (const row of roleTrailRows(roamArt, project, 'roam', '        ')) lines.push(row);
+        for (const row of flightSwapRows(roamArt, project, 'roam', '        ')) lines.push(row);
         if (roamWalkPose !== 0) {
           lines.push(`        walk = ${roamWalkPose}, fly = ${ROAM_FLY_SENTINEL},`);
         } else {
@@ -7008,6 +7258,8 @@ export function generateLuaCode(project: WeaponProject): string {
       lines.push('      return trail_live()');
       lines.push('    end');
     }
+    // Register the trail on each matching `pre` frame; `trail.install()` owns
+    // post-frame sampling and sheds standing-still rounds automatically.
     lines.push('    local seen = {}');
     lines.push('    wa.on.missile_frame(function(m)');
     lines.push('      if m.weapon ~= ctx.id or m.phase ~= "pre" then return end');
@@ -7024,7 +7276,9 @@ export function generateLuaCode(project: WeaponProject): string {
     if (t.target === 'all') {
       lines.push('      trail.add(m.id, trail_worm(), TRAIL)');
     } else {
-      lines.push('      if trail.add(m.id, trail_worm(), TRAIL) then trailed[#trailed + 1] = m.id end');
+      lines.push('      if trail.add(m.id, trail_worm(), TRAIL) then');
+      lines.push('        trailed[#trailed + 1] = m.id');
+      lines.push('      end');
     }
     lines.push('    end)');
     lines.push('');
@@ -7113,6 +7367,74 @@ export function generateLuaCode(project: WeaponProject): string {
       lines.push('      },');
     }
     lines.push('    }');
+    lines.push('');
+  }
+
+  if (usesDigLand && digLandCfg) {
+    lines.push('    -- Dig land every N physics frames (`wf-lib/wfws_scripts`).');
+    lines.push('    scripts.dig_land{');
+    lines.push('      weapon = ctx.id,');
+    lines.push(`      target = ${luaQuote(digLandCfg.target)},`);
+    lines.push(`      radius = ${Math.round(digLandCfg.radius)},`);
+    lines.push(`      every = ${Math.round(digLandCfg.every)},`);
+    if (digLandCfg.delay !== DEFAULT_DIG_LAND.delay) {
+      lines.push(`      delay = ${Math.round(digLandCfg.delay)},`);
+    }
+    if (builderIdentity && digLandCfg.target !== 'all') {
+      lines.push('      role_fn = sb.role,');
+    }
+    lines.push('    }');
+    lines.push('');
+  }
+
+  if (usesOwnerRide && ownerRideCfg) {
+    if (ownerRideCfg.mode === 'teleport') {
+      lines.push('    -- Owner teleport (`wf-lib/wfws_scripts`): warps owner on detonation.');
+      lines.push('    RIDE = scripts.owner_teleport{');
+      if (ownerRideCfg.offsetX !== DEFAULT_OWNER_RIDE.offsetX) {
+        lines.push(`      offset_x = ${formatNumber(ownerRideCfg.offsetX)},`);
+      }
+      if (ownerRideCfg.offsetY !== DEFAULT_OWNER_RIDE.offsetY) {
+        lines.push(`      offset_y = ${formatNumber(ownerRideCfg.offsetY)},`);
+      }
+      if (!ownerRideCfg.terrainGuard) {
+        lines.push('      terrain_guard = false,');
+      }
+      if (builderIdentity && effectiveBurst === 'clusters') {
+        lines.push('      is_bit = function(id) return sb.role(id) == "bit" end,');
+      }
+      lines.push('    }');
+    } else {
+      lines.push('    -- Owner rides weapon (`wf-lib/wfws_scripts`): carries owner with flight.');
+      lines.push('    RIDE = scripts.owner_ride{');
+      lines.push('      weapon = ctx.id,');
+      if (!ownerRideCfg.visible) {
+        lines.push('      visible = false,');
+      }
+      if (ownerRideCfg.offsetX !== DEFAULT_OWNER_RIDE.offsetX) {
+        lines.push(`      offset_x = ${formatNumber(ownerRideCfg.offsetX)},`);
+      }
+      if (ownerRideCfg.offsetY !== DEFAULT_OWNER_RIDE.offsetY) {
+        lines.push(`      offset_y = ${formatNumber(ownerRideCfg.offsetY)},`);
+      }
+      if (!ownerRideCfg.terrainGuard) {
+        lines.push('      terrain_guard = false,');
+      }
+      if (ownerRideCfg.inheritVelocity) {
+        lines.push('      inherit_velocity = true,');
+      }
+      if (ownerRideCfg.dismountOnSpace) {
+        if (ownerRideCfg.dismountKey && ownerRideCfg.dismountKey !== 'space') {
+          lines.push(`      dismount_key = ${luaQuote(ownerRideCfg.dismountKey)},`);
+        } else {
+          lines.push('      dismount_on_space = true,');
+        }
+      }
+      if (builderIdentity && effectiveBurst === 'clusters') {
+        lines.push('      is_bit = function(id) return sb.role(id) == "bit" end,');
+      }
+      lines.push('    }');
+    }
     lines.push('');
   }
 
@@ -7216,6 +7538,8 @@ export function autoDependenciesForProject(
   const usesWfws = usesWfwsBuilder(project) || holdNeedsAimLayer(project);
   const usesElectricMelee = !!project.melee?.enabled && project.melee.kind === 'taze';
   const usesContactAura = !!project.contactAura?.enabled && supportsContactAura(project);
+  const usesOwnerRide = !!project.ownerRide?.enabled && supportsOwnerRide(project);
+  const usesDigLand = !!project.digLand?.enabled && supportsDigLand(project);
   const usesElectricAura =
     usesContactAura && mergeContactAuraConfig(project.contactAura).kind === 'taze';
   const stampSheet = supportsTerrainStamp(project) ? terrainStampPath(project) : null;
@@ -7264,6 +7588,8 @@ export function autoDependenciesForProject(
   if (usesAirstrike) out.push({ id: 'wfws.sdk', reason: 'airstrike takeover' });
   if (usesRibbonTrail) out.push({ id: 'wf.sdk', reason: 'ribbon trail' });
   if (usesContactAura) out.push({ id: 'wfws.sdk', reason: 'contact aura' });
+  if (usesOwnerRide) out.push({ id: 'wfws.sdk', reason: 'owner ride / teleport' });
+  if (usesDigLand) out.push({ id: 'wfws.sdk', reason: 'dig land every frame' });
   if (usesElectricAura) out.push({ id: 'px.electric', reason: 'electrical contact aura taze' });
   if (usesAirstrikeStrafeTrail) out.push({ id: 'wf.sdk', reason: 'airstrike strafe trail' });
   if (usesPlaneCrashFx) out.push({ id: 'wf.sdk', reason: 'plane crash burst' });
@@ -7465,6 +7791,18 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
     lines.push(`fps = ${role.fps || 15}`);
     lines.push('play = "loop"');
   }
+
+  // Every window's mid-flight swapped sheet, declared where it is drawn.
+  for (const entry of activeFlightSwaps(project)) {
+    const swapPath = flightSwapSheetPath(project, entry.role);
+    if (emitted.has(swapPath)) continue;
+    emitted.add(swapPath);
+    lines.push('');
+    lines.push(`[sprites.${luaQuote(swapPath)}]`);
+    if (entry.swap.frames > 1) lines.push(`frames = ${entry.swap.frames}`);
+    lines.push(`fps = ${entry.swap.fps || 15}`);
+    lines.push('play = "loop"');
+  }
   for (const state of behaviorStates) {
     if (state.art.mode !== 'builder') continue;
     const statePath = behaviorStateSheetPath(project, state.def.key);
@@ -7480,7 +7818,7 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
   // Custom brush trail strips. A single frame needs no animation keys; a strip
   // declares its count so the engine slices the cells and the manifest matches
   // the particle frame index the SDK asks for.
-  for (const entry of activeFlightTrails(project)) {
+  for (const entry of [...activeFlightTrails(project), ...activeSwapTrails(project)]) {
     const trailPath = flightTrailSheetPath(project, entry.role);
     if (emitted.has(trailPath)) continue;
     emitted.add(trailPath);

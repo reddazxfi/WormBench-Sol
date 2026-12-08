@@ -221,5 +221,7 @@
   "Close the topmost floating window or modal": "Fechar a janela flutuante ou diálogo do topo",
   "Pin floating windows to dock them on the right without covering the stage.": "Fixe janelas flutuantes para acoplá-las à direita sem cobrir o palco.",
   "Pause and use the frame scrubber or step 1 tick (20 ms) to inspect exact animation frames, muzzle offsets, and hitboxes.": "Pause e use o controle de quadro ou avance 1 tick (20 ms) para inspecionar quadros exatos, boca do cano e caixas de acerto.",
-  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "As exportações usam diferenças em relação ao doador padrão ou arquivo .wep para manter o Lua gerado limpo."
+  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "As exportações usam diferenças em relação ao doador padrão ou arquivo .wep para manter o Lua gerado limpo.",
+  "Use .wep weapon file (required)": "Usar arquivo .wep (obrigatório)",
+  "A canister's style lives in four words of this file, not in named record fields. The editor patches those words into the original file at export, so the file cannot be dropped.": "O estilo do cilindro fica em quatro palavras deste arquivo, não em campos nomeados. O editor aplica essas palavras no arquivo original ao exportar, então o arquivo não pode ser descartado."
 }

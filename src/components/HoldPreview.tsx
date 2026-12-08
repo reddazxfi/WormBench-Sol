@@ -11,6 +11,10 @@ import {
   WormSpritePoseKey,
   FlightTrailRoleKey,
   FlightTrailConfig,
+  FlightSpriteSwapConfig,
+  FlightSwapKey,
+  FlightSwapRole,
+  FlightSwapTrigger,
 } from '../types/weapon';
 import {
   bitFlightSheetPath,
@@ -18,6 +22,7 @@ import {
   digArtOverrideRows,
   roamSheetPath,
   missileFlightSheetPath,
+  flightSwapSheetPath,
   muzzleFlashSheetPath,
   flightTrailSheetPath,
   flightTrailRows,
@@ -65,7 +70,7 @@ import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
 import { defaultArtFor } from '../utils/defaultArt';
-import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
+import { MAX_SHEET_FRAMES, resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import {
   nativeDirectionFrame,
   recordAnimationFrameIdx,
@@ -75,11 +80,15 @@ import { hexToRgb, mergeFlightTrailConfig, rgbToHex } from '../data/flightTrail'
 import { buildRotationSheet } from '../utils/rotateSheet';
 import {
   DEFAULT_DIG_ROLE_ART,
+  DEFAULT_FLIGHT_SWAP,
   DEFAULT_ROAM_ROLE_ART,
   DEFAULT_ROAM_TILT,
   DEFAULT_ROLE_ART,
+  FLIGHT_SWAP_KEYS,
+  MISSILE_ANIM_OPTIONS,
   bitActionOf,
   bitBuilderMode,
+  flightSwapIsKey,
   primaryBuilderOn,
 } from '../data/spriteBuilder';
 import {
@@ -341,7 +350,7 @@ const RoamSheetField: React.FC<{
           <NumberInput
             id={`${id}-frames`}
             min={1}
-            max={64}
+            max={MAX_SHEET_FRAMES}
             value={frames}
             disabled={isGif || !!asset.rotationFrames}
             title={
@@ -350,7 +359,7 @@ const RoamSheetField: React.FC<{
                 : undefined
             }
             onChange={(e) => {
-              const next = Math.max(1, Math.min(64, Number(e.target.value) || 1));
+              const next = Math.max(1, Math.min(MAX_SHEET_FRAMES, Number(e.target.value) || 1));
               // The whole asset: the parent replaces the slot with what it gets,
               // so a patch of only the counts dropped the uploaded sheet.
               onChange({ ...asset, frames: next, rotationFrames: next > 1 ? asset.rotationFrames : undefined });
@@ -881,6 +890,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // ---------------------------------------------------------------------------
   const missileCanvasRef = useRef<HTMLCanvasElement>(null);
   const missileFileInputRef = useRef<HTMLInputElement>(null);
+  const swapFileInputRef = useRef<HTMLInputElement>(null);
   const missileImgRef = useRef<HTMLImageElement | null>(null);
 
   const missile = project.missileSprite || {
@@ -950,9 +960,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   const [internalFlightRole, setInternalFlightRole] = useState<FlightSlotRole>('primary');
   const activeFlightRole = controlledFlightRole ?? internalFlightRole;
+  const [editingSwapArt, setEditingSwapArt] = useState(false);
+  const lastSwapKeyRef = useRef<FlightSwapKey>('space');
   const setActiveFlightRole = (next: FlightSlotRole) => {
     setInternalFlightRole(next);
     onActiveFlightRoleChange?.(next);
+    setEditingSwapArt(false);
   };
   const [trailModalOpen, setTrailModalOpen] = useState(false);
   const [copiedSbLua, setCopiedSbLua] = useState(false);
@@ -976,6 +989,73 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const roamRole: FlightRoleArt =
     behaviorArt.roam ?? { ...DEFAULT_ROAM_ROLE_ART, mode: 'inherit' };
   const roamRoleMode = roamRole.mode;
+
+  const swapRoleForSlot = (role: FlightSlotRole): FlightSwapRole =>
+    role === 'primary'
+      ? 'main'
+      : role === 'clusters'
+        ? 'bit'
+        : role === 'homing'
+          ? 'homing'
+          : role === 'homing_bit'
+            ? 'homing_bit'
+            : role === 'roam'
+              ? 'roam'
+              : 'dig';
+
+  const rawSwapForSlot = (role: FlightSlotRole): FlightSpriteSwapConfig | undefined =>
+    role === 'primary'
+      ? missile.swap
+      : role === 'clusters'
+        ? bitFlight.swap
+        : role === 'homing'
+          ? homingRole.swap
+          : role === 'homing_bit'
+            ? homingBitRole.swap
+            : role === 'roam'
+              ? roamRole.swap
+              : digRole.swap;
+
+  const canConfigureSwapForSlot = (role: FlightSlotRole): boolean => {
+    if (!builderOn) return false;
+    if (role === 'primary') return true;
+    if (role === 'clusters') return bitFlight.mode !== 'native';
+    if (role === 'homing') return homingRole.mode === 'builder';
+    if (role === 'homing_bit') return homingBitRole.mode === 'builder';
+    if (role === 'roam') return roamRoleMode === 'builder' && !roamGrounded(project);
+    return digRoleMode !== 'native';
+  };
+
+  const activeSwapRole = swapRoleForSlot(activeFlightRole);
+  const activeRoleSwap: FlightSpriteSwapConfig = {
+    ...DEFAULT_FLIGHT_SWAP,
+    ...(rawSwapForSlot(activeFlightRole) ?? {}),
+  };
+  if (flightSwapIsKey(activeRoleSwap.trigger)) {
+    lastSwapKeyRef.current = activeRoleSwap.trigger as FlightSwapKey;
+  }
+  const canConfigureSwap = canConfigureSwapForSlot(activeFlightRole);
+  const isSwapView = canConfigureSwap && activeRoleSwap.enabled && editingSwapArt;
+
+  useEffect(() => {
+    if (!canConfigureSwap || !activeRoleSwap.enabled) {
+      setEditingSwapArt(false);
+    }
+  }, [canConfigureSwap, activeRoleSwap.enabled]);
+
+  useEffect(() => {
+    setEditingSwapArt(false);
+  }, [activeFlightRole]);
+
+  const updateActiveRoleSwap = (patch: Partial<FlightSpriteSwapConfig>) => {
+    const next: FlightSpriteSwapConfig = { ...activeRoleSwap, ...patch };
+    if (activeFlightRole === 'primary') updateMissile({ swap: next });
+    else if (activeFlightRole === 'clusters') updateBitFlight({ swap: next });
+    else if (activeFlightRole === 'homing') updateBehaviorArt('homing', { swap: next });
+    else if (activeFlightRole === 'homing_bit') updateBehaviorArt('homing_bit', { swap: next });
+    else if (activeFlightRole === 'roam') updateBehaviorArt('roam', { swap: next });
+    else if (activeFlightRole === 'dig') updateBehaviorArt('dig', { swap: next });
+  };
 
   // Missile interactive simulation state
   const [isMissilePlaying, setIsMissilePlaying] = useState(true);
@@ -1451,9 +1531,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         ? project.roamSheets.flight2
         : undefined;
 
-  // Preload the active secondary role's preview sheet when switching hotbar slots
-  const secondarySheetPreview =
-    activeFlightRole === 'clusters'
+  // Preload the active secondary role's (or active swap's) preview sheet
+  const secondarySheetPreview = isSwapView
+    ? activeRoleSwap.sheetPreview
+    : activeFlightRole === 'clusters'
       ? bitFlight.mode === 'builder'
         ? bitFlight.sheetPreview
         : bitFlight.mode === 'inherit'
@@ -1831,6 +1912,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Derive active preview role settings for the 50 Hz simulation canvas
   const activeRolePreviewCfg = (() => {
+    if (isSwapView) return activeRoleSwap;
     const nativeFallbackAnim = recordAnimToMissileAnim(nativeStockRecordAnim);
     if (activeFlightRole === 'clusters') {
       if (bitFlight.mode === 'builder') return bitFlight;
@@ -1936,6 +2018,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // Native sheep art is a 32-cell direction strip. The hidden legacy preview
   // must slice it from the heading instead of cycling the cells as frames.
   const nativeRoamDirection =
+    !isSwapView &&
     activeFlightRole === 'roam' &&
     roamRoleMode !== 'builder' &&
     !!roamSheet?.preview;
@@ -1943,7 +2026,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // A role's own enabled trail wins. Otherwise a dig preview inherits whichever
   // round owns the dig: the bit when the bit sheet drives the dig, else the
   // main round. That mirrors the SDK's `(digging and dig.trail) or cfg.trail`.
-  const previewTrailRaw = (() => {
+  const roleBaseTrailRaw = (() => {
     const own = (art: { trail?: FlightTrailConfig } | null | undefined) =>
       art?.trail?.enabled ? art.trail : null;
     if (activeFlightRole === 'primary') return own(missile);
@@ -1977,6 +2060,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       digBitEnabled && !digMainEnabled && bitFlight.mode === 'builder' ? bitFlight : missile;
     return own(owner);
   })();
+  const previewTrailRaw = isSwapView
+    ? activeRoleSwap.trail?.enabled
+      ? activeRoleSwap.trail
+      : roleBaseTrailRaw
+    : roleBaseTrailRaw;
   const previewTrail = previewTrailRaw ? mergeFlightTrailConfig(previewTrailRaw) : null;
   const previewTrailKey = JSON.stringify(previewTrail ?? null);
   const previewTrailSheet = previewTrail?.sheetPreview;
@@ -2661,8 +2749,32 @@ ctx.restore();
       // `offset` is in sheet pixels and already scaled by the builder, so a
       // translate inside the scaled frame is the same nudge, and `facing`
       // mirrors it exactly as the game does.
-      const offsetX = missile.offsetX ?? 0;
-      const offsetY = missile.offsetY ?? 0;
+      const offsetX = isSwapView
+        ? (activeRoleSwap.offsetX ?? 0)
+        : activeFlightRole === 'primary'
+          ? (missile.offsetX ?? 0)
+          : activeFlightRole === 'clusters' && bitFlight.mode === 'builder'
+            ? (bitFlight.offsetX ?? 0)
+            : activeFlightRole === 'homing' && homingRole.mode === 'builder'
+              ? (homingRole.offsetX ?? 0)
+              : activeFlightRole === 'homing_bit' && homingBitRole.mode === 'builder'
+                ? (homingBitRole.offsetX ?? 0)
+                : activeFlightRole === 'roam' && roamRoleMode === 'builder'
+                  ? (roamRole.offsetX ?? 0)
+                  : (missile.offsetX ?? 0);
+      const offsetY = isSwapView
+        ? (activeRoleSwap.offsetY ?? 0)
+        : activeFlightRole === 'primary'
+          ? (missile.offsetY ?? 0)
+          : activeFlightRole === 'clusters' && bitFlight.mode === 'builder'
+            ? (bitFlight.offsetY ?? 0)
+            : activeFlightRole === 'homing' && homingRole.mode === 'builder'
+              ? (homingRole.offsetY ?? 0)
+              : activeFlightRole === 'homing_bit' && homingBitRole.mode === 'builder'
+                ? (homingBitRole.offsetY ?? 0)
+                : activeFlightRole === 'roam' && roamRoleMode === 'builder'
+                  ? (roamRole.offsetY ?? 0)
+                  : (missile.offsetY ?? 0);
       if (offsetX || offsetY) ctx.translate(offsetX, offsetY);
 
       const nativeDigId: number = nativeDigPreviews.length
@@ -2674,13 +2786,16 @@ ctx.restore();
       const nativeDigPreview =
         nativeDigIdx >= 0 ? nativeDigPreviews[nativeDigIdx] : null;
       const nativeDigImg = nativeDigIdx >= 0 ? (stockDigLoaded[nativeDigIdx] ?? null) : null;
-      const stockImg = nativeDigImg ?? (nativeStockPreview ? stockRoleLoadedImg : null);
-      const activeImg =
-        activeFlightRole === 'primary'
+      const stockImg = isSwapView
+        ? null
+        : nativeDigImg ?? (nativeStockPreview ? stockRoleLoadedImg : null);
+      const activeImg = isSwapView
+        ? roleLoadedImg || roleImgRef.current
+        : activeFlightRole === 'primary'
           ? missileImgRef.current ?? stockImg
           : roleLoadedImg || roleImgRef.current || stockImg;
-      const activeFrames = nativeDigPreview ? nativeDigPreview.frames : numFrames;
-      const activeFrame = nativeDigPreview
+      const activeFrames = !isSwapView && nativeDigPreview ? nativeDigPreview.frames : numFrames;
+      const activeFrame = !isSwapView && nativeDigPreview
         ? Math.floor(stockTick / 5) % Math.max(1, nativeDigPreview.frames)
         : frame;
 
@@ -2707,7 +2822,8 @@ ctx.restore();
           strip.cellH
         );
       } else if (
-        (activeFlightRole === 'primary' ||
+        (isSwapView ||
+          activeFlightRole === 'primary' ||
           (activeFlightRole === 'clusters' && bitFlight.mode === 'inherit') ||
           (activeFlightRole === 'homing' && homingRole.mode === 'inherit') ||
           (activeFlightRole === 'homing_bit' &&
@@ -2750,6 +2866,18 @@ ctx.restore();
     digMainEnabled,
     digBitEnabled,
     activeFlightRole,
+    isSwapView,
+    activeRoleSwap.sheetPreview,
+    activeRoleSwap.anim,
+    activeRoleSwap.frames,
+    activeRoleSwap.pingpong,
+    activeRoleSwap.animSpeed,
+    activeRoleSwap.spinRate,
+    activeRoleSwap.scale,
+    activeRoleSwap.mirror,
+    activeRoleSwap.z,
+    activeRoleSwap.offsetX,
+    activeRoleSwap.offsetY,
     builderOn,
     roamRoleMode,
     nativeRoamDirection,
@@ -3214,8 +3342,39 @@ ctx.restore();
     if (roleFileInputRef.current) roleFileInputRef.current.value = '';
   };
 
+  const applySwapFile = (file: File, framesHint?: number) => {
+    if (activeRoleSwap.sheetPreview) URL.revokeObjectURL(activeRoleSwap.sheetPreview);
+    const previewUrl = URL.createObjectURL(file);
+    const framePatch = framesHint && framesHint > 0 ? { frames: framesHint } : {};
+    updateActiveRoleSwap({
+      enabled: true,
+      sheetFile: file,
+      sheetPreview: previewUrl,
+      ...framePatch,
+    });
+  };
+
+  const handleUploadSwapSheet = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    applySwapFile(file);
+  };
+
+  const removeSwapFile = () => {
+    if (activeRoleSwap.sheetPreview) URL.revokeObjectURL(activeRoleSwap.sheetPreview);
+    updateActiveRoleSwap({ sheetFile: undefined, sheetPreview: undefined });
+    if (swapFileInputRef.current) swapFileInputRef.current.value = '';
+  };
+
   // Accurate `sb.flight` Lua preview matching `luaGenerator.ts`
-  const roleRowsForPreview = (r: FlightRoleArt, indent: string) => {
+  const roleRowsForPreview = (
+    r: Pick<
+      FlightRoleArt,
+      'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
+    >,
+    indent: string,
+  ) => {
     const out: string[] = [`${indent}anim = "${r.anim || 'rotation'}",`];
     if ((r.frames || 1) > 1) out.push(`${indent}cyclical = ${r.frames},`);
     if (r.pingpong && (r.frames || 1) > 1) out.push(`${indent}pingpong = true,`);
@@ -3224,6 +3383,39 @@ ctx.restore();
     if (r.scale && r.scale !== 1) out.push(`${indent}scale = ${r.scale},`);
     if (r.mirror === false) out.push(`${indent}mirror = false,`);
     if (r.z !== undefined && r.z !== 5) out.push(`${indent}z = ${r.z},`);
+    if (r.offsetX || r.offsetY) {
+      out.push(`${indent}offset = { x = ${r.offsetX ?? 0}, y = ${r.offsetY ?? 0} },`);
+    }
+    return out;
+  };
+
+  const swapRowsForPreview = (
+    art: { swap?: FlightSpriteSwapConfig } | undefined,
+    role: FlightSwapRole,
+    indent: string,
+  ) => {
+    const sw = art?.swap;
+    if (!sw?.enabled) return [];
+    const trig = sw.trigger || 'time';
+    const out: string[] = [
+      `${indent}swap = {`,
+      `${indent}  trigger = "${trig}",`,
+    ];
+    if (!flightSwapIsKey(trig)) {
+      out.push(`${indent}  after_ms = ${Math.max(0, Math.round(sw.afterMs ?? 0))},`);
+    }
+    out.push(`${indent}  sheet = "${flightSwapSheetPath(project, role)}",`);
+    out.push(...roleRowsForPreview(sw, `${indent}  `));
+    if (sw.trail?.enabled) {
+      out.push(
+        ...flightTrailRows(
+          sw.trail,
+          flightTrailSheetPath(project, `${role}_swap` as FlightTrailRoleKey),
+          `${indent}  `,
+        ),
+      );
+    }
+    out.push(`${indent}},`);
     return out;
   };
 
@@ -3267,6 +3459,7 @@ ctx.restore();
         ...flightTrailRows(missile.trail, flightTrailSheetPath(project, 'main'), '  '),
       );
     }
+    modLines.push(...swapRowsForPreview(missile, 'main', '  '));
 
     if (clustersEnabled && bitFlight.mode === 'builder') {
       modLines.push(`  bits = {`);
@@ -3275,6 +3468,7 @@ ctx.restore();
       if (bitFlight.trail?.enabled) {
         modLines.push(...flightTrailRows(bitFlight.trail, flightTrailSheetPath(project, 'bit'), '    '));
       }
+      modLines.push(...swapRowsForPreview(bitFlight, 'bit', '    '));
       if (bitHomingBuilderOn && behaviorArt.homing_bit) {
         modLines.push(`    homing = {`);
         modLines.push(`      sheet = "${behaviorStateSheetPath(project, 'homing_bit')}",`);
@@ -3291,11 +3485,12 @@ ctx.restore();
             ),
           );
         }
+        modLines.push(...swapRowsForPreview(behaviorArt.homing_bit, 'homing_bit', '      '));
         modLines.push(`    },`);
       }
       modLines.push(`  },`);
     } else if (clustersEnabled && bitFlight.mode === 'inherit') {
-      if (bitHomingBuilderOn || bitFlight.trail?.enabled) {
+      if (bitHomingBuilderOn || bitFlight.trail?.enabled || bitFlight.swap?.enabled) {
         modLines.push(`  bits = {`);
         modLines.push(`    sheet = "${missileFlightSheetPath(project)}",`);
         modLines.push(...roleRowsForPreview(missile as unknown as FlightRoleArt, '    '));
@@ -3304,6 +3499,7 @@ ctx.restore();
             ...flightTrailRows(bitFlight.trail, flightTrailSheetPath(project, 'bit'), '    '),
           );
         }
+        modLines.push(...swapRowsForPreview(bitFlight, 'bit', '    '));
         if (bitHomingBuilderOn && behaviorArt.homing_bit) {
           modLines.push(`    homing = {`);
           modLines.push(`      sheet = "${behaviorStateSheetPath(project, 'homing_bit')}",`);
@@ -3320,6 +3516,7 @@ ctx.restore();
               ),
             );
           }
+          modLines.push(...swapRowsForPreview(behaviorArt.homing_bit, 'homing_bit', '      '));
           modLines.push(`    },`);
         }
         modLines.push(`  },`);
@@ -3344,6 +3541,7 @@ ctx.restore();
           ),
         );
       }
+      modLines.push(...swapRowsForPreview(behaviorArt.homing, 'homing', '    '));
       modLines.push(`  },`);
     }
 
@@ -3358,6 +3556,7 @@ ctx.restore();
           ),
         );
       }
+      digRows.push(...swapRowsForPreview(project.behaviorArt?.dig, 'dig', '    '));
       if (digRows.length > 0) {
         modLines.push(`  dig = {`);
         modLines.push(...digRows);
@@ -3380,6 +3579,7 @@ ctx.restore();
             ...flightTrailRows(roamRole.trail, flightTrailSheetPath(project, 'roam'), '    '),
           );
         }
+        modLines.push(...swapRowsForPreview(roamRole, 'roam', '    '));
         modLines.push(
           roamWalkPose !== 0
             ? `    walk = ${roamWalkPose}, fly = ${ROAM_FLY_SENTINEL},`
@@ -4626,7 +4826,7 @@ ctx.restore();
                     <NumberInput
                       id="hold-total-frames"
                       min={1}
-                      max={64}
+                      max={MAX_SHEET_FRAMES}
                       value={hold.frames}
                       onChange={(e) => updateHold({ frames: Math.max(1, Number(e.target.value)) })}
                       className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-center font-mono text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
@@ -5778,12 +5978,13 @@ ctx.restore();
         // animal keeps the primary sheet, so every parameter here belongs to
         // Slot 1 and editing it there is the only thing that changes the export.
         const roamInheritsPrimary = activeFlightRole === 'roam' && roamRoleMode !== 'builder';
-        const activeSheetLocked =
-          (isDigRole && digRoleMode === 'native') ||
-          (isSecondaryRole && secondaryRoleObj?.mode !== 'builder') ||
-          roamInheritsPrimary;
+        const activeSheetLocked = isSwapView
+          ? false
+          : (isDigRole && digRoleMode === 'native') ||
+            (isSecondaryRole && secondaryRoleObj?.mode !== 'builder') ||
+            roamInheritsPrimary;
 
-        const trailRoleKey: FlightTrailRoleKey =
+        const baseTrailRoleKey: FlightTrailRoleKey =
           activeFlightRole === 'primary'
             ? 'main'
             : activeFlightRole === 'clusters'
@@ -5795,6 +5996,9 @@ ctx.restore();
                   : activeFlightRole === 'dig'
                     ? 'dig'
                     : 'roam';
+        const trailRoleKey: FlightTrailRoleKey = isSwapView
+          ? (`${activeSwapRole}_swap` as FlightTrailRoleKey)
+          : baseTrailRoleKey;
         const trailRoleArt =
           activeFlightRole === 'primary'
             ? missile
@@ -5824,7 +6028,7 @@ ctx.restore();
               ? bitFlight
               : missile;
         const trailOwnerLabel = trailOwnerForInherit === bitFlight ? __t('Cluster Bit') : __t('Main');
-        const trailInherits =
+        const roleTrailInherits =
           (activeFlightRole === 'homing' && homingRole.mode === 'inherit') ||
           (activeFlightRole === 'homing_bit' && homingBitRole.mode === 'inherit') ||
           (activeFlightRole === 'roam' && roamRoleMode === 'inherit') ||
@@ -5832,16 +6036,25 @@ ctx.restore();
             bitFlight.mode === 'inherit' &&
             !trailOwn?.enabled) ||
           (activeFlightRole === 'dig' && digRoleMode !== 'native' && !trailOwn?.enabled);
-        const trailConfig = mergeFlightTrailConfig(
-          trailInherits ? trailOwnerForInherit?.trail : trailOwn,
+        const roleTrailEffective = mergeFlightTrailConfig(
+          roleTrailInherits ? trailOwnerForInherit?.trail : trailOwn,
         );
-        const trailBlocked =
-          !builderOn ||
-          (activeFlightRole === 'clusters' && bitFlight.mode === 'native') ||
-          (activeFlightRole === 'homing' && homingRole.mode !== 'builder') ||
-          (activeFlightRole === 'homing_bit' && homingBitRole.mode !== 'builder') ||
-          (activeFlightRole === 'roam' && roamRoleMode !== 'builder') ||
-          (activeFlightRole === 'dig' && digRoleMode === 'native');
+        const trailInherits = isSwapView
+          ? !activeRoleSwap.trail?.enabled && roleTrailEffective.enabled
+          : roleTrailInherits;
+        const trailConfig = isSwapView
+          ? activeRoleSwap.trail?.enabled
+            ? mergeFlightTrailConfig(activeRoleSwap.trail)
+            : roleTrailEffective
+          : roleTrailEffective;
+        const trailBlocked = isSwapView
+          ? !builderOn
+          : !builderOn ||
+            (activeFlightRole === 'clusters' && bitFlight.mode === 'native') ||
+            (activeFlightRole === 'homing' && homingRole.mode !== 'builder') ||
+            (activeFlightRole === 'homing_bit' && homingBitRole.mode !== 'builder') ||
+            (activeFlightRole === 'roam' && roamRoleMode !== 'builder') ||
+            (activeFlightRole === 'dig' && digRoleMode === 'native');
         const trailBlockedHint = !builderOn
           ? __t('Enable Missile Flight Sprite above to use a custom trail.')
           : trailInherits
@@ -5853,6 +6066,10 @@ ctx.restore();
           : 'Off';
         const updateActiveTrail = (patch: Partial<typeof trailConfig>) => {
           const next = mergeFlightTrailConfig({ ...trailConfig, ...patch });
+          if (isSwapView) {
+            updateActiveRoleSwap({ trail: next });
+            return;
+          }
           if (activeFlightRole === 'primary') updateMissile({ trail: next });
           else if (activeFlightRole === 'dig') updateBehaviorArt('dig', { trail: next });
           else updateSecondaryRole({ trail: next });
@@ -5861,57 +6078,100 @@ ctx.restore();
         const digOwningSheetIsBit =
           digBitEnabled && !digMainEnabled && bitFlight.mode === 'builder';
         const digOwningFrames = (digOwningSheetIsBit ? bitFlight.frames : missile.frames) || 1;
-        const activeAnim: MissileAnimType = isDigRole
-          ? digRole.anim || 'track'
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.anim || 'rotation'
-            : missile.anim || 'rotation';
-        const activeFrames = isDigRole
-          ? digRole.frames > 1
-            ? digRole.frames
-            : digOwningFrames
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.frames || 1
-            : missile.frames || 1;
-        const activeAnimSpeed = isDigRole
-          ? digRole.animSpeed || 1.0
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.animSpeed || 1.0
-            : missile.animSpeed || 1.0;
-        const activePingpong = isDigRole
-          ? digRole.pingpong === true
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.pingpong === true
-            : missile.pingpong === true;
-        const activeSpinRate = isDigRole
-          ? digRole.spinRate || 1.0
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.spinRate || 1.0
-            : missile.spinRate || 1.0;
-        const activeScale = isDigRole
-          ? digRole.scale || 1.0
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.scale || 1.0
-            : missile.scale || 1.0;
-        const activeMirror = isDigRole
-          ? digRole.mirror !== false
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.mirror !== false
-            : missile.mirror !== false;
-        const activeZ = isDigRole
-          ? digRole.z ?? 5.0
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj!.z ?? 5.0
-            : missile.z ?? 5.0;
+        const activeAnim: MissileAnimType = isSwapView
+          ? activeRoleSwap.anim || 'rotation'
+          : isDigRole
+            ? digRole.anim || 'track'
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.anim || 'rotation'
+              : missile.anim || 'rotation';
+        const activeFrames = isSwapView
+          ? activeRoleSwap.frames || 1
+          : isDigRole
+            ? digRole.frames > 1
+              ? digRole.frames
+              : digOwningFrames
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.frames || 1
+              : missile.frames || 1;
+        const activeAnimSpeed = isSwapView
+          ? activeRoleSwap.animSpeed || 1.0
+          : isDigRole
+            ? digRole.animSpeed || 1.0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.animSpeed || 1.0
+              : missile.animSpeed || 1.0;
+        const activePingpong = isSwapView
+          ? activeRoleSwap.pingpong === true
+          : isDigRole
+            ? digRole.pingpong === true
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.pingpong === true
+              : missile.pingpong === true;
+        const activeSpinRate = isSwapView
+          ? activeRoleSwap.spinRate || 1.0
+          : isDigRole
+            ? digRole.spinRate || 1.0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.spinRate || 1.0
+              : missile.spinRate || 1.0;
+        const activeScale = isSwapView
+          ? activeRoleSwap.scale || 1.0
+          : isDigRole
+            ? digRole.scale || 1.0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.scale || 1.0
+              : missile.scale || 1.0;
+        const activeMirror = isSwapView
+          ? activeRoleSwap.mirror !== false
+          : isDigRole
+            ? digRole.mirror !== false
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.mirror !== false
+              : missile.mirror !== false;
+        const activeZ = isSwapView
+          ? activeRoleSwap.z ?? 5.0
+          : isDigRole
+            ? digRole.z ?? 5.0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.z ?? 5.0
+              : missile.z ?? 5.0;
+        const activeOffsetX = isSwapView
+          ? activeRoleSwap.offsetX ?? 0
+          : isDigRole
+            ? digRole.offsetX ?? 0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.offsetX ?? 0
+              : missile.offsetX ?? 0;
+        const activeOffsetY = isSwapView
+          ? activeRoleSwap.offsetY ?? 0
+          : isDigRole
+            ? digRole.offsetY ?? 0
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.offsetY ?? 0
+              : missile.offsetY ?? 0;
 
         const updateActiveRoleParams = (
           patch: Partial<
             Pick<
               FlightRoleArt,
-              'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z'
+              | 'anim'
+              | 'frames'
+              | 'pingpong'
+              | 'animSpeed'
+              | 'spinRate'
+              | 'scale'
+              | 'mirror'
+              | 'z'
+              | 'offsetX'
+              | 'offsetY'
             >
           >
         ) => {
+          if (isSwapView) {
+            updateActiveRoleSwap(patch);
+            return;
+          }
           if (isDigRole) {
             updateBehaviorArt('dig', patch);
             return;
@@ -5937,8 +6197,9 @@ ctx.restore();
           none: 'none = 5',
         };
 
-        const assetLabel =
-          activeFlightRole === 'clusters'
+        const assetLabel = isSwapView
+          ? __t('Swapped Sprite Sheet')
+          : activeFlightRole === 'clusters'
             ? __t('Cluster Bit Sprite Sheet')
             : activeFlightRole === 'homing'
               ? __t('Primary Homing Sheet')
@@ -5950,8 +6211,9 @@ ctx.restore();
                     ? __t('Digging Animation')
                     : 'Projectile Sprite Sheet';
 
-        const assetPathHint =
-          activeFlightRole === 'clusters'
+        const assetPathHint = isSwapView
+          ? flightSwapSheetPath(project, activeSwapRole)
+          : activeFlightRole === 'clusters'
             ? bitFlightSheetPath(project)
             : activeFlightRole === 'homing'
               ? behaviorStateSheetPath(project, 'homing')
@@ -5965,16 +6227,20 @@ ctx.restore();
                       : missileFlightSheetPath(project)
                     : missileFlightSheetPath(project);
 
-        const activeSheetFile = isDigRole
-          ? undefined
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj?.sheetFile
-            : missile.sheetFile;
-        const activeSheetPreview = isDigRole
-          ? undefined
-          : isSecondaryRole && !roamInheritsPrimary
-            ? secondaryRoleObj?.sheetPreview
-            : missile.sheetPreview;
+        const activeSheetFile = isSwapView
+          ? activeRoleSwap.sheetFile
+          : isDigRole
+            ? undefined
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj?.sheetFile
+              : missile.sheetFile;
+        const activeSheetPreview = isSwapView
+          ? activeRoleSwap.sheetPreview
+          : isDigRole
+            ? undefined
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj?.sheetPreview
+              : missile.sheetPreview;
 
         return (
           <div className="overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900 transition-colors">
@@ -6050,6 +6316,14 @@ ctx.restore();
                       >
                         {slot.slotNum}
                       </span>
+                      {slot.enabled &&
+                        canConfigureSwapForSlot(slot.id) &&
+                        rawSwapForSlot(slot.id)?.enabled && (
+                          <span
+                            title={__t("Mid-flight sprite swap enabled on this role")}
+                            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-stone-900 z-10"
+                          />
+                        )}
                       <img
                         src={slot.icon}
                         alt={__t(slot.label)}
@@ -6076,30 +6350,176 @@ ctx.restore();
             <div className={hidePreview ? 'p-3.5' : 'p-5'}>
             {/* Active Role Strip */}
             <div
-              className={`${hidePreview ? 'mb-3 px-3 py-2' : 'mb-4 px-3.5 py-2.5'} rounded-lg border border-stone-200/80 bg-stone-50/80 dark:border-stone-800 dark:bg-stone-950/40 text-xs flex flex-wrap items-center justify-between gap-2`}
-              title={__t(activeSlotMeta.desc)}
+              className={`${hidePreview ? 'mb-3 px-3 py-2' : 'mb-4 px-3.5 py-2.5'} rounded-lg border border-stone-200/80 bg-stone-50/80 dark:border-stone-800 dark:bg-stone-950/40 text-xs space-y-2`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={activeSlotMeta.icon}
-                  alt=""
-                  className={`${hidePreview ? 'w-6 h-6' : 'w-7 h-7'} object-contain shrink-0`}
-                  style={{ imageRendering: 'pixelated' }}
-                />
-                <div className="min-w-0">
-                  <div className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
-                    {__t(activeSlotMeta.title)}
+              <div
+                className="flex flex-wrap items-center justify-between gap-2"
+                title={__t(activeSlotMeta.desc)}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={activeSlotMeta.icon}
+                    alt=""
+                    className={`${hidePreview ? 'w-6 h-6' : 'w-7 h-7'} object-contain shrink-0`}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
+                      {__t(activeSlotMeta.title)}
+                    </div>
+                    {!hidePreview && (
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                        {__t(activeSlotMeta.desc)}
+                      </p>
+                    )}
                   </div>
-                  {!hidePreview && (
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
-                      {__t(activeSlotMeta.desc)}
-                    </p>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0">
+                  <Rich text="Slot {slot}/{total}" vars={{ slot: activeSlotMeta.slotNum, total: hotbarSlots.length }} />
+                </span>
+              </div>
+
+              {builderOn && (
+                <div className="pt-2 border-t border-stone-200/80 dark:border-stone-800/80 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      htmlFor="flight-swap-enabled"
+                      className={`inline-flex items-center gap-1.5 select-none ${
+                        canConfigureSwap ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                      }`}
+                      title={
+                        canConfigureSwap
+                          ? __t("Swap this role's flight sprite mid-flight after a time threshold or on a key press.")
+                          : __t("Switch this role to Own sheet to configure its own swap.")
+                      }
+                    >
+                      <input
+                        id="flight-swap-enabled"
+                        type="checkbox"
+                        disabled={!canConfigureSwap}
+                        checked={canConfigureSwap && activeRoleSwap.enabled}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          updateActiveRoleSwap({ enabled });
+                          if (!enabled) setEditingSwapArt(false);
+                        }}
+                        className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+                      />
+                      <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                        {__t("Change sprite to")}
+                      </span>
+                    </label>
+
+                    {!canConfigureSwap ? (
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {roamInheritsPrimary
+                          ? __t("Inherits Slot 1's swap; switch Roam to Own sheet for a separate swap.")
+                          : __t("Switch this role to Own sheet to configure a swap.")}
+                      </span>
+                    ) : activeRoleSwap.enabled ? (
+                      <>
+                        <select
+                          id="flight-swap-trigger"
+                          aria-label={__t("Swap Trigger")}
+                          value={
+                            flightSwapIsKey(activeRoleSwap.trigger)
+                              ? 'key'
+                              : activeRoleSwap.trigger
+                          }
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === 'key') {
+                              updateActiveRoleSwap({
+                                trigger: lastSwapKeyRef.current || 'space',
+                              });
+                            } else {
+                              updateActiveRoleSwap({ trigger: v as FlightSwapTrigger });
+                            }
+                          }}
+                          className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white cursor-pointer"
+                        >
+                          <option value="time">{__t("After time")}</option>
+                          <option value="key">{__t("On key")}</option>
+                          <option value="either">{__t("Time or Spacebar")}</option>
+                        </select>
+
+                        {flightSwapIsKey(activeRoleSwap.trigger) && (
+                          <select
+                            id="flight-swap-key"
+                            aria-label={__t("Swap Key")}
+                            value={activeRoleSwap.trigger}
+                            onChange={(e) => {
+                              const k = e.target.value as FlightSwapKey;
+                              lastSwapKeyRef.current = k;
+                              updateActiveRoleSwap({ trigger: k });
+                            }}
+                            className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white cursor-pointer"
+                          >
+                            {FLIGHT_SWAP_KEYS.map((k) => (
+                              <option key={k.id} value={k.id} title={__t(k.hint)}>
+                                {__t(k.name)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {!flightSwapIsKey(activeRoleSwap.trigger) && (
+                          <label className="inline-flex items-center gap-1 text-[11px] text-stone-600 dark:text-stone-400">
+                            <span>{__t("After")}</span>
+                            <NumberInput
+                              id="flight-swap-after-ms"
+                              min={0}
+                              max={30000}
+                              step={20}
+                              value={activeRoleSwap.afterMs}
+                              onChange={(e) =>
+                                updateActiveRoleSwap({
+                                  afterMs: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                                })
+                              }
+                              className="w-16 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-center font-mono text-[11px] text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                            />
+                            <span>ms</span>
+                          </label>
+                        )}
+                      </>
+                    ) : null}
+                  </div>
+
+                  {canConfigureSwap && activeRoleSwap.enabled && (
+                    <div
+                      role="group"
+                      aria-label={__t("Role art view")}
+                      className="inline-flex rounded-lg border border-stone-200 bg-stone-100/80 p-0.5 dark:border-stone-700 dark:bg-stone-900"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setEditingSwapArt(false)}
+                        aria-pressed={!isSwapView}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          !isSwapView
+                            ? 'bg-white text-stone-900 shadow-2xs dark:bg-stone-800 dark:text-white'
+                            : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+                        }`}
+                      >
+                        {__t("This role's art")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingSwapArt(true)}
+                        aria-pressed={isSwapView}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          isSwapView
+                            ? 'bg-amber-600 text-white shadow-2xs'
+                            : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+                        }`}
+                      >
+                        {__t("Swapped art")}
+                      </button>
+                    </div>
                   )}
                 </div>
-              </div>
-              <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0">
-                <Rich text="Slot {slot}/{total}" vars={{ slot: activeSlotMeta.slotNum, total: hotbarSlots.length }} />
-              </span>
+              )}
             </div>
 
             {isAirStrike && (
@@ -6119,7 +6539,7 @@ ctx.restore();
                   <span className="text-xs font-semibold text-stone-900 dark:text-stone-100 shrink-0">
                     {assetLabel}
                   </span>
-                  {isDigRole ? (
+                  {isDigRole && !isSwapView ? (
                     <span
                       className="text-xs text-stone-500 dark:text-stone-400 truncate"
                       title={assetPathHint}
@@ -6129,11 +6549,11 @@ ctx.restore();
                   ) : activeSheetFile ? (
                     <span
                       className="font-mono text-xs text-forge-600 dark:text-forge-400 font-medium truncate"
-                      title={`${activeSheetFile.name} (${(activeSheetFile.size / 1024).toFixed(1)} KB) → ${assetPathHint}`}
+                      title={`${activeSheetFile.name} (${(activeSheetFile.size / 1024).toFixed(1)} KB) -> ${assetPathHint}`}
                     >
                       <Rich text="{file} ({size} KB)" vars={{ file: activeSheetFile.name, size: (activeSheetFile.size / 1024).toFixed(1) }} />
                     </span>
-                  ) : isSecondaryRole && secondaryRoleObj?.mode !== 'builder' ? (
+                  ) : !isSwapView && isSecondaryRole && secondaryRoleObj?.mode !== 'builder' ? (
                     <span className="text-xs text-stone-500 dark:text-stone-400 truncate">
                       {secondaryRoleObj?.mode === 'inherit'
                         ? activeFlightRole === 'homing_bit' && bitFlight.mode === 'builder'
@@ -6146,22 +6566,28 @@ ctx.restore();
                       className="text-xs text-stone-500 dark:text-stone-400 truncate"
                       title={assetPathHint}
                     >
-                      {isSecondaryRole
-                        ? `Default fallback art → ${assetPathHint}`
+                      {isSwapView || isSecondaryRole
+                        ? `Default fallback art -> ${assetPathHint}`
                         : `Using default ${__t(defaultArt.label)} art, upload a PNG to replace it`}
                     </span>
                   )}
                   {activeSheetPreview && (
                     <button
                       type="button"
-                      onClick={isSecondaryRole ? removeCustomRoleSheet : removeCustomMissileSheet}
+                      onClick={
+                        isSwapView
+                          ? removeSwapFile
+                          : isSecondaryRole
+                            ? removeCustomRoleSheet
+                            : removeCustomMissileSheet
+                      }
                       className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium shrink-0 ml-1 cursor-pointer"
                     >{__t("Remove")}</button>
                   )}
                 </div>
 
                 <div className="shrink-0">
-                  {isDigRole ? (
+                  {isDigRole && !isSwapView ? (
                     <button
                       type="button"
                       onClick={() => setActiveFlightRole(digOwningSheetIsBit ? 'clusters' : 'primary')}
@@ -6172,18 +6598,41 @@ ctx.restore();
                   ) : (
                     <>
                       <input
-                        key={isSecondaryRole ? `role-file-${activeFlightRole}` : 'missile-file'}
-                        ref={isSecondaryRole ? roleFileInputRef : missileFileInputRef}
+                        key={
+                          isSwapView
+                            ? `swap-file-${activeFlightRole}`
+                            : isSecondaryRole
+                              ? `role-file-${activeFlightRole}`
+                              : 'missile-file'
+                        }
+                        ref={
+                          isSwapView
+                            ? swapFileInputRef
+                            : isSecondaryRole
+                              ? roleFileInputRef
+                              : missileFileInputRef
+                        }
                         type="file"
                         accept="image/png,image/gif"
-                        onChange={isSecondaryRole ? handleUploadRoleSheet : handleUploadMissileSheet}
+                        onChange={
+                          isSwapView
+                            ? handleUploadSwapSheet
+                            : isSecondaryRole
+                              ? handleUploadRoleSheet
+                              : handleUploadMissileSheet
+                        }
                         className="hidden"
                       />
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
-                            (isSecondaryRole ? roleFileInputRef : missileFileInputRef).current?.click()
+                            (isSwapView
+                              ? swapFileInputRef
+                              : isSecondaryRole
+                                ? roleFileInputRef
+                                : missileFileInputRef
+                            ).current?.click()
                           }
                           className="px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
@@ -6192,11 +6641,13 @@ ctx.restore();
                         </button>
                         <SpritePickButton
                           accept="image"
-                          label={__t("Pick Flight Sheet")}
+                          label={isSwapView ? __t("Pick Swap Sheet") : __t("Pick Flight Sheet")}
                           onPick={(file, framesHint) =>
-                            isSecondaryRole
-                              ? applyRoleSheetFile(file, framesHint)
-                              : applyMissileSheetFile(file, framesHint)
+                            isSwapView
+                              ? applySwapFile(file, framesHint)
+                              : isSecondaryRole
+                                ? applyRoleSheetFile(file, framesHint)
+                                : applyMissileSheetFile(file, framesHint)
                           }
                         />
                       </div>
@@ -6349,7 +6800,11 @@ ctx.restore();
                       htmlFor="flight-role-scale"
                       className="font-semibold text-stone-700 dark:text-stone-300"
                     >
-                      {isSecondaryRole ? __t('Role Scale') : __t('Primary Scale')}
+                      {isSwapView
+                        ? __t('Swapped Scale')
+                        : isSecondaryRole
+                          ? __t('Role Scale')
+                          : __t('Primary Scale')}
                     </label>
                     <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
                       {activeScale.toFixed(2)}x
@@ -6424,21 +6879,23 @@ ctx.restore();
                     pixels. Scaled with the art and turned with the drawn angle,
                     so an off-centre pivot stays put at every heading. */}
                 <div
-                  className="space-y-1.5 p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40"
+                  className={`space-y-1.5 p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40 ${
+                    activeSheetLocked || (isDigRole && !isSwapView) ? 'opacity-50' : ''
+                  }`}
                   title={__t("Moves the art inside its own cell, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the art, turned with the drawn angle and mirrored with the side, so art whose pivot isn't its centre lines up with the flight path both ways round.")}
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                     <span className="font-mono text-forge-600 dark:text-forge-400 font-bold">
-                      {(missile.offsetX ?? 0).toFixed(0)}, {(missile.offsetY ?? 0).toFixed(0)} px
+                      {activeOffsetX.toFixed(0)}, {activeOffsetY.toFixed(0)} px
                     </span>
                   </div>
                   {(
                     [
-                      { axis: 'X' as const, key: 'offsetX' as const },
-                      { axis: 'Y' as const, key: 'offsetY' as const },
+                      { axis: 'X' as const, key: 'offsetX' as const, val: activeOffsetX },
+                      { axis: 'Y' as const, key: 'offsetY' as const, val: activeOffsetY },
                     ]
-                  ).map(({ axis, key }) => (
+                  ).map(({ axis, key, val }) => (
                     <div key={key} className="flex items-center gap-2">
                       <label
                         htmlFor={`flight-offset-${axis.toLowerCase()}`}
@@ -6452,8 +6909,11 @@ ctx.restore();
                         min={-32}
                         max={32}
                         step={1}
-                        value={missile[key] ?? 0}
-                        onChange={(e) => updateMissile({ [key]: Number(e.target.value) })}
+                        disabled={activeSheetLocked || (isDigRole && !isSwapView)}
+                        value={val}
+                        onChange={(e) =>
+                          updateActiveRoleParams({ [key]: Number(e.target.value) })
+                        }
                         className="w-full accent-forge-500 cursor-pointer"
                       />
                     </div>
@@ -7173,7 +7633,7 @@ ctx.restore();
                       <NumberInput
                         id="flight-num-frames"
                         min={1}
-                        max={64}
+                        max={MAX_SHEET_FRAMES}
                         disabled={activeSheetLocked}
                         value={activeFrames}
                         onChange={(e) =>
@@ -7190,14 +7650,14 @@ ctx.restore();
                       >{__t("Anim Speed")}</label>
                       <NumberInput
                         id="flight-anim-speed"
-                        step={0.1}
-                        min={0.1}
+                        step={0.001}
+                        min={0.001}
                         max={10.0}
                         disabled={activeSheetLocked}
                         value={activeAnimSpeed}
                         onChange={(e) =>
                           updateActiveRoleParams({
-                            animSpeed: Math.max(0.1, Number(e.target.value)),
+                            animSpeed: Math.min(10, Math.max(0.001, Number(e.target.value) || 0.001)),
                           })
                         }
                         className="w-full text-xs font-mono text-center px-2 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-white"
@@ -7307,7 +7767,11 @@ ctx.restore();
             <FlightTrailModal
               open={trailModalOpen}
               onClose={() => setTrailModalOpen(false)}
-              title={`${__t(activeSlotMeta.label)} Custom Trail`}
+              title={
+                isSwapView
+                  ? `${__t(activeSlotMeta.label)} (${__t('Swapped')}) Custom Trail`
+                  : `${__t(activeSlotMeta.label)} Custom Trail`
+              }
               subtitle={__t(activeSlotMeta.title)}
               sheetPath={flightTrailSheetPath(project, trailRoleKey)}
               // An overridable role that still inherits opens Off: turning

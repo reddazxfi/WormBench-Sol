@@ -189,6 +189,7 @@ export function supportsEmitterMine(project: WeaponProject): boolean {
  * mine entity via `on_place` + `fx.tracker{ group = wa.mines }`.
  */
 export function supportsEmitterRound(project: WeaponProject): boolean {
+  if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     project.fireType === 'drop' ||

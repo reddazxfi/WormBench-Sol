@@ -7,6 +7,7 @@ import {
   CollisionMask,
   RoamActionConfig,
   DigActionConfig,
+  CanisterRecord,
 } from '../types/weapon';
 import {
   ARMAGEDDON_METEOR_PREFIX,
@@ -212,15 +213,31 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   const isArrow = fireTypeRaw === 1 && fireMethod === 4;
   const isSpray = fireTypeRaw === 1 && fireMethod === 1;
   const isMine = fireTypeRaw === 2 && fireMethod === 1;
+  // Gas Canister: WA activation 2 (Throw) with throw action 3 (Canister).
+  // Its style is four integers at +0x3C..+0x48, not a launcher body.
+  const isCanister = fireTypeRaw === 2 && fireMethod === 3;
   const isStrike = fireTypeRaw === 3;
   const isSpecial = fireTypeRaw === 4;
-  const isMissile = !isGun && !isArrow && !isSpray && !isMine && !isStrike && !isSpecial;
+  const isMissile =
+    !isGun && !isArrow && !isSpray && !isMine && !isCanister && !isStrike && !isSpecial;
   // The Armageddon is a special (type 4, subtype 24) whose body is a meteor,
   // four bytes earlier than a missile's (`record.rs` METEOR_SHIFT).
   const isArmageddon = isSpecial && subtype === ARMAGEDDON_SUBTYPE;
 
 
   let damage = 0;
+  let canister: CanisterRecord | undefined;
+  if (isCanister) {
+    // Record slab offsets 0x3C..0x48 (file 0x40..0x4C) are the four
+    // CanisterStyle words. The launcher bytes after them are unused.
+    canister = {
+      sprite_inactive: rawOffsets[0x3c] ?? 0,
+      sprite_active: rawOffsets[0x40] ?? 0,
+      disease_points: rawOffsets[0x44] ?? 0,
+      max_damage: rawOffsets[0x48] ?? 0,
+    };
+    damage = canister.max_damage;
+  }
   let pushPct = 100;
   let gravityPct = 100;
   let windPct = 100;
@@ -652,6 +669,14 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
         ? 'Identified Armageddon (special subtype 24, Armageddon donor)'
         : `Identified Special weapon (subtype ${subtype}, Fire Punch panel donor)`,
     );
+  } else if (isCanister) {
+    // WA has no canister family in `Family::of`; the thrown record keeps its
+    // own four-word style, and Dynamite is the closest panel and hold donor.
+    fireType = 'power';
+    inferredDonor = 'dynamite';
+    summary.push(
+      `Identified Gas Canister (sprites ${canister?.sprite_inactive ?? 0}/${canister?.sprite_active ?? 0}, ${canister?.disease_points ?? 0} disease points, ${canister?.max_damage ?? 0} max damage)`,
+    );
   } else if (missileAction === 1) {
     if (homingKindRaw === 2) {
       inferredDonor = 'magic_bullet';
@@ -770,7 +795,9 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   if (isMissile) {
     recordOverrides['fires.launch_power_pct'] = rawOffsets[0x40] ?? 0;
   }
-  recordOverrides['fires.creates_projectile'] = (rawOffsets[0x20] ?? 0) !== 0;
+  if (!isCanister) {
+    recordOverrides['fires.creates_projectile'] = (rawOffsets[0x20] ?? 0) !== 0;
+  }
 
   // Family-specific native parameters. Each group belongs to one family or one
   // special subtype (`crates/weapons/src/record.rs`), so only the matching one
@@ -924,9 +951,11 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
         ? 'mine'
         : isGun
           ? 'uzi'
-          : isMissile && fuseMs > 0
+          : isCanister
             ? 'dynamite'
-            : 'missile',
+            : isMissile && fuseMs > 0
+              ? 'dynamite'
+              : 'missile',
       damage,
       gravity_pct: gravityPct,
       wind_pct: windPct,
@@ -1036,6 +1065,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
             flight_hits: maskFromBits(roamFlightHits),
           }
         : undefined,
+    canister,
     fireConfig:
       (isMissile || isStrike) && burst === 'fire'
         ? {

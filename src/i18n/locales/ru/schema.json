@@ -200,5 +200,7 @@
   "Whether WA plays a native sound when the meteor explodes.": "Воспроизводит ли WA встроенный звук при взрыве метеорита.",
   "Which entities end the flight and detonate the meteor.": "Какие сущности завершают полёт и подрывают метеорит.",
   "Writes 0 to sheep.flight_1/2 and drops roam from the flight builder, so WA never takes off. Turn this off to fly with the builder's sentinel art or the two native sheets.": "Записывает 0 в sheep.flight_1/2 и убирает roam из сборщика полёта, поэтому WA никогда не взлетает. Выключите, чтобы летать на служебном арте сборщика или двух встроенных листах.",
-  "Writes the trail block when on; leaves the donor trail alone when off.": "Пишет блок следа, когда включено; не трогает след донора, когда выключено."
+  "Writes the trail block when on; leaves the donor trail alone when off.": "Пишет блок следа, когда включено; не трогает след донора, когда выключено.",
+  "Gas Canister": "Газовая граната",
+  "Sprites, disease points and the canister damage cap": "Спрайты, очки болезни и предел урона гранаты"
 }

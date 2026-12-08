@@ -60,6 +60,10 @@ import type {
   ExplosionPreset,
   FireSequenceConfig,
   FlightRoleArt,
+  FlightSpriteSwapConfig,
+  FlightSwapKey,
+  FlightSwapRole,
+  FlightSwapTrigger,
   FlightTrailConfig,
   FlightTrailDepth,
   FlightTrailRoleKey,
@@ -84,7 +88,7 @@ import type {
   WormSpritePoseAsset,
   WormSpritePoseKey,
 } from '../../types/weapon';
-import { DEFAULT_MELEE } from '../../data/melee';
+import { DEFAULT_MELEE, DEFAULT_MELEE_HIT_TARGETS } from '../../data/melee';
 import { mergeFlightTrailConfig } from '../../data/flightTrail';
 import { cloneAirstrikeConfig, DEFAULT_AIRSTRIKE } from '../../data/airstrike';
 import {
@@ -105,11 +109,16 @@ import {
 } from '../../data/aimClip';
 import {
   DEFAULT_DIG_ROLE_ART,
+  DEFAULT_FLIGHT_SWAP,
   DEFAULT_ROAM_ROLE_ART,
   DEFAULT_ROAM_TILT,
   DEFAULT_ROLE_ART,
+  FLIGHT_SWAP_KEYS,
   WORM_SPRITE_POSE_ORDER,
 } from '../../data/spriteBuilder';
+
+const VALID_SWAP_KEYS = new Set<string>(FLIGHT_SWAP_KEYS.map((k) => k.id));
+const VALID_SWAP_TRIGGERS = new Set<string>(['time', 'either', ...VALID_SWAP_KEYS]);
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../../data/explosionPresets';
 import {
   DEFAULT_MUZZLE_BURST,
@@ -125,6 +134,8 @@ import {
   DEFAULT_CONTACT_AURA_EXPLOSION,
   mergeContactAuraConfig,
 } from '../../data/contactAura';
+import { mergeOwnerRideConfig } from '../../data/ownerRide';
+import { DEFAULT_DIG_LAND, mergeDigLandConfig } from '../../data/digLand';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
 import { DEFAULT_CUSTOM_SOUNDS } from '../../data/soundPresets';
@@ -614,6 +625,58 @@ async function readFlightTrail(
   });
 }
 
+/** One role's `swap = { ... }` table, including sheet, offset, and its own brush. */
+async function readFlightSwap(
+  raw: LuaValue | undefined,
+  moduleText: string,
+  files: ModFile[],
+  bundleDir: string,
+  weapon: ModWeapon,
+  role: FlightSwapRole,
+): Promise<FlightSpriteSwapConfig | undefined> {
+  if (!isTable(raw)) return undefined;
+  const sw = raw as LuaTable;
+  const swapPath = str(sw.sheet);
+  const swapAsset = await readAsset(files, bundleDir, swapPath);
+  const swapDecl = spriteDecl(weapon, swapPath);
+  const rawTrig = str(sw.trigger);
+  const trigger: FlightSwapTrigger =
+    rawTrig && VALID_SWAP_TRIGGERS.has(rawTrig) ? (rawTrig as FlightSwapTrigger) : 'time';
+  const trail = await readFlightTrail(
+    sw.trail,
+    moduleText,
+    files,
+    bundleDir,
+    weapon,
+    `${role}_swap` as FlightTrailRoleKey,
+  );
+  const off = isTable(sw.offset) ? (sw.offset as LuaTable) : undefined;
+  return {
+    ...DEFAULT_FLIGHT_SWAP,
+    enabled: true,
+    trigger,
+    afterMs: Math.max(0, Math.round(num(sw.after_ms) ?? DEFAULT_FLIGHT_SWAP.afterMs)),
+    sheetFile: swapAsset?.file,
+    sheetPreview: swapAsset?.preview,
+    anim: animOf(sw.anim, DEFAULT_FLIGHT_SWAP.anim),
+    frames: num(sw.cyclical) ?? swapAsset?.frames ?? 1,
+    pingpong: bool(sw.pingpong) ?? false,
+    fps: numFrom(swapDecl?.fps) ?? DEFAULT_FLIGHT_SWAP.fps,
+    animSpeed: num(sw.anim_speed) ?? 1,
+    spinRate: num(sw.spin) ?? 1,
+    scale: num(sw.scale) ?? 1,
+    mirror: bool(sw.mirror) ?? true,
+    z: num(sw.z) ?? 5,
+    ...(off
+      ? {
+          offsetX: num(off.x) ?? 0,
+          offsetY: num(off.y) ?? 0,
+        }
+      : {}),
+    ...(trail ? { trail } : {}),
+  };
+}
+
 /** A role's builder art (`bits`, `bits.homing`, `homing`) from its table. */
 async function readRoleArt(
   table: LuaTable,
@@ -624,10 +687,15 @@ async function readRoleArt(
   base: FlightRoleArt,
   moduleText: string,
   role: FlightTrailRoleKey,
+  swapRole?: FlightSwapRole,
 ): Promise<FlightRoleArt> {
   const asset = await readAsset(files, bundleDir, sheetPath);
   const decl = spriteDecl(weapon, sheetPath);
   const trail = await readFlightTrail(table.trail, moduleText, files, bundleDir, weapon, role);
+  const swap = swapRole
+    ? await readFlightSwap(table.swap, moduleText, files, bundleDir, weapon, swapRole)
+    : undefined;
+  const off = isTable(table.offset) ? (table.offset as LuaTable) : undefined;
   return {
     ...base,
     mode: 'builder',
@@ -642,7 +710,14 @@ async function readRoleArt(
     scale: num(table.scale) ?? base.scale,
     mirror: bool(table.mirror) ?? base.mirror,
     z: num(table.z) ?? base.z,
+    ...(off
+      ? {
+          offsetX: num(off.x) ?? 0,
+          offsetY: num(off.y) ?? 0,
+        }
+      : {}),
     ...(trail ? { trail } : {}),
+    ...(swap ? { swap } : {}),
   };
 }
 
@@ -969,6 +1044,7 @@ function customExplodeBody(
    * means the target guard above it (`local explode_role = sb.role …`) is ours.
    */
   stripOwnedBurst = false,
+  stripOwnedRide = false,
 ): string {
   const tableForm = /on_explode\s*=\s*\{\s*on\s*=\s*function\s*\(\s*(\w*)\s*\)/.exec(
     moduleText,
@@ -1030,12 +1106,19 @@ function customExplodeBody(
     if (
       stripOwnedBurst &&
       (/^local explode_role = sb\.role /.test(trimmed) ||
-        /^if explode_role (?:==|~=) "bit" then return end$/.test(trimmed) ||
+        /^if explode_role (?:==|~=) "bit" then (?:if RIDE then RIDE\.on_explode\(ev\) end; )?return end$/.test(
+          trimmed,
+        ) ||
         /^if ev\.missile then BIT_BOOM_DONE\[ev\.missile\] = true end$/.test(trimmed) ||
         /^BIT_BOOM_MAIN = \{/.test(trimmed) ||
-        /^if not \(ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\) then return end$/.test(trimmed) ||
+        /^if not \(ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\) then (?:if RIDE then RIDE\.on_explode\(ev\) end; )?return end$/.test(
+          trimmed,
+        ) ||
         /^trigger_explosion_fx\(/.test(trimmed))
     ) {
+      continue;
+    }
+    if (stripOwnedRide && /^if RIDE then RIDE\.on_explode\(/.test(trimmed)) {
       continue;
     }
     if (stripOwnedSound) {
@@ -1562,14 +1645,15 @@ export async function readBundleFeatures(args: {
             : {}),
         };
       };
+      const rawTargets = isTable(meleeTable.targets) ? meleeTable.targets : null;
       project.melee = {
         enabled: true,
         radius: num(meleeTable.radius) ?? DEFAULT_MELEE.radius,
         width: num(meleeTable.width) ?? DEFAULT_MELEE.width,
         followSwing: meleeTable.follow_swing !== false,
         hitFrame: Math.max(0, Math.round(num(meleeTable.hit_frame) ?? 0)),
-        damage: amount ? Number(amount[1]) : DEFAULT_MELEE.damage,
-        kind: /hurt_electric/.test(hitLine) ? 'taze' : 'normal',
+        damage: amount ? Number(amount[1]) : (num(meleeTable.damage) ?? DEFAULT_MELEE.damage),
+        kind: /hurt_electric/.test(hitLine) || str(meleeTable.hit_kind) === 'taze' ? 'taze' : 'normal',
         poisonPower: clampPoisonPower(poison ? Number(poison[1]) : 0),
         pushMode: isTable(push) ? 'fixed' : 'aim',
         pushPower: num(meleeTable.power) ?? DEFAULT_MELEE.pushPower,
@@ -1582,6 +1666,13 @@ export async function readBundleFeatures(args: {
         hitSound: await meleeSoundOf('hit'),
         missSound: await meleeSoundOf('miss'),
         oncePerTarget: meleeTable.once !== false,
+        hitTargets: {
+          worms: rawTargets ? rawTargets.worms !== false : DEFAULT_MELEE_HIT_TARGETS.worms,
+          actors: rawTargets ? rawTargets.actors !== false : DEFAULT_MELEE_HIT_TARGETS.actors,
+          mines: rawTargets ? rawTargets.mines === true : DEFAULT_MELEE_HIT_TARGETS.mines,
+          crates: rawTargets ? rawTargets.crates === true : DEFAULT_MELEE_HIT_TARGETS.crates,
+          oil: rawTargets ? rawTargets.oil === true : DEFAULT_MELEE_HIT_TARGETS.oil,
+        },
         spareShooter: meleeTable.spare_shooter !== false,
         log: meleeTable.log === true,
         ...(hits.length > 1 ? { hits } : {}),
@@ -1745,6 +1836,10 @@ export async function readBundleFeatures(args: {
         : {}),
       logIdentity: f.log === true,
     };
+    const mainSwap = await readFlightSwap(f.swap, moduleText, files, bundleDir, weapon, 'main');
+    if (mainSwap) {
+      project.missileSprite.swap = mainSwap;
+    }
     const mainTrail = await readFlightTrail(
       f.trail,
       moduleText,
@@ -1758,14 +1853,16 @@ export async function readBundleFeatures(args: {
     const behaviorArt: Partial<Record<BehaviorArtKey, FlightRoleArt>> = {};
     const bits = f.bits;
     if (isTable(bits)) {
-      project.bitFlight = await readRoleArt(
+      const bitSheetPath = str(bits.sheet);
+      const bitArt = await readRoleArt(
         bits,
-        str(bits.sheet),
+        bitSheetPath,
         files,
         bundleDir,
         weapon,
         DEFAULT_ROLE_ART,
         moduleText,
+        'bit',
         'bit',
       );
       const bitHoming = isTable(bits.homing) ? bits.homing : undefined;
@@ -1779,8 +1876,20 @@ export async function readBundleFeatures(args: {
           DEFAULT_ROLE_ART,
           moduleText,
           'homing_bit',
+          'homing_bit',
         );
       }
+      // When the generator expanded `bits = "inherit"` only to carry a swap,
+      // trail, or homing_bit, `bits.sheet` equals the primary flight sheet.
+      // Preserve `mode: 'inherit'` when there is no distinct bit sheet.
+      const expandedInherit =
+        !!bitSheetPath &&
+        !!sheetPath &&
+        bitSheetPath === sheetPath &&
+        (!!bitArt.swap || !!bitArt.trail?.enabled || !!bitHoming);
+      project.bitFlight = expandedInherit
+        ? { ...bitArt, mode: 'inherit', sheetFile: undefined, sheetPreview: undefined }
+        : bitArt;
     } else if (bits === 'inherit') {
       project.bitFlight = { ...DEFAULT_ROLE_ART, mode: 'inherit' };
     } else {
@@ -1798,6 +1907,7 @@ export async function readBundleFeatures(args: {
         DEFAULT_ROLE_ART,
         moduleText,
         'homing',
+        'homing',
       );
     }
     // Digging is a probe, not a state: `dig = true` or `dig = { ... }` means
@@ -1814,6 +1924,15 @@ export async function readBundleFeatures(args: {
         weapon,
         'dig',
       );
+      const digSwap = await readFlightSwap(
+        f.dig.swap,
+        moduleText,
+        files,
+        bundleDir,
+        weapon,
+        'dig',
+      );
+      const digOff = isTable(f.dig.offset) ? (f.dig.offset as LuaTable) : undefined;
       behaviorArt.dig = {
         ...DEFAULT_DIG_ROLE_ART,
         mode: 'builder',
@@ -1825,7 +1944,9 @@ export async function readBundleFeatures(args: {
         scale: num(f.dig.scale) ?? 1,
         mirror: bool(f.dig.mirror) ?? true,
         z: num(f.dig.z) ?? 5,
+        ...(digOff ? { offsetX: num(digOff.x) ?? 0, offsetY: num(digOff.y) ?? 0 } : {}),
         ...(digTrail ? { trail: digTrail } : {}),
+        ...(digSwap ? { swap: digSwap } : {}),
       };
     } else if (args.digging) {
       behaviorArt.dig = { ...DEFAULT_DIG_ROLE_ART, mode: 'native' };
@@ -1844,6 +1965,7 @@ export async function readBundleFeatures(args: {
           weapon,
           DEFAULT_ROAM_ROLE_ART,
           moduleText,
+          'roam',
           'roam',
         );
       } else {
@@ -2267,6 +2389,7 @@ export async function readBundleFeatures(args: {
         // The scripted hit kind; the generator only ever writes `"taze"`.
         damageType:
           str(b.kind) === 'taze' || armedElectric ? 'electric' : 'blast',
+        excludeOwner: bool(b.exclude_owner) ?? false,
         poisonPower: clampPoisonPower(num(b.poison)),
         sound:
           b.sound === true ? 'default' : (num(b.sound) ?? 'none'),
@@ -3122,6 +3245,33 @@ export async function readBundleFeatures(args: {
     };
   }
 
+  // ---- Owner ride / teleport (`wf-lib/wfws_scripts`) ----
+  const maskedForRide = maskLuaCode(moduleText);
+  const rideScriptsAlias =
+    /\blocal\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*require\s*\(\s*["']wf-lib\/wfws_scripts["']\s*\)/.exec(
+      maskedForRide,
+    )?.[1] ?? 'scripts';
+  const rideCall = readCallTable(moduleText, `${rideScriptsAlias}.owner_ride`);
+  const teleCall = readCallTable(moduleText, `${rideScriptsAlias}.owner_teleport`);
+  const activeRideCall = rideCall ?? teleCall;
+  if (activeRideCall?.table) {
+    const rt = activeRideCall.table;
+    const rawKey = str(rt.dismount_key);
+    const hasCustomKey = !!rawKey && VALID_SWAP_KEYS.has(rawKey);
+    project.ownerRide = mergeOwnerRideConfig({
+      enabled: true,
+      mode: teleCall ? 'teleport' : 'ride',
+      visible: bool(rt.visible) ?? true,
+      offsetX: num(rt.offset_x) ?? 0,
+      offsetY: num(rt.offset_y) ?? 0,
+      terrainGuard: bool(rt.terrain_guard) ?? true,
+      inheritVelocity: bool(rt.inherit_velocity) ?? false,
+      dismountOnSpace: hasCustomKey || (bool(rt.dismount_on_space) ?? false),
+      dismountKey: hasCustomKey ? (rawKey as FlightSwapKey) : 'space',
+    });
+    notes.push(`owner ${project.ownerRide.mode}`);
+  }
+
   // ---- the bundle's own on_explode ----------------------------------------
   // M5: a carried hook, not the author's snippet. The two used to share
   // `customLuaSnippet`, so an import silently filled the box the user types in
@@ -3141,6 +3291,7 @@ export async function readBundleFeatures(args: {
     // The burst is ours when the claim's our-features list has one: the export
     // writes `fx.burst{` / `blast.explode{` only from the card.
     /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutNonExplodeBursts),
+    !!project.ownerRide?.enabled,
   );
   if (custom) {
     carriedHooks.push({
@@ -3672,6 +3823,25 @@ export async function readBundleFeatures(args: {
       ...(auraBeam ? { beam: { ...DEFAULT_CONTACT_AURA_BEAM, ...auraBeam } } : {}),
     });
     notes.push(`contact aura (${target}, r=${project.contactAura.radius})`);
+  }
+
+  // ---- Dig land (`wf-lib/wfws_scripts`: `scripts.dig_land{ ... }`) --------
+  const digCall = readCallTable(moduleText, `${scriptsAlias}.dig_land`);
+  if (digCall?.table) {
+    const dt = digCall.table;
+    const rawTarget = str(dt.target);
+    const target: 'main' | 'bit' | 'all' =
+      rawTarget === 'bit' || rawTarget === 'all' || rawTarget === 'main'
+        ? rawTarget
+        : DEFAULT_DIG_LAND.target;
+    project.digLand = mergeDigLandConfig({
+      enabled: true,
+      target,
+      radius: num(dt.radius) ?? DEFAULT_DIG_LAND.radius,
+      every: num(dt.every) ?? DEFAULT_DIG_LAND.every,
+      delay: num(dt.delay) ?? DEFAULT_DIG_LAND.delay,
+    });
+    notes.push(`dig land (${target}, r=${project.digLand.radius}, every=${project.digLand.every})`);
   }
 
   // ---- Muzzle flash FX (`wfws_trail.create` / `muzzle_burst` + `on_fire`/`trigger`) ---

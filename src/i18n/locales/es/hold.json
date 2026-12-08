@@ -221,5 +221,14 @@
   "Zoom out": "Alejar",
   "Zoom out (25% steps)": "Alejar (pasos del 25%)",
   "Zoom preview in": "Acercar vista previa",
-  "Zoom preview out": "Alejar vista previa"
+  "Zoom preview out": "Alejar vista previa",
+  "Swap the main flight sprite mid-flight after a time threshold or on Spacebar press.": "Cambia el sprite principal en pleno vuelo tras un umbral de tiempo o al pulsar Espacio.",
+  "Change Sprite To": "Cambiar sprite a",
+  "Swap Trigger": "Disparador del cambio",
+  "After time": "Tras tiempo",
+  "On Spacebar": "Al pulsar Espacio",
+  "Time or Spacebar": "Tiempo o Espacio",
+  "Time Threshold (ms)": "Umbral de tiempo (ms)",
+  "Pick Swap Sheet": "Elegir hoja de cambio",
+  "Ping-pong": "Ping-pong"
 }

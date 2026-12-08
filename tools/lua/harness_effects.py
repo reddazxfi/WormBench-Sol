@@ -179,9 +179,11 @@ wa.draw.brush = make_brush
 
 DRAW = []
 MISSILE_FRAME = []
+HURT = []
 wa.on = lua.table()
 wa.on.draw = lambda fn: DRAW.append(fn)
 wa.on.missile_frame = lambda fn: MISSILE_FRAME.append(fn)
+wa.on.hurt = lambda fn: HURT.append(fn)
 
 # ------------------------------------------------------------------- load it ---
 # The library requires its sibling by pack path (`wf-lib/effects/trail`), so the
@@ -546,6 +548,31 @@ if len(noisy) >= 3:
 else:
     check('the trail noise bends the ribbon', False, 'too few points')
 
+# A live round that comes to rest keeps posting zero-velocity `missile_frame`
+# ticks (`t.seen` stays fresh), so it must shed its tail cleanly while still
+# alive and immediately resume trailing if it starts moving again.
+fade_t = trail.add(77, worm_handle(), lua_table('{ max = 8, every = 1, vanish = 2 }'))
+for i in range(6):
+    tick_actors()
+    trail.sample(77, 300 + i * 4, 100, 4, 0)
+pts_moving = len(list(fade_t['pts'].values()))
+check('a moving trail collects its points', pts_moving == 6, str(pts_moving))
+for _ in range(16):
+    tick_actors()
+    trail.sample(77, 320, 100, 0, 0)
+pts_still = len(list(fade_t['pts'].values()))
+check(
+    'a live stationary round retracts its trail while staying tracked',
+    pts_still == 0 and trail.has(77) == True,
+    f'pts={pts_still} has={trail.has(77)}',
+)
+for i in range(3):
+    tick_actors()
+    trail.sample(77, 324 + i * 4, 100, 4, 0)
+pts_resumed = len(list(fade_t['pts'].values()))
+check('a resting round resumes trailing when moved again', pts_resumed >= 2, str(pts_resumed))
+trail.drop(77)
+
 # ------------------------------------------------- siblings of one bundle ---
 # `wa._mod` is the component, not the bundle: the engine resolves a sheet
 # through the other components of the same bundle, but `fx.install` registers one
@@ -877,6 +904,71 @@ check(
 if sm_test is not None:
     sm_test['remove'](sm_test)
     tick_actors()
+
+# custom_explosion exclude_owner and ignore list spare ignored worms on blast + poison and clean up guard
+orig_worms_all = wa.worms.all
+orig_world_blast = wa.world.blast
+BLAST_WORMS = [
+    lua.table_from({'id': 1, 'hp': 100, 'x': 405.0, 'y': 400.0, 'doses': 0}),
+    lua.table_from({'id': 2, 'hp': 100, 'x': 410.0, 'y': 400.0, 'doses': 0}),
+    lua.table_from({'id': 3, 'hp': 100, 'x': 415.0, 'y': 400.0, 'doses': 0}),
+]
+for bw in BLAST_WORMS:
+    def _make_poison(target):
+        return lambda _self, d: target.__setitem__('doses', int(target['doses']) + int(d)) or True
+    bw['poison'] = _make_poison(bw)
+
+wa.worms.all = lambda: lua.table_from({i + 1: w for i, w in enumerate(BLAST_WORMS)})
+blast_hits_log = []
+def sim_world_blast(spec):
+    hits = 0
+    for w in BLAST_WORMS:
+        eaten = False
+        for fn in HURT:
+            res = fn(lua.table_from({'phase': 'pre', 'source': 'blast', 'worm': w, 'amount': int(spec['damage'])}))
+            if res == 'eat':
+                eaten = True
+                break
+        if not eaten:
+            w['hp'] = int(w['hp']) - int(spec['damage'])
+            blast_hits_log.append(int(w['id']))
+            hits += 1
+    return hits
+wa.world.blast = sim_world_blast
+
+blast.explode(lua.table_from({
+    'x': 400.0,
+    'y': 400.0,
+    'radius': 60.0,
+    'damage': 25,
+    'push': 40,
+    'hole': 10,
+    'destroy': False,
+    'effect': False,
+    'sound': False,
+    'owner': BLAST_WORMS[0],
+    'exclude_owner': True,
+    'ignore': lua.table_from([BLAST_WORMS[1]]),
+    'poison': 12,
+}))
+check(
+    'custom_explosion exclude_owner and ignore spare owner and ignored worms from blast damage and poison',
+    blast_hits_log == [3] and int(BLAST_WORMS[0]['hp']) == 100 and int(BLAST_WORMS[1]['hp']) == 100 and int(BLAST_WORMS[2]['hp']) == 75
+    and int(BLAST_WORMS[0]['doses']) == 0 and int(BLAST_WORMS[1]['doses']) == 0 and int(BLAST_WORMS[2]['doses']) == 12,
+    f'hits={blast_hits_log}, hps={[int(w["hp"]) for w in BLAST_WORMS]}, doses={[int(w["doses"]) for w in BLAST_WORMS]}',
+)
+
+# Verify hurt guard cleared after blast.explode so later blasts still hit id=1
+blast_hits_log.clear()
+wa.world.blast(lua.table_from({'damage': 10}))
+check(
+    'custom_explosion cleans up hurt_ignored after blast returns',
+    blast_hits_log == [1, 2, 3],
+    f'after_hits={blast_hits_log}',
+)
+
+wa.worms.all = orig_worms_all
+wa.world.blast = orig_world_blast
 
 print()
 if FAILED:

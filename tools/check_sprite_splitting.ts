@@ -6,6 +6,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  MAX_SHEET_FRAMES,
+  frameFit,
   resolveEngineSpriteStrip,
   resolvePreviewSpriteStrip,
 } from '../src/utils/sheetFrames';
@@ -60,6 +62,23 @@ function walk(dir: string, out: string[] = []): string[] {
   ok(
     '48x2400 strip (columns=1) -> 50 vertical 48x48 frames',
     troll.orientation === 'vertical' && troll.frames === 50 && troll.cellW === 48 && troll.cellH === 48,
+  );
+
+  // A 60x7500 rotation sheet is 125 frames, which is why the builder cap is 128.
+  const longStrip = resolveEngineSpriteStrip(60, 7500, { columns: 1 });
+  ok(
+    '60x7500 strip (columns=1) -> 125 vertical 60x60 frames',
+    longStrip.orientation === 'vertical' &&
+      longStrip.frames === 125 &&
+      longStrip.cellW === 60 &&
+      longStrip.cellH === 60,
+  );
+  const longFit = frameFit(60, 7500, 125);
+  ok(
+    '60x7500 frameFit accepts 125 and suggests it within the 128 cap',
+    longFit?.ok === true &&
+      longFit.divisors.includes(125) &&
+      longFit.divisors.every((n) => n <= MAX_SHEET_FRAMES),
   );
 
   // Explicit frames = 1 keeps a strip unsliced (like WormForgeNew slice_rows(_, _, 1))

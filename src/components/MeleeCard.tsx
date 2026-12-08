@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Plus, Swords, Target, Trash2, Undo2, Volume2 } from 'lucide-react';
-import type { CustomSoundAsset, MeleeHit, MeleeSound, WeaponProject } from '../types/weapon';
-import { DEFAULT_MELEE, meleeStrikes, meleeTotalDamage } from '../data/melee';
+import type { CustomSoundAsset, MeleeHit, MeleeHitTargets, MeleeSound, WeaponProject } from '../types/weapon';
+import { DEFAULT_MELEE, meleeHitTargets, meleeStrikes, meleeTotalDamage } from '../data/melee';
 import { SOUND_PRIORITIES } from '../data/soundPresets';
 import { KeyTickInput } from './KeyTickInput';
 import { NumberInput } from './NumberInput';
@@ -322,6 +322,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
             retreat and turn options govern turn ending unless overridden in{' '}
             <strong>{__t("Turn Handling")}</strong>.
           </p>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label
@@ -738,6 +739,56 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 : `${strikes.length} strikes, up to ${strikes.length} plays.`}
             </p>
           </div>
+
+          {/* Which entity classes the strike box hurts */}
+          {(() => {
+            const targets = meleeHitTargets(melee);
+            const targetFlags: { key: keyof MeleeHitTargets; label: string }[] = [
+              { key: 'worms', label: __t('Worms') },
+              { key: 'actors', label: __t('Actors') },
+              { key: 'mines', label: __t('Mines') },
+              { key: 'crates', label: __t('Crates') },
+              { key: 'oil', label: __t('Oil Drums') },
+            ];
+            return (
+              <div className="space-y-2.5 rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="text-xs font-semibold text-stone-700 dark:text-stone-300"
+                    title={__t("Choose which entity classes the melee scan box hurts when a strike lands.")}
+                  >
+                    {__t("Hit Targets")}
+                  </span>
+                  <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">
+                    targets
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {targetFlags.map((flag) => (
+                    <label
+                      key={flag.key}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 text-xs font-medium text-stone-800 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-200 dark:hover:border-stone-600"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={targets[flag.key]}
+                        onChange={(event) =>
+                          update({
+                            hitTargets: { ...targets, [flag.key]: event.target.checked },
+                          })
+                        }
+                        className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+                      />
+                      <span>{flag.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">
+                  {__t("Actors and objects inside the scan box receive a native hit with the strike damage, throw, and hit kind.")}
+                </p>
+              </div>
+            );
+          })()}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label

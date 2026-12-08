@@ -40,6 +40,7 @@ import {
   DEFAULT_CONTACT_AURA_BEAM,
   DEFAULT_CONTACT_AURA_EXPLOSION,
 } from '../src/data/contactAura';
+import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../src/data/defaults';
 
@@ -78,7 +79,10 @@ check(
   bundles.some((bundle) => bundle.id === 'wfws.sdk'),
   bundles.map((bundle) => bundle.id).join(', '),
 );
-check('test pack has 86 weapons', weapons.length === 86, String(weapons.length));
+// The canister pair only lands when the engine checkout has its `.wep`, so the
+// count is a floor (the suite already needs every one of these) rather than an
+// equality that would fail on a checkout without Team 17's record.
+check('test pack has 88 or more weapons', weapons.length >= 88, String(weapons.length));
 
 const byName = new Map(weapons.map((weapon) => [weapon.name, weapon]));
 const projects = new Map<string, WeaponProject>();
@@ -566,7 +570,6 @@ for (const [name, p] of projects) {
   const lua = generateLuaCode(fullProject(p, name));
   generateModToml(fullProject(p, name));
   const markers: [string, string][] = [
-    ['wf-lib/holds', 'worm_sprites = holds.PX_POSTURE'],
     ['sb.flight', 'sb.flight(ctx, {'],
     ['local TRAIL =', 'local TRAIL = {'],
     ['fx.burst{', 'fx.burst{'],
@@ -579,6 +582,14 @@ for (const [name, p] of projects) {
     ['sheep_sprites', 'sheep_sprites = {'],
     ['flash = {', 'flash = {'],
   ];
+  if (original.includes('wf-lib/holds')) {
+    check(
+      `${name}: regen keeps wf-lib/holds`,
+      lua.includes('worm_sprites = holds.PX_POSTURE') ||
+        (lua.includes('wdynlnk = holds.PX_LEVEL.weaponlnk') &&
+          lua.includes('weaponlnk = holds.PX_LEVEL.weaponlnk')),
+    );
+  }
   for (const [from, to] of markers) {
     if (!original.includes(from)) continue;
     check(`${name}: regen keeps ${from}`, lua.includes(to));
@@ -1952,6 +1963,97 @@ return {
         imp.project.melee?.hitSound.priority === 8,
       JSON.stringify({ hit: imp.project.melee?.hitSound, miss: imp.project.melee?.missSound }),
     );
+    check(
+      'omitted melee targets default to worms + actors only',
+      imp.project.melee?.hitTargets?.worms === true &&
+        imp.project.melee?.hitTargets?.actors === true &&
+        imp.project.melee?.hitTargets?.mines === false &&
+        imp.project.melee?.hitTargets?.crates === false &&
+        imp.project.melee?.hitTargets?.oil === false,
+      JSON.stringify(imp.project.melee?.hitTargets),
+    );
+  }
+
+  const meleeTargetsLua = meleeMinLua.replace(
+    'hits = { { frame = 4, damage = 10, power = 2, lift = 0 } },',
+    'hits = { { frame = 4, damage = 10, power = 2, lift = 0 } },\n        hit_kind = "taze",\n        targets = { worms = false, actors = true, mines = true, crates = false, oil = true },',
+  );
+  const mtFiles: ModFile[] = [
+    { path: 'mm/mod.toml', text: mmFiles[0].text },
+    { path: 'mm/weapons/mm.lua', text: meleeTargetsLua },
+    { path: 'mm/sprites/mm/hold.png', text: '', bytes: pngBytes },
+  ];
+  const mtW = readWeapons(readBundles(mtFiles), mtFiles)[0];
+  if (mtW) {
+    const imp = await importBundleWeapon(mtW, mtFiles);
+    check(
+      'explicit melee targets and hit_kind round-trip through importer',
+      imp.project.melee?.kind === 'taze' &&
+        imp.project.melee?.hitTargets?.worms === false &&
+        imp.project.melee?.hitTargets?.actors === true &&
+        imp.project.melee?.hitTargets?.mines === true &&
+        imp.project.melee?.hitTargets?.crates === false &&
+        imp.project.melee?.hitTargets?.oil === true,
+      JSON.stringify({ kind: imp.project.melee?.kind, hitTargets: imp.project.melee?.hitTargets }),
+    );
+  }
+
+  // 2b. Mid-flight sb.flight swap round-trips through importer
+  const swapModLua = `local sb = require("wf-lib/wfws_sprite_builder")
+return {
+  install = function(ctx)
+    sb.flight(ctx, {
+      weapon = ctx.id,
+      sheet = "sprites/sw/missile.png",
+      anim = "rotation",
+      swap = {
+        trigger = "either",
+        after_ms = 480,
+        sheet = "sprites/sw/flight_swap.png",
+        anim = "track",
+        cyclical = 4,
+        pingpong = true,
+        anim_speed = 1.5,
+        spin = 2,
+        scale = 1.25,
+        mirror = false,
+        z = 7,
+      },
+    })
+    wa.weapons.replace{
+      name = "Swap Shot",
+      copy_from = "stock.bazooka",
+      sprites = { "sprites/sw/missile.png", "sprites/sw/flight_swap.png" },
+    }
+  end,
+}`;
+  const swapFiles: ModFile[] = [
+    { path: 'sw/mod.toml', text: 'id = "t.sw"\nname = "SW"\nversion = "0.1.0"\ndependencies = ["wf.sdk", "wfws.sdk"]\n\n[[components]]\nid = "t.sw.item"\ntype = "weapon"\nname = "Swap Shot"\nentry = "weapons/sw.lua"\n\n[sprites."sprites/sw/flight_swap.png"]\nframes = 4\nfps = 22\nplay = "loop"\n' },
+    { path: 'sw/weapons/sw.lua', text: swapModLua },
+    { path: 'sw/sprites/sw/missile.png', text: '', bytes: pngBytes },
+    { path: 'sw/sprites/sw/flight_swap.png', text: '', bytes: pngBytes },
+  ];
+  const swW = readWeapons(readBundles(swapFiles), swapFiles)[0];
+  if (swW) {
+    const imp = await importBundleWeapon(swW, swapFiles);
+    const sw = imp.project.missileSprite?.swap;
+    check(
+      'sb.flight swap round-trips trigger, afterMs, frames, fps, pingpong, and sheet',
+      !!sw?.enabled &&
+        sw.trigger === 'either' &&
+        sw.afterMs === 480 &&
+        sw.anim === 'track' &&
+        sw.frames === 4 &&
+        sw.fps === 22 &&
+        sw.pingpong === true &&
+        sw.animSpeed === 1.5 &&
+        sw.spinRate === 2 &&
+        sw.scale === 1.25 &&
+        sw.mirror === false &&
+        sw.z === 7 &&
+        !!sw.sheetFile,
+      JSON.stringify(sw),
+    );
   }
 
   // 3. stamp_hit electric does not force fx.burst damageType to 'electric'; comment in stamp_clear respected
@@ -2963,6 +3065,304 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
       maBeam.growFrames === 2 &&
       !maCarriedHooks.includes('on_place'),
     JSON.stringify({ hideCrosshair: mineAuraImp.project.hideCrosshair, maExp, maBeam, maCarriedHooks }),
+  );
+
+  // Owner Ride (ride + teleport) & Custom Explosion excludeOwner round-trip without leaking RIDE callbacks.
+  const rodeoImported = project('WF 90 Rodeo Sheep');
+  const teleImported = project('WF 91 Tele Arrow');
+  const dismountImported = project('WF 92 Ride Dismount');
+  const rodeoCarried = rodeoImported?.carriedLua?.hooks?.map((h) => h.key) ?? [];
+  const rodeoSnippet = rodeoImported?.customLuaSnippet ?? '';
+  check(
+    'WF 90 Rodeo Sheep round-trips ownerRide ride mode + excludeOwner without leaking RIDE callbacks',
+    rodeoImported !== undefined &&
+      rodeoImported.ownerRide?.enabled === true &&
+      rodeoImported.ownerRide.mode === 'ride' &&
+      rodeoImported.ownerRide.visible === true &&
+      rodeoImported.ownerRide.offsetY === -2 &&
+      rodeoImported.ownerRide.dismountOnSpace === false &&
+      rodeoImported.explosionEffect.enabled === true &&
+      rodeoImported.explosionEffect.mode === 'blast' &&
+      rodeoImported.explosionEffect.excludeOwner === true &&
+      !rodeoCarried.includes('on_explode') &&
+      !rodeoSnippet.includes('RIDE'),
+    JSON.stringify({ ownerRide: rodeoImported?.ownerRide, ex: rodeoImported?.explosionEffect, rodeoCarried, rodeoSnippet }),
+  );
+  const dismountCarried = dismountImported?.carriedLua?.hooks?.map((h) => h.key) ?? [];
+  check(
+    'WF 92 Ride Dismount round-trips dismountOnSpace + inheritVelocity=false + excludeOwner cleanly',
+    dismountImported !== undefined &&
+      dismountImported.ownerRide?.enabled === true &&
+      dismountImported.ownerRide.mode === 'ride' &&
+      dismountImported.ownerRide.dismountOnSpace === true &&
+      dismountImported.ownerRide.inheritVelocity === false &&
+      dismountImported.explosionEffect.excludeOwner === true &&
+      !dismountCarried.includes('on_explode'),
+    JSON.stringify({ ownerRide: dismountImported?.ownerRide, ex: dismountImported?.explosionEffect, dismountCarried }),
+  );
+  const teleCarried = teleImported?.carriedLua?.hooks?.map((h) => h.key) ?? [];
+  check(
+    'WF 91 Tele Arrow round-trips ownerRide teleport mode + excludeOwner cleanly',
+    teleImported !== undefined &&
+      teleImported.ownerRide?.enabled === true &&
+      teleImported.ownerRide.mode === 'teleport' &&
+      teleImported.ownerRide.offsetY === -4 &&
+      teleImported.explosionEffect.excludeOwner === true &&
+      !teleCarried.includes('on_explode'),
+    JSON.stringify({ ownerRide: teleImported?.ownerRide, ex: teleImported?.explosionEffect, teleCarried }),
+  );
+
+  const rideHiddenRtProject: WeaponProject = {
+    ...fullProject(wf57trail!, 'Owner Ride Hidden RT'),
+    id: 'wfws.owner_ride_hidden_rt',
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'ride',
+      visible: false,
+      offsetX: 5,
+      offsetY: -3,
+      dismountOnSpace: true,
+      inheritVelocity: true,
+      terrainGuard: false,
+    },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      excludeOwner: true,
+      push: 40,
+      damage: 30,
+    },
+  };
+  const rideHiddenFiles: ModFile[] = [
+    { path: 'mod.toml', text: generateModToml(rideHiddenRtProject) },
+    { path: 'weapons/owner_ride_hidden_rt.lua', text: generateLuaCode(rideHiddenRtProject) },
+  ];
+  const rideHiddenImp = await importBundleWeapon(
+    readWeapons(readBundles(rideHiddenFiles), rideHiddenFiles)[0],
+    rideHiddenFiles,
+  );
+  check(
+    'ownerRide hidden + offsets + inheritVelocity + terrainGuard=false + excludeOwner round-trip verbatim',
+    rideHiddenImp.project.ownerRide?.enabled === true &&
+      rideHiddenImp.project.ownerRide.mode === 'ride' &&
+      rideHiddenImp.project.ownerRide.visible === false &&
+      rideHiddenImp.project.ownerRide.offsetX === 5 &&
+      rideHiddenImp.project.ownerRide.offsetY === -3 &&
+      rideHiddenImp.project.ownerRide.dismountOnSpace === true &&
+      rideHiddenImp.project.ownerRide.inheritVelocity === true &&
+      rideHiddenImp.project.ownerRide.terrainGuard === false &&
+      rideHiddenImp.project.explosionEffect?.excludeOwner === true &&
+      (rideHiddenImp.project.carriedLua?.hooks?.length ?? 0) === 0,
+    JSON.stringify({
+      ownerRide: rideHiddenImp.project.ownerRide,
+      excludeOwner: rideHiddenImp.project.explosionEffect?.excludeOwner,
+      carried: rideHiddenImp.project.carriedLua,
+    }),
+  );
+
+  // stock.dynamite + hold art round-trips cleanly without inventing wormSprites or carriedLua from holds.PX_LEVEL.
+  const dynHoldBase = fullProject(project('WF 86 Gas Canister') ?? wf57trail!, 'Dyn Hold RT');
+  const dynHoldRtProject: WeaponProject = {
+    ...dynHoldBase,
+    id: 'wfws.dyn_hold_rt',
+    slot: 'dynamite',
+    based_on: 'dynamite',
+    fireType: 'power',
+    canister: undefined,
+    wepFile: undefined,
+    wepBaseline: undefined,
+    hold: {
+      ...dynHoldBase.hold,
+      enabled: true,
+      thrown: true,
+    },
+    wormSprites: { enabled: false, poses: {} },
+  };
+  const dynHoldLua = generateLuaCode(dynHoldRtProject);
+  const dynHoldFiles: ModFile[] = [
+    { path: 'mod.toml', text: generateModToml(dynHoldRtProject) },
+    { path: 'weapons/dyn_hold_rt.lua', text: dynHoldLua },
+  ];
+  const dynHoldImp = await importBundleWeapon(
+    readWeapons(readBundles(dynHoldFiles), dynHoldFiles)[0],
+    dynHoldFiles,
+  );
+  check(
+    'stock.dynamite + hold round-trips wdynlnk PX_LEVEL without inventing wormSprites or carriedLua',
+    dynHoldLua.includes('wdynlnk = holds.PX_LEVEL.weaponlnk,') &&
+      dynHoldLua.includes('weaponlnk = holds.PX_LEVEL.weaponlnk,') &&
+      !dynHoldLua.includes('hold_as =') &&
+      dynHoldImp.project.hold?.enabled === true &&
+      !dynHoldImp.project.wormSprites?.enabled &&
+      (dynHoldImp.project.carriedLua?.hooks?.length ?? 0) === 0,
+    JSON.stringify({
+      wormSprites: dynHoldImp.project.wormSprites,
+      carried: dynHoldImp.project.carriedLua,
+    }),
+  );
+
+  // Dig Land (WF 93 main + WF 94 cluster bits) round-trips cleanly without carriedLua leakage.
+  const digMainImp = project('WF 93 Dig Land Tunnel');
+  const digBitsImp = project('WF 94 Dig Land Clusters');
+  check(
+    'WF 93 Dig Land Tunnel round-trips digLand main config without carriedLua leakage',
+    digMainImp !== undefined &&
+      digMainImp.digLand?.enabled === true &&
+      digMainImp.digLand.target === 'main' &&
+      digMainImp.digLand.radius === 16 &&
+      digMainImp.digLand.every === 1 &&
+      digMainImp.digLand.delay === 2 &&
+      (digMainImp.carriedLua?.hooks?.length ?? 0) === 0,
+    JSON.stringify({ digLand: digMainImp?.digLand, carried: digMainImp?.carriedLua }),
+  );
+  check(
+    'WF 94 Dig Land Clusters round-trips digLand bit config cleanly',
+    digBitsImp !== undefined &&
+      digBitsImp.digLand?.enabled === true &&
+      digBitsImp.digLand.target === 'bit' &&
+      digBitsImp.digLand.radius === 10 &&
+      digBitsImp.digLand.every === 2 &&
+      digBitsImp.digLand.delay === 0 &&
+      (digBitsImp.carriedLua?.hooks?.length ?? 0) === 0,
+    JSON.stringify({ digLand: digBitsImp?.digLand, carried: digBitsImp?.carriedLua }),
+  );
+
+  // Per-role flight swaps (all roles + inherit bit swap + offset + swap trail + dismountKey) round-trip cleanly.
+  const swapBase = fullProject(wf57trail ?? project('WF 88')!, 'Multi Swap RT');
+  const swapRtProject: WeaponProject = {
+    ...swapBase,
+    id: 'wfws.multi_swap_rt',
+    action: 'roam',
+    burst: 'clusters',
+    body: {
+      ...swapBase.body,
+      clustlet: {
+        ...swapBase.body.clustlet,
+        bit_action: 'homing',
+      },
+    },
+    recordOverrides: {
+      ...swapBase.recordOverrides,
+      'clusters.bit.action': 'homing',
+    },
+    missileSprite: {
+      ...swapBase.missileSprite,
+      enabled: true,
+      mode: 'custom',
+      swap: {
+        enabled: true,
+        trigger: 'shift',
+        afterMs: 600,
+        anim: 'track',
+        frames: 2,
+        fps: 15,
+        animSpeed: 1,
+        spinRate: 1,
+        scale: 1.5,
+        mirror: true,
+        z: 6,
+        offsetX: 4,
+        offsetY: -2,
+        trail: { ...DEFAULT_FLIGHT_TRAIL, enabled: true, frames: 3, power: 2 },
+      },
+    },
+    bitFlight: {
+      ...DEFAULT_ROLE_ART,
+      mode: 'inherit',
+      swap: {
+        enabled: true,
+        trigger: 'digit',
+        afterMs: 600,
+        anim: 'rotation',
+        frames: 1,
+        fps: 15,
+        animSpeed: 1,
+        spinRate: 1,
+        scale: 1,
+        mirror: true,
+        z: 5,
+      },
+    },
+    behaviorArt: {
+      homing_bit: {
+        ...DEFAULT_ROLE_ART,
+        mode: 'builder',
+        offsetX: -3,
+        offsetY: 2,
+        swap: {
+          enabled: true,
+          trigger: 'q',
+          afterMs: 600,
+          anim: 'none',
+          frames: 1,
+          fps: 15,
+          animSpeed: 1,
+          spinRate: 1,
+          scale: 1,
+          mirror: false,
+          z: 5,
+        },
+      },
+      roam: {
+        ...DEFAULT_ROLE_ART,
+        mode: 'builder',
+        swap: {
+          enabled: true,
+          trigger: 'jump',
+          afterMs: 600,
+          anim: 'track',
+          frames: 1,
+          fps: 15,
+          animSpeed: 1,
+          spinRate: 1,
+          scale: 1,
+          mirror: true,
+          z: 5,
+        },
+      },
+    },
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'ride',
+      dismountOnSpace: true,
+      dismountKey: 'ctrl',
+    },
+  };
+  const swapRtFiles: ModFile[] = [
+    { path: 'mod.toml', text: generateModToml(swapRtProject) },
+    { path: 'weapons/multi_swap_rt.lua', text: generateLuaCode(swapRtProject) },
+  ];
+  const swapRtImp = await importBundleWeapon(
+    readWeapons(readBundles(swapRtFiles), swapRtFiles)[0],
+    swapRtFiles,
+  );
+  check(
+    'per-role swaps, key triggers, offset, swap trail, inherit bit swap, and dismountKey round-trip verbatim',
+    swapRtImp.project.missileSprite?.swap?.trigger === 'shift' &&
+      swapRtImp.project.missileSprite?.swap?.offsetX === 4 &&
+      swapRtImp.project.missileSprite?.swap?.offsetY === -2 &&
+      swapRtImp.project.missileSprite?.swap?.trail?.enabled === true &&
+      swapRtImp.project.missileSprite?.swap?.trail?.frames === 3 &&
+      swapRtImp.project.bitFlight?.mode === 'inherit' &&
+      swapRtImp.project.bitFlight?.swap?.trigger === 'digit' &&
+      swapRtImp.project.behaviorArt?.homing_bit?.offsetX === -3 &&
+      swapRtImp.project.behaviorArt?.homing_bit?.offsetY === 2 &&
+      swapRtImp.project.behaviorArt?.homing_bit?.swap?.trigger === 'q' &&
+      swapRtImp.project.behaviorArt?.roam?.swap?.trigger === 'jump' &&
+      swapRtImp.project.ownerRide?.dismountOnSpace === true &&
+      swapRtImp.project.ownerRide?.dismountKey === 'ctrl' &&
+      (swapRtImp.project.carriedLua?.hooks?.length ?? 0) === 0,
+    JSON.stringify({
+      mainSwap: swapRtImp.project.missileSprite?.swap,
+      bitFlight: swapRtImp.project.bitFlight,
+      homingBit: swapRtImp.project.behaviorArt?.homing_bit,
+      roam: swapRtImp.project.behaviorArt?.roam,
+      ownerRide: swapRtImp.project.ownerRide,
+      carried: swapRtImp.project.carriedLua,
+    }),
   );
 }
 

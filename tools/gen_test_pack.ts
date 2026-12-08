@@ -33,11 +33,17 @@
  * `WormBench/Mods/`, pick the "WF Test Pack" profile, and every weapon is on
  * the panel with infinite ammo.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { WeaponProject, PackArtSlot, ClustletConfig, RibbonTrailConfig } from '../src/types/weapon';
+import {
+  WeaponProject,
+  PackArtSlot,
+  ClustletConfig,
+  RibbonTrailConfig,
+  CanisterRecord,
+} from '../src/types/weapon';
 import {
   generateLuaCode,
   autoDependenciesForProject,
@@ -64,7 +70,10 @@ import {
   beamSoundPath,
   muzzleFlashSheetPath,
   terrainStampPath,
+  missileSwapSheetPath,
+  wepBundlePath,
 } from '../src/utils/luaGenerator';
+import { patchCanisterWep } from '../src/utils/canisterWep';
 import {
   DEFAULT_MUZZLE_FLASH,
   mergeMuzzleFlashConfig,
@@ -73,6 +82,8 @@ import {
 import { DEFAULT_AIRSTRIKE } from '../src/data/airstrike';
 import { DEFAULT_BEAM, beamActive } from '../src/data/beam';
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../src/data/explosionPresets';
+import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
+import { DEFAULT_DIG_LAND } from '../src/data/digLand';
 import { stockDonor } from '../src/data/stockDonors';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_FIRE_SEQUENCE, mergeFireSequenceConfig } from '../src/data/fireSequence';
@@ -83,6 +94,7 @@ import { BULLDOZER_PUSH, DEFAULT_CONTACT_AURA } from '../src/data/contactAura';
 import { activeFlightTrails, DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MELEE } from '../src/data/melee';
 import {
+  DEFAULT_FLIGHT_SWAP,
   DEFAULT_ROAM_ROLE_ART,
   DEFAULT_ROLE_ART,
   bitBuilderMode,
@@ -288,7 +300,12 @@ function rotationSheet(source: Bitmap, frames: number): Bitmap {
 // Multi-frame roles bake a rotation strip from their base sheet (frame 0 up,
 // clockwise), the same convention `src/utils/rotateSheet.ts` produces.
 // ---------------------------------------------------------------------------
-const specDir = join(fileURLToPath(new URL('..', import.meta.url)), 'spec');
+// This generator's own URL, so every path below resolves against the file rather
+// than `process.cwd()` (which a launcher, or a `bun run` from elsewhere, sets to
+// something else).
+const REPO_URL =
+  'file:///C:/Users/lucia/Documents/GitHub/WormForge%20Weapon%20Editor/tools/gen_test_pack.ts';
+const specDir = fileURLToPath(new URL('../spec', REPO_URL));
 const specPng = (name: string) => decodePng(readFileSync(join(specDir, name)));
 
 const AIM_BMP = specPng('famas.png');
@@ -375,6 +392,57 @@ const ICE_PNG = encodePng(ICE_BMP);
 const DRUM_PNG = encodePng(DRUM_BMP);
 const SHEEP_PNG = encodePng(SHEEP_BMP);
 const TRAIL_4 = encodePng(rotationSheet(GRENADE_BMP, 4));
+
+// ---------------------------------------------------------------------------
+// The Gas Canister's own record and hand sheets, from the PXL it came in.
+// ---------------------------------------------------------------------------
+// A canister is not a missile: its record is four style words after the
+// standard header (activation Throw, throw action Canister), and the engine
+// hardcodes the 5 s arm and 5 s gas. There is no `copy_from` shape for that, so
+// a canister test has to carry a real Project X record. Team 17's ships with
+// the source port; if the checkout does not have it, the canister tests drop
+// out of the pack and the generator says so instead of writing a broken claim.
+//
+// The checkout is a separate repository, so its path is not part of this tree:
+// `WF_ENGINE_DIR` overrides it, otherwise the usual checkouts are probed.
+const ENGINE_DIRS = [
+  process.env.WF_ENGINE_DIR,
+  fileURLToPath(new URL('../WormBench-engine', REPO_URL)),
+  fileURLToPath(new URL('../WormForgeNew', REPO_URL)),
+  fileURLToPath(new URL('../../WormBench-engine', REPO_URL)),
+  fileURLToPath(new URL('../../WormForgeNew', REPO_URL)),
+].filter((dir): dir is string => Boolean(dir));
+const GAS_CANISTER_FILES = ENGINE_DIRS.map((dir) =>
+  join(dir, 'myre', 'pxl_extracted', 'weapon_gas_canister', 'files'),
+).find((dir) =>
+  existsSync(join(dir, 'canon.png')) && existsSync(join(dir, 'canoff.png')),
+);
+const GAS_CANISTER_WEP = ENGINE_DIRS.map((dir) =>
+  join(dir, 'myre', 'pxl_extracted', 'weapon_gas_canister', 'weapons', 'canister_WEAP.wep'),
+).find((path) => existsSync(path));
+const HAS_GAS_CANISTER = Boolean(GAS_CANISTER_FILES && GAS_CANISTER_WEP);
+/** The record as shipped: sprite 555 / 556, 10 disease points, 50 damage. */
+const CANISTER_PNG = GAS_CANISTER_FILES
+  ? readFileSync(join(GAS_CANISTER_FILES, 'canon.png'))
+  : null;
+/** The thrown hand sheet: 18 cells of 60x60, the hold art the PXL declares. */
+const CANISTER_HOLD_PNG = GAS_CANISTER_FILES
+  ? readFileSync(join(GAS_CANISTER_FILES, 'canoff.png'))
+  : null;
+/**
+ * The canister record, patched the way the editor exports one: nothing but the
+ * four style words changes, so the checksum, name and ammo stay as shipped.
+ * `patchCanisterWep` refuses a file that is not a canister, which also proves
+ * the fixture is one.
+ */
+function canisterWep(style?: Partial<CanisterRecord>): File {
+  if (!GAS_CANISTER_WEP) throw new Error('canisterWep: no engine checkout with the Gas Canister');
+  // The record as shipped, with only the four style words replaced.
+  const patched = patchCanisterWep(readFileSync(GAS_CANISTER_WEP), style ?? {});
+  const bytes = new Uint8Array(patched.byteLength);
+  bytes.set(patched);
+  return new File([bytes], 'canister_WEAP.wep', { type: 'application/octet-stream' });
+}
 
 /**
  * The sheet one role plays: its own art at a single frame, a baked rotation
@@ -594,8 +662,16 @@ function makeOp(partial: {
   hideCrosshair?: boolean;
   /** Bulldozer-style proximity hit and knockback aura (`wf-lib/wfws_scripts`). */
   contactAura?: Partial<NonNullable<WeaponProject['contactAura']>>;
+  /** Owner rides the projectile or teleports to the impact crater (`wf-lib/wfws_scripts`). */
+  ownerRide?: Partial<NonNullable<WeaponProject['ownerRide']>>;
+  /** Periodic circular terrain cut along projectile flight (`wf-lib/wfws_scripts`). */
+  digLand?: Partial<NonNullable<WeaponProject['digLand']>>;
   /** Electrify nearby mines instead of detonating them on electric hits/blasts. */
   electricTazeMines?: boolean;
+  /** The four canister style words. A canister has no `copy_from`, it carries a `.wep`. */
+  canister?: Partial<CanisterRecord>;
+  /** The original Project X record the canister carries (patched at export). */
+  wep?: File;
 }): WeaponProject {
   return {
     id: partial.id,
@@ -679,6 +755,8 @@ function makeOp(partial: {
     ...(partial.beam ? { beam: { ...DEFAULT_BEAM, ...partial.beam } } : {}),
     ...(partial.muzzleFlash ? { muzzleFlash: partial.muzzleFlash } : {}),
     ...(partial.contactAura ? { contactAura: { ...DEFAULT_CONTACT_AURA, ...partial.contactAura } } : {}),
+    ...(partial.ownerRide ? { ownerRide: { ...DEFAULT_OWNER_RIDE, ...partial.ownerRide } } : {}),
+    ...(partial.digLand ? { digLand: { ...DEFAULT_DIG_LAND, ...partial.digLand } } : {}),
     airstrike: partial.airstrike,
     extraDependencies: [],
     hold: {
@@ -726,7 +804,13 @@ function makeOp(partial: {
           origin: 'wftest.pack',
         }
       : undefined,
-    useWepFile: false,
+    // A canister's style has no Lua record keys: the file itself is the record,
+    // so the project carries it and the exporter patches its four words.
+    ...(partial.canister ? { canister: { ...partial.canister } as CanisterRecord } : {}),
+    ...(partial.wep
+      ? { wepFile: partial.wep, wepFileName: partial.wep.name, useWepFile: true }
+      : {}),
+    useWepFile: !!partial.wep,
   };
 }
 
@@ -4237,6 +4321,326 @@ const TESTS: TestCase[] = [
   },
 ];
 
+// A canister carries a real Project X record instead of a `copy_from`, and the
+// swap tests exist to prove `sb.flight`'s new `opts.swap`; both have assets the
+// checkout may not have, so they are appended as a group rather than inlined.
+const EXTRA_TESTS: TestCase[] = [
+  ...(HAS_GAS_CANISTER
+    ? ([
+        {
+          project: makeOp({
+            id: 'wftest.86_gas_canister',
+            name: 'WF 86 Gas Canister',
+            slot: 'dynamite',
+            // Not a missile, not a mine: activation Throw with throw action
+            // Canister, and a style of four words the engine reads out of the
+            // record file. The shell is Dynamite's throw, the record is the
+            // PXL's own.
+            body: { sprite: 'dynamite', damage: 50 },
+            canister: {
+              sprite_inactive: 555,
+              sprite_active: 556,
+              disease_points: 10,
+              max_damage: 50,
+            },
+            wep: canisterWep(),
+            overrides: { 'handling.retreat': 5000, 'handling.ends_turn': false },
+            defaults: { ammo: 3, afterUse: 'retreat' },
+            hold: {
+              enabled: true,
+              frames: 18,
+              fps: 15,
+              weapRadius: 6,
+              weapRotation: 0.5,
+              handRadius: 10,
+              handRotation: 75,
+              thrown: true,
+            },
+          }),
+          intent:
+            'The Gas Canister as Project X shipped it: a thrown weapon whose record is its own `.wep` (sprite 555 idle, 556 in the air, 10 disease points, 50 damage), on Spacebar like Dynamite.',
+          expect:
+            'The canister lands, arms for 5 s, then vents gas for 5 s before it explodes. The gas build is the PXL canon strip (Dynamite\'s flight art must NOT appear), and worms in the cloud build up disease points.',
+          watch:
+            'A launcher drawn in flight (the record lost, or a missile copy_from won over it), the canister exploding on landing (the engine\'s arm and gas windows are hardcoded, a Lua fuse would be wrong), no disease buildup, or the export refusing because the `.wep` did not travel.',
+        },
+        {
+          project: makeOp({
+            id: 'wftest.87_canister_tuned',
+            name: 'WF 87 Canister Tuned',
+            slot: 'dynamite',
+            body: { sprite: 'dynamite', damage: 90 },
+            canister: {
+              sprite_inactive: 555,
+              sprite_active: 556,
+              disease_points: 30,
+              max_damage: 90,
+            },
+            wep: canisterWep({ disease_points: 30, max_damage: 90 }),
+            overrides: { 'handling.retreat': 5000 },
+            defaults: { ammo: 3, afterUse: 'retreat' },
+            hold: {
+              enabled: true,
+              frames: 18,
+              fps: 15,
+              weapRadius: 6,
+              weapRotation: 0.5,
+              handRadius: 10,
+              handRotation: 75,
+              thrown: true,
+            },
+          }),
+          intent:
+            'The Gas Canister with its style words edited (30 disease points, 90 damage): the record is the shipped `.wep` with only those four integers patched, which is what the record panel exports.',
+          expect:
+            'One canister removes half a worm\'s health and poisons it about three times as hard as WF 86, with the same 5 s arm and 5 s gas.',
+          watch:
+            'Damage or poison identical to WF 86 (the patched words never reached the engine), the record panel showing 10 / 50 (patch offset wrong), or any other byte of the `.wep` changing (checksum, name, ammo).',
+        },
+        {
+          project: makeOp({
+            id: 'wftest.88_swap_space',
+            name: 'WF 88 Swap On Space',
+            slot: 'bazooka',
+            body: { sprite: 'missile', fuse: true, fuse_time_ms: 4000 },
+            missileSprite: {
+              enabled: true,
+              mode: 'custom',
+              anim: 'track',
+              frames: 1,
+              hideStock: true,
+              swap: {
+                ...DEFAULT_FLIGHT_SWAP,
+                enabled: true,
+                // Space, not the clock: the rocket flies on the ice sprite
+                // until the player presses Spacebar, then becomes the 8-cell
+                // grenade strip spinning at 20 fps.
+                trigger: 'space',
+                anim: 'rotation',
+                frames: 8,
+                fps: 20,
+                scale: 1.25,
+              },
+            },
+          }),
+          intent:
+            'Mid-flight sprite swap on Spacebar (`sb.flight` `swap.trigger = "space"`): the flight sheet until the player presses Space, then the swapped sheet.',
+          expect:
+            'The rocket tracks with the ice sprite for its whole flight; the first Space press after launch makes it the spinning grenade strip, and holding Space through the launch does NOT swap early (the press has to be released, then pressed again).',
+          watch:
+            'The swap at launch (arming ignored), no swap at all (the swap sheet missing from mod.toml, or the key press not read), or the strip drawn as eight frames at once.',
+        },
+        {
+          project: makeOp({
+            id: 'wftest.89_swap_either',
+            name: 'WF 89 Swap Time Or Space',
+            slot: 'bazooka',
+            body: { sprite: 'missile', fuse: true, fuse_time_ms: 5000 },
+            missileSprite: {
+              enabled: true,
+              mode: 'custom',
+              anim: 'track',
+              frames: 1,
+              hideStock: true,
+              swap: {
+                ...DEFAULT_FLIGHT_SWAP,
+                enabled: true,
+                // Whichever comes first: 500 ms of flight, or a Space press.
+                trigger: 'either',
+                afterMs: 500,
+                anim: 'rotation',
+                frames: 8,
+                fps: 20,
+              },
+            },
+          }),
+          intent:
+            'Mid-flight sprite swap on the first of two triggers (`swap.trigger = "either", after_ms = 500`): 500 ms of flight or a Spacebar press.',
+          expect:
+            'The ice sprite for the first 0.5 s, then the grenade strip. A Space press before 0.5 s swaps at that press, after it the timer wins; either way the swap happens exactly once.',
+          watch:
+            'A swap later than 0.5 s with no input (`after_ms` lost), no swap on an early press, a second swap back (a swapped-flag reset each frame), or the art flickering between the two sheets.',
+        },
+      ] as TestCase[])
+    : []),
+  {
+    project: makeOp({
+      id: 'wftest.90_rodeo_sheep',
+      name: 'WF 90 Rodeo Sheep',
+      slot: 'super_sheep',
+      action: 'roam',
+      body: { sprite: 'sheep', fuse: true, fuse_time_ms: 8000 },
+      roam: {
+        walk_speed: stockDonor('super_sheep')?.roamConfig?.walk_speed ?? 2,
+        step_height: stockDonor('super_sheep')?.roamConfig?.step_height ?? 4,
+        terrain_offset: stockDonor('super_sheep')?.roamConfig?.terrain_offset ?? -10,
+        jump_angle_deg: stockDonor('super_sheep')?.roamConfig?.jump_angle_deg ?? 25,
+        jump_speed: stockDonor('super_sheep')?.roamConfig?.jump_speed ?? 6,
+        jump_sound: stockDonor('super_sheep')?.roamConfig?.jump_sound ?? 50,
+        flight_1: stockDonor('super_sheep')?.roamConfig?.flight_1 ?? 154,
+        flight_2: stockDonor('super_sheep')?.roamConfig?.flight_2 ?? 155,
+      },
+      ownerRide: {
+        ...DEFAULT_OWNER_RIDE,
+        enabled: true,
+        mode: 'ride',
+        visible: true,
+        offsetX: 0,
+        offsetY: -2,
+        dismountOnSpace: false,
+        inheritVelocity: false,
+        terrainGuard: true,
+      },
+      explosion: {
+        enabled: true,
+        mode: 'blast',
+        excludeOwner: true,
+        radius: 65,
+        push: 42,
+        damage: 36,
+        color: '#38bdf8',
+      },
+    }),
+    intent:
+      'Owner rides a Super Sheep (`scripts.owner_ride`, `dismount_on_space = false`) paired with `custom_explosion` Blast `exclude_owner = true` so Spacebar enters flying Super Sheep mode without dropping the worm, testing carrying a worm continuously across Super Sheep flight.',
+    expect:
+      'The firing worm mounts on top of the sheep (`offsetY = -2`), stays carried when Spacebar starts flying Super Sheep mode and across terrain, drops safely at detonation (using terrain guard / hole carve if needed), and takes zero damage or knockback from the blast.',
+    watch:
+      'Entering Super Sheep mode dropping the worm, `worm:carry` stopping when clipping terrain, Super Sheep steering blocked while `worm:carry` holds the worm, or owner hurt/pushed by the custom explosion.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.91_tele_arrow',
+      name: 'WF 91 Tele Arrow',
+      slot: 'bazooka',
+      ownerRide: {
+        ...DEFAULT_OWNER_RIDE,
+        enabled: true,
+        mode: 'teleport',
+        visible: true,
+        offsetX: 0,
+        offsetY: -4,
+        terrainGuard: true,
+      },
+      explosion: {
+        enabled: true,
+        mode: 'blast',
+        excludeOwner: true,
+        radius: 48,
+        push: 34,
+        damage: 28,
+        color: '#60a5fa',
+      },
+    }),
+    intent:
+      'Teleport-on-impact bazooka (`scripts.owner_teleport`, safe landing search) with Custom Explosion Blast `exclude_owner = true`.',
+    expect:
+      'Owner remains at launch position during missile flight, then warps cleanly onto safe walkable ground near the crater on `on_explode` without taking self-damage from the blast.',
+    watch:
+      'Owner warping underground into uncarved dirt, warping below water level, or taking blast damage before `exclude_owner` guard installs.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.92_ride_dismount',
+      name: 'WF 92 Ride Dismount',
+      slot: 'bazooka',
+      ownerRide: {
+        ...DEFAULT_OWNER_RIDE,
+        enabled: true,
+        mode: 'ride',
+        visible: true,
+        offsetX: 0,
+        offsetY: -2,
+        dismountOnSpace: true,
+        inheritVelocity: false,
+        terrainGuard: true,
+      },
+      explosion: {
+        enabled: true,
+        mode: 'blast',
+        excludeOwner: true,
+        radius: 56,
+        push: 36,
+        damage: 30,
+        color: '#34d399',
+      },
+    }),
+    intent:
+      'Bazooka with `scripts.owner_ride`, `dismount_on_space = true` (default small upward jump on dismount), and drop-time terrain safety / crater pocket carve.',
+    expect:
+      'Owner rides the bazooka shell in flight; pressing Spacebar (after releasing fire) jumps upward off the rocket (`vy = -4`) cleanly and finds safe landing (or carves a pocket if inside terrain), without cancelling the rocket.',
+    watch:
+      'Immediate dismount at fire without waiting for Space release, rocket vanishing on dismount, worm trapped inside solid land on dismount, or owner taking blast damage on early dismount near explosion.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.93_dig_land_main',
+      name: 'WF 93 Dig Land Tunnel',
+      slot: 'bazooka',
+      body: { damage: 35 },
+      digLand: {
+        ...DEFAULT_DIG_LAND,
+        enabled: true,
+        target: 'main',
+        radius: 16,
+        every: 1,
+        delay: 2,
+      },
+    }),
+    intent:
+      'Bazooka carving a 16 px circular tunnel on every physics tick after a 2-tick start delay (`scripts.dig_land`).',
+    expect:
+      'Firing into dirt leaves a continuous 16 px tunnel behind the rocket without carving under the shooter during the first 2 frames.',
+    watch:
+      'Cutting under the firing worm at tick 0 (`delay` ignored), missing cuts (`wa.land.cut` not in simulation), or water-level cuts.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.94_dig_land_bits',
+      name: 'WF 94 Dig Land Clusters',
+      slot: 'cluster_bomb',
+      burst: 'clusters',
+      body: { fuse: false },
+      clustlet: { count: 4, damage: 20, power: 5 },
+      missileSprite: {
+        enabled: true,
+        mode: 'custom',
+        anim: 'rotation',
+        frames: 8,
+        hideStock: true,
+      },
+      bitFlight: {
+        ...DEFAULT_ROLE_ART,
+        mode: 'builder',
+        anim: 'rotation',
+        frames: 8,
+      },
+      digLand: {
+        ...DEFAULT_DIG_LAND,
+        enabled: true,
+        target: 'bit',
+        radius: 10,
+        every: 2,
+        delay: 0,
+      },
+    }),
+    intent:
+      'Cluster bomb with `scripts.dig_land` set to `target = "bit"` (`role_fn = sb.role`, `radius = 10`, `every = 2`) so only cluster fragments carve land.',
+    expect:
+      'The main cluster bomb arcs normally without carving terrain; once it splits, the 4 cluster bits carve 10 px holes every 2 physics frames.',
+    watch:
+      'Main round carving before detonation (`target = "bit"` misclassified) or cluster bits failing to carve holes.',
+  },
+];
+// The swap tests ship FAMAS art, so they are always in; the canister pair needs
+// the PXL's record and strips.
+if (!HAS_GAS_CANISTER) {
+  console.warn(
+    'the Gas Canister record or art is missing from the engine checkout, so WF 86 and WF 87 are left out (set WF_ENGINE_DIR)',
+  );
+}
+TESTS.push(...EXTRA_TESTS);
+
 // ---------------------------------------------------------------------------
 // Bundle writer.
 // ---------------------------------------------------------------------------
@@ -4433,6 +4837,58 @@ for (const test of TESTS) {
         play: 'loop',
       });
     }
+  }
+
+  // A canister's record and its own hand / flight sheets. The engine draws the
+  // PXL's sprite ids (555 / 556), so the art is the canister strips Team 17
+  // shipped, not the FAMAS stand-in every other test uses. A canister without
+  // its record is refused at export, so this also asserts the `.wep` exists.
+  if (project.canister) {
+    const wepPath = wepBundlePath(project);
+    if (!wepPath || !project.wepFile) {
+      console.error(`${project.id}: a canister needs its .wep`);
+      process.exit(1);
+    }
+    const patched = patchCanisterWep(await project.wepFile.arrayBuffer(), project.canister);
+    // The same file the editor writes: the shipped record with only the four
+    // style words replaced, checksum and manifest untouched.
+    mkdirSync(join(BUNDLE, dirname(wepPath)), { recursive: true });
+    writeFileSync(join(BUNDLE, wepPath), Buffer.from(patched));
+    if (project.hold?.enabled) {
+      if (!CANISTER_HOLD_PNG) {
+        console.error('the canister hand sheet is missing from spec');
+        process.exit(1);
+      }
+      writeFileSync(join(BUNDLE, holdSheetPath(project)), CANISTER_HOLD_PNG);
+      spriteDecls.set(holdSheetPath(project), {
+        frames: Math.max(1, Math.round(project.hold.sheetFrames ?? project.hold.frames ?? 1)),
+        fps: Math.max(1, Number(project.hold.fps) || 15),
+        play: 'loop',
+      });
+    }
+    if (!CANISTER_PNG) {
+      console.error('the canister flight sheet is missing from spec');
+      process.exit(1);
+    }
+    const canisterPath = missileFlightSheetPath(project);
+    mkdirSync(join(BUNDLE, dirname(canisterPath)), { recursive: true });
+    writeFileSync(join(BUNDLE, canisterPath), CANISTER_PNG);
+    usedSheets.add(canisterPath);
+  }
+
+  // Mid-flight swap sheet (`sb.flight`'s `opts.swap`). One `flight_swap.png`
+  // per weapon, regenerated from the same cell count the generator declares.
+  if (project.missileSprite.swap?.enabled) {
+    mkdirSync(join(BUNDLE, 'sprites', folder), { recursive: true });
+    const swapPath = missileSwapSheetPath(project);
+    const swapFrames = Math.max(1, project.missileSprite.swap.frames ?? 1);
+    writeFileSync(join(BUNDLE, swapPath), roleSheet(ICE_BMP, ICE_PNG, swapFrames));
+    usedSheets.add(swapPath);
+    spriteDecls.set(swapPath, {
+      frames: swapFrames,
+      fps: project.missileSprite.swap.fps || 15,
+      play: 'loop',
+    });
   }
 
   // A roaming animal's two flying sheets (`sheep_sprites`). WA rotates the
@@ -4670,7 +5126,13 @@ const readme: string[] = [
   'homing, homing_bit, roam, dig), with the same cell count the editor declares.',
   '',
   '`WF 23 Custom Sounds` also ships two generated PCM WAVs under `sounds/`,',
-  'declared in its claim\'s `sounds` list and played with `wa.sound.play`.',
+  "declared in its claim's `sounds` list and played with `wa.sound.play`.",
+  '',
+  'The Gas Canister tests (`WF 86`, `WF 87`) are the exception in two ways: their art',
+  "is the PXL's own canon strip (the engine draws its sprite ids), and they carry a",
+  '`weps/canister_WEAP.wep` record, because a canister has no `copy_from`. Those',
+  'two only appear when an engine checkout with `myre/pxl_extracted/weapon_gas_canister`',
+  'is found (`WF_ENGINE_DIR` overrides the search).',
   '',
   '| # | Weapon | Slot | Tests | Expected in game |',
   '|---|---|---|---|---|',

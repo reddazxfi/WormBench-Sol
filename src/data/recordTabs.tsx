@@ -10,6 +10,7 @@ import {
   Flame,
   Navigation,
   Swords,
+  Package,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { FireType } from '../types/weapon';
@@ -32,6 +33,7 @@ export type RecordTabId =
   | 'airstrike'
   | 'gun_mine'
   | 'melee'
+  | 'canister'
   | 'burst_bit'
   | 'burst_bit_collision'
   | 'burst_bit_bounce'
@@ -98,8 +100,22 @@ export function visibleRecordTabs(
   teleport?: boolean,
   bodyFuse?: boolean,
   fireSeqMissile?: boolean,
-  specialSubtype?: number
+  specialSubtype?: number,
+  canister?: boolean
 ): RecordTabDef[] {
+  // The Gas Canister is a thrown record with its own four-word style. Its
+  // launcher body tabs would read bytes the engine never consumes.
+  if (canister) {
+    return [
+      {
+        id: 'canister',
+        label: 'Gas Canister',
+        hint: 'Sprites, disease points and the canister damage cap',
+        icon: Package,
+      },
+      { id: 'callbacks', label: 'Lua Script', hint: 'Custom game event hooks', icon: Code2 },
+    ];
+  }
   if (fireType === 'hitscan') {
     if (fireSeqMissile) {
       return [

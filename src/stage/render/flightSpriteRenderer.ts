@@ -26,6 +26,23 @@ const ANIM_SPEED_TABLE: Record<string, number> = {
   fast: 1.35,
 };
 
+function stepSheetFrame(
+  phase: number,
+  numFrames: number,
+  userAnimSpeed: number,
+  pingpong?: boolean,
+): { phase: number; frame: number } {
+  if (numFrames <= 1) return { phase, frame: 0 };
+  let nextPhase = phase + (userAnimSpeed * 30) / 1000;
+  if (nextPhase > 0.99) nextPhase = 0;
+  if (pingpong) {
+    const span = 2 * numFrames - 2;
+    const idx = Math.floor(nextPhase * span) % span;
+    return { phase: nextPhase, frame: idx < numFrames ? idx : span - idx };
+  }
+  return { phase: nextPhase, frame: Math.floor(nextPhase * numFrames) % numFrames };
+}
+
 /**
  * Evaluates cumulative rotation, pingpong/loop sprite-sheet frame, horizontal
  * mirror, and `roam` tilt deterministically from tick `0..frameIdx`, matching
@@ -98,17 +115,7 @@ export function evaluateFlightSpritePose(
       }
     }
 
-    if (numFrames > 1) {
-      phase += (userAnimSpeed * 30) / 1000;
-      if (phase > 0.99) phase = 0;
-      if (roleCfg.pingpong) {
-        const span = 2 * numFrames - 2;
-        const idx = Math.floor(phase * span) % span;
-        frame = idx < numFrames ? idx : span - idx;
-      } else {
-        frame = Math.floor(phase * numFrames) % numFrames;
-      }
-    }
+    ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
   }
 
   const lastVx = traj[limit]?.vx ?? 1;
@@ -124,6 +131,51 @@ export function evaluateFlightSpritePose(
   const angleOffset =
     (((missileGlobal.angle ?? 0) * Math.PI) / 180) * (roamMirror || facing < 0 ? -1 : 1);
   const drawRot = roamMirror ? -rot : rot;
+  const scaleMult = (roleCfg.scale || 1.0) * (missileGlobal.size ?? 1);
+
+  return {
+    rot,
+    drawRot,
+    angleOffset,
+    facing,
+    frame,
+    frames: numFrames,
+    scaleMult,
+    offsetX: missileGlobal.offsetX ?? 0,
+    offsetY: missileGlobal.offsetY ?? 0,
+  };
+}
+
+/**
+ * Evaluates a dropped round sitting at rest (`vx = 0, vy = 0`) without
+ * spinning, while still advancing sheet animation and applying rest tilt.
+ */
+export function evaluateStationaryFlightSpritePose(
+  tick: number,
+  wormFacing: 1 | -1,
+  roleCfg: Pick<
+    FlightRoleArt,
+    'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'scale' | 'mirror'
+  >,
+  missileGlobal: Pick<MissileSpriteConfig, 'size' | 'angle' | 'offsetX' | 'offsetY' | 'roamTilt'>,
+): EvaluatedFlightSpritePose {
+  const anim: MissileAnimType = roleCfg.anim || 'rotation';
+  const numFrames = Math.max(1, Math.round(roleCfg.frames || 1));
+  const userAnimSpeed = roleCfg.animSpeed || 1.0;
+  const mirrorOn = roleCfg.mirror !== false;
+  const restRad = ((missileGlobal.roamTilt?.rest ?? DEFAULT_ROAM_TILT.rest) * Math.PI) / 180;
+
+  let phase = 0;
+  let frame = 0;
+  const limit = Math.max(0, Math.floor(tick));
+  for (let i = 0; i <= limit; i += 1) {
+    ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
+  }
+
+  const facing: 1 | -1 = mirrorOn && wormFacing < 0 ? -1 : 1;
+  const rot = anim === 'roam' ? restRad : 0;
+  const drawRot = anim === 'roam' && facing < 0 ? -rot : rot;
+  const angleOffset = (((missileGlobal.angle ?? 0) * Math.PI) / 180) * (facing < 0 ? -1 : 1);
   const scaleMult = (roleCfg.scale || 1.0) * (missileGlobal.size ?? 1);
 
   return {

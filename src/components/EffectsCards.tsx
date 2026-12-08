@@ -45,6 +45,7 @@ const RIBBON_DEFAULT: RibbonTrailConfig = {
 
 /** A missile or placed mine family has entities for `wa.on.missile_frame` or `fx.tracker` to sample. */
 export function supportsRibbonTrail(project: WeaponProject): boolean {
+  if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     project.fireType === 'drop' ||
@@ -61,6 +62,7 @@ export function supportsRibbonTrail(project: WeaponProject): boolean {
  * `on_explode` runs.
  */
 export function supportsExplosionEffect(project: WeaponProject): boolean {
+  if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     project.fireType === 'drop' ||
@@ -88,6 +90,7 @@ export function supportsLaunchSound(project: WeaponProject): boolean {
 
 /** Only a round WA flies has `wa.on.missile_frame` samples to tick against. */
 export function supportsIntervalSound(project: WeaponProject): boolean {
+  if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     (project.fireType === 'drop' && !!project.body.fuse) ||
@@ -1254,6 +1257,20 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
                     hint={__t("Every live worm inside the custom blast's radius gets `worm:poison(n)`, even one the damage falloff left at 0. The dose is paid out as nonlethal health at turn boundaries. This only runs in Replace Game Blast mode; the Poison preset switches to it for you.")}
                   />
                 </div>
+
+                <label className="mt-3 flex items-center gap-2 text-xs text-stone-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={!!fx.excludeOwner}
+                    onChange={(e) => update({ excludeOwner: e.target.checked, preset: 'custom' })}
+                    className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
+                  />
+                  <span>{__t('Exclude Owner')}</span>
+                  <TooltipLabel
+                    label=""
+                    desc={__t('Protect the firing worm from this custom blast (damage, knockback, and poison) while still harming enemy worms and objects. Requires Replace Game Blast mode.')}
+                  />
+                </label>
               </>
             )}
 

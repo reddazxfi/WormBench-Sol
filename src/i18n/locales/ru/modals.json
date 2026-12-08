@@ -220,5 +220,7 @@
   "Close the topmost floating window or modal": "Закрыть верхнее окно или диалог",
   "Pin floating windows to dock them on the right without covering the stage.": "Закрепляйте окна на правой панели, чтобы они не перекрывали сцену.",
   "Pause and use the frame scrubber or step 1 tick (20 ms) to inspect exact animation frames, muzzle offsets, and hitboxes.": "Поставьте на паузу и используйте прокрутку или шаг на 1 тик (20 ms), чтобы проверить кадры анимации, дуло и хитбоксы.",
-  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "Экспорт строится как разница от стандартного донора или .wep, чтобы сгенерированный Lua оставался чистым."
+  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "Экспорт строится как разница от стандартного донора или .wep, чтобы сгенерированный Lua оставался чистым.",
+  "Use .wep weapon file (required)": "Использовать файл .wep (обязательно)",
+  "A canister's style lives in four words of this file, not in named record fields. The editor patches those words into the original file at export, so the file cannot be dropped.": "Параметры гранаты задаются четырьмя словами в этом файле, а не именованными полями записи. Редактор обновляет эти слова в исходном файле при экспорте, поэтому файл нельзя отключить."
 }

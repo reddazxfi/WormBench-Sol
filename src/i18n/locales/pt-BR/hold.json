@@ -221,5 +221,14 @@
   "Zoom out": "Afastar",
   "Zoom out (25% steps)": "Afastar (passos de 25%)",
   "Zoom preview in": "Aproximar prévia",
-  "Zoom preview out": "Afastar prévia"
+  "Zoom preview out": "Afastar prévia",
+  "Swap the main flight sprite mid-flight after a time threshold or on Spacebar press.": "Troca o sprite principal em pleno voo após um limite de tempo ou ao pressionar Espaço.",
+  "Change Sprite To": "Trocar sprite para",
+  "Swap Trigger": "Gatilho da troca",
+  "After time": "Após tempo",
+  "On Spacebar": "Ao pressionar Espaço",
+  "Time or Spacebar": "Tempo ou Espaço",
+  "Time Threshold (ms)": "Limite de tempo (ms)",
+  "Pick Swap Sheet": "Escolher folha da troca",
+  "Ping-pong": "Vai e volta"
 }

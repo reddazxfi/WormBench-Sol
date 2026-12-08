@@ -25,7 +25,7 @@ import {
   meleeSoundPath,
   flightTrailSheetPath,
 } from '../src/utils/luaGenerator';
-import { DEFAULT_ROLE_ART, DEFAULT_DIG_ROLE_ART } from '../src/data/spriteBuilder';
+import { DEFAULT_ROLE_ART, DEFAULT_DIG_ROLE_ART, DEFAULT_FLIGHT_SWAP } from '../src/data/spriteBuilder';
 import { DEFAULT_CLUSTLET, DEFAULT_ROAM } from '../src/data/defaults';
 import { stockDonor, stockDonorBaseline } from '../src/data/stockDonors';
 import { DEFAULT_BODY } from '../src/data/defaults';
@@ -33,8 +33,10 @@ import { getStockPanelPosition } from '../src/data/stockWeapons';
 import { DEFAULT_MELEE } from '../src/data/melee';
 import { DEFAULT_EMITTER, DEFAULT_EMITTER_RING, DEFAULT_EMITTER_TRAIL } from '../src/data/emitter';
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../src/data/explosionPresets';
+import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
+import { DEFAULT_DIG_LAND } from '../src/data/digLand';
 import { DEFAULT_AIRSTRIKE } from '../src/data/airstrike';
-import { DEFAULT_FIRE_SEQUENCE } from '../src/data/fireSequence';
+import { DEFAULT_FIRE_SEQUENCE, supportsFireSequence } from '../src/data/fireSequence';
 import { DEFAULT_BEAM, applyBeamHoldDefaults, isHoldFireModeUnmodified } from '../src/data/beam';
 import { DEFAULT_TERRAIN_STAMP } from '../src/data/terrainStamp';
 import { DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
@@ -441,6 +443,28 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   check(
     'a melee swing never ends the turn by zeroing its clock',
     !empty.includes('finish = "end_turn"'),
+  );
+  check(
+    'single-hit melee emits damage alongside hit_frame and omits default targets',
+    empty.includes('damage = 20,') && !empty.includes('targets = {'),
+  );
+
+  const customTargets = makeProject({
+    fireType: 'melee',
+    hold: { enabled: true } as WeaponProject['hold'],
+    melee: {
+      ...DEFAULT_MELEE,
+      enabled: true,
+      kind: 'taze',
+      hitTargets: { worms: false, actors: true, mines: true, crates: true, oil: false },
+    },
+  });
+  const customTargetsLua = generateLuaCode(customTargets);
+  check(
+    'non-default melee hitTargets emit targets table and taze emits hit_kind',
+    customTargetsLua.includes(
+      'targets = { worms = false, actors = true, mines = true, crates = true, oil = false },',
+    ) && customTargetsLua.includes('hit_kind = "taze",'),
   );
 
   // A listed strike that throws flat used to omit `lift`, and `hold_melee_hits`
@@ -1087,6 +1111,17 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     nativeBits.includes('return trail_live()') &&
       !nativeBits.includes('local role = sb.role and sb.role(m.id)'),
     'a builder with no bit role called every frag "main", so Main Round trailed the bits too',
+  );
+
+  // Trail hooks register once on `pre` and let `trail.install()` handle `post`
+  // sampling + standing-still retraction without duplicating `trail.sample`.
+  const standing = bitTrail;
+  check(
+    'the trail hook registers on pre without duplicating post sampling',
+    standing.includes('if m.weapon ~= ctx.id or m.phase ~= "pre" then return end') &&
+      standing.includes('trail.add(m.id, trail_worm(), TRAIL)') &&
+      !standing.includes('trail.sample('),
+    'module install already samples post frames; duplicate post sampling is unnecessary',
   );
 }
 
@@ -2990,10 +3025,11 @@ local afterHook = 42`;
 
   const homing = generateLuaCode({ ...meteor, action: 'homing' });
   check(
-    'switching the meteor action writes the action and the full homing group',
+    'switching the meteor action writes the action and the full homing group without empty sprite strings',
     homing.includes('          action = 1,') &&
       homing.includes('          homing = {') &&
-      homing.includes('            time = 5000,'),
+      homing.includes('            time = 5000,') &&
+      !homing.includes('sprite = "",'),
     homing,
   );
 
@@ -3004,10 +3040,11 @@ local afterHook = 42`;
     recordOverrides: {},
   });
   check(
-    'subtype 24 on a missile donor writes the whole meteor body',
+    'subtype 24 on a missile donor writes the whole meteor body without empty sprite strings',
     otherDonor.includes('      armageddon = {') &&
       otherDonor.includes('          sprite = "66",') &&
-      otherDonor.includes('subtype = 24'),
+      otherDonor.includes('subtype = 24') &&
+      !otherDonor.includes('sprite = "",'),
     otherDonor,
   );
 
@@ -3016,6 +3053,19 @@ local afterHook = 42`;
     recordOverrides: { 'armageddon.meteor.explosion.power': 100 },
   });
   check('a non-Armageddon special ignores meteor overrides', !punch.includes('armageddon ='), punch);
+
+  const seqOnArmageddon = generateLuaCode({
+    ...meteor,
+    fireSequence: { ...DEFAULT_FIRE_SEQUENCE, enabled: true, count: 5 },
+  });
+  check(
+    'special weapons hide fireSequence and never emit firing.sequence or nested projectile',
+    !supportsFireSequence(meteor) &&
+      !supportsFireSequence({ ...meteor, specialSubtype: 1 }) &&
+      !seqOnArmageddon.includes('firing.sequence') &&
+      !seqOnArmageddon.includes('projectile = {'),
+    seqOnArmageddon,
+  );
 }
 
 // ---- Muzzle flash FX (`particles` & `explosion` modes, auto triggers) ----
@@ -3619,6 +3669,299 @@ local afterHook = 42`;
       maLua.includes('below = false,') &&
       !maLua.includes('role_fn = sb.role'),
     maLua,
+  );
+}
+
+// ---- sprite builder mid-flight swap (opts.swap) -----------------------------
+{
+  const swapProj = makeProject({
+    fireType: 'power',
+    missileSprite: {
+      enabled: true,
+      mode: 'custom',
+      stockSprite: '',
+      sheet: '',
+      anim: 'rotation',
+      frames: 1,
+      fps: 15,
+      animSpeed: 1,
+      spinRate: 1,
+      scale: 1,
+      mirror: true,
+      z: 5,
+      animate: false,
+      spin: true,
+      hideStock: true,
+      swap: {
+        ...DEFAULT_FLIGHT_SWAP,
+        enabled: true,
+        trigger: 'either',
+        afterMs: 420,
+        anim: 'track',
+        frames: 4,
+        fps: 20,
+        pingpong: true,
+        scale: 1.5,
+      },
+    },
+  });
+  const swapLua = generateLuaCode(swapProj);
+  const swapToml = generateModToml(swapProj);
+  check(
+    'missileSprite.swap emits opts.swap block, claims sheet, and declares sprite in mod.toml',
+    swapLua.includes('swap = {') &&
+      swapLua.includes('trigger = "either",') &&
+      swapLua.includes('after_ms = 420,') &&
+      swapLua.includes('flight_swap.png"') &&
+      swapLua.includes('pingpong = true,') &&
+      swapToml.includes('flight_swap.png') &&
+      swapToml.includes('frames = 4') &&
+      swapToml.includes('fps = 20'),
+    swapLua,
+  );
+}
+
+// ---- owner ride + teleport + exclude_owner --------------------------------
+{
+  const rideProj = makeProject({
+    fireType: 'power',
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'ride',
+      visible: false,
+      offsetX: 6,
+      offsetY: -3,
+      dismountOnSpace: true,
+      inheritVelocity: true,
+      terrainGuard: false,
+    },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      excludeOwner: true,
+      radius: 50,
+      damage: 30,
+      push: 40,
+    },
+  });
+  const rideLua = generateLuaCode(rideProj);
+  const rideToml = generateModToml(rideProj);
+  check(
+    'ownerRide ride mode emits scripts.owner_ride, RIDE.on_explode, exclude_owner = true, and wfws.sdk dep',
+    rideLua.includes('local scripts = require("wf-lib/wfws_scripts")') &&
+      rideLua.includes('local RIDE') &&
+      rideLua.includes('RIDE = scripts.owner_ride{') &&
+      rideLua.includes('visible = false,') &&
+      rideLua.includes('offset_x = 6,') &&
+      rideLua.includes('offset_y = -3,') &&
+      rideLua.includes('dismount_on_space = true,') &&
+      rideLua.includes('inherit_velocity = true,') &&
+      rideLua.includes('terrain_guard = false,') &&
+      rideLua.includes('exclude_owner = true,') &&
+      rideLua.includes('if RIDE then RIDE.on_explode(ev) end') &&
+      rideToml.includes('wfws.sdk'),
+    rideLua,
+  );
+
+  const tpProj = makeProject({
+    fireType: 'power',
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'teleport',
+      offsetX: 4,
+      offsetY: -5,
+      terrainGuard: true,
+    },
+  });
+  const tpLua = generateLuaCode(tpProj);
+  const tpToml = generateModToml(tpProj);
+  check(
+    'ownerRide teleport mode emits scripts.owner_teleport, on_explode hook, and wfws.sdk dep',
+    tpLua.includes('RIDE = scripts.owner_teleport{') &&
+      tpLua.includes('offset_x = 4,') &&
+      tpLua.includes('offset_y = -5,') &&
+      !tpLua.includes('terrain_guard = false') &&
+      tpLua.includes('if RIDE then RIDE.on_explode(ev) end') &&
+      tpToml.includes('wfws.sdk'),
+    tpLua,
+  );
+}
+
+// ---- dig land every N ticks (scripts.dig_land) -----------------------------
+{
+  const digMainProj = makeProject({
+    fireType: 'power',
+    digLand: {
+      ...DEFAULT_DIG_LAND,
+      enabled: true,
+      target: 'main',
+      radius: 18,
+      every: 2,
+      delay: 3,
+    },
+  });
+  const digMainLua = generateLuaCode(digMainProj);
+  const digMainToml = generateModToml(digMainProj);
+  check(
+    'digLand emits scripts.dig_land with target, radius, every, delay, and wfws.sdk dep',
+    digMainLua.includes('local scripts = require("wf-lib/wfws_scripts")') &&
+      digMainLua.includes('scripts.dig_land{') &&
+      digMainLua.includes('target = "main",') &&
+      digMainLua.includes('radius = 18,') &&
+      digMainLua.includes('every = 2,') &&
+      digMainLua.includes('delay = 3,') &&
+      !digMainLua.includes('role_fn = sb.role') &&
+      digMainToml.includes('wfws.sdk'),
+    digMainLua,
+  );
+
+  const digBitProj = makeProject({
+    fireType: 'power',
+    burst: 'clusters',
+    missileSprite: {
+      enabled: true,
+      mode: 'custom',
+      stockSprite: '',
+      sheet: '',
+      anim: 'rotation',
+      frames: 4,
+      fps: 15,
+      animSpeed: 1,
+      spinRate: 1,
+      scale: 1,
+      mirror: true,
+      z: 5,
+      animate: false,
+      spin: true,
+      hideStock: true,
+    },
+    bitFlight: { ...DEFAULT_ROLE_ART, mode: 'builder', frames: 4 },
+    digLand: {
+      ...DEFAULT_DIG_LAND,
+      enabled: true,
+      target: 'bit',
+      radius: 10,
+      every: 1,
+      delay: 0,
+    },
+  });
+  const digBitLua = generateLuaCode(digBitProj);
+  check(
+    'digLand target="bit" with builderIdentity emits role_fn = sb.role and omits default delay=0',
+    digBitLua.includes('scripts.dig_land{') &&
+      digBitLua.includes('target = "bit",') &&
+      digBitLua.includes('radius = 10,') &&
+      digBitLua.includes('every = 1,') &&
+      !digBitLua.includes('delay =') &&
+      digBitLua.includes('role_fn = sb.role,'),
+    digBitLua,
+  );
+}
+
+// ---- Per-role flight swaps, key-name triggers, offset, swap trail, and dismount_key ----
+{
+  const multiSwapProj = makeProject({
+    id: 'wfws.multi_swap',
+    fireType: 'power',
+    action: 'dig',
+    burst: 'clusters',
+    body: {
+      ...DEFAULT_BODY,
+      clustlet: {
+        ...DEFAULT_CLUSTLET,
+        bit_action: 'homing',
+      },
+    },
+    missileSprite: {
+      enabled: true,
+      mode: 'custom',
+      stockSprite: '',
+      sheet: '',
+      anim: 'rotation',
+      frames: 4,
+      fps: 15,
+      animSpeed: 1,
+      spinRate: 1,
+      scale: 1,
+      mirror: true,
+      z: 5,
+      animate: false,
+      spin: true,
+      hideStock: true,
+      swap: {
+        ...DEFAULT_FLIGHT_SWAP,
+        enabled: true,
+        trigger: 'jump',
+        offsetX: 3,
+        offsetY: -4,
+        trail: { ...DEFAULT_FLIGHT_TRAIL, enabled: true, frames: 2 },
+      },
+    },
+    bitFlight: {
+      ...DEFAULT_ROLE_ART,
+      mode: 'inherit',
+      offsetX: 2,
+      offsetY: 1,
+      swap: {
+        ...DEFAULT_FLIGHT_SWAP,
+        enabled: true,
+        trigger: 'shift',
+      },
+    },
+    behaviorArt: {
+      homing_bit: {
+        ...DEFAULT_ROLE_ART,
+        mode: 'builder',
+        swap: {
+          ...DEFAULT_FLIGHT_SWAP,
+          enabled: true,
+          trigger: 'digit',
+        },
+      },
+      dig: {
+        ...DEFAULT_DIG_ROLE_ART,
+        mode: 'builder',
+        swap: {
+          ...DEFAULT_FLIGHT_SWAP,
+          enabled: true,
+          trigger: 'either',
+          afterMs: 420,
+        },
+      },
+    },
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'ride',
+      dismountOnSpace: true,
+      dismountKey: 'q',
+    },
+  });
+  const swapLua = generateLuaCode(multiSwapProj);
+  const swapToml = generateModToml(multiSwapProj);
+  check(
+    'key-name swap omits after_ms, emits offset and swap trail, and supports inherit bit swap + dig swap + dismount_key',
+    swapLua.includes('trigger = "jump",') &&
+      !swapLua.includes('trigger = "jump",\n        after_ms') &&
+      swapLua.includes('offset = { x = 3, y = -4 },') &&
+      swapLua.includes('sprites/multi_swap/trail_main_swap.png') &&
+      swapLua.includes('sprites/multi_swap/bit_swap.png') &&
+      swapLua.includes('trigger = "shift",') &&
+      swapLua.includes('sprites/multi_swap/homing_bit_swap.png') &&
+      swapLua.includes('trigger = "digit",') &&
+      swapLua.includes('sprites/multi_swap/dig_swap.png') &&
+      swapLua.includes('after_ms = 420,') &&
+      swapLua.includes('dismount_key = "q",') &&
+      !swapLua.includes('dismount_on_space = true,') &&
+      swapToml.includes('[sprites."sprites/multi_swap/flight_swap.png"]') &&
+      swapToml.includes('[sprites."sprites/multi_swap/bit_swap.png"]') &&
+      swapToml.includes('[sprites."sprites/multi_swap/homing_bit_swap.png"]') &&
+      swapToml.includes('[sprites."sprites/multi_swap/dig_swap.png"]') &&
+      swapToml.includes('[sprites."sprites/multi_swap/trail_main_swap.png"]'),
+    `${swapLua}\n---\n${swapToml}`,
   );
 }
 

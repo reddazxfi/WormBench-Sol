@@ -41,6 +41,7 @@ import { FIRE_SUBTYPES, fireSubtypeLabel } from '../data/fireSubtypes';
 import { PackSpriteUpload } from './PackSpriteUpload';
 import { NumberInput, useNumberDraft } from './NumberInput';
 import { MeleeCard } from './MeleeCard';
+import { CanisterCard } from './CanisterCard';
 import { AirstrikeCard } from './AirstrikeCard';
 import { BeamCard } from './BeamCard';
 import { BeamPreBufferCard } from './BeamPreBufferCard';
@@ -371,7 +372,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
   hidePreview = false,
   onFocusStage,
 }) => {
-  const [clusterView, setClusterView] = useState<'physics' | 'targets' | 'action'>('physics');
+  const [clusterView, setClusterView] = useState<'physics' | 'targets' | 'action' | 'sounds'>('physics');
 
   const body = project.body;
   const clustlet = body.clustlet;
@@ -399,7 +400,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
     project.teleport,
     body.fuse,
     fireSequenceMissileActive(project),
-    project.specialSubtype
+    project.specialSubtype,
+    !!project.canister
   );
   // A Worm Strike still uses the flyover header, but WA ignores the dropped
   // body (physics, action, burst, sprite). Keep those values in the project so
@@ -1842,6 +1844,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <Zap className={`h-3 w-3 ${clusterView === 'action' ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
                     <span>Bit Action: {bitActionTitle}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setClusterView('sounds')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      clusterView === 'sounds'
+                        ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/35 dark:bg-stone-800 dark:text-white'
+                        : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    <Volume2 className={`h-3 w-3 ${clusterView === 'sounds' ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
+                    <span>{__t("Bit Sounds")}</span>
+                  </button>
                 </div>
               </div>
 
@@ -1965,7 +1979,6 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       {bitNum('speed_pct', 'Bit Speed', 'clusters.bit.speed_pct', 100, 'Initial launch speed percentage.', { min: 0, max: 300, unit: '%' })}
                       {bitNum('explosion_bias', 'Bit Blast Bias', 'clusters.bit.explosion.bias', 0, 'Vertical elevation bias of child blasts.')}
                       {bitNum('explosion_variation', 'Bit Damage Spread', 'clusters.bit.explosion.variation', 0, 'Random variation applied to child damage.')}
-                      {bitNum('flight_sound', 'Bit Flight Sound', 'clusters.bit.flight_sound', 0, 'Native sound ID looped in flight.')}
 
                       <div>
                         <TooltipLabel
@@ -2052,21 +2065,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         code="clusters.bit.explode_on_space"
                         desc={__t("Allows detonating airborne cluster bits by pressing Space.")}
                       />
-                      <CheckboxCard
-                        checked={!!clustlet.explosion_sound_enabled}
-                        onChange={(v) => updateClustlet({ explosion_sound_enabled: v })}
-                        label={__t("Pre-Blast Warning Sound")}
-                        code="clusters.bit.explosion_sound"
-                        desc={__t("Plays a native sound shortly before a cluster bit's timed explosion.")}
-                      />
                     </div>
-
-                    {clustlet.explosion_sound_enabled && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl bg-stone-50/70 p-3.5 dark:bg-stone-950/40">
-                        {bitNum('explosion_sound', 'Warning Sound ID', 'clusters.bit.explosion_sound.sound', 0, 'Native sound ID played before detonation.')}
-                        {bitNum('explosion_sound_before', 'Lead Time', 'clusters.bit.explosion_sound.before', 0, 'Milliseconds before detonation to play the sound.', { min: 0, step: 100, unit: 'ms' })}
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -2159,7 +2158,6 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         {bitNum('bounciness', 'Bit Bounciness', 'clusters.bit.bounce.bounciness', 0, '0 matches standard grenade bounciness.', { min: 0, max: 100 })}
                         {bitNum('bounce_terrain_keep_speed_pct', 'Speed Kept on Bounce', 'clusters.bit.bounce.terrain_keep_speed_pct', 75, 'Velocity preserved when bouncing off terrain.', { min: 0, max: 100, unit: '%' })}
                         {bitNum('bounces', 'Max Bounces', 'clusters.bit.bounce.max_bounces', 0, 'Detonate on Nth bounce (0 keeps normal fuse timing).', { min: 0, max: 20 })}
-                        {bitNum('bounce_sound', 'Bounce Sound', 'clusters.bit.bounce.sound', 0, 'Native sound ID played on bounce (0 = silent).')}
                         {bitNum('bounce_contact_sides', 'Counted Impact Sides', 'clusters.bit.bounce.contact_sides', 0, 'Native side mask for bounce limit and contact blasts.')}
                         {bitNum('bounce_extra_reverse_chance_pct', 'Extra Rebound Chance', 'clusters.bit.bounce.extra_reverse_chance_pct', 0, 'Chance for an extra horizontal direction flip.', { min: 0, max: 100, unit: '%' })}
                       </div>
@@ -2252,7 +2250,6 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           {bitRoamNum('edge_jump_angle_deg', 'Edge Jump Angle', 'clusters.bit.roam.edge_jump.angle_deg', 'Launch angle when leaping off a ledge.', { step: 1, unit: 'deg' })}
                           {bitRoamNum('edge_jump_speed', 'Edge Jump Speed', 'clusters.bit.roam.edge_jump.speed', 'Nominal edge-jump speed in px/frame.', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
-                          {bitRoamNum('edge_jump_sound', 'Edge Jump Sound', 'clusters.bit.roam.edge_jump.sound', 'Native sound ID played at ledge jumps (0 = silent).')}
                         </div>
                       </div>
 
@@ -2261,7 +2258,6 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           {bitRoamNum('jump_angle_deg', 'Jump Angle', 'clusters.bit.roam.jump.angle_deg', 'Launch angle for regular hops.', { step: 1, unit: 'deg' })}
                           {bitRoamNum('jump_speed', 'Jump Speed', 'clusters.bit.roam.jump.speed', 'Nominal jump speed in px/frame.', { min: 0, max: 10, step: 0.06, unit: 'px/f' })}
-                          {bitRoamNum('jump_sound', 'Jump Sound', 'clusters.bit.roam.jump.sound', 'Native sound ID played on hop (0 = silent).')}
                         </div>
                       </div>
 
@@ -2307,7 +2303,6 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
                       <SubSectionTitle title={__t("Bit Digging Settings")} code="clusters.bit.dig" />
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                        {bitDigNum('sound', 'Dig Sound', 'clusters.bit.dig.sound', 'Native digging sound ID.')}
                         {bitDigNum('dive_sprite', 'Dive Sprite', 'clusters.bit.dig.dive_sprite', 'Stock sprite ID shown while diving into terrain.')}
                         {bitDigNum('sprite_1', 'Digging Frame 1', 'clusters.bit.dig.sprite_1', 'Native digging sprite frame 1.')}
                         {bitDigNum('sprite_2', 'Digging Frame 2', 'clusters.bit.dig.sprite_2', 'Native digging sprite frame 2.')}
@@ -2315,6 +2310,48 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       </div>
                     </div>
                   )}
+
+                </div>
+              )}
+
+              {clusterView === 'sounds' && (
+                <div className="space-y-4">
+                  <div className="space-y-3">
+                    <SubSectionTitle
+                      title={__t("Flight & Blast Sounds")}
+                      code="clusters.bit.flight_sound, clusters.bit.explosion_sound"
+                      desc={__t("Native WA sample ids for the bit itself: the loop it hums in flight and the warning it plays before a timed blast.")}
+                      right={<Volume2 className="h-4 w-4 text-forge-500" aria-hidden="true" />}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      {bitNum('flight_sound', 'Bit Flight Sound', 'clusters.bit.flight_sound', 0, 'Native sound ID looped while the bit flies (0 = silent).', { min: 0 })}
+                      {bitNum('explosion_sound', 'Warning Sound ID', 'clusters.bit.explosion_sound.sound', 0, 'Native sound ID played before the bit detonates.', { min: 0 })}
+                      {bitNum('explosion_sound_before', 'Warning Lead Time', 'clusters.bit.explosion_sound.before', 0, 'Milliseconds before detonation to play the warning sound.', { min: 0, step: 100, unit: 'ms' })}
+                      <div className="flex items-end">
+                        <CheckboxCard
+                          checked={!!clustlet.explosion_sound_enabled}
+                          onChange={(v) => updateClustlet({ explosion_sound_enabled: v })}
+                          label={__t("Play Pre-Blast Warning")}
+                          code="clusters.bit.explosion_sound.enabled"
+                          desc={__t("Plays the warning sound shortly before a timed bit explosion.")}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
+                    <SubSectionTitle
+                      title={__t("Bit Action Sounds")}
+                      code="clusters.bit.bounce.sound, clusters.bit.roam, clusters.bit.dig.sound"
+                      desc={__t("Sounds each bit behaviour plays. Values are kept when you switch the bit action, so all four rows stay editable.")}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      {bitNum('bounce_sound', 'Bounce Sound', 'clusters.bit.bounce.sound', 0, 'Native sound ID played on bounce (0 = silent).', { min: 0 })}
+                      {bitRoamNum('edge_jump_sound', 'Edge Jump Sound', 'clusters.bit.roam.edge_jump.sound', 'Native sound ID played at ledge jumps (0 = silent).', { min: 0 })}
+                      {bitRoamNum('jump_sound', 'Jump Sound', 'clusters.bit.roam.jump.sound', 'Native sound ID played on hop (0 = silent).', { min: 0 })}
+                      {bitDigNum('sound', 'Dig Sound', 'clusters.bit.dig.sound', 'Native digging sound ID (0 = silent).', { min: 0 })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -3328,6 +3365,12 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       )}
 
       {/* PANEL 8: Lua Script */}
+      {normalizedTab === 'canister' && (
+        <div className="p-4 sm:p-5">
+          <CanisterCard project={project} onChange={onChange} />
+        </div>
+      )}
+
       {normalizedTab === 'melee' && (
         <div className="p-4 sm:p-5">
           <MeleeCard project={project} onChange={onChange} />

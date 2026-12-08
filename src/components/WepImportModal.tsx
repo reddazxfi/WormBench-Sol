@@ -31,6 +31,9 @@ export const WepImportModal: React.FC<WepImportModalProps> = ({ isOpen, onClose,
   // Default to the file itself: it preserves every native field. Unchecking
   // falls back to the decoded donor + named overrides below.
   const [useWepFile, setUseWepFile] = useState(true);
+  // A canister's four-word style has no named record keys, so dropping the file
+  // would rebuild a launcher body in bytes this weapon class never reads.
+  const isCanister = !!parseResult?.projectState.canister;
 
   if (!isOpen) return null;
 
@@ -468,14 +471,23 @@ end,`,
             <label className="flex items-start gap-3 p-3.5 rounded-xl border border-forge-300 dark:border-forge-800/60 bg-forge-50/40 dark:bg-forge-950/20 cursor-pointer">
               <input
                 type="checkbox"
-                checked={useWepFile}
+                checked={isCanister ? true : useWepFile}
+                disabled={isCanister}
                 onChange={(e) => setUseWepFile(e.target.checked)}
-                className="mt-0.5 rounded text-forge-600 focus:ring-forge-500"
+                className="mt-0.5 rounded text-forge-600 focus:ring-forge-500 disabled:opacity-60"
               />
               <div className="space-y-1">
-                <div className="text-xs font-bold text-forge-900 dark:text-forge-200">{__t("Use .wep weapon file")}</div>
+                <div className="text-xs font-bold text-forge-900 dark:text-forge-200">
+                  {isCanister
+                    ? __t("Use .wep weapon file (required)")
+                    : __t("Use .wep weapon file")}
+                </div>
                 <p className="text-[11px] leading-relaxed text-forge-800/80 dark:text-forge-300/80">
-<Rich text="Emits <code>{wepPath}</code> and copies the original file into the bundle. Record fields you change in the editor are applied as named overrides on top of it. Uncheck to rebuild the record from the decoded values instead." vars={{ wepPath: `wep = "weps/${sanitizeWepFileName(parseResult.wepFileName || fileName)}"` }} />
+                  {isCanister ? (
+                    <Rich text="A canister's style lives in four words of this file, not in named record fields. The editor patches those words into the original file at export, so the file cannot be dropped." />
+                  ) : (
+                    <Rich text="Emits <code>{wepPath}</code> and copies the original file into the bundle. Record fields you change in the editor are applied as named overrides on top of it. Uncheck to rebuild the record from the decoded values instead." vars={{ wepPath: `wep = "weps/${sanitizeWepFileName(parseResult.wepFileName || fileName)}"` }} />
+                  )}
                 </p>
               </div>
             </label>
@@ -496,7 +508,7 @@ end,`,
               if (!parseResult?.success) return;
               const patch: Partial<WeaponProject> = { ...parseResult.projectState };
               if (parseResult.wepFile) {
-                patch.useWepFile = useWepFile;
+                patch.useWepFile = isCanister ? true : useWepFile;
                 patch.wepFile = parseResult.wepFile;
                 patch.wepFileName = parseResult.wepFileName;
               } else {
@@ -552,7 +564,11 @@ end,`,
             }}
             className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-forge-600 hover:bg-forge-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-sm transition-all cursor-pointer"
           >
-            <span>{useWepFile && parseResult?.wepFile ? __t('Apply .wep Record') : __t('Apply Decoded Record')}</span>
+            <span>
+              {(isCanister || useWepFile) && parseResult?.wepFile
+                ? __t('Apply .wep Record')
+                : __t('Apply Decoded Record')}
+            </span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

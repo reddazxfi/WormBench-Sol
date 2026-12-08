@@ -54,5 +54,9 @@
   "Upward lift on this strike's throw, in px per frame (positive is up).": "Elevación hacia arriba del lanzamiento de este golpe, en px por fotograma (positivo es arriba).",
   "Voice priority: a higher value may replace a lower one when the voice pool is full. The engine's own default is 8.": "Prioridad de canal: un valor mayor puede reemplazar a uno menor cuando el grupo de canales está lleno. El valor por defecto del motor es 8.",
   "WA id or your own WAV": "ID de WA o tu propio WAV",
-  "WA's own sample id, used while no WAV is loaded. 0 is silent.": "ID de muestra propio de WA, usado mientras no hay WAV cargado. 0 es silencio."
+  "WA's own sample id, used while no WAV is loaded. 0 is silent.": "ID de muestra propio de WA, usado mientras no hay WAV cargado. 0 es silencio.",
+  "Actors": "Actores",
+  "Choose which entity classes the melee scan box hurts when a strike lands.": "Elige qué clases de entidad daña la caja cuerpo a cuerpo cuando acierta un golpe.",
+  "Hit Targets": "Objetivos del golpe",
+  "Actors and objects inside the scan box receive a native hit with the strike damage, throw, and hit kind.": "Los actores y objetos dentro de la caja reciben un impacto nativo con el daño, empuje y tipo del golpe."
 }

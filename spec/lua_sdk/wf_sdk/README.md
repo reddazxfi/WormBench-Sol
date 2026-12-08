@@ -89,7 +89,10 @@ game frames.
   half-widths; this module stores the doubled full widths `wa.draw.ribbon`
   wants.
 - When the round disappears, the ribbon sheds one point every `vanish` frames
-  from the oldest end.
+  from the oldest end. A round that is hit or lands while standing still gets
+  no further `post` frame, so the module never sees it go: `trail.remaining(t,
+  now)` is the count it would still draw for that trail, for a consumer that
+  sheds its own copy of the points.
 - `trail.sample(id, x, y, vx, vy)` is the fill for a Lua actor; WA missiles are
   sampled from `trail.install`'s own frame callback.
 

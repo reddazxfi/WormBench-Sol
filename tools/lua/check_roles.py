@@ -50,7 +50,7 @@ wa = {
   land = { solid = function() return false end },
   actors = { spawn = function() error("no actor expected in a pre frame") end },
 }
-package.preload["wf-lib/holds"] = function() return { PX_POSTURE = {}, PX_HANDS = {} } end
+package.preload["wf-lib/holds"] = function() return { PX_POSTURE = {}, PX_LEVEL = {}, PX_HANDS = {} } end
 package.preload["wf-lib/wfws_swing"] = function() return assert(loadfile(%r))() end
 package.preload["wf-lib/wfws_trail"] = function() return assert(loadfile(%r))() end
 """ % (str(SWING).replace("\\", "/"), str(TRAIL).replace("\\", "/"))

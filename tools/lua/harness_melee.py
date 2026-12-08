@@ -130,8 +130,17 @@ wa.world.set_turn_clock = lambda ms: EVENTS.append(("turn_clock", ms))
 wa.worms = lua.table()
 wa.worms.all = all_worms
 MINES = []
+ACTORS = []
+CRATES = []
+OIL = []
 wa.mines = lua.table()
 wa.mines.all = lambda: lua.table_from(MINES)
+wa.actors = lua.table()
+wa.actors.all = lambda: lua.table_from(ACTORS)
+wa.crates = lua.table()
+wa.crates.all = lambda: lua.table_from(CRATES)
+wa.oil = lua.table()
+wa.oil.all = lambda: lua.table_from(OIL)
 wa.math = lua.table()
 wa.math.sin = math.sin
 wa.math.cos = math.cos
@@ -912,6 +921,99 @@ check(
     tazed_melee_mines == [8801],
     f"tazed_melee_mines={tazed_melee_mines}",
 )
+MINES.clear()
+WORM["weapon"] = "test.bat"
+
+# ---- Melee scans actors (default on) and object targets (mines, crates, oil) ----
+OBJ_HITS = []
+
+
+def make_obj(kind, oid, x, y, accept=True):
+    t = lua.table()
+    t["id"] = oid
+    t["x"] = x
+    t["y"] = y
+
+    def obj_hit(_self, dmg, vx, vy, hit_kind):
+        OBJ_HITS.append((kind, oid, float(dmg), float(vx), float(vy), str(hit_kind)))
+        return accept
+
+    t["hit"] = obj_hit
+    return t
+
+
+ACTORS.append(make_obj("actor", 301, 1020, 1000, accept=True))
+ACTORS.append(make_obj("actor", 302, 1022, 1000, accept=False))
+ACTORS.append(make_obj("actor", 303, 1200, 1000, accept=True))
+CRATES.append(make_obj("crate", 401, 1020, 1000, accept=True))
+OIL.append(make_obj("oil", 501, 1020, 1000, accept=True))
+MINES.append(make_obj("mine", 601, 1020, 1000, accept=True))
+
+# Default targets: worms=true, actors=true, mines/crates/oil=false
+actor_default_spec = build_spec(
+    weapon="test.actor_default",
+    hits=[{"frame": 2, "damage": 25}, {"frame": 2, "damage": 25}],
+)
+sb.hold(ctx, actor_default_spec)
+WORM["weapon"] = "test.actor_default"
+VICTIM["hp"] = 100
+WORLD["frame"] = 1100
+step(1100)
+step(1101, space=True)
+for n in range(1102, 1106):
+    step(n, space=True)
+
+check(
+    "default melee hits in-box actors via a:hit with baseball_bat kind and skips crates/oil/mines",
+    len(OBJ_HITS) == 4
+    and all(h[0] == "actor" and h[1] in (301, 302) and h[2] == 25.0 and math.isclose(h[3], 3.0) and math.isclose(h[4], -1.0) and h[5] == "baseball_bat" for h in OBJ_HITS),
+    f"OBJ_HITS={OBJ_HITS}",
+)
+check(
+    "default melee still hits worms alongside actors",
+    VICTIM["hp"] == 50,
+    f"VICTIM hp={VICTIM['hp']}",
+)
+
+# Custom targets: worms=false, actors=false, mines=true, crates=true, oil=true, hit_kind=taze
+OBJ_HITS.clear()
+VICTIM["hp"] = 100
+custom_targets_spec = build_spec(
+    weapon="test.custom_targets",
+    hits=[{"frame": 2, "damage": 15}],
+)
+custom_targets_spec["melee"]["hit_kind"] = "taze"
+custom_targets_spec["melee"]["targets"] = lua.table_from({
+    "worms": False,
+    "actors": False,
+    "mines": True,
+    "crates": True,
+    "oil": True,
+})
+sb.hold(ctx, custom_targets_spec)
+WORM["weapon"] = "test.custom_targets"
+WORLD["frame"] = 1200
+step(1200)
+step(1201, space=True)
+for n in range(1202, 1206):
+    step(n, space=True)
+
+check(
+    "custom melee targets honor worms=false/actors=false and hit mines/crates/oil with custom hit_kind",
+    len(OBJ_HITS) == 3
+    and [(h[0], h[1], h[2], h[5]) for h in OBJ_HITS] == [
+        ("mine", 601, 15.0, "taze"),
+        ("crate", 401, 15.0, "taze"),
+        ("oil", 501, 15.0, "taze"),
+    ]
+    and all(math.isclose(h[3], 3.0) and math.isclose(h[4], -1.0) for h in OBJ_HITS)
+    and VICTIM["hp"] == 100,
+    f"OBJ_HITS={OBJ_HITS}, victim_hp={VICTIM['hp']}",
+)
+
+ACTORS.clear()
+CRATES.clear()
+OIL.clear()
 MINES.clear()
 WORM["weapon"] = "test.bat"
 

@@ -639,9 +639,13 @@ if (!existsSync(LIBS_DIR)) {
       },
     } as WeaponProject);
     check(
-      'Homing Arrow Lua zeroes homing.sprite (inherit uses sb.flight) and emits homing trail 131',
-      homingLua.includes('          sprite = 0,') &&
-        homingLua.includes('            sprite = 131,'),
+      'Homing Arrow Lua diffs against stock.homing_missile, zeroes homing.sprite (inherit uses sb.flight), and never leaks #259',
+      homingImport.project.useWepFile === false &&
+        !homingImport.project.wepFile &&
+        homingLua.includes('copy_from = "stock.homing_missile",') &&
+        homingLua.includes('          sprite = 0,') &&
+        homingLua.includes('          sprite = 131,') &&
+        !homingLua.includes('259'),
     );
   }
   const explosiveArrow = bowsLib.weapons.find((w) => w.name.includes('Explosive Arrow'));

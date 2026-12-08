@@ -218,6 +218,16 @@ const has = (lua: string, text: string) => lua.includes(text);
   const withHold = built('cluster_bomb');
   const held = generateLuaCode({ ...withHold, hold: { ...withHold.hold!, enabled: true, sheet: 'sprites/hold.png' } });
   check('hold art keeps its own posture', !has(held, 'hold_as') && has(held, 'worm_sprites = holds.PX_POSTURE'));
+  const dynBuilt = built('dynamite');
+  const dynHeld = generateLuaCode({ ...dynBuilt, hold: { ...dynBuilt.hold!, enabled: true, sheet: 'sprites/hold.png' } });
+  check(
+    'dynamite hold art replaces wdynlnk with holds.PX_LEVEL',
+    !has(dynHeld, 'hold_as') &&
+      has(dynHeld, 'wdynlnk = holds.PX_LEVEL.weaponlnk,') &&
+      has(dynHeld, 'wdynlnku = holds.PX_LEVEL.weaponlnku,') &&
+      has(dynHeld, 'wdynlnkd = holds.PX_LEVEL.weaponlnkd,') &&
+      has(dynHeld, 'weaponlnk = holds.PX_LEVEL.weaponlnk,'),
+  );
   check('an untouched cluster bomb lends no pose', !has(generateLuaCode(projectFor('cluster_bomb')), 'hold_as'));
 }
 

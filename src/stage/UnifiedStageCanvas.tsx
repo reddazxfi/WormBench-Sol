@@ -461,6 +461,9 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const packClusterImgRef = useRef<HTMLImageElement | null>(null);
     const packClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockMainImgRef = useRef<HTMLImageElement | null>(null);
+    // A thrown or placed mine becomes a MineEntity in the engine, which always
+    // draws the stock mine sheet, never the weapon's missile or grenade art.
+    const stockMineImgRef = useRef<HTMLImageElement | null>(null);
     const stockMainHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
@@ -558,6 +561,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           : recordField(project, 'missile.sprite', project.body.sprite);
       stockMainImgRef.current = loadImg(
         stockSpritePreviewFor(mainSpriteRaw)?.url,
+        bump,
+      );
+      stockMineImgRef.current = loadImg(
+        stockSpritePreviewFor('mine')?.url,
         bump,
       );
       stockMainHomingImgRef.current = loadImg(
@@ -1109,7 +1116,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             }
           }
         }
-      } else if (activeProjPlan && shotTick >= 0 && !project.terrainStamp?.enabled) {
+      } else if (activeProjPlan && !isThrownMine && shotTick >= 0 && !project.terrainStamp?.enabled) {
         const digLandCfg =
           project.digLand?.enabled && supportsDigLand(project)
             ? mergeDigLandConfig(project.digLand)
@@ -1291,10 +1298,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
               });
           drawFlightSprite(ctx, sprImg, pose, at.x, at.y);
         } else {
-          const stockMine = stockSpritePreviewFor(
-            recordField(project, 'missile.sprite', project.body.sprite),
-          );
-          const stockMineImg = stockMainImgRef.current;
+          const stockMine = stockSpritePreviewFor('mine');
+          const stockMineImg = stockMineImgRef.current;
           if (stockMine && stockMineImg?.complete && stockMineImg.naturalWidth > 0) {
             drawNativeStrip(ctx, stockMineImg, {
               x: at.x,
@@ -1903,10 +1908,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               swapImgRef.current.naturalWidth > 0;
             const customDropImg = swDropReady ? swapImgRef.current : missileImgRef.current;
             const activeDropRole = swDropReady && swDrop ? swDrop : dropCfg;
-            const stockDrop = stockSpritePreviewFor(
-              recordField(project, 'missile.sprite', project.body.sprite),
-            );
-            const stockDropImg = stockMainImgRef.current;
+            // Placed mines are MineEntities too, so they use the mine sheet
+            // rather than whatever the weapon fires.
+            const stockDrop = stockSpritePreviewFor('mine');
+            const stockDropImg = stockMineImgRef.current;
             if (
               dropCfg?.enabled &&
               dropCfg.mode === 'custom' &&
@@ -2158,7 +2163,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
           }
         } else if (isHitscan && !seqCfg) {
-          if (shotTick >= 0) {
+          if (shotTick >= 0 && !isThrownMine) {
             for (const ray of hitscanRays) {
               const age = ff - ray.dispatchFrame;
               if (age >= 0 && age < 14 && ray.hitWormId) {
@@ -2261,7 +2266,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           }
 
           // Terrain stamps for landed rounds
-          if (shotTick >= 0 && stampEnabled) {
+          if (shotTick >= 0 && stampEnabled && !isThrownMine) {
             for (const r of rounds) {
               const lf = ff - r.dispatchFrame;
               if (lf < r.impactIdx) continue;
@@ -2283,8 +2288,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
           }
 
-          // Target worm hits
-          if (shotTick >= 0) {
+          // Target worm hits. A thrown mine does not use the ballistic impact,
+          // so its damage must come from the mine blast, never from this path.
+          if (shotTick >= 0 && !throwCfg) {
             for (const w of liveTargets) {
               let bestAge = -1;
               let dmgText: string | undefined;
@@ -3408,10 +3414,14 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
  }
  if (!activeEmitterSimIds.has('muzzle')) muzzleSimRef.current = null;
  if (standaloneBlastAgeRef.current >= 0) {
+ // The manual Explode test plays where the weapon actually lands: a thrown
+ // mine detonates at its landing point, not at the camera centre.
+ const blastX = throwCfg && mineFlight ? mineFlight.landedX : Math.round(cam.cx);
+ const blastY = throwCfg && mineFlight ? mineFlight.landedY : Math.round(cam.cy);
  renderExplosionBurst(
  ctx,
- Math.round(cam.cx),
- Math.round(cam.cy),
+ blastX,
+ blastY,
  standaloneBlastAgeRef.current,
  { ...expCfg, enabled: true },
  fxAssets,

@@ -855,6 +855,9 @@ export default function App() {
   };
 
   const updateProject = (patch: Partial<WeaponProject>) => {
+    if (patch.burst !== undefined && patch.burst !== 'clusters') {
+      setPreviewFlightRole((cur) => (cur === 'clusters' || cur === 'homing_bit' ? 'auto' : cur));
+    }
     setPack((prev) => {
       const current = prev.weapons[activeIndex] ?? prev.weapons[0];
       const donor =
@@ -874,6 +877,7 @@ export default function App() {
   const selectWeapon = (index: number) => {
     const next = Math.max(0, Math.min(pack.weapons.length - 1, index));
     setActiveIndex(next);
+    setPreviewFlightRole('auto');
   };
 
   const addBlankWeapon = () => {

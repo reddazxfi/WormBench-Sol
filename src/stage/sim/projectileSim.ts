@@ -419,8 +419,7 @@ function attachClustersIfNeeded(
 ): SimulatedRound {
   const showClusters =
     project.burst === 'clusters' ||
-    previewRole === 'clusters' ||
-    previewRole === 'homing_bit';
+    (project.burst !== 'fire' && (previewRole === 'clusters' || previewRole === 'homing_bit'));
   if (!showClusters) return round;
 
   const isHomingBit = bitActionOf(project) === 'homing' || previewRole === 'homing_bit';

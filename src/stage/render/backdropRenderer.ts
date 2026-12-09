@@ -383,8 +383,8 @@ function paintStaticTerrain(
 
   // Main ground island body
   const slicedGrass = theme.grassStrip ? sliceWaGrassCanvas(theme.grassStrip) : null;
-  const islandLeft = 64;
-  const islandWidth = 1152;
+  const islandLeft = 0;
+  const islandWidth = WORLD_W;
   const islandHeight = WATER_Y - GROUND_Y + 32;
   if (theme.terrainTile) {
     fillTiled(ctx, theme.terrainTile, islandLeft, GROUND_Y, islandWidth, islandHeight);

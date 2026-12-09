@@ -163,7 +163,6 @@
   "Optional numeric sprite ID or internal name override. Leave blank to use the preset above.": "Необязательное переопределение числового id спрайта или внутреннего имени. Оставьте пусто, чтобы использовать пресет выше.",
   "Optional pack PNG replacing the flyover plane (top-level plane claim key, as in PX SetSpriteOverride 704 / Banana Express).": "Необязательный PNG бандла, заменяющий самолёт пролёта (ключ объявления верхнего уровня, как в PX SetSpriteOverride 704 / Banana Express).",
   "Percentage of velocity preserved when bouncing off terrain.": "Процент скорости, сохраняемый при отскоке от рельефа.",
-  "Plays a native sound shortly before a cluster bit's timed explosion.": "Воспроизводит встроенный звук незадолго до взрыва кластерного бита по таймеру.",
   "Plays a sound shortly before a timed explosion goes off.": "Воспроизводит звук незадолго до взрыва по таймеру.",
   "Preset launch speed multiplier. Set to 0 to charge power manually with Space (Bazooka style); values above 100% are allowed.": "Множитель заданной скорости запуска. Поставьте 0, чтобы заряжать силу вручную пробелом (в стиле Bazooka); значения выше 100% допустимы.",
   "Replaces the stock trail sprite for this weapon; density and speed above still apply.": "Заменяет стандартный спрайт следа для этого оружия; плотность и скорость выше всё равно применяются.",

@@ -1,5 +1,6 @@
 import type { EmitterConfig, EmitterRingConfig, EmitterTrailConfig, WeaponProject } from '../types/weapon';
 import { fireSequenceMissileActive } from './fireSequence';
+import { supportsMineLaunch } from './mineLaunch';
 
 /**
  * PX's effect manager as a live emitter. The numbers below are its own:
@@ -178,15 +179,18 @@ export function supportsEmitter(project: WeaponProject): boolean {
 }
 
 /**
- * Placed mines have a physical mine entity tracked via `on_place` + `fx.tracker{ group = wa.mines }`.
+ * Placed or thrown mines have a physical mine entity tracked via `fx.tracker{ group = wa.mines }`.
  */
 export function supportsEmitterMine(project: WeaponProject): boolean {
-  return project.fireType === 'drop' && !project.body.fuse;
+  return (
+    (project.fireType === 'drop' && !project.body.fuse) ||
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
+  );
 }
 
 /**
- * `anchor = 'round'` follows a missile WA builds from this record, or a placed
- * mine entity via `on_place` + `fx.tracker{ group = wa.mines }`.
+ * `anchor = 'round'` follows a missile WA builds from this record, or a placed/thrown
+ * mine entity via `fx.tracker{ group = wa.mines }`.
  */
 export function supportsEmitterRound(project: WeaponProject): boolean {
   if (project.canister) return false;
@@ -197,7 +201,8 @@ export function supportsEmitterRound(project: WeaponProject): boolean {
       !project.teleport &&
       !!project.airstrike?.enabled &&
       (project.airstrike.payload?.kind ?? 'missile') === 'missile') ||
-    fireSequenceMissileActive(project)
+    fireSequenceMissileActive(project) ||
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
   );
 }
 

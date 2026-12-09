@@ -5559,3 +5559,102 @@ A Worm Strike keeps only the native flyover editable. `RecordEditor.tsx` detects
 - **Per-role swaps across all 6 builder windows:** `FlightRoleArt` gains `swap?: FlightSpriteSwapConfig` and per-role `offsetX`/`offsetY`. `luaGenerator.ts` emits `swap = { ... }` for `main` (`flight_swap.png`), `bit` (`bit_swap.png`), `homing` (`homing_swap.png`), `homing_bit` (`homing_bit_swap.png`), `roam` (`roam_swap.png`), and `dig` (`dig_swap.png`), with swap trails under `trail_<role>_swap.png`. An inheriting `bits` role (`mode === 'inherit'`) can either inherit `main.swap` directly via `bits = "inherit"` or opt into its own `bits.swap` (expanding `bits = { sheet = <main>, swap = ... }`), and `importFeatures.ts` preserves `mode: 'inherit'` on re-import.
 - **SDK (`wfws_sprite_builder.lua`, `wfws_scripts.lua`):** `resolve()` resolves `o.swap` recursively (inheriting the owning role's `trail` when the swap omits its own) and `dig_settings` resolves `dig.swap`. `M.flight` collects watched key names deterministically at install time, tracks per-missile/per-key release-then-press edges (`swap_armed[id][k]`, `swap_edge[id][k]`), tests `digit` as `~= nil`, and latches `swapped[id][cfg]` per resolved role table via `swap_art`. `M.owner_ride` reads `opts.dismount_key` with the same `digit ~= nil` check.
 - **UI (`HoldPreview.tsx`, `OwnerRideCard.tsx`, `UnifiedStageCanvas.tsx`):** Replaced the bottom Slot-1-only swap card with an inline **Change sprite to** bar (trigger mode + key dropdown / ms threshold) and a `[ This role's art ]` / `[ Swapped art ]` switch on the **Editing Role** strip that retargets the asset bar, brush trail, 50 Hz preview, offset sliders, and animation grid. Hotbar slots with an active swap show an amber dot. `OwnerRideCard` adds the dismount key dropdown next to `Dismount on key`.
+
+---
+
+## Thrown mines: aiming a dropped weapon without a `wfws` record change
+
+A mine donor is `fireType === 'drop'` with `body.fuse` off. WA places the round at
+the worm's feet on fire, at rest and with no aim or power, so the round can never
+be thrown. The obvious fixes were both worse than doing nothing.
+
+- Reclassifying `fires.method` makes the round a thrown missile, but it stops
+  being a mine: the record's blast, proximity radius and `mine.detects` mask no
+  longer apply, and a modder who wanted a mine gets a grenade.
+- Hook `wa.mines.spawn` with `host(root, name, fn)` and the editor owns an SDK
+  function for every weapon in the pack, including ones that never touch a mine.
+
+`on_fire` runs *after* WA has already placed the mine, so the one place that can
+add an aimed round without touching the record is `on_fire` itself. `firing.mines`
+(`spec/lua_sdk/wfws_sdk/lib/wfws_firing.lua`) is that entry point: it mirrors
+`firing.actor` (pellets, spread, offset, standoff, `scale_by_power`, launch sound,
+shot counter) and calls `wa.mines.spawn{ ... }` once per pellet. The spawned entity
+is a stock `MineEntity`, so it arms, triggers and explodes through the engine's own
+mine code. The trade is explicit and in the card copy: the placed mine still
+appears, and this adds a second one per shot.
+
+### Why no gravity or launch multiplier needed exposing
+
+The concern was that a landing mine loses the physics block (gravity, wind,
+bounce) because the record is a mine. It does not. `apply.rs` calls
+`crate::mine::claim` with `bounce_pct: None, gravity_pct: None, wind_pct: None`,
+so for a Lua-claimed mine the engine leaves `record physics.*` untouched; the
+`mine.proximity` (0x3C), `mine.arm` (0x40), `mine.detects` (0x44) and `mine.fuse`
+(0x48) offsets, plus `MINE_BOUNCE_X` (0x6C), `MINE_BOUNCE_Y` (0x70) and
+`MINE_WIND` (0x74), all keep their own values. Only launch speed, standoff and
+offset are needed to compensate, and that is all the card exposes.
+
+`damage` is written only when it differs from the record's blast, because
+`explode_with_tune` treats a spawn `damage > 0` as an override of blast power.
+Leaving the field alone keeps the record as the single source of truth for the
+placed mine and the thrown one.
+
+### Emission shape
+
+`buildMineRows` emits a `MINE` table next to the `weapons.replace` call and
+`on_fire` becomes one line:
+
+```lua
+local firing = require("wf-lib/wfws_firing")
+local MINE = {
+  weapon = ctx.id,
+  speed = 14,
+  scale_by_power = true, -- only when switched on
+  mine = { triggered = true, arm = 1000, damage = 0 },
+}
+```
+
+Header keys (`weapon`, `speed`, `scale_by_power`, `standoff`, `offset`) and mine
+keys (`triggered`, `arm`, `fuse`, `radius`, `damage`, `dud_proof`,
+`terrain_keep_speed_pct`) are both diffed against the record's `arm_delay_ms`,
+`trigger_delay_ms`, `proximity` and `damage`, so an untouched card writes nothing
+beyond `speed`. `DEFAULT_MINE_LAUNCH.scaleByPower` is `false` for the same reason:
+an absent `scale_by_power` has to read back as the value the card would send, or
+the import round trip flips it on.
+
+`usesMineLaunch` requires a plain `on_fire`, no carried or custom handler and no
+fire sequence, and `supportsMineLaunch` requires `fireType === 'drop'`, no
+`body.fuse` and no `canister`. A burst and a mine can both be enabled; the burst
+owns the single `on_fire` and the card says so.
+
+### Wiring that the first pass missed
+
+- `EffectsWorkspace.tsx` is not mounted by the live shell. The workbench renders
+  its FX libraries from `WorkbenchWindowManager.tsx` (`EffectsWindowContent`), so
+  the sub-tab and the card had to be added there as well as in the registry
+  (`workbenchPanels.ts`, keywords plus the sub-tab list).
+- `firing.mines` needs `wfws.sdk`, and the dependency table did not list it. The
+  generator emitted `require("wf-lib/wfws_firing")` with no matching declaration,
+  which `checkLua` correctly reported as a blocking `undeclared-require`. The fix is one line in `autoDependenciesForProject`,
+  `if (usesMineLaunch) out.push({ id: 'wfws.sdk', reason: 'thrown mine launcher' })`,
+  gated by the same predicate `generateLuaCode` uses. Two traps made this look
+  fixed when it was not: the first attempt was appended next to the push rather
+  than kept, so the predicate ran and nothing was pushed, and the dev server kept
+  serving the old module until it was restarted. `check_mine_launch.ts` now
+  asserts the manifest line and a clean `undeclared-require` result, so the
+  require and its declaration cannot drift apart again.
+
+### Validation
+
+`tools/check_mine_launch.ts` covers gating, merge (a stored `0` survives), default
+emission, per-key emission, dynamite rejection, `power`/`hitscan` + `firing.sequence`
+composition (Mine Launcher / Mine Uzi), launch WAV placement, and full export/import round trips. `tools/lua/harness_firing.py` cases 14aa-14ad drive
+every card key and sequence mode into `wa.mines.spawn` and assert that an untouched card passes no
+overrides. The stage draw path adds a ballistic dashed arc from the `wfws_firing.mines` spawn point plus a landing ring at `proximity * 0.6` across `power`, `hitscan`, and `drop` while `mineLaunch.enabled`.
+
+### Thrown Mine launcher & Mine Uzi follow-up fixes
+
+- Broadened `supportsMineLaunch` to `power` (excluding canister/melee) and `hitscan` (excluding melee) in addition to `drop` without body fuse, so Mine Launcher / Mine Uzi weapons keep crosshair aim and power bar (`scaleByPower`) with zero extra mine dropped at the feet.
+- Reverted the `wfws_firing.lua` (`wfws.sdk`) changes so thrown mines require no `wfws.sdk` update: moved `spawn_mine(ev, MINE)` inline into generated `weapon.lua` using lockstep `wa.math.sin/cos`, `wa.random`, and `wa.mines.spawn`. Kept generator & importer composition with `fireSequence` (`SEQ` + `fire_fn` or native gun cadence) ready for future re-enablement, while hiding the `fire_sequence` panel tab in `workbenchPanels.ts` when `mineLaunch.enabled` is true.
+- Wired round-anchored `fx.emitter`, `trail.add/sample/drop`, `AURA.attach_mine`, `trigger_explosion_fx` (`fx.burst` / `blast.explode` / `wa.fire.spawn` / `zap` / `taze_mine`), and custom explosion WAVs onto each `wa.mines.spawn` mine without disturbing placed mines (`isPlacedMine` keeps `WF 22`, `WF 72`, and `WF 85` byte-identical).
+- Fixed `buildMineRows` omitting `standoff = 20`, aligned `importFeatures.ts` / `importWeapon.ts` (`spawn_mine` & `firing.mines` detection, `standoff` fallback `0`, record defaults), seeded `MineLaunchCard` via `seedMineLaunchFor`, fixed `UnifiedStageCanvas.tsx` spawn math, and updated `tools/check_mine_launch.ts`.

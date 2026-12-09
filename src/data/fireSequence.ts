@@ -4,6 +4,7 @@ import type {
   FireSequenceHoming,
   WeaponProject,
 } from '../types/weapon';
+import { supportsMineLaunch } from './mineLaunch';
 
 /**
  * `wf-lib/wfws_firing` fires a burst from one `on_fire`. It needs a weapon whose
@@ -239,6 +240,7 @@ export function fireSequenceMissileActive(project: WeaponProject): boolean {
   if (!project.fireSequence?.enabled) return false;
   if (!supportsFireSequence(project)) return false;
   if (project.fireType === 'beam') return false;
+  if (project.mineLaunch?.enabled && supportsMineLaunch(project)) return false;
   return project.fireSequence.mode !== 'actors';
 }
 

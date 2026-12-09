@@ -301,6 +301,8 @@ export async function importBundleWeapon(
     mappedPackArt: mapped.packArt,
     digging:
       mapped.action === 'dig' || (mapped.burst === 'clusters' && bitAction === 'dig'),
+    fireType: project.fireType,
+    body: { ...(project.body ?? {}), ...(mapped.body ?? {}) },
   });
   notes.push(...features.notes);
   // A sound role is a *place* as well as a file. `shot` rides the sequential-fire
@@ -337,14 +339,18 @@ export async function importBundleWeapon(
     );
   }
   const claimAbsorbed = ['on_explode', 'on_fire'];
-  const ownsOnFire = !!(features.project.fireSequence?.enabled || features.project.beam?.enabled);
+  const ownsOnFire = !!(
+    features.project.fireSequence?.enabled ||
+    features.project.beam?.enabled ||
+    features.project.mineLaunch?.enabled
+  );
   if (split.hooks.on_fire && !nested.has('on_fire') && ownsOnFire) {
     const body = hookBodyOf(split.hooks.on_fire).body;
     // Detect custom logic inside `on_fire` besides the firing-engine call
     // (`launch` / `actor` / `sequence` / `beam`) and optional `wa.sound.play(...)` calls.
     let remainder = body;
     const seqCallMatch =
-      /(?:firing\.(?:launch|actor|sequence|beam)|seq\.(?:fire_seq_mis|fire_sequential_actor))\s*([({])/.exec(
+      /(?:firing\.(?:launch|actor|sequence|beam|mines)|spawn_mine|seq\.(?:fire_seq_mis|fire_sequential_actor))\s*([({])/.exec(
         remainder,
       );
     if (seqCallMatch) {

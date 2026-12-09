@@ -122,6 +122,7 @@ import {
   evaluateRecordAnimation,
   evaluateStationaryFlightSpritePose,
 } from './render/flightSpriteRenderer';
+import { mergeMineLaunchConfig, supportsMineLaunch } from '../data/mineLaunch';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
@@ -1698,6 +1699,53 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
       // ARCHETYPE D: TELEPORT / DROP / FLAME / ARMAGEDDON / HITSCAN / PROJECTILE
       // ---------------------------------------------------------------------
       else {
+        const throwCfg =
+          project.mineLaunch?.enabled && supportsMineLaunch(project)
+            ? mergeMineLaunchConfig(project.mineLaunch)
+            : null;
+        const drawThrownMineArc = () => {
+          if (!throwCfg || shotTick < 0) return;
+          const recordPower = Number(recordField(project, 'missile.power', 25));
+          const speed =
+            throwCfg.speed *
+            (throwCfg.scaleByPower ? Math.max(0.1, recordPower / 25) : 1);
+          const aimRad = (effectiveAimDeg * Math.PI) / 180;
+          const dx = Math.cos(aimRad) * facing;
+          const dy = -Math.sin(aimRad);
+          // Match `wfws_firing.mines`: raw offset + standoff along aim vector.
+          const startX = liveShooter.x + throwCfg.offsetX + dx * throwCfg.standoff;
+          const startY = liveShooter.y - 14 + throwCfg.offsetY + dy * throwCfg.standoff;
+          const vx0 = dx * speed;
+          const vy0 = dy * speed;
+          const gravity = 0.35;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+          ctx.lineWidth = 1.5 / cam.zoom;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          let landedX = startX;
+          let landedY = startY;
+          for (let f = 0; f <= 90; f += 1) {
+            const px = startX + vx0 * f;
+            const py = startY + vy0 * f + 0.5 * gravity * f * f;
+            if (f === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+            landedX = px;
+            landedY = py;
+            if (py >= GROUND_Y - 5) break;
+            if (px < -WORLD_W || px > WORLD_W * 2) break;
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(landedX, landedY, Math.max(6, throwCfg.proximity * 0.6), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.stroke();
+          ctx.restore();
+        };
+
         if (isTeleport) {
           for (const w of liveTargets) {
             renderTargetWorm(ctx, w, targetStates.get(w.id)!, ambientTick, actorImages);
@@ -1846,6 +1894,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 ctx.restore();
               }
             }
+            drawThrownMineArc();
           } else if (expActive) {
             renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
           } else if (blastAge < 28) {
@@ -2069,36 +2118,40 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             images: actorImages,
           });
           if (shotTick >= 0) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            for (const ray of hitscanRays) {
-              const age = ff - ray.dispatchFrame;
-              if (age < 0 || age > 8) continue;
-              ctx.globalAlpha = Math.max(0, 1 - age / 8);
-              ctx.strokeStyle = '#fde047';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.moveTo(ray.x0, ray.y0);
-              ctx.lineTo(ray.x1, ray.y1);
-              ctx.stroke();
-              // Native bullets leave a small impact spark at the end of the
-              // trace: warm on terrain, red on a worm.
-              const impactP = Math.max(0, 1 - age / 8);
-              ctx.globalAlpha = impactP;
-              ctx.fillStyle = ray.hitWormId ? '#fca5a5' : '#fff7cc';
-              ctx.beginPath();
-              ctx.arc(ray.x1, ray.y1, 1.5 + impactP * 2.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = ctx.fillStyle;
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.moveTo(ray.x1 - 4 * impactP, ray.y1);
-              ctx.lineTo(ray.x1 + 4 * impactP, ray.y1);
-              ctx.moveTo(ray.x1, ray.y1 - 4 * impactP);
-              ctx.lineTo(ray.x1, ray.y1 + 4 * impactP);
-              ctx.stroke();
+            if (throwCfg) {
+              drawThrownMineArc();
+            } else {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              for (const ray of hitscanRays) {
+                const age = ff - ray.dispatchFrame;
+                if (age < 0 || age > 8) continue;
+                ctx.globalAlpha = Math.max(0, 1 - age / 8);
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(ray.x0, ray.y0);
+                ctx.lineTo(ray.x1, ray.y1);
+                ctx.stroke();
+                // Native bullets leave a small impact spark at the end of the
+                // trace: warm on terrain, red on a worm.
+                const impactP = Math.max(0, 1 - age / 8);
+                ctx.globalAlpha = impactP;
+                ctx.fillStyle = ray.hitWormId ? '#fca5a5' : '#fff7cc';
+                ctx.beginPath();
+                ctx.arc(ray.x1, ray.y1, 1.5 + impactP * 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = ctx.fillStyle;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(ray.x1 - 4 * impactP, ray.y1);
+                ctx.lineTo(ray.x1 + 4 * impactP, ray.y1);
+                ctx.moveTo(ray.x1, ray.y1 - 4 * impactP);
+                ctx.lineTo(ray.x1, ray.y1 + 4 * impactP);
+                ctx.stroke();
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
         } else if (activeProjPlan) {
           // Projectile / Fire Sequential / Stamp
@@ -2388,7 +2441,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
           // Active projectiles + Trails + Round Emitters + Explosions
           if (shotTick >= 0) {
-            for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
+            if (throwCfg) drawThrownMineArc();
+            if (!throwCfg) for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
               const r = rounds[rIdx];
               const lf = ff - r.dispatchFrame;
               if (lf < 0) continue;

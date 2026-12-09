@@ -25,6 +25,7 @@ import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
+import { supportsMineLaunch } from '../../data/mineLaunch';
 import { ContactAuraCard } from '../ContactAuraCard';
 import { DigLandCard } from '../DigLandCard';
 import { OwnerRideCard } from '../OwnerRideCard';
@@ -35,6 +36,7 @@ import { RecordEditor } from '../RecordEditor';
 import { FireSequenceCard } from '../FireSequenceCard';
 import { EmitterCard } from '../EmitterCard';
 import { TerrainStampCard } from '../TerrainStampCard';
+import { MineLaunchCard } from '../MineLaunchCard';
 import { LuaPreviewModal } from '../LuaPreviewModal';
 import { CarriedLuaPanel } from '../CarriedLuaPanel';
 import { BundleDependencies } from '../BundleDependencies';
@@ -86,7 +88,11 @@ const EffectsWindowContent: React.FC<{
   subTab?: string;
   onChangeSubTab?: (tab: string) => void;
 }> = ({ project, onChange, onFocusStage, onTriggerExplosion, subTab, onChangeSubTab }) => {
-  const tabs: { id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride'; label: string; active: boolean }[] = [];
+  const tabs: {
+    id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine';
+    label: string;
+    active: boolean;
+  }[] = [];
   if (supportsRibbonTrail(project)) {
     tabs.push({ id: 'trail', label: 'Ribbon Trail', active: !!project.ribbonTrail?.enabled });
   }
@@ -95,6 +101,9 @@ const EffectsWindowContent: React.FC<{
   }
   if (supportsEmitter(project)) {
     tabs.push({ id: 'emitter', label: 'Emitter', active: !!project.emitter?.enabled });
+  }
+  if (supportsMineLaunch(project)) {
+    tabs.push({ id: 'mine', label: 'Thrown Mine', active: !!project.mineLaunch?.enabled });
   }
   if (supportsTerrainStamp(project)) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
@@ -108,17 +117,29 @@ const EffectsWindowContent: React.FC<{
   if (supportsOwnerRide(project)) {
     tabs.push({ id: 'ride', label: 'Owner Ride', active: !!project.ownerRide?.enabled });
   }
-  const [localSub, setLocalSub] = useState<'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride'>(
-    tabs[0]?.id ?? 'trail',
-  );
+  const [localSub, setLocalSub] = useState<
+    'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine'
+  >(tabs[0]?.id ?? 'trail');
 
   useEffect(() => {
     if (subTab && tabs.some((t) => t.id === subTab)) {
-      setLocalSub(subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride');
+      setLocalSub(
+        subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine',
+      );
     }
   }, [subTab]);
 
-  const requested = (subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | undefined) ?? localSub;
+  const requested =
+    (subTab as
+      | 'trail'
+      | 'explosion'
+      | 'emitter'
+      | 'stamp'
+      | 'dig'
+      | 'aura'
+      | 'ride'
+      | 'mine'
+      | undefined) ?? localSub;
   const cur = tabs.some((t) => t.id === requested) ? requested : tabs[0]?.id;
 
   if (tabs.length === 0) {
@@ -185,6 +206,7 @@ const EffectsWindowContent: React.FC<{
           onFocusStage={() => onFocusStage('stage')}
         />
       )}
+      {cur === 'mine' && <MineLaunchCard project={project} onChange={onChange} />}
       {cur === 'stamp' && <TerrainStampCard project={project} onChange={onChange} />}
       {cur === 'dig' && <DigLandCard project={project} onChange={onChange} />}
       {cur === 'aura' && <ContactAuraCard project={project} onChange={onChange} />}

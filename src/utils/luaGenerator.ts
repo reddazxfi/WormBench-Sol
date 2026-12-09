@@ -17,6 +17,7 @@ import {
   FlightTrailRoleKey,
   HoldConfig,
   MeleeSound,
+  MineLaunchConfig,
   PackArtSlot,
   PackProject,
   RoamActionConfig,
@@ -41,6 +42,15 @@ import {
   supportsFireSequence,
 } from '../data/fireSequence';
 import { STAMP_FRAMES, stampFrameForAngle, supportsTerrainStamp } from '../data/terrainStamp';
+import {
+  DEFAULT_ARM_MS,
+  DEFAULT_DAMAGE,
+  DEFAULT_FUSE_MS,
+  DEFAULT_MINE_LAUNCH,
+  DEFAULT_PROXIMITY,
+  mergeMineLaunchConfig,
+  supportsMineLaunch,
+} from '../data/mineLaunch';
 import {
   DEFAULT_CONTACT_AURA,
   mergeContactAuraConfig,
@@ -1606,6 +1616,202 @@ export function flightSwapSheetPath(project: WeaponProject, role: FlightSwapRole
   return `sprites/${sanitizeModFolder(project.id)}/${stem}_swap.png`;
 }
 
+/**
+ * The `MINE` launch table inside the claim's `install`. For `drop` mines, timers,
+ * detection radius, and blast power are diffed against the record so untouched
+ * fields fall back to the record itself; for `power`/`hitscan` launchers, they
+ * diff against WA's stock mine defaults so any non-default override reaches
+ * `wa.mines.spawn`.
+ */
+function buildMineRows(
+  project: WeaponProject,
+  cfg: MineLaunchConfig,
+): { launch: string[]; header: string[] } {
+  const isDropMine = project.fireType === 'drop';
+  const recArm = isDropMine ? Math.round(Number(project.body.arm_delay_ms ?? DEFAULT_ARM_MS)) : DEFAULT_ARM_MS;
+  const recFuse = isDropMine ? Math.round(Number(project.body.trigger_delay_ms ?? DEFAULT_FUSE_MS)) : DEFAULT_FUSE_MS;
+  const recProximity = isDropMine ? Math.round(Number(project.body.proximity ?? DEFAULT_PROXIMITY)) : DEFAULT_PROXIMITY;
+  const recDamage = isDropMine ? Math.round(Number(project.body.damage ?? DEFAULT_DAMAGE)) : DEFAULT_DAMAGE;
+  const header: string[] = [`      speed = ${formatNumber(cfg.speed)},`];
+  if (cfg.scaleByPower) header.push('      scale_by_power = true,');
+  if (cfg.standoff > 0) {
+    header.push(`      standoff = ${formatNumber(cfg.standoff)},`);
+  }
+  if (cfg.offsetX !== 0 || cfg.offsetY !== 0) {
+    header.push(`      offset = { x = ${formatNumber(cfg.offsetX)}, y = ${formatNumber(cfg.offsetY)} },`);
+  }
+  const launch: string[] = [];
+  if (cfg.fuseStart === 'trigger') {
+    launch.push('triggered = true');
+    if (cfg.fuseMs !== recFuse) launch.push(`fuse = ${cfg.fuseMs}`);
+  } else if (cfg.fuseStart === 'land') {
+    launch.push(`fuse = ${cfg.fuseMs}`);
+  }
+  if (cfg.armMs !== recArm) launch.push(`arm = ${cfg.armMs}`);
+  if (cfg.proximity !== recProximity) launch.push(`radius = ${cfg.proximity}`);
+  if (cfg.damage !== recDamage) launch.push(`damage = ${cfg.damage}`);
+  if (cfg.dudProof) launch.push('dud_proof = true');
+  if (cfg.terrainKeepSpeedPct !== 100) {
+    launch.push(`terrain_keep_speed_pct = ${cfg.terrainKeepSpeedPct}`);
+  }
+  return { launch, header };
+}
+
+/**
+ * Emits the inline `spawn_mine(ev, spec)` helper directly inside `weapon.lua`
+ * (using lockstep `wa.math` / `wa.random` + `wa.mines.spawn`) so thrown mines
+ * work without any `wfws.sdk` change, while attaching round emitters, ribbon
+ * trails, contact auras, explosion bursts/blasts, and custom explosion WAVs.
+ */
+function emitSpawnMineHelper(
+  lines: string[],
+  opts: {
+    forwardDeclared: boolean;
+    silencesMainBlast: boolean;
+    usesMineEmitter: boolean;
+    usesMineTrail: boolean;
+    usesMineAura: boolean;
+    usesExplosionEffect: boolean;
+    explosionSoundPath: string | null;
+    explosionSoundPriority: number;
+  },
+): void {
+  const {
+    forwardDeclared,
+    silencesMainBlast,
+    usesMineEmitter,
+    usesMineTrail,
+    usesMineAura,
+    usesExplosionEffect,
+    explosionSoundPath,
+    explosionSoundPriority,
+  } = opts;
+  const needsWatcher = usesMineTrail || usesExplosionEffect || !!explosionSoundPath;
+  lines.push('    local function mine_unit_dir(ev)');
+  lines.push('      local vx = tonumber(ev and ev.vx) or 0');
+  lines.push('      local vy = tonumber(ev and ev.vy) or 0');
+  lines.push('      local len = math.sqrt(vx * vx + vy * vy)');
+  lines.push('      if len > 0.0001 then return vx / len, vy / len end');
+  lines.push('      local w = ev and ev.worm');
+  lines.push('      if w then');
+  lines.push('        local a = (1 - (tonumber(w.aim) or 0.5)) * math.pi');
+  lines.push('        local f = tonumber(w.facing) or 1');
+  lines.push('        return f * wa.math.sin(a), -wa.math.cos(a)');
+  lines.push('      end');
+  lines.push('      return 1, 0');
+  lines.push('    end');
+  lines.push('    local function emit_one_mine(ev, spec, dx, dy)');
+  lines.push('      local worm = ev and ev.worm');
+  lines.push('      local speed = tonumber(spec and spec.speed) or 14');
+  lines.push('      if spec and spec.scale_by_power and ev and ev.power ~= nil then');
+  lines.push('        speed = speed * ev.power');
+  lines.push('      end');
+  lines.push('      local spread_deg = tonumber(spec and spec.spread_deg) or 0');
+  lines.push('      if spread_deg > 0 then');
+  lines.push('        local n = math.floor(spread_deg * 500 + 0.5)');
+  lines.push('        if n >= 1 then');
+  lines.push('          local rad = (wa.random(-n, n) / 1000) * (math.pi / 180)');
+  lines.push('          local c, s = wa.math.cos(rad), wa.math.sin(rad)');
+  lines.push('          dx, dy = dx * c - dy * s, dx * s + dy * c');
+  lines.push('        end');
+  lines.push('      end');
+  lines.push('      local vx, vy = dx * speed, dy * speed');
+  lines.push('      local bx = (ev and ev.x) or (worm and worm.x) or 0');
+  lines.push('      local by = (ev and ev.y) or (worm and worm.y) or 0');
+  lines.push('      local off = spec and spec.offset');
+  lines.push('      if off then');
+  lines.push('        bx = bx + (tonumber(off.x) or 0)');
+  lines.push('        by = by + (tonumber(off.y) or 0)');
+  lines.push('      end');
+  lines.push('      local standoff = tonumber(spec and spec.standoff) or 0');
+  lines.push('      if standoff > 0 then');
+  lines.push('        local vlen = math.sqrt(vx * vx + vy * vy)');
+  lines.push('        if vlen > 0.0001 then');
+  lines.push('          bx = bx + (vx / vlen) * standoff');
+  lines.push('          by = by + (vy / vlen) * standoff');
+  lines.push('        else');
+  lines.push('          bx = bx + dx * standoff');
+  lines.push('          by = by + dy * standoff');
+  lines.push('        end');
+  lines.push('      end');
+  lines.push('      if not (wa and wa.mines and wa.mines.spawn) then return nil end');
+  lines.push('      local m = (spec and spec.mine) or {}');
+  lines.push('      local args = { owner = worm or "none", x = bx, y = by, vx = vx, vy = vy }');
+  lines.push('      if m.arm ~= nil then args.arm = m.arm end');
+  lines.push('      if m.fuse ~= nil then args.fuse = m.fuse end');
+  lines.push('      if m.damage ~= nil then args.damage = m.damage end');
+  if (silencesMainBlast) {
+    lines.push('      args.damage = 0');
+  }
+  lines.push('      if m.radius ~= nil then args.radius = math.max(1, m.radius) end');
+  lines.push('      if m.dud_proof ~= nil then args.dud_proof = m.dud_proof end');
+  lines.push('      if m.triggered ~= nil then args.triggered = m.triggered end');
+  lines.push('      if m.terrain_keep_speed_pct ~= nil then args.terrain_keep_speed_pct = m.terrain_keep_speed_pct end');
+  lines.push('      local ok, mine = pcall(wa.mines.spawn, args)');
+  lines.push('      if not ok or not mine then return nil end');
+  lines.push('      local mx, my = mine.x or bx, mine.y or by');
+  if (usesMineEmitter) {
+    lines.push('      local mspec = emitter_for(mx, my, worm, function()');
+    lines.push('        if not mine.alive then return nil end');
+    lines.push('        return mine.x, mine.y, mine.vx, mine.vy');
+    lines.push('      end)');
+    lines.push('      fx.emitter(mspec)');
+  }
+  if (usesMineAura) {
+    lines.push('      if AURA then AURA.attach_mine(mx, my, worm) end');
+  }
+  if (needsWatcher) {
+    lines.push('      local lx, ly = mx, my');
+    if (usesMineTrail) {
+      lines.push('      local tkey = "mine_trail:" .. tostring(mine.id or (wa.world.frame() or 0))');
+      lines.push('      trail.add(tkey, worm, TRAIL)');
+    }
+    lines.push('      wa.actors.spawn{');
+    lines.push('        sprite = false, visible = false, x = mx, y = my, gravity = 0, persist = true, drown = false, owner = worm or "none",');
+    lines.push('        on = function(a)');
+    lines.push('          if mine.alive then');
+    lines.push('            lx, ly = mine.x or lx, mine.y or ly');
+    if (usesMineTrail) {
+      lines.push('            trail.sample(tkey, lx, ly, mine.vx or 0, mine.vy or 0)');
+    }
+    lines.push('            return');
+    lines.push('          end');
+    if (usesMineTrail) {
+      lines.push('          trail.drop(tkey)');
+    }
+    if (usesExplosionEffect || explosionSoundPath) {
+      lines.push('          local wy = wa.world and wa.world.water_y and wa.world.water_y()');
+      lines.push('          if not wy or ly < wy then');
+      if (explosionSoundPath) {
+        lines.push(`            if worm then wa.sound.play(worm, ${luaQuote(explosionSoundPath)}, ${explosionSoundPriority}) end`);
+      }
+      if (usesExplosionEffect) {
+        lines.push('            trigger_explosion_fx(lx, ly, worm)');
+      }
+      lines.push('          end');
+    }
+    lines.push('          a:remove()');
+    lines.push('        end,');
+    lines.push('      }');
+  }
+  lines.push('      return mine');
+  lines.push('    end');
+  lines.push(forwardDeclared ? '    spawn_mine = function(ev, spec)' : '    local function spawn_mine(ev, spec)');
+  lines.push('      spec = spec or {}');
+  lines.push('      if spec.on_shot then spec.on_shot(1, ev and ev.worm, ev) end');
+  lines.push('      local dx, dy = mine_unit_dir(ev)');
+  lines.push('      local pellets = math.max(1, math.floor(tonumber(spec.pellets) or 1))');
+  lines.push('      if pellets == 1 then return emit_one_mine(ev, spec, dx, dy) end');
+  lines.push('      local first');
+  lines.push('      for _ = 1, pellets do');
+  lines.push('        local m = emit_one_mine(ev, spec, dx, dy)');
+  lines.push('        if m and not first then first = m end');
+  lines.push('      end');
+  lines.push('      return first');
+  lines.push('    end');
+  lines.push('');
+}
+
 /** Bundle path of the primary's swapped sheet. */
 export function missileSwapSheetPath(project: WeaponProject): string {
   return flightSwapSheetPath(project, 'main');
@@ -2512,10 +2718,26 @@ export function generateLuaCode(project: WeaponProject): string {
     !hasCustomOnFire &&
     !hasCarriedOnFire &&
     supportsFireSequence(project);
+  // Thrown / launched stock mines (inline `spawn_mine` via `wa.mines.spawn`).
+  // On `power` or `hitscan`, `on_fire` replaces the stock shot with full aim
+  // and power bar; on `drop`, WA places its own mine at the worm's feet before
+  // `on_fire` throws a second one on top.
+  const mineLaunchCfg = project.mineLaunch ? mergeMineLaunchConfig(project.mineLaunch) : null;
+  const usesMineLaunch =
+    !!mineLaunchCfg?.enabled &&
+    !hasCustomOnFire &&
+    !hasCarriedOnFire &&
+    !usesBeam &&
+    supportsMineLaunch(project);
+  const mineRows =
+    usesMineLaunch && mineLaunchCfg ? buildMineRows(project, mineLaunchCfg) : null;
+
   const usesFireSeqNative = usesFireSequence && !usesBeam && fireSeqCfg!.engine === 'native';
   const usesFireSeqTimed = usesFireSequence && (usesBeam || fireSeqCfg!.engine === 'timed');
-  const usesFireSeqMissile = usesFireSequence && !usesBeam && fireSeqCfg!.mode !== 'actors';
-  const usesFireSeqNestedProj = usesFireSequence && !usesBeam && fireSequenceUsesNestedProjectile(project);
+  const usesFireSeqMissile =
+    usesFireSequence && !usesBeam && !usesMineLaunch && fireSeqCfg!.mode !== 'actors';
+  const usesFireSeqNestedProj =
+    usesFireSequence && !usesBeam && !usesMineLaunch && fireSequenceUsesNestedProjectile(project);
   const usesFireSeqHoming = usesFireSeqMissile && !!fireSeqCfg?.homing?.enabled;
 
   // Which record families WA blasts at all: a gun, arrow, spray or special has
@@ -2529,7 +2751,8 @@ export function generateLuaCode(project: WeaponProject): string {
     project.fireType === 'power' ||
     project.fireType === 'drop' ||
     usesAirstrikeMissile ||
-    usesFireSeqMissile;
+    usesFireSeqMissile ||
+    usesMineLaunch;
 
   // Parse custom Lua callbacks to extract any `on_explode` hook.
   // This allows custom Lua logic, custom explosion WAV sound, and the effects-SDK
@@ -2633,7 +2856,8 @@ export function generateLuaCode(project: WeaponProject): string {
     usesPlaneCrashTaze ||
     usesElectricBeam;
   const usesTazeMine = !!project.electricTazeMines && usesZap;
-  const isMine = project.fireType === 'drop' && !project.body.fuse;
+  const isPlacedMine = project.fireType === 'drop' && !project.body.fuse;
+  const isMine = isPlacedMine || usesMineLaunch;
   const usesIntervalSound =
     !!intervalSoundPath &&
     (project.fireType === 'power' ||
@@ -2699,9 +2923,10 @@ export function generateLuaCode(project: WeaponProject): string {
   const launchSoundPlay = launchSoundPath
     ? `wa.sound.play(ev.worm, ${luaQuote(launchSoundPath)}, ${launchSoundPriority})`
     : null;
-  const launchInOnFire = !!launchSoundPlay && (usesFireSequence || usesBeam || hasCarriedOnFire);
+  const launchInOnFire =
+    !!launchSoundPlay && (usesFireSequence || usesBeam || usesMineLaunch || hasCarriedOnFire);
   const usesStandaloneLaunchSound =
-    !!launchSoundPath && !usesFireSequence && !usesBeam && !hasCarriedOnFire;
+    !!launchSoundPath && !usesFireSequence && !usesBeam && !usesMineLaunch && !hasCarriedOnFire;
   // The effects SDK's ribbon trail follows a missile WA builds from this
   // record, so it only applies to the missile families (a strike's bombs are
   // not one: their `m.weapon` is nil).
@@ -2711,7 +2936,8 @@ export function generateLuaCode(project: WeaponProject): string {
     (project.fireType === 'power' ||
       project.fireType === 'drop' ||
       usesAirstrikeMissile ||
-      usesFireSeqMissile);
+      usesFireSeqMissile ||
+      usesMineLaunch);
   // PX's effect manager as a live emitter (`fx.emitter`): a ring, sparks, short
   // bolts and a ribbon at a point that either rides the fired round or sits at
   // the muzzle while the turn's worm aims with this weapon. A melee claim eats
@@ -2720,13 +2946,14 @@ export function generateLuaCode(project: WeaponProject): string {
   const usesEmitter = !!emitter?.enabled && project.fireType !== 'melee';
   // Trail sampling/drawing remains independent of the emitter actor.
   const emitterRibbon = usesEmitter && !!emitter?.trail?.enabled;
-  // The round anchor needs a missile WA builds from this record, or a placed
-  // mine entity tracked via `on_place` + `fx.tracker{ group = wa.mines }`.
+  // The round anchor needs a missile WA builds from this record, or a placed/thrown
+  // mine entity tracked via `wa.mines`.
   const emitterRoundOk =
     project.fireType === 'power' ||
     project.fireType === 'drop' ||
     usesAirstrikeMissile ||
-    usesFireSeqMissile;
+    usesFireSeqMissile ||
+    usesMineLaunch;
   const emitterPlaneOk = usesAirstrikePlane;
   const emitterAnchor: 'round' | 'muzzle' | 'plane' =
     emitter?.anchor === 'plane' && emitterPlaneOk
@@ -3851,6 +4078,21 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('    }');
     lines.push('');
   }
+  if (mineRows) {
+    lines.push('    local MINE = {');
+    if (usesFireSeqNative && muzzleDirectNativeSeq) {
+      lines.push(`      on_shot = function(_, w) particle.trigger(${muzzleTargetName}, w, MUZZLE_OPTS) end,`);
+    }
+    for (const row of mineRows.header) lines.push(row);
+    if (mineRows.launch.length > 0) {
+      lines.push(`      mine = { ${mineRows.launch.join(', ')} },`);
+    }
+    lines.push('    }');
+    if (usesFireSeqTimed) {
+      lines.push('    local spawn_mine');
+    }
+    lines.push('');
+  }
   if (usesFireSequence && fireSeqCfg) {
     const f = fireSeqCfg;
     const shotClamp = aimClampOf(project);
@@ -3911,7 +4153,7 @@ export function generateLuaCode(project: WeaponProject): string {
       }
     };
 
-    if (usesFireSeqNative && !usesBeam) {
+    if (usesFireSeqNative && !usesBeam && !usesMineLaunch) {
       lines.push('    local PAYLOAD = {');
       if (muzzleDirectNativeSeq) {
         lines.push(`      on_shot = function(_, w) particle.trigger(${muzzleTargetName}, w, MUZZLE_OPTS) end,`);
@@ -3932,7 +4174,7 @@ export function generateLuaCode(project: WeaponProject): string {
           ? Math.max(0, Math.round(beamCfg.growFrames)) + Math.max(0, Math.round(beamCfg.holdFrames))
           : 0;
       lines.push('    local SEQ = {');
-      if (!usesBeam && f.mode === 'actors') lines.push('      mode = "actors",');
+      if (!usesBeam && !usesMineLaunch && f.mode === 'actors') lines.push('      mode = "actors",');
       lines.push(`      count = ${Math.max(1, Math.round(f.count))},`);
       if (beamSched) {
         if (beamSched.emittedIntervalsMs) {
@@ -3965,7 +4207,7 @@ export function generateLuaCode(project: WeaponProject): string {
       if (f.cancelOnWeaponChange || f.mode === 'actors' || usesBeam) {
         lines.push('      cancel_weapon = ctx.id,');
       }
-      if (!usesBeam && f.scaleByPower) lines.push('      scale_by_power = true,');
+      if (!usesBeam && !usesMineLaunch && f.scaleByPower) lines.push('      scale_by_power = true,');
       if (usesBeam && beamCfg) {
         lines.push('      weapon = ctx.id,');
         const seqChargeWav = beamSoundPath(project, 'charge');
@@ -3993,6 +4235,33 @@ export function generateLuaCode(project: WeaponProject): string {
           lines.push(`      on_shot = function(_, w) particle.trigger(${muzzleTargetName}, w, MUZZLE_OPTS) end,`);
         }
         lines.push('      fire_fn = function(shot_ev) firing.beam(shot_ev, BEAM) end,');
+      } else if (usesMineLaunch) {
+        lines.push('      weapon = ctx.id,');
+        if (usesAimLayer && usesBufferArt) {
+          lines.push('      on_buffer = function(w, t) sb.hold_trigger(w, "buffer", t) end,');
+        }
+        if ((usesAimLayer && usesFiringArt) || muzzleDirectSeq) {
+          const shotParts: string[] = [];
+          if (usesAimLayer && usesFiringArt) {
+            shotParts.push(`sb.hold_trigger(w, "fire", ${seqFireTicks})`);
+          }
+          if (muzzleDirectSeq) {
+            shotParts.push(`particle.trigger(${muzzleTargetName}, w, MUZZLE_OPTS)`);
+          }
+          lines.push(`      on_shot = function(_, w) ${shotParts.join('; ')} end,`);
+        }
+        if (shotSound) {
+          const sParts = [`path = ${luaQuote(shotSound.path)}`];
+          if (shotSound.every > 1) sParts.push(`every = ${shotSound.every}`);
+          if (shotSound.priority !== 8) sParts.push(`priority = ${shotSound.priority}`);
+          lines.push(`      sound = { ${sParts.join(', ')} },`);
+        }
+        if (shotClamp) {
+          const lo = Math.max(0, 0.5 - shotClamp.down / 180);
+          const hi = Math.min(1, 0.5 + shotClamp.up / 180);
+          lines.push(`      aim_clamp = { lo = ${formatNumber(lo)}, hi = ${formatNumber(hi)} },`);
+        }
+        lines.push('      fire_fn = function(shot_ev) spawn_mine(shot_ev, MINE) end,');
       } else {
         if (usesAimLayer && usesBufferArt) {
           lines.push('      on_buffer = function(w, t) sb.hold_trigger(w, "buffer", t) end,');
@@ -4011,7 +4280,7 @@ export function generateLuaCode(project: WeaponProject): string {
       }
       lines.push('    }');
     }
-    lines.push('');
+    if (!usesFireSeqNative || !usesMineLaunch) lines.push('');
   }
   if (usesZap) {
     // `px.electric`'s damage module uses `wa` at load (its depth, sheets and
@@ -4125,6 +4394,8 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push('      end');
     lines.push('      return first');
     lines.push('    end');
+  }
+  if ((watchesClusterBits || usesMineLaunch) && usesExplosionEffect && explosionEffect) {
     lines.push('    local function trigger_explosion_fx(x, y, owner)');
     for (const row of emitExplosionEffectLines({
       e: explosionEffect,
@@ -4148,6 +4419,18 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesOwnerRide) {
     lines.push('    local RIDE');
+  }
+  if (usesMineLaunch) {
+    emitSpawnMineHelper(lines, {
+      forwardDeclared: usesFireSeqTimed,
+      silencesMainBlast,
+      usesMineEmitter,
+      usesMineTrail,
+      usesMineAura,
+      usesExplosionEffect: !!usesExplosionEffect && !!explosionEffect,
+      explosionSoundPath: usesExplosionSound ? explosionSoundPath : null,
+      explosionSoundPriority: Math.max(0, Math.round(customSounds?.explosionPriority ?? 10)),
+    });
   }
   lines.push(extraAssignments.length > 0 ? '    local rec = {' : '    wa.weapons.replace{');
   lines.push(`      name = ${luaQuote(project.name)},`);
@@ -6537,13 +6820,25 @@ export function generateLuaCode(project: WeaponProject): string {
     onFire.push('        firing.beam(ev, BEAM)');
   } else if (usesFireSequence && fireSeqCfg) {
     if (usesFireSeqNative) {
-      onFire.push('        -- Native gun burst (`wf-lib/wfws_firing`): WA owns cadence & spread.');
-      const fn = fireSeqCfg.mode === 'actors' ? 'actor' : 'launch';
-      onFire.push(`        firing.${fn}(ev, PAYLOAD)`);
+      if (usesMineLaunch) {
+        onFire.push('        -- Native gun mine burst (inline `spawn_mine`): WA owns cadence & spread.');
+        onFire.push('        spawn_mine(ev, MINE)');
+      } else {
+        onFire.push('        -- Native gun burst (`wf-lib/wfws_firing`): WA owns cadence & spread.');
+        const fn = fireSeqCfg.mode === 'actors' ? 'actor' : 'launch';
+        onFire.push(`        firing.${fn}(ev, PAYLOAD)`);
+      }
     } else {
       onFire.push('        -- Custom-cadence sequencer (`wf-lib/wfws_firing`): buffer & per-shot schedule.');
       onFire.push('        firing.sequence(ev, SEQ)');
     }
+  } else if (usesMineLaunch) {
+    onFire.push(
+      project.fireType === 'drop'
+        ? '        -- Thrown mine (inline `spawn_mine`): adds a stock MineEntity along the aim.'
+        : '        -- Thrown mine (inline `spawn_mine`): replaces stock shot with an aimed MineEntity.',
+    );
+    onFire.push('        spawn_mine(ev, MINE)');
   }
   if (hasCarriedOnFire && carriedOnFire) {
     // The parameter alias goes **inside** the region: `hookBodyOf` cuts from the
@@ -6577,7 +6872,7 @@ export function generateLuaCode(project: WeaponProject): string {
   // Claim hooks the editor does not model: the value is written as the key it
   // was (`on_click`, `on_done`, `on_place`, `on_transport`, `on_select`), because
   // nothing here merges into them.
-  const hasMinePlaceHook = usesMineEmitter || usesMineTrail || usesMineAura;
+  const hasMinePlaceHook = isPlacedMine && (usesMineEmitter || usesMineTrail || usesMineAura);
   let carriedOnPlace: (typeof verbatimHooks)[number] | undefined;
   for (const hook of verbatimHooks) {
     if (usesAirstrike && hook.key === 'on_click') continue;
@@ -6729,7 +7024,7 @@ export function generateLuaCode(project: WeaponProject): string {
       );
     }
     if (usesExplosionEffect && explosionEffect) {
-      if (watchesClusterBits) {
+      if (watchesClusterBits || usesMineLaunch) {
         lines.push('        trigger_explosion_fx(ev.x, ev.y, ev.worm)');
       } else {
         for (const row of emitExplosionEffectLines({
@@ -7544,27 +7839,6 @@ export function autoDependenciesForProject(
     usesContactAura && mergeContactAuraConfig(project.contactAura).kind === 'taze';
   const stampSheet = supportsTerrainStamp(project) ? terrainStampPath(project) : null;
   const usesFireSeqMissile = fireSequenceMissileActive(project);
-  const usesRibbonTrail =
-    !!project.ribbonTrail?.enabled &&
-    (project.fireType === 'power' ||
-      project.fireType === 'drop' ||
-      usesAirstrikeMissile ||
-      usesFireSeqMissile);
-  const explodesNatively =
-    project.fireType === 'power' ||
-    project.fireType === 'drop' ||
-    usesAirstrikeMissile ||
-    usesFireSeqMissile;
-  const usesExplosionEffect = !!project.explosionEffect?.enabled && explodesNatively;
-  const usesEmitter = !!project.emitter?.enabled && project.fireType !== 'melee';
-  const usesElectricBlast =
-    usesExplosionEffect && project.explosionEffect!.damageType === 'electric';
-  const stampImpact = project.terrainStamp?.impact;
-  const usesElectricImpact =
-    !!stampImpact?.enabled &&
-    !!project.terrainStamp?.enabled &&
-    supportsTerrainStamp(project) &&
-    stampImpact.kind === 'taze';
   const hasCarriedOnFire = (project.carriedLua?.hooks ?? []).some(
     (h) => !h.disabled && h.key === 'on_fire' && hookBodyOf(h.text).body.trim().length > 0,
   );
@@ -7576,6 +7850,39 @@ export function autoDependenciesForProject(
     ) &&
     !hasCarriedOnFire &&
     supportsFireSequence(project);
+  const usesBeam = beamActive(project);
+  const usesMineLaunch =
+    !!project.mineLaunch?.enabled &&
+    !(
+      project.enableCustomLua &&
+      /(?:^|\n)[ \t]*on_fire\s*=/.test(maskLuaCode(project.customLuaSnippet || ''))
+    ) &&
+    !hasCarriedOnFire &&
+    !usesBeam &&
+    supportsMineLaunch(project);
+  const usesRibbonTrail =
+    !!project.ribbonTrail?.enabled &&
+    (project.fireType === 'power' ||
+      project.fireType === 'drop' ||
+      usesAirstrikeMissile ||
+      usesFireSeqMissile ||
+      usesMineLaunch);
+  const explodesNatively =
+    project.fireType === 'power' ||
+    project.fireType === 'drop' ||
+    usesAirstrikeMissile ||
+    usesFireSeqMissile ||
+    usesMineLaunch;
+  const usesExplosionEffect = !!project.explosionEffect?.enabled && explodesNatively;
+  const usesEmitter = !!project.emitter?.enabled && project.fireType !== 'melee';
+  const usesElectricBlast =
+    usesExplosionEffect && project.explosionEffect!.damageType === 'electric';
+  const stampImpact = project.terrainStamp?.impact;
+  const usesElectricImpact =
+    !!stampImpact?.enabled &&
+    !!project.terrainStamp?.enabled &&
+    supportsTerrainStamp(project) &&
+    stampImpact.kind === 'taze';
 
   const out: { id: string; reason: string }[] = [];
   if (usesHold) out.push({ id: 'wf.sdk', reason: 'hold art builder' });
@@ -7599,7 +7906,6 @@ export function autoDependenciesForProject(
   if (usesElectricImpact) out.push({ id: 'px.electric', reason: 'electrical pierce taze' });
   if (usesElectricMelee) out.push({ id: 'px.electric', reason: 'electrical melee strike' });
   if (usesPlaneCrashTaze) out.push({ id: 'px.electric', reason: 'plane crash electric taze' });
-  const usesBeam = beamActive(project);
   const usesElectricBeam = beamUsesElectricTaze(project);
   const usesBeamExplosion = usesBeam && !!project.explosionEffect?.enabled;
   const usesElectricBeamExplosion =

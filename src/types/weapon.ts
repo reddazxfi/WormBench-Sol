@@ -762,6 +762,55 @@ export type FireSequenceEngine = 'native' | 'timed';
 
 export type FireSequenceFuseMode = 'record' | 'aim' | 'fixed';
 
+/** How a thrown mine's fuse starts (`mine.triggered` / `mine.fuse`). */
+export type MineLaunchFuseStart = 'record' | 'trigger' | 'land';
+
+/**
+ * wfws_firing.mines (wfws.sdk): a placed mine thrown along the aim.
+ *
+ * A drop record without a body fuse is a MineEntity, and WA builds one at the
+ * worm's feet, at rest, with aim and power unused. on_fire can instead spawn
+ * one of WA's own mines through wa.mines.spawn at the aim, so it flies, sticks
+ * to the ground, senses and explodes through WA's own code.
+ *
+ * The record still decides everything the engine reads for a mine it builds:
+ * what the blast does (mine.explosion plus the record's own blast power), the
+ * detection radius (mine.proximity) and the sensor mask (mine.detects). A
+ * spawned mine takes its arming delay, its fuse, its radius and its damage
+ * from the spawn call instead, so those fields default to the record's own
+ * values and are only written when they differ. `damage` reaches WA's blast
+ * directly and replaces the record's blast power for that mine.
+ */
+export interface MineLaunchConfig {
+  enabled: boolean;
+  /** Launch speed in px/frame along the aim. */
+  speed: number;
+  /** Multiplies the launch speed by WA's fire power (power bar, else 1). */
+  scaleByPower: boolean;
+  /** Pixels along the launch vector, so the mine clears the thrower. */
+  standoff: number;
+  /** Spawn offset from the worm, in pixels. */
+  offsetX: number;
+  offsetY: number;
+  /** Fuse start: when it is thrown, or the frame it first comes to rest. */
+  fuseStart: MineLaunchFuseStart;
+  /** Arm delay in ms, the record's mine.arm by default (0 = armed at once). */
+  armMs: number;
+  /** Trigger fuse in ms, the record's mine.fuse by default. */
+  fuseMs: number;
+  /** Detection radius in px, the record's mine.proximity by default. */
+  proximity: number;
+  /**
+   * Blast power handed to WA's mine blast. The record's own mine blast is used
+   * when this matches it; a different value replaces that blast power.
+   */
+  damage: number;
+  /** Whether a dud lock can never disarm it. */
+  dudProof: boolean;
+  /** Share of its speed a mine keeps down a slope, the record's default by default. */
+  terrainKeepSpeedPct: number;
+}
+
 export interface FireSequenceHoming {
   enabled: boolean;
   /** Homing flight speed in px/frame. */
@@ -2214,6 +2263,8 @@ export interface WeaponProject {
   terrainStamp?: TerrainStampConfig;
   /** `wf-lib/fire_seq` burst from one `on_fire`. Optional for older projects. */
   fireSequence?: FireSequenceConfig;
+  /** A placed mine thrown along the aim (`firing.mines`). Optional for older projects. */
+  mineLaunch?: MineLaunchConfig;
   /** Uploaded WAVs played with `wa.sound.play` (blast and flight interval). */
   customSounds: CustomSoundsConfig;
   /** Extra library bundles (`effects.sdk`, …) the exported mod.toml depends on. */

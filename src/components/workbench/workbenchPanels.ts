@@ -23,6 +23,7 @@ import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contact
 import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
+import { supportsMineLaunch } from '../../data/mineLaunch';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import {
   supportsExplosionEffect,
@@ -63,7 +64,10 @@ export interface WorkbenchPanelDef {
   subTabs?: WorkbenchSubTabDef[];
 }
 
+const MINE_LAUNCH_HIDDEN_TABS = new Set<RecordTabId>(['missile', 'action', 'burst', 'sprite']);
+
 export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[] {
+  const mineLaunchActive = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
   const fireSeqMissile = fireSequenceMissileActive(project);
   const recordTabs = visibleRecordTabs(
     project.burst,
@@ -99,31 +103,36 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       activeDot: !!project.hold?.enabled || !!project.wormSprites?.enabled || !!project.muzzleFlash?.enabled,
       keywords: ['hold', 'hand', 'grip', 'radius', 'rotation', 'scale', 'buffer', 'firing', 'clamp', 'extrahand', 'worm_sprites', 'swing', 'aimclip', 'muzzle', 'flash'],
     },
-    {
-      id: 'flight',
-      label: 'Flight Sprites & Trail',
-      short: 'Flight',
-      group: 'Weapon',
-      icon: Rocket,
-      hint: '6-role flight sprite builder (main, bits, homing, roam, dig) & brush particle trail',
-      defaultSize: 'wide',
-      cameraPreset: 'stage',
-      activeDot: !!project.missileSprite?.enabled || !!project.missileSprite?.trail?.enabled,
-      keywords: ['flight', 'sprite builder', 'spin', 'track', 'roam', '699', 'dig', 'homing', 'particle trail', 'brush', 'smoke'],
-      subTabs: [
-        { id: 'primary', label: 'Primary Round', keywords: ['main', 'primary', 'normal', 'flight', 'missile', 'spin'] },
-        { id: 'homing', label: 'Homing Flight', keywords: ['homing', 'guidance', 'seek'] },
-        { id: 'clusters', label: 'Cluster Bits', keywords: ['bits', 'clusters', 'clustlet'] },
-        { id: 'homing_bit', label: 'Homing Bits', keywords: ['homebit', 'homing bit', 'cluster homing'] },
-        { id: 'roam', label: 'Roam / Sheep', keywords: ['roam', 'sheep', '699', 'grounded', 'tilt'] },
-        { id: 'dig', label: 'Digging', keywords: ['dig', 'mole', 'burrow', 'tunnel'] },
-      ],
-    },
+    ...(!mineLaunchActive
+      ? [
+          {
+            id: 'flight' as const,
+            label: 'Flight Sprites & Trail',
+            short: 'Flight',
+            group: 'Weapon' as const,
+            icon: Rocket,
+            hint: '6-role flight sprite builder (main, bits, homing, roam, dig) & brush particle trail',
+            defaultSize: 'wide' as const,
+            cameraPreset: 'stage' as const,
+            activeDot: !!project.missileSprite?.enabled || !!project.missileSprite?.trail?.enabled,
+            keywords: ['flight', 'sprite builder', 'spin', 'track', 'roam', '699', 'dig', 'homing', 'particle trail', 'brush', 'smoke'],
+            subTabs: [
+              { id: 'primary', label: 'Primary Round', keywords: ['main', 'primary', 'normal', 'flight', 'missile', 'spin'] },
+              { id: 'homing', label: 'Homing Flight', keywords: ['homing', 'guidance', 'seek'] },
+              { id: 'clusters', label: 'Cluster Bits', keywords: ['bits', 'clusters', 'clustlet'] },
+              { id: 'homing_bit', label: 'Homing Bits', keywords: ['homebit', 'homing bit', 'cluster homing'] },
+              { id: 'roam', label: 'Roam / Sheep', keywords: ['roam', 'sheep', '699', 'grounded', 'tilt'] },
+              { id: 'dig', label: 'Digging', keywords: ['dig', 'mole', 'burrow', 'tunnel'] },
+            ],
+          },
+        ]
+      : []),
   ];
 
   // Dynamic Record tools directly from visibleRecordTabs
   for (const rt of recordTabs) {
     if (rt.id === 'callbacks') continue; // Hosted inside 'code' (Lua & Export)
+    if (mineLaunchActive && MINE_LAUNCH_HIDDEN_TABS.has(rt.id)) continue;
     const defaultSize: 'compact' | 'wide' =
       rt.id === 'airstrike' || rt.id === 'melee' || rt.id === 'beam' || rt.id === 'beam_prebuffer' || rt.id === 'beam_explosion'
         ? 'wide'
@@ -193,7 +202,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     });
   }
 
-  if (supportsFireSequence(project)) {
+  if (supportsFireSequence(project) && !mineLaunchActive) {
     panels.push({
       id: 'fire_sequence',
       label: 'Fire Sequential',
@@ -231,6 +240,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         !!project.ribbonTrail?.enabled ||
         !!project.explosionEffect?.enabled ||
         !!project.emitter?.enabled ||
+        !!project.mineLaunch?.enabled ||
         !!project.terrainStamp?.enabled ||
         !!project.digLand?.enabled ||
         !!project.ownerRide?.enabled ||
@@ -259,6 +269,11 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         'teleport',
         'rodeo',
         'owner',
+        'mine',
+        'throw',
+        'thrown',
+        'fuse',
+        'proximity',
         ...(CONTACT_AURA_UI_ENABLED
           ? ['aura', 'contact aura', 'damage aura', 'bulldozer', 'knockback', 'magnet', 'turret']
           : []),
@@ -272,6 +287,15 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
           : []),
         ...(supportsEmitter(project)
           ? [{ id: 'emitter', label: 'Emitter', keywords: ['emitter', 'bolts', 'ring', 'muzzle', 'round'] }]
+          : []),
+        ...(supportsMineLaunch(project)
+          ? [
+              {
+                id: 'mine',
+                label: 'Thrown Mine',
+                keywords: ['mine', 'throw', 'thrown', 'fuse', 'proximity', 'launcher', 'land', 'trigger'],
+              },
+            ]
           : []),
         ...(supportsTerrainStamp(project)
           ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]

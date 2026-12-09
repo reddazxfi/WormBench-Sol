@@ -223,13 +223,8 @@
   "Zoom out (25% steps)": "Отдалить (шаг 25%)",
   "Zoom preview in": "Приблизить предпросмотр",
   "Zoom preview out": "Отдалить предпросмотр",
-  "Swap the main flight sprite mid-flight after a time threshold or on Spacebar press.": "Меняет основной спрайт в полёте по порогу времени или по нажатию пробела.",
-  "Change Sprite To": "Сменить спрайт на",
   "Swap Trigger": "Триггер смены",
   "After time": "По времени",
-  "On Spacebar": "По пробелу",
   "Time or Spacebar": "Время или пробел",
-  "Time Threshold (ms)": "Порог времени (ms)",
-  "Pick Swap Sheet": "Выбрать лист смены",
-  "Ping-pong": "Пинг-понг"
+  "Pick Swap Sheet": "Выбрать лист смены"
 }

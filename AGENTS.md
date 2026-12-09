@@ -56,7 +56,7 @@ bun run tauri:dev      # desktop dev
 bun run tauri:build    # desktop installer
 ```
 
-- Visible Windows launchers: `start-weapon-editor.bat` (full server) and `start-weapon-editor-vite-only.bat` (UI on 5175).
+- Launchers: `start-weapon-editor.bat` (server) and `start-weapon-editor-vite-only.bat` (UI on 5175).
 - Always run TypeScript check scripts via `bun run tools/<script>.ts` (not `npx tsx`, because scripts import Vite `import.meta.env`).
 - Vite uses `base: './'` (GitHub Pages, Tauri, subpath roots). Resolve every `public/` asset through `assetUrl()`.
 
@@ -109,9 +109,9 @@ bun run tauri:build    # desktop installer
   - `holdNeedsAimLayer` switches to `wa.draw.quad` rendering, muting WA's engine hand via `silent.png` and claiming every sheet path (`params = { gpu_prefix = "sprites/" }`).
   - `anim_speed = fps / (1.5 * frames)`. `hold.sheetFrames` controls `[sprites] frames`; `hold.frames` indexes cells. `draw_hand = false` emits `hand_radius = 0.01`, and `sb.hold` parks the engine hand there at scale `0.001` so it does not draw on the worm.
   - `ws.counter` caps at `21` so aim draw-out reaches `hold_grow(20) = 1.0` matching `buffer`/`fire` role scale. Supports `sb.hold_trigger(w, "buffer" | "fire" | "stop")`, 60 px `extra_hand`, and `aim_clamp` (`worm:input{ aim = deg }` + hand parking).
-  - Swings take the worm (`worm:take{ turn = "freeze", fire = true }`) and run deterministically from `wa.world.frame()`. **Melee** fires an invisible ghost shot whose fuse outlives every scheme retreat, so turn flow stays with the scheme, and never zeroes the turn clock; strike scan follows raw worm aim unless `follow_swing = true`, uses >= hit_frame latch, handles per-strike `lift` and WAVs via `meleeStrikes()`, and compares `worm.id`.
+  - Swings take the worm (`worm:take{ turn = "freeze", fire = true }`) and run from `wa.world.frame()`. **Melee** fires an invisible ghost shot whose fuse outlives every scheme retreat, so the scheme keeps turn flow and the turn clock is never zeroed; strike scan follows raw aim unless `follow_swing = true`, uses a >= hit_frame latch, handles per-strike `lift` + WAVs via `meleeStrikes()`, and compares `worm.id`.
 - **Beams & Sequenced Firing (`wfws_firing.lua`)**:
-  - Supports `firing.beam`, `firing.beam_buffer`, `firing.sequence`, `firing.launch`, `firing.actor`, and `firing.install_fuse` (digit-key 1..5s sampler).
+  - Supports `firing.beam`, `firing.beam_buffer`, `firing.sequence`, `firing.launch`, `firing.actor`, and `firing.install_fuse` (digit-key 1..5s sampler). Thrown Mine emits inline lockstep `spawn_mine` (`wa.mines.spawn`, no `wfws.sdk` bump, attaches Emitter/Trail/Aura/Custom Explosion) on `power`/`hitscan`/`drop`; Fire Sequence tab hides while active until 1.1.
   - Sustained beams use `beam_guard` / `beam_release_guard` + `M.reset` to hold `shots_fired = 0; shots_to_fire = 1` across `buffer + grow + hold`, track live aim (`beam_update_live_aim`, re-trace, periodic `beam_apply_cut`), drain repeat `on_fire` (`DRAIN_DEFAULT`), and set `gun.shot_interval_ms = 0` + `SEQ.tail_frames`.
   - Cut shapes: `cut_shape = "circle"` (with `cut = radius`), `"drill"`, `"torch"` (facing + clamped aim angle).
   - Visual painter matches `BeamPreview.tsx` (nearest-neighbour, 3x `beam_kinks`, >= 45% end taper, inward `end_sprite` caps, `look = "trail"` normalized to ribbon).
@@ -120,7 +120,7 @@ bun run tauri:build    # desktop installer
 - **Effects (`wf.sdk` 0.4.0+, `wf-lib/effects/*`, sprites under `wf-lib/px/sprites/px_effects/`)**:
   - **Ribbon trail**: Registered after `sb.flight`, waits one frame when `sb.role` is undecided (`nil`).
   - **Explosion burst & blast (`emitExplosionEffectLines`)**: Shared helper for native `on_explode` and beam `on_impact`. Distinguishes `silencesBlast` (zeros native missile/mine blast in record) from `needsCustomExplosionLib` (requires `custom_explosion` for `mode === 'blast'`, including beams). Sets `fx.install{ depth = { burst = wa.depth.FRONT } }` and always requires `trail` alongside `fx`. `px_effects` adopts orphaned component effects by longest ID prefix.
-  - **Emitter (`fx.emitter`)**: Never writes `on_fire`. Muzzle tracks via deduplicated `FRAME_FINISH`; rounds (and placed mines via `on_place` + `wa.mines`) track per ID via `EMITTER_ROUNDS`. Defaults `followFireAngle` on.
+  - **Emitter (`fx.emitter`)**: Never writes `on_fire`. Muzzle tracks via deduplicated `FRAME_FINISH`; rounds (and placed mines via `on_place` + `wa.mines`) track by ID via `EMITTER_ROUNDS`. `followFireAngle` defaults on.
   - **Electric & Poison**: `px.electric` arms hits via `local zap` (declared at module top, required inside `install`) + optional `taze_mine`; never require `wa`-reading modules at top level. Poison uses `worm:poison(n)` status doses (`PoisonDoseField`), never `kind = "poison"`.
   - **Terrain stamp & pierce**: Bakes 32-frame strips (`frames = 32`, `stampAngleForFrame` returns degrees), clears worms via `STAMP_CLEAR`, or replaces blast with `STAMP_HIT` (`silencesBlast`).
 

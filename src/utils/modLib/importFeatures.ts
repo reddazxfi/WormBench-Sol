@@ -46,6 +46,7 @@ import type {
   BeamPreBufferConfig,
   BeamPreBufferReach,
   BehaviorArtKey,
+  BodyConfig,
   BurstGlowConfig,
   BurstGlowShape,
   BurstShape,
@@ -59,6 +60,7 @@ import type {
   ExplosionEffectConfig,
   ExplosionPreset,
   FireSequenceConfig,
+  FireType,
   FlightRoleArt,
   FlightSpriteSwapConfig,
   FlightSwapKey,
@@ -71,6 +73,7 @@ import type {
   FlightTrailRotateMode,
   GlowShape,
   HoldConfig,
+  MineLaunchConfig,
   MissileSpriteConfig,
   MuzzleBurstConfig,
   MuzzleFlashConfig,
@@ -138,6 +141,14 @@ import { mergeOwnerRideConfig } from '../../data/ownerRide';
 import { DEFAULT_DIG_LAND, mergeDigLandConfig } from '../../data/digLand';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
+import {
+  DEFAULT_ARM_MS,
+  DEFAULT_DAMAGE,
+  DEFAULT_FUSE_MS,
+  DEFAULT_KEEP_PCT,
+  DEFAULT_MINE_LAUNCH,
+  DEFAULT_PROXIMITY,
+} from '../../data/mineLaunch';
 import { DEFAULT_CUSTOM_SOUNDS } from '../../data/soundPresets';
 import { DEFAULT_ROAM } from '../../data/defaults';
 import {
@@ -1161,6 +1172,8 @@ export async function readBundleFeatures(args: {
   mappedPackArt: Partial<Record<PackArtSlot, string>>;
   /** True when the record's own action or cluster bits dig. */
   digging: boolean;
+  fireType?: FireType;
+  body?: Partial<BodyConfig>;
   holdBase?: HoldConfig;
   missileBase?: MissileSpriteConfig;
   soundBase?: CustomSoundsConfig;
@@ -2443,14 +2456,26 @@ export async function readBundleFeatures(args: {
   const hasFiringLaunch = /\bfiring\.launch\s*\(/.test(moduleText);
   const hasFiringActor = /\bfiring\.actor\s*\(/.test(moduleText);
   const hasFiringSeq = /\bfiring\.sequence\s*\(/.test(moduleText);
+  const hasFiringMines = /\b(?:firing\.mines|spawn_mine)\s*\(/.test(moduleText);
+  const sourceGun = isTable(source?.gun) ? source.gun : undefined;
+  const hasNativeGunMineBurst =
+    hasFiringMines &&
+    !hasFiringSeq &&
+    !!sourceGun &&
+    num(sourceGun.damage) === 0 &&
+    (num(sourceGun.bullets) !== undefined || num(sourceGun.shot_interval_ms) !== undefined);
   const actorCall = readCallTable(moduleText, 'seq.fire_sequential_actor');
   const seqCall = readCallTable(moduleText, 'seq.fire_seq_mis') ?? actorCall;
   let shotSound: { path: string; priority: number; every: number } | undefined;
 
-  if (hasFiringLaunch || hasFiringActor || hasFiringSeq) {
+  if (hasFiringLaunch || hasFiringActor || hasFiringSeq || hasNativeGunMineBurst) {
     const engine = hasFiringSeq ? 'timed' : 'native';
-    const cfg = (hasFiringSeq ? firstTable(scan, 'SEQ') : firstTable(scan, 'PAYLOAD')) ?? {};
-    const sourceGun = isTable(source?.gun) ? source.gun : undefined;
+    const cfg =
+      (hasFiringSeq
+        ? firstTable(scan, 'SEQ')
+        : hasNativeGunMineBurst
+          ? firstTable(scan, 'MINE')
+          : firstTable(scan, 'PAYLOAD')) ?? {};
     const sourceProj = isTable(source?.projectile) ? source.projectile : undefined;
     const projDonor = str(sourceProj?.copy_from)?.replace(/^stock\./, '');
     const spread = isTable(cfg.spread) ? cfg.spread : undefined;
@@ -2609,6 +2634,59 @@ export async function readBundleFeatures(args: {
         every: shotEvery ? Math.max(1, Number(shotEvery[1])) : 1,
       };
     }
+  }
+
+  // ---- thrown mine (inline `spawn_mine` / `firing.mines` + `MINE` table) ----
+  if (hasFiringMines) {
+    const mt = firstTable(scan, 'MINE') ?? {};
+    const mineTbl = isTable(mt.mine) ? mt.mine : undefined;
+    const offsetTbl = isTable(mt.offset) ? mt.offset : undefined;
+    const fuseStart =
+      bool(mineTbl?.triggered) === true
+        ? 'trigger'
+        : num(mineTbl?.fuse) !== undefined
+          ? 'land'
+          : 'record';
+    // An absent key falls back to the record's own mine value on a `drop`
+    // weapon, or WA's stock mine defaults on `power`/`hitscan`. `standoff`
+    // defaults to `0` when omitted.
+    const isDropMine = (args.fireType ?? (isTable(source?.mine) ? 'drop' : undefined)) === 'drop';
+    const srcMine = isTable(source?.mine) ? source.mine : undefined;
+    const srcExp =
+      isTable(source?.missile) && isTable(source.missile.explosion)
+        ? source.missile.explosion
+        : isTable(source?.explosion)
+          ? source.explosion
+          : undefined;
+    const recArm = isDropMine
+      ? (num(srcMine?.arm) ?? args.body?.arm_delay_ms ?? DEFAULT_ARM_MS)
+      : DEFAULT_ARM_MS;
+    const recFuse = isDropMine
+      ? (num(srcMine?.fuse) ?? args.body?.trigger_delay_ms ?? DEFAULT_FUSE_MS)
+      : DEFAULT_FUSE_MS;
+    const recProximity = isDropMine
+      ? (num(srcMine?.radius) ?? args.body?.proximity ?? DEFAULT_PROXIMITY)
+      : DEFAULT_PROXIMITY;
+    const recDamage = isDropMine
+      ? (num(srcExp?.power) ?? args.body?.damage ?? DEFAULT_DAMAGE)
+      : DEFAULT_DAMAGE;
+    project.mineLaunch = {
+      ...DEFAULT_MINE_LAUNCH,
+      enabled: true,
+      speed: num(mt.speed) ?? DEFAULT_MINE_LAUNCH.speed,
+      scaleByPower: bool(mt.scale_by_power) ?? DEFAULT_MINE_LAUNCH.scaleByPower,
+      standoff: num(mt.standoff) ?? 0,
+      offsetX: num(offsetTbl?.x) ?? 0,
+      offsetY: num(offsetTbl?.y) ?? 0,
+      fuseStart,
+      armMs: num(mineTbl?.arm) ?? recArm,
+      fuseMs: num(mineTbl?.fuse) ?? recFuse,
+      proximity: num(mineTbl?.radius) ?? recProximity,
+      damage: num(mineTbl?.damage) ?? recDamage,
+      dudProof: bool(mineTbl?.dud_proof) ?? false,
+      terrainKeepSpeedPct: num(mineTbl?.terrain_keep_speed_pct) ?? DEFAULT_KEEP_PCT,
+    } satisfies MineLaunchConfig;
+    notes.push('thrown mine (inline wa.mines.spawn)');
   }
 
   // ---- beam weapon (`firing.beam` + `BEAM` table) -------------------------

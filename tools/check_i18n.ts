@@ -39,6 +39,7 @@ import { EXPLOSION_PRESETS } from '../src/data/explosionPresets';
 import { BEAM_SEQUENCE_PRESETS, FIRE_SEQUENCE_PRESETS } from '../src/data/fireSequence';
 import { FIRE_SUBTYPES } from '../src/data/fireSubtypes';
 import { FLIGHT_TRAIL_PRESETS } from '../src/data/flightTrail';
+import { MINE_LAUNCH_PRESETS } from '../src/data/mineLaunch';
 import {
   MUZZLE_BURST_PRESETS,
   MUZZLE_PARTICLE_ARTS,
@@ -231,6 +232,10 @@ function extractDynamicDataKeys(): {
   }
   for (const p of FLIGHT_TRAIL_PRESETS) {
     add(presets, p.name);
+    add(presets, p.hint);
+  }
+  for (const p of MINE_LAUNCH_PRESETS) {
+    add(presets, p.label);
     add(presets, p.hint);
   }
   for (const a of MUZZLE_PARTICLE_ARTS) {

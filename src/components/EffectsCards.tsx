@@ -13,6 +13,7 @@ import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../data/explosionPr
 import { DEFAULT_BURST_GLOW } from '../data/beam';
 import { takeoverMissileActive } from '../data/airstrike';
 import { fireSequenceMissileActive } from '../data/fireSequence';
+import { supportsMineLaunch } from '../data/mineLaunch';
 import { bitBuilderMode } from '../data/spriteBuilder';
 import { DEFAULT_CUSTOM_SOUNDS, INTERVAL_PRESETS, SOUND_PRIORITIES } from '../data/soundPresets';
 import { ExplosionPreview } from './ExplosionPreview';
@@ -43,23 +44,24 @@ const RIBBON_DEFAULT: RibbonTrailConfig = {
   target: 'main',
 };
 
-/** A missile or placed mine family has entities for `wa.on.missile_frame` or `fx.tracker` to sample. */
+/** A missile or placed/thrown mine family has entities for `wa.on.missile_frame` or `fx.tracker` to sample. */
 export function supportsRibbonTrail(project: WeaponProject): boolean {
   if (project.canister) return false;
   return (
     project.fireType === 'power' ||
     project.fireType === 'drop' ||
     takeoverMissileActive(project) ||
-    fireSequenceMissileActive(project)
+    fireSequenceMissileActive(project) ||
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
   );
 }
 
 /**
- * WA blasts a thrown/launched missile and a placed mine. A native strike's
+ * WA blasts a thrown/launched missile and a placed/thrown mine. A native strike's
  * bombs are created from the strike's own record copy, not a weapon slot, so
  * the claim's `on_explode` never runs for them; Lua airstrike takeover and
  * `wf-lib/wfws_firing` launch missiles through this claim's `projectile` table so
- * `on_explode` runs.
+ * `on_explode` runs, and thrown mines track detonation via `wa.mines`.
  */
 export function supportsExplosionEffect(project: WeaponProject): boolean {
   if (project.canister) return false;
@@ -68,7 +70,8 @@ export function supportsExplosionEffect(project: WeaponProject): boolean {
     project.fireType === 'drop' ||
     project.fireType === 'beam' ||
     takeoverMissileActive(project) ||
-    fireSequenceMissileActive(project)
+    fireSequenceMissileActive(project) ||
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
   );
 }
 

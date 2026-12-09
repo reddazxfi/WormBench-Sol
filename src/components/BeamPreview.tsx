@@ -20,6 +20,7 @@ import {
   WORM_AIM_SRC,
 } from '../utils/drawHoldLayer';
 import { defaultArtFor } from '../utils/defaultArt';
+import { pingPongFrame } from '../stage/render/actorRenderer';
 import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import {
   Pause,
@@ -891,7 +892,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         const cellH = activeSheet.naturalHeight / totalFrames;
         const frameIdx = hurting
           ? Math.min(totalFrames - 1, Math.floor((framesSinceHit / HURT_ANIM_FRAMES) * totalFrames))
-          : Math.floor(ambientTick / 4 + t.id * 7) % totalFrames;
+          : pingPongFrame(Math.floor(ambientTick / 4 + t.id * 7), totalFrames);
 
         ctx.save();
         ctx.translate(t.x + recoilX, t.y + recoilY);

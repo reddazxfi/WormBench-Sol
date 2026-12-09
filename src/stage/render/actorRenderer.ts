@@ -205,6 +205,18 @@ export interface TargetWormVisualState {
   tazed?: boolean;
 }
 
+/**
+ * Maps an integer frame step to a ping-pong index (0..frames-1..1..0) so
+ * multi-frame idle strips reverse smoothly instead of snapping back to frame 0.
+ */
+export function pingPongFrame(step: number, frames: number): number {
+  const count = Math.max(1, Math.round(frames));
+  if (count <= 2) return count <= 1 ? 0 : ((step % 2) + 2) % 2;
+  const span = 2 * count - 2;
+  const m = ((step % span) + span) % span;
+  return m >= count ? span - m : m;
+}
+
 export function renderTargetWorm(
   ctx: CanvasRenderingContext2D,
   target: StageTargetWorm,
@@ -230,7 +242,7 @@ export function renderTargetWorm(
     const frames = Math.max(1, strip.frames);
     const fIdx = state.hurting
       ? Math.min(frames - 1, Math.floor((state.hurtAge / 14) * frames))
-      : Math.floor(ambientTick / 4 + target.id * 7) % frames;
+      : pingPongFrame(Math.floor(ambientTick / 4 + target.id * 7), frames);
     const sx = strip.orientation === 'horizontal' ? fIdx * strip.cellW : 0;
     const sy = strip.orientation === 'vertical' ? fIdx * strip.cellH : 0;
 

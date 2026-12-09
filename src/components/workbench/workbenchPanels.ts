@@ -227,8 +227,8 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
   if (hasFxLibs) {
     panels.push({
       id: 'effects',
-      label: 'FX Libraries',
-      short: 'FX',
+      label: 'Libraries',
+      short: 'Libs',
       group: 'FX',
       icon: Sparkles,
       hint: CONTACT_AURA_UI_ENABLED

@@ -121,6 +121,7 @@ import {
   evaluateFlightSpritePose,
   evaluateRecordAnimation,
   evaluateStationaryFlightSpritePose,
+  type FlightTrajectorySample,
 } from './render/flightSpriteRenderer';
 import { mergeMineLaunchConfig, supportsMineLaunch } from '../data/mineLaunch';
 import { recordField } from '../utils/recordField';
@@ -640,6 +641,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     const isFlame = fireType === 'spray';
     const isArmageddon = fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE;
     const isSpecialTool = fireType === 'special' && !isArmageddon;
+    // A thrown-mine weapon fires mines along the aim, so it draws its own
+    // ballistic arc. It still needs the full projectile plan (worms, terrain,
+    // guide, timeline) so only the duplicate guide stroke is suppressed.
+    const isThrownMine = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
 
     const aimClamp = project.hold?.aimClamp;
     const effectiveAimDeg = aimClamp?.enabled
@@ -716,6 +721,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (beamPlan) return beamPlan.totalFrames;
       if (airPlan) return airPlan.endFrame;
       if (isMelee) return Math.max(48, (project.aimClip?.ticks || 24) + 28);
+      // Let the throw arc, land, and sit before the loop restarts.
+      if (isThrownMine) return 120;
       if (isHitscan) {
         const lastRay = hitscanRays.reduce((m, ray) => Math.max(m, ray.dispatchFrame), 0);
         return Math.max(76, lastRay + 24);
@@ -726,7 +733,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
       return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
-    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
+    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, isThrownMine, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
  cycleFramesRef.current = cycleFrames;
  playingRef.current = playing;
  autoLoopRef.current = autoLoop;
@@ -1196,6 +1203,118 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
 
       const liveShooter = stageLayout.shooter;
       const liveTargets = stageLayout.targets;
+
+      // Thrown mines share one flight sampler across the drop and projectile
+      // branches, so both draw the same arc and the same resting round.
+      const throwCfg = isThrownMine ? mergeMineLaunchConfig(project.mineLaunch) : null;
+      // The whole flight, sampled once: the dashed guide and the thrown round
+      // share one trajectory so the sprite never drifts off its own arc.
+      const mineFlight = (() => {
+        if (!throwCfg) return null;
+        const recordPower = Number(recordField(project, 'missile.power', 25));
+        const speed =
+          throwCfg.speed *
+          (throwCfg.scaleByPower ? Math.max(0.1, recordPower / 25) : 1);
+        const aimRad = (effectiveAimDeg * Math.PI) / 180;
+        const dx = Math.cos(aimRad) * facing;
+        const dy = -Math.sin(aimRad);
+        // Match the inline `spawn_mine`: raw offset + standoff along the aim.
+        const startX = liveShooter.x + throwCfg.offsetX + dx * throwCfg.standoff;
+        const startY = liveShooter.y - 14 + throwCfg.offsetY + dy * throwCfg.standoff;
+        const vx0 = dx * speed;
+        const vy0 = dy * speed;
+        const gravity = 0.35;
+        const traj: FlightTrajectorySample[] = [];
+        const pts: { x: number; y: number }[] = [];
+        let landedIdx = 0;
+        for (let f = 0; f <= 90; f += 1) {
+          const px = startX + vx0 * f;
+          const py = startY + vy0 * f + 0.5 * gravity * f * f;
+          traj.push({ vx: vx0, vy: vy0 + gravity * f });
+          pts.push({ x: px, y: py });
+          landedIdx = f;
+          if (py >= GROUND_Y - 5) break;
+          if (px < -WORLD_W || px > WORLD_W * 2) break;
+        }
+        return { traj, pts, landedIdx, landedX: pts[pts.length - 1].x, landedY: pts[pts.length - 1].y };
+      })();
+      const drawThrownMineArc = () => {
+        if (!throwCfg || !mineFlight || shotTick < 0) return;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.lineWidth = 1.5 / cam.zoom;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (let f = 0; f < mineFlight.pts.length; f += 1) {
+          const pt = mineFlight.pts[f];
+          if (f === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // The sensing ring belongs to the landed mine, so it only appears once
+        // the throw has begun; at the worm's feet it would read as a second mine.
+        if (shotTick > 0) {
+          ctx.beginPath();
+          ctx.arc(
+            mineFlight.landedX,
+            mineFlight.landedY,
+            Math.max(6, throwCfg.proximity * 0.6),
+            0,
+            Math.PI * 2,
+          );
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // The round itself: once thrown it spins along its arc (the builder's
+        // flight pose), then holds still where it landed and senses.
+        const tick = Math.max(0, Math.floor(shotTick));
+        const flying = tick < mineFlight.landedIdx;
+        const idx = Math.min(tick, mineFlight.landedIdx);
+        const at = mineFlight.pts[idx];
+        const dropCfg = project.missileSprite;
+        const sprImg = missileImgRef.current ?? defaultHoldRef.current;
+        if (dropCfg?.enabled && dropCfg.mode === 'custom' && sprImg?.complete && sprImg.naturalWidth > 0) {
+          const pose = flying
+            ? evaluateFlightSpritePose(mineFlight.traj, idx, dropCfg, dropCfg)
+            // Frozen at the landing frame: a mine at rest must not keep spinning.
+            : evaluateStationaryFlightSpritePose(0, facing, dropCfg, {
+                size: dropCfg.size ?? 1,
+                angle: dropCfg.angle ?? 0,
+                offsetX: dropCfg.offsetX ?? 0,
+                offsetY: dropCfg.offsetY ?? 0,
+                roamTilt: dropCfg.roamTilt,
+              });
+          drawFlightSprite(ctx, sprImg, pose, at.x, at.y);
+        } else {
+          const stockMine = stockSpritePreviewFor(
+            recordField(project, 'missile.sprite', project.body.sprite),
+          );
+          const stockMineImg = stockMainImgRef.current;
+          if (stockMine && stockMineImg?.complete && stockMineImg.naturalWidth > 0) {
+            drawNativeStrip(ctx, stockMineImg, {
+              x: at.x,
+              y: at.y,
+              tick,
+              frames: stockMine.frames,
+              fps: stockMine.fps,
+              animate: flying && stockMine.frames > 1,
+              facing,
+            });
+          } else {
+            ctx.save();
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.arc(at.x, at.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      };
 
       if (Math.abs(liveShooter.y - (GROUND_Y - 13)) <= 6) {
         ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
@@ -1699,52 +1818,6 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
       // ARCHETYPE D: TELEPORT / DROP / FLAME / ARMAGEDDON / HITSCAN / PROJECTILE
       // ---------------------------------------------------------------------
       else {
-        const throwCfg =
-          project.mineLaunch?.enabled && supportsMineLaunch(project)
-            ? mergeMineLaunchConfig(project.mineLaunch)
-            : null;
-        const drawThrownMineArc = () => {
-          if (!throwCfg || shotTick < 0) return;
-          const recordPower = Number(recordField(project, 'missile.power', 25));
-          const speed =
-            throwCfg.speed *
-            (throwCfg.scaleByPower ? Math.max(0.1, recordPower / 25) : 1);
-          const aimRad = (effectiveAimDeg * Math.PI) / 180;
-          const dx = Math.cos(aimRad) * facing;
-          const dy = -Math.sin(aimRad);
-          // Match `wfws_firing.mines`: raw offset + standoff along aim vector.
-          const startX = liveShooter.x + throwCfg.offsetX + dx * throwCfg.standoff;
-          const startY = liveShooter.y - 14 + throwCfg.offsetY + dy * throwCfg.standoff;
-          const vx0 = dx * speed;
-          const vy0 = dy * speed;
-          const gravity = 0.35;
-          ctx.save();
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-          ctx.lineWidth = 1.5 / cam.zoom;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          let landedX = startX;
-          let landedY = startY;
-          for (let f = 0; f <= 90; f += 1) {
-            const px = startX + vx0 * f;
-            const py = startY + vy0 * f + 0.5 * gravity * f * f;
-            if (f === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-            landedX = px;
-            landedY = py;
-            if (py >= GROUND_Y - 5) break;
-            if (px < -WORLD_W || px > WORLD_W * 2) break;
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.arc(landedX, landedY, Math.max(6, throwCfg.proximity * 0.6), 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
-          ctx.stroke();
-          ctx.restore();
-        };
 
         if (isTeleport) {
           for (const w of liveTargets) {
@@ -1772,13 +1845,16 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           ctx.fill();
           ctx.restore();
         } else if (isDrop) {
-          const mx = liveShooter.x + facing * 18;
-          const my = GROUND_Y - 5;
+          // A thrown mine never detonates at the worm's feet: its round flies to
+          // the landing point and its blast (and damage tag) belong there.
+          const mineThrown = !!throwCfg;
+          const mx = mineThrown && mineFlight ? mineFlight.landedX : liveShooter.x + facing * 18;
+          const my = mineThrown && mineFlight ? mineFlight.landedY : GROUND_Y - 5;
           const isDyn = !!project.body?.fuse;
           const triggerAt = isDyn ? 55 : 42;
           const blastAge = shotTick >= triggerAt ? shotTick - triggerAt : -1;
 
-          if (blastAge >= 0 && blastAge < 28) {
+          if (!mineThrown && blastAge >= 0 && blastAge < 28) {
             targetStates.set(1, {
               hurting: true,
               hurtAge: blastAge,
@@ -1801,7 +1877,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             images: actorImages,
           });
 
-          if (blastAge < 0) {
+          if (mineThrown) drawThrownMineArc();
+          if (blastAge < 0 && !mineThrown) {
             if (emitterCfg.enabled && emitterCfg.anchor === 'round') {
               const mSim = stepEmitterToTick(
  emitterSimsRef.current,
@@ -1894,7 +1971,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 ctx.restore();
               }
             }
-            drawThrownMineArc();
+          } else if (mineThrown) {
+            // The thrown round rests and senses; it does not pre-explode.
           } else if (expActive) {
             renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
           } else if (blastAge < 28) {
@@ -2177,7 +2255,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             ctx.restore();
           };
 
-          if (showGuides) {
+          // A thrown-mine weapon draws its own arc, so skip the bullet guide.
+          if (showGuides && !isThrownMine) {
             renderProjectileGuide(ctx, guide.traj, guide.impactIdx, blastRadius, stampEnabled, cam.zoom);
           }
 

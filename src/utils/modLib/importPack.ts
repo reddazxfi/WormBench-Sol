@@ -23,7 +23,7 @@
 //    does.
 import type { PackProject, WeaponProject } from '../../types/weapon';
 import type { ModBundle, ModFile, ModWeapon } from './scan';
-import { importBundleWeapon } from './importWeapon';
+import { api5OnlyError, importBundleWeapon } from './importWeapon';
 import {
   adoptWeaponId,
   retargetWeaponArt,
@@ -98,6 +98,8 @@ export async function importBundlePack(
 ): Promise<PackImport> {
   const notes: string[] = [];
   const warnings: string[] = [];
+  const legacyApi = api5OnlyError(bundle.apiVersion, bundle.name || bundle.id);
+  if (legacyApi) throw legacyApi;
   const packId = packIdFromBundle(
     bundle.id,
     weapons.map((weapon) => weapon.componentId),

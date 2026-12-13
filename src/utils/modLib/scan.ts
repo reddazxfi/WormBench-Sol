@@ -558,13 +558,8 @@ function readRecord(text: string): {
   // fields but they say which donor the weapon builds on and what art it names.
   const copyFrom = typeof source.copy_from === 'string' ? source.copy_from : undefined;
   const sprite = typeof source.sprite === 'string' ? source.sprite : undefined;
-  const cluster = isTable(source.cluster) ? (source.cluster as LuaTable) : undefined;
   const clusterSprite =
-    typeof source.cluster_sprite === 'string'
-      ? source.cluster_sprite
-      : cluster && typeof cluster.sprite === 'string'
-        ? cluster.sprite
-        : undefined;
+    typeof source.cluster_sprite === 'string' ? source.cluster_sprite : undefined;
 
   const record: LuaTable = {};
   for (const group of RECORD_GROUPS) {

@@ -12,7 +12,6 @@
  * `.wep`/donor values and the export still writes what the bundle declared.
  */
 import type { CarriedLua, CarriedLuaArt, WeaponProject } from '../../types/weapon';
-import { migrateApi4Lua } from '../api4Migration';
 import { checkLua } from '../luaCheck';
 import { maskLuaCode, stripNotGeneratedMarkers } from '../luaText';
 import { parseWepBinary } from '../wepParser';
@@ -138,6 +137,19 @@ function fireTypeOf(record: LuaTable | undefined): WeaponProject['fireType'] | u
   return undefined;
 }
 
+/**
+ * WormBench 1.0 is Lua API 5, and the engine refuses a manifest that still
+ * declares an older one. The editor does not read such a bundle: the bundle Lua
+ * uses verbs API 5 removed, so an import that guesses would export a weapon that
+ * compiles and misbehaves. Refusing the bundle says which one and what to do.
+ */
+export function api5OnlyError(apiVersion: number | undefined, name: string): Error | null {
+  if (apiVersion === undefined || apiVersion >= 5) return null;
+  return new Error(
+    `${name} is a WormBench Lua API ${apiVersion} bundle. WormBench 1.0 is API 5 and refuses older manifests, so the editor only imports API 5: update the Lua to API 5 and set api_version = 5 (see the 1.0 release notes).`,
+  );
+}
+
 export async function importBundleWeapon(
   weapon: ModWeapon,
   files: ModFile[],
@@ -145,6 +157,8 @@ export async function importBundleWeapon(
   const notes: string[] = [];
   const blocking: string[] = [];
   const name = weapon.name || weapon.componentId;
+  const legacyApi = api5OnlyError(weapon.bundleApiVersion, name);
+  if (legacyApi) throw legacyApi;
   // The id is derived from the bundle the weapon came out of, never from a fixed
   // namespace: the copy takes the source's own id with `.import` after it, so a
   // Project X bundle stays recognisable and cannot claim an installed one's ids
@@ -661,18 +675,6 @@ export async function importBundleWeapon(
   // file can be read out of the bundle it was in.
   const carriedPaths: { source: string; target: string }[] = [];
   let carriedSummary = '';
-  const isApi4Bundle = weapon.bundleApiVersion !== undefined && weapon.bundleApiVersion < 5;
-  const api4Rewrites = new Set<string>();
-  const api4Warnings = new Set<string>();
-
-  if (isApi4Bundle && nextProject.customLuaSnippet) {
-    const migratedSnippet = migrateApi4Lua(nextProject.customLuaSnippet);
-    if (migratedSnippet.text !== nextProject.customLuaSnippet) {
-      nextProject.customLuaSnippet = migratedSnippet.text;
-    }
-    for (const item of migratedSnippet.rewrites) api4Rewrites.add(item);
-    for (const warning of migratedSnippet.warnings) api4Warnings.add(warning);
-  }
 
   // A registration is code too: a bundle whose only foreign code is a
   // `wa.on.hurt` (WF 57) has no claim hook to seed the carry, and gating on the
@@ -721,12 +723,8 @@ export async function importBundleWeapon(
       reserved,
       sanitizeModFolder(id),
       emitted,
-      isApi4Bundle,
     );
     carriedPaths.push(...carried.paths);
-    for (const item of carried.api4Rewrites) api4Rewrites.add(item);
-    for (const warning of carried.api4Warnings) api4Warnings.add(warning);
-    const hasOnContact = carriedHookList.some((hook) => hook.key === 'on_contact');
     // A hook or a registration is transformed on its own (it is not one of the
     // carried blocks), so the art **it** names comes back from that call and not
     // from `carried.paths`. Without this, the Conductor's
@@ -736,20 +734,11 @@ export async function importBundleWeapon(
     const transformedHooks = carriedHookList.map((hook) => {
       const moved = carried.transform(stripNotGeneratedMarkers(hook.text));
       carriedPaths.push(...moved.paths);
-      for (const item of moved.api4Rewrites) api4Rewrites.add(item);
-      for (const warning of moved.api4Warnings) api4Warnings.add(warning);
-      let key = hook.key;
-      if (isApi4Bundle && key === 'on_bump' && !hasOnContact) {
-        key = 'on_contact';
-        api4Rewrites.add('on_bump -> on_contact');
-      }
-      return { ...hook, key, text: moved.text };
+      return { ...hook, text: moved.text };
     });
     const transformedRegistrations = carriedRegistrations.map((registration) => {
       const moved = carried.transform(stripNotGeneratedMarkers(registration.text));
       carriedPaths.push(...moved.paths);
-      for (const item of moved.api4Rewrites) api4Rewrites.add(item);
-      for (const warning of moved.api4Warnings) api4Warnings.add(warning);
       return { ...registration, text: moved.text };
     });
     nextProject.carriedLua = {
@@ -823,12 +812,6 @@ export async function importBundleWeapon(
         notes.push(`dependencies: ${added.join(', ')} (a carried require needs it)`);
       }
     }
-  }
-  if (api4Rewrites.size > 0) {
-    notes.push(`API 4 -> 5 migrated: ${[...api4Rewrites].join(', ')}`);
-  }
-  for (const warning of api4Warnings) {
-    notes.push(`API 4 -> 5 manual check: ${warning}`);
   }
 
   // ---- the art the carried code names ------------------------------------

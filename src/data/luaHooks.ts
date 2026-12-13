@@ -29,8 +29,7 @@ export const CLAIM_HOOKS = [
   { key: 'on_transport', count: 1, takes: 'ev, the teleported worm' },
   { key: 'on_proximity', count: 0, takes: 'ev, a worm near the round' },
   { key: 'on_select', count: 0, takes: 'a table of behaviours, not a function' },
-  { key: 'on_contact', count: 0, takes: 'ev, mine/actor contact (API 5, renamed from on_bump)' },
-  { key: 'on_bump', count: 0, takes: 'ev, legacy API 4 mine contact hook (migrated to on_contact)' },
+  { key: 'on_contact', count: 0, takes: 'ev, mine/actor contact' },
 ] as const;
 
 export type ClaimHookKey = (typeof CLAIM_HOOKS)[number]['key'];

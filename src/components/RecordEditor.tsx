@@ -2429,8 +2429,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   />
                   <select
                     value={
-                      project.fireConfig.decay_mode === 'at_turn_start' ||
-                      (project.fireConfig.decay_mode as string) === 'on_hit'
+                      project.fireConfig.decay_mode === 'at_turn_start'
                         ? 'at_turn_start'
                         : 'instant'
                     }

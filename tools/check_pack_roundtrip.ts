@@ -731,7 +731,7 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
         'id = "px.toolish"',
         'name = "Toolish"',
         'version = "0.1.0"',
-        'api_version = 4',
+        'api_version = 5',
         'format_version = 2',
         '',
         '[[components]]',

@@ -125,6 +125,10 @@ export function ModBrowserModal({
   const readCount = weapons.filter((weapon) => weapon.record).length;
   const flat = selectedWeapon ? flattenRecord(selectedWeapon.record) : {};
   const flatKeys = Object.keys(flat).sort();
+  const legacyWeaponApi =
+    selectedWeapon?.bundleApiVersion !== undefined && selectedWeapon.bundleApiVersion < 5;
+  const legacyBundleApi =
+    selectedBundleInfo?.apiVersion !== undefined && selectedBundleInfo.apiVersion < 5;
 
   /** The record as the editor's own `recordOverrides` lines, for a quick copy. */
   const recordLua = useMemo(() => {
@@ -362,7 +366,16 @@ export function ModBrowserModal({
                       <p className="text-[11px] text-stone-500">
                         {__t("Pick a weapon to see the record tables the reader found.")}
                       </p>
-                      {selectedBundleInfo && bundleWeapons.some((weapon) => weapon.record) && (
+                      {legacyBundleApi && selectedBundleInfo && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                          {__t('This bundle declares API {version}. WormBench 1.0 is API 5 and refuses older manifests, so it can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
+                            version: selectedBundleInfo.apiVersion ?? 0,
+                          })}
+                        </p>
+                      )}
+                      {selectedBundleInfo &&
+                        !legacyBundleApi &&
+                        bundleWeapons.some((weapon) => weapon.record) && (
                         <div className="space-y-1.5 rounded-lg border border-stone-200 p-2 dark:border-stone-700">
                           <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
 {__t("Or read the whole bundle as one pack: every weapon it holds, with the ids it declares, in one mod.toml and one profile.")}
@@ -371,14 +384,18 @@ export function ModBrowserModal({
                             type="button"
                             onClick={() => {
                               void (async () => {
-                                const importable = bundleWeapons.filter((weapon) => weapon.record);
-                                const result = await importBundlePack(
-                                  selectedBundleInfo,
-                                  importable,
-                                  files,
-                                );
-                                onImportPack(result.pack, result.warnings);
-                                onClose();
+                                try {
+                                  const importable = bundleWeapons.filter((weapon) => weapon.record);
+                                  const result = await importBundlePack(
+                                    selectedBundleInfo,
+                                    importable,
+                                    files,
+                                  );
+                                  onImportPack(result.pack, result.warnings);
+                                  onClose();
+                                } catch (err) {
+                                  showToast((err as Error).message);
+                                }
                               })();
                             }}
                             className="inline-flex items-center gap-1 rounded-md bg-forge-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-forge-700"
@@ -418,6 +435,14 @@ export function ModBrowserModal({
                         </div>
                       </div>
 
+                      {legacyWeaponApi && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                          {__t('This bundle declares API {version}. WormBench 1.0 is API 5 and refuses older manifests, so this weapon can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
+                            version: selectedWeapon.bundleApiVersion ?? 0,
+                          })}
+                        </p>
+                      )}
+
                       {!selectedWeapon.record && (
                         <p className="text-[11px] text-amber-700 dark:text-amber-300">
                           {selectedWeapon.error}. A record kept in a `.wep` file, or built at
@@ -432,22 +457,27 @@ export function ModBrowserModal({
                               type="button"
                               onClick={() => {
                                 void (async () => {
-                                  const { project, notes, blocking, replaceProject, modIcon } =
-                                    await importBundleWeapon(selectedWeapon, files);
-                                  onImport({ ...project, replaceProject, ...(modIcon ? { modIcon } : {}) });
-                                  const summary = [
-                                    ...(notes.length > 0 ? [notes.join(', ')] : []),
-                                    ...(blocking.length > 0
-                                      ? [`the export will refuse it: ${blocking.join('; ')}`]
-                                      : []),
-                                  ].join('; ');
-                                  showToast(
-                                    `Imported ${selectedWeapon.name}${summary ? `, ${summary}` : ''}`,
-                                  );
-                                  onClose();
+                                  try {
+                                    const { project, notes, blocking, replaceProject, modIcon } =
+                                      await importBundleWeapon(selectedWeapon, files);
+                                    onImport({ ...project, replaceProject, ...(modIcon ? { modIcon } : {}) });
+                                    const summary = [
+                                      ...(notes.length > 0 ? [notes.join(', ')] : []),
+                                      ...(blocking.length > 0
+                                        ? [`the export will refuse it: ${blocking.join('; ')}`]
+                                        : []),
+                                    ].join('; ');
+                                    showToast(
+                                      `Imported ${selectedWeapon.name}${summary ? `, ${summary}` : ''}`,
+                                    );
+                                    onClose();
+                                  } catch (err) {
+                                    showToast((err as Error).message);
+                                  }
                                 })();
                               }}
-                              className="inline-flex items-center gap-1 rounded-md bg-forge-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-forge-700"
+                              disabled={legacyWeaponApi}
+                              className="inline-flex items-center gap-1 rounded-md bg-forge-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-forge-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:disabled:bg-stone-700"
                             >
                               <Download className="w-3 h-3" />
                               {appendToPack ? __t('Add to bundle') : __t('Import into editor')}

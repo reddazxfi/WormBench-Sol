@@ -5665,3 +5665,10 @@ overrides. The stage draw path adds a ballistic dashed arc from the `wfws_firing
 - `src/data/herding.ts` decides from `fireType === 'drop'` or the donor's decoded `fires.herd`. A stale override on a bazooka is dropped instead of emitted, since the engine refuses `fires.herd` on a non-placed record.
 - `fires.herd` and `fires.subtype` are mutually exclusive in one claim. A herd value suppresses subtype emission, so a project that carries both still writes one byte. Donor baselines now carry `fires.herd` (false for Mine, Sheep and Dynamite; true for Mad Cow).
 - `check_generator_edges` covers emit, inherited-flag turn-off and the stale-override guard. `check_mod_import` covers a placed `fires.herd` round trip. The installed `is_bit_probe` probe placed five bodies from one use for Mine, Sheep and Dynamite on the diagnostics DLL.
+
+### API 5 only at import
+
+- Removed `src/utils/api4Migration.ts` (480 lines) and the `migrateApi4` flag, `api4Rewrites` / `api4Warnings` plumbing and note lines it fed through `carryClosure.ts` and `importWeapon.ts`.
+- `api5OnlyError` in `importWeapon.ts` refuses a bundle whose manifest `api_version` is below 5; `importBundlePack` checks the bundle first. WormBench 1.0 refuses the same manifest, so the editor no longer reads API 4 verbs and exports them under `api_version = 5`. The mod browser shows the reason and disables the import buttons.
+- Dropped the other single-value API 4 tolerances: the claim-level `cluster = { sprite, homing_sprite }` read in `scan.ts` / `importFeatures.ts`, the `on_bump` hook entry, and the `on_hit` decay_mode mapping in the generator and the record panel. `spec/api-5-changes.md` says the editor refuses API 4 at import.
+- Test fixtures that only declared `api_version = 4` now declare 5. `check_mod_import` keeps one API 4 fixture to pin the refusal. The installed `Mods/` corpus is already API 5.

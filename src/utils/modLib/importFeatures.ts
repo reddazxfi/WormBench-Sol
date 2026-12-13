@@ -3137,19 +3137,13 @@ export async function readBundleFeatures(args: {
   }
   const stampCall = readCallTable(moduleText, 'wa.land.stamp');
   const sourceProj = isTable(source?.projectile) ? (source.projectile as LuaTable) : undefined;
-  const sourceCluster = source?.cluster ?? sourceProj?.cluster;
-  const claimCluster = isTable(sourceCluster) ? sourceCluster : undefined;
   setPackPath(
     'cluster_sprite',
-    str(source?.cluster_sprite) ??
-      str(sourceProj?.cluster_sprite) ??
-      str(claimCluster?.sprite),
+    str(source?.cluster_sprite) ?? str(sourceProj?.cluster_sprite),
   );
   setPackPath(
     'cluster_homing_sprite',
-    str(source?.cluster_homing_sprite) ??
-      str(sourceProj?.cluster_homing_sprite) ??
-      str(claimCluster?.homing_sprite),
+    str(source?.cluster_homing_sprite) ?? str(sourceProj?.cluster_homing_sprite),
   );
   setPackPath('strike_sprite', str(source?.sprite) ?? str(sourceProj?.sprite));
   setPackPath('strike_plane', str(source?.plane));

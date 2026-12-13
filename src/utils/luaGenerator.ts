@@ -5770,8 +5770,7 @@ export function generateLuaCode(project: WeaponProject): string {
         lines.push(`          burn_time_ms = ${project.fireConfig.burn_time_ms ?? 1500},`);
         lines.push(`          spread_generations = ${project.fireConfig.spread_generations ?? 10},`);
         const rawDecay = project.fireConfig.decay_mode as string | undefined;
-        const decayMode =
-          rawDecay === 'at_turn_start' || rawDecay === 'on_hit' ? 'at_turn_start' : 'instant';
+        const decayMode = rawDecay === 'at_turn_start' ? 'at_turn_start' : 'instant';
         lines.push(`          decay_mode = ${luaQuote(decayMode)},`);
         lines.push('        },');
       } else if (burst === 'clusters') {

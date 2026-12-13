@@ -2468,17 +2468,18 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
   );
 }
 
-// ---- API 4 -> API 5 bundle migration & API 5 dual-read check ---------------
+// ---- API 5 only ----------------------------------------------------------
+// WormBench 1.0 refuses a manifest below API 5, and the editor matches it
+// rather than reading API 4 verbs and exporting a weapon that misbehaves.
 {
   const samplePng = files.find((f) => f.path.endsWith('.png') && f.bytes)?.bytes ?? new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-  const api4Files: ModFile[] = [
+  const legacyFiles: ModFile[] = [
     {
       path: 'mod.toml',
       text: [
         'id = "legacy.bomber"',
         'name = "Legacy Bomber"',
         'version = "0.1.0"',
-        'author = "Tester"',
         'api_version = 4',
         'format_version = 2',
         '',
@@ -2491,104 +2492,20 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
     },
     {
       path: 'weapons/legacy.lua',
-      text: [
-        'return {',
-        '  install = function(ctx)',
-        '    local function run_legacy(w, obj, hit)',
-        '      obj:despawn()',
-        '      w:hurt{ amount = 12 }',
-        '      w:drop()',
-        '      w:allow_death()',
-        '      local _ = obj.uid + hit.blast_damage',
-        '      local sp = wa.world.keys().sprint',
-        '      local sky = wa.world.sky',
-        '      w:set_state("sliding")',
-        '      local function on_t() end',
-        '      local function on_b() end',
-        '      wa.actors.spawn({',
-        '        sprite = false, x = 0, y = 0,',
-        '        gravity = false,',
-        '        collide = false,',
-        '        on = { contact = on_t, bump = on_b },',
-        '      })',
-        '      wa.actors.spawn({ sprite = false, x = 0, y = 0, as_object = true })',
-        '      local sid = w.state_id',
-        '      return sp, sky, sid',
-        '    end',
-        '    wa.on.contact(function(w, o) end)',
-        '    wa.on.gravity_before(function(m) end)',
-        '    wa.weapons.replace{',
-        '      name = "Legacy Bomber",',
-        '      copy_from = "stock.cluster_bomb",',
-        '      cluster = {',
-        '        sprite = "sprites/legacy/bit.png",',
-        '        homing_sprite = "sprites/legacy/homing.png",',
-        '      },',
-        '      on_bump = function(ev)',
-        '        ev.worm:hurt{ amount = 10 }',
-        '      end,',
-        '      on_explode = function(ev)',
-        '        run_legacy(ev.worm, ev.missile, { blast_damage = 5 })',
-        '      end,',
-        '    }',
-        '  end,',
-        '}',
-      ].join('\n'),
+      text: 'return { copy_from = "stock.grenade" }\n',
     },
-    { path: 'sprites/legacy/bit.png', text: '', bytes: samplePng },
-    { path: 'sprites/legacy/homing.png', text: '', bytes: samplePng },
   ];
-  const api4Bundles = readBundles(api4Files);
-  const api4Weapons = readWeapons(api4Bundles, api4Files);
+  const legacyWeapon = readWeapons(readBundles(legacyFiles), legacyFiles)[0];
+  let refusal = '';
+  try {
+    await importBundleWeapon(legacyWeapon, legacyFiles);
+  } catch (err) {
+    refusal = (err as Error).message;
+  }
   check(
-    'API 4 legacy bundle reads apiVersion and cluster.sprite',
-    api4Bundles[0]?.apiVersion === 4 &&
-      api4Weapons[0]?.bundleApiVersion === 4 &&
-      api4Weapons[0]?.clusterSprite === 'sprites/legacy/bit.png',
-    JSON.stringify({ api: api4Bundles[0]?.apiVersion, sprite: api4Weapons[0]?.clusterSprite }),
-  );
-  const api4Import = await importBundleWeapon(api4Weapons[0], api4Files);
-  const api4Proj = fullProject(api4Import.project as WeaponProject, 'Legacy Bomber');
-  const api4Toml = generateModToml(api4Proj);
-  const api4Lua = generateLuaCode(api4Proj);
-  check(
-    'API 4 import recovers packArt.cluster_sprite and cluster_homing_sprite',
-    !!api4Proj.packArt?.cluster_sprite?.file && !!api4Proj.packArt?.cluster_homing_sprite?.file,
-    JSON.stringify(Object.keys(api4Proj.packArt ?? {})),
-  );
-  check(
-    'API 4 export emits API 5 manifest and top-level cluster_sprite / cluster_homing_sprite',
-    api4Toml.includes('api_version = 5') &&
-      api4Lua.includes('cluster_sprite = ') &&
-      api4Lua.includes('cluster_homing_sprite = ') &&
-      !api4Lua.includes('cluster = {'),
-  );
-  check(
-    'API 4 carried code migrates Tier-1 constructs, remaps on_bump -> on_contact, and keeps wa.on.contact intact',
-    api4Lua.includes('obj:remove()') &&
-      api4Lua.includes('w:hit{ amount = 12 }') &&
-      api4Lua.includes('w:release(0, 0)') &&
-      api4Lua.includes('w:die{ settled = true }') &&
-      api4Lua.includes('obj.id + hit.power') &&
-      api4Lua.includes('wa.world.keys().shift') &&
-      api4Lua.includes('wa.world.sky()') &&
-      api4Lua.includes('w:set_state("falling")') &&
-      api4Lua.includes('gravity = 0,') &&
-      !api4Lua.includes('collide = false') &&
-      /on\s*=\s*\{\s*touched\s*=\s*on_t\s*,\s*contact\s*=\s*on_b\s*\}/.test(api4Lua) &&
-      api4Lua.includes('wa.on.contact(function(w, o)') &&
-      api4Lua.includes('on_contact = function(ev)') &&
-      !api4Lua.includes('on_bump =') &&
-      api4Lua.includes('ev.worm:hit{ amount = 10 }'),
-    api4Lua,
-  );
-  check(
-    'API 4 import notes summarize migration and Tier-2 manual checks',
-    api4Import.notes.some((n) => n.startsWith('API 4 -> 5 migrated:')) &&
-      api4Import.notes.some((n) => n.includes('as_object')) &&
-      api4Import.notes.some((n) => n.includes('gravity_before')) &&
-      api4Import.notes.some((n) => n.includes('state_id')),
-    api4Import.notes.join(' | '),
+    'an API 4 bundle is refused with the API 5 rule',
+    refusal.includes('API 4') && refusal.includes('api_version = 5'),
+    refusal,
   );
 
   const api5Files: ModFile[] = [
@@ -2641,74 +2558,15 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
   const api5Import = await importBundleWeapon(api5Weapons[0], api5Files);
   const api5Lua = generateLuaCode(fullProject(api5Import.project as WeaponProject, 'Modern Bomber'));
   check(
-    'API 5 bundle passes through without migration notes and preserves on = { contact = ... }',
-    !api5Import.notes.some((n) => n.startsWith('API 4 -> 5')) &&
-      api5Lua.includes('on = { contact = function() end }') &&
+    'API 5 bundle preserves on = { contact = ... }',
+    api5Lua.includes('on = { contact = function() end }') &&
       api5Lua.includes('on_contact = function(ev)'),
-    api5Import.notes.join(' | '),
+    api5Lua,
   );
 
-  // Fire decay_mode: WF 19 imports as 'instant' and legacy API 4 'resting'/'on_hit' normalize to API 5.
+  // Fire decay_mode: WF 19 imports the API 5 value.
   const wf19 = project('WF 19 Fire Burst');
   near('WF 19: fire burst imports API 5 decay_mode "instant"', wf19?.fireConfig?.decay_mode, 'instant');
-  const fireLegacyBundle = (mode: 'resting' | 'on_hit'): ModFile[] => [
-    {
-      path: 'mod.toml',
-      text: [
-        'id = "legacy.fire"',
-        'name = "Legacy Fire"',
-        'version = "0.1.0"',
-        'author = "Tester"',
-        'api_version = 4',
-        'format_version = 2',
-        '',
-        '[[components]]',
-        'id = "legacy.fire"',
-        'type = "weapon"',
-        'name = "Legacy Fire"',
-        'entry = "weapons/fire.lua"',
-      ].join('\n'),
-    },
-    {
-      path: 'weapons/fire.lua',
-      text: [
-        'return {',
-        '  install = function(ctx)',
-        '    wa.weapons.replace{',
-        '      name = "Legacy Fire",',
-        '      copy_from = "stock.grenade",',
-        '      missile = {',
-        '        burst = "fire",',
-        '        fire = {',
-        '          spread_delay_ms = 30,',
-        '          burn_time_ms = 1500,',
-        '          spread_generations = 10,',
-        `          decay_mode = "${mode}",`,
-        '        },',
-        '      },',
-        '    }',
-        '  end,',
-        '}',
-      ].join('\n'),
-    },
-  ];
-  const restImport = await importBundleWeapon(
-    readWeapons(readBundles(fireLegacyBundle('resting')), fireLegacyBundle('resting'))[0],
-    fireLegacyBundle('resting'),
-  );
-  const onHitImport = await importBundleWeapon(
-    readWeapons(readBundles(fireLegacyBundle('on_hit')), fireLegacyBundle('on_hit'))[0],
-    fireLegacyBundle('on_hit'),
-  );
-  check(
-    'API 4 fire decay_mode "resting" -> "instant" and "on_hit" -> "at_turn_start"',
-    restImport.project.fireConfig?.decay_mode === 'instant' &&
-      onHitImport.project.fireConfig?.decay_mode === 'at_turn_start',
-    JSON.stringify({
-      resting: restImport.project.fireConfig?.decay_mode,
-      on_hit: onHitImport.project.fireConfig?.decay_mode,
-    }),
-  );
 
   // Beam weapons (WF 67 .. WF 71)
   const wf67 = project('WF 67 Beam Instant');

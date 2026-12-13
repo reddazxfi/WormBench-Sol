@@ -12,8 +12,10 @@ api_version = 5
 ```
 
 A pack that still declares `4` is refused by the engine with a pointer to the
-1.0 release notes. The editor, the checker data and both Rust checkers use the
-same API 5 surface.
+1.0 release notes. The editor refuses it at import too: reading API 4 verbs and
+exporting them under `api_version = 5` would produce a weapon that compiles and
+misbehaves. The editor, the checker data and both Rust checkers use the same
+API 5 surface.
 
 ## Quick rename table
 

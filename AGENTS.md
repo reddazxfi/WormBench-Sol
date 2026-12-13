@@ -29,7 +29,7 @@ src/
 ├─ data/                   # schemas, stockWeapons/Donors, SDKs, presets, luaHooks
 ├─ types/weapon.ts / pxl.ts
 └─ utils/
-   ├─ wepParser.ts / luaGenerator.ts / luaCheck.ts / luaText.ts / api4Migration.ts
+   ├─ wepParser.ts / luaGenerator.ts / luaCheck.ts / luaText.ts
    ├─ modExporter.ts / packExporter.ts / pack.ts / weaponId.ts / sheetDedupe.ts
    ├─ defaultArt.ts / placeholderSprites.ts / assetUrl.ts / sheetTint.ts / sheetFrames.ts
    ├─ modLib/{scan,loadFiles,modToml,luaTable,luaStrings,mapRecord,importFeatures,importWeapon,importPack,splitModule,ownOutput,carryClosure}.ts
@@ -85,7 +85,7 @@ bun run tauri:build    # desktop installer
 
 - **WormBench bundle layout**: `mod.toml` (`api_version = 5`, `format_version = 2`), `weapons/<mod>.lua`, `profiles/<Name>.toml`, optional `weps/<file>.wep`, `sprites/<mod>/*`, `sounds/<mod>/*`. Exports never include `wf-lib/`; `mod.toml` dependencies resolve from the installed SDKs. `copy_from = "stock.<slot>"` and `wep = "..."` are mutually exclusive.
 - **Weapon options (`[[components.options]]`)**: Declared on the component; only non-default values are written to `profiles/<Name>.toml` under `[options."<id>"]`. `data = true` binds an integer weapon data field.
-- **API 5 compatibility**: Importer dual-reads API 4 (`cluster = { ... }`, `:hurt`, `on_bump`) and API 5 (`cluster_sprite`, `cluster_homing_sprite`, `:hit`, `on_contact`) and auto-runs `migrateApi4Lua` (`src/utils/api4Migration.ts`) on `api_version < 5` bundles. Pending engine keys missing from older `wbcheck` builds live in `PENDING_ENGINE_KEYS` in `tools/check_pack_fixture.ts`.
+- **API 5 only**: The importer refuses a bundle whose manifest `api_version` is below 5 (`api5OnlyError` in `src/utils/modLib/importWeapon.ts`, also checked at the pack level); WormBench 1.0 refuses it too, and the editor writes API 5 only. Pending engine keys missing from older `wbcheck` builds live in `PENDING_ENGINE_KEYS` in `tools/check_pack_fixture.ts`.
 - **`.wep` parser (`wepParser.ts`)**: Magic `[0x06, 0xDD, 0xBB, 0x5A]`, Latin-1 name at `0x1E4`, `0x1D0` record slab at byte 4. Air strikes apply `STRIKE_SHIFT = 0x14` to body fields (not `strike.*`); Armageddon (special 24) shifts the meteor body `+4` into `armageddon.meteor.*`. Use `decodeRecordId()` to strip `0x10000` flags and `??` everywhere for numbers so `0` survives. Stores decoded `wepBaseline` for diffing; never trust filenames over decoded fields.
 - **`.pxl` reader (`src/utils/pxl/`)**: Zero-copy slice parser `readPxl`, `0x1E4` trailer `readWepManifest`, C-script scanner `readSpriteScripts` (`GetAttachment`/`LoadSprite`, `CWormAnimParams`, `WeapSpriteParams`, `CSoundFile`), and `importPxlWeapon` (`scriptHold` vs `project.wormSprites` poses + `SpritePickButton` picker).
 - **Mod reader (`src/utils/modLib/`)**:

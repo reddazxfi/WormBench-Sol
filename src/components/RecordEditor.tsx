@@ -49,6 +49,7 @@ import { ExplosionEffectCard } from './EffectsCards';
 import { LuaFindings } from './LuaFindings';
 import { checkLua, fixLockstepRng } from '../utils/luaCheck';
 import { recordField } from '../utils/recordField';
+import { supportsHerding } from '../data/herding';
 import { t as __t , Rich } from '../i18n';
 
 type CollisionTargetKey = Exclude<keyof CollisionMask, 'extra_bits'>;
@@ -600,6 +601,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       MISSILE_ANIM_HINT
     );
 
+  const herdField = (desc: string) => (
+    <CheckboxCard
+      checked={!!field('fires.herd', false)}
+      onChange={(v) => updateOverride('fires.herd', v)}
+      label={__t('Herding')}
+      code="fires.herd"
+      desc={desc}
+    />
+  );
+
   const firingSubtypeField = (idPrefix: string) => (
     <div>
       <TooltipLabel
@@ -1112,7 +1123,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {firingSubtypeField('missile')}
+              {supportsHerding(project)
+                ? herdField(__t('Places 1 to 5 bodies from one use. The herd keys pick the count and the HUD shows it.'))
+                : firingSubtypeField('missile')}
 
               {(project.fireType === 'power' || project.fireType === 'drop') && (
                 <div>
@@ -3222,7 +3235,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
                 {numField('mine.explosion.push_pct', 'Mine Knockback', 100, 'Knockback percentage of the mine blast.', { min: 0, max: 400, unit: '%' })}
                 {numField('mine.explosion.bias', 'Mine Blast Bias', 0, 'Vertical elevation bias for the mine explosion.')}
-                {firingSubtypeField('mine')}
+                {herdField(__t('Places 1 to 5 mines from one use. The herd keys pick the count and the HUD shows it.'))}
               </div>
 
               <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">

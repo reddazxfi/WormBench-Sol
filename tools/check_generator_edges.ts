@@ -3965,6 +3965,54 @@ local afterHook = 42`;
   );
 }
 
+// ---- herding -----------------------------------------------------------
+// `fires.herd` writes the same byte as `fires.subtype` on a placed record, so
+// the generator must emit one or the other. A stale override on a record that
+// is not placed is dropped: the engine refuses the claim at load.
+{
+  const mineBase = stockDonor('mine') as Partial<WeaponProject>;
+  const mine = makeProject({
+    based_on: 'stock.mine',
+    fireType: 'drop',
+    donorBaseline: stockDonorBaseline('mine'),
+    body: { ...DEFAULT_BODY, ...(mineBase.body ?? {}) },
+    action: 'none',
+    recordOverrides: { ...(mineBase.recordOverrides ?? {}), 'fires.herd': true },
+  });
+  const mineLua = generateLuaCode(mine);
+  check(
+    'a placed record emits fires.herd and no fires.subtype',
+    mineLua.includes('herd = true,') && !mineLua.includes('subtype = '),
+    mineLua,
+  );
+
+  const cowBase = stockDonor('mad_cow') as Partial<WeaponProject>;
+  const cow = makeProject({
+    based_on: 'stock.mad_cow',
+    fireType: 'power',
+    donorBaseline: stockDonorBaseline('mad_cow'),
+    body: { ...DEFAULT_BODY, ...(cowBase.body ?? {}) },
+    action: 'roam',
+    recordOverrides: { ...(cowBase.recordOverrides ?? {}), 'fires.herd': false },
+  });
+  const cowLua = generateLuaCode(cow);
+  check(
+    'a thrown record can turn an inherited herd flag off',
+    cowLua.includes('herd = false,'),
+    cowLua,
+  );
+
+  const stale = makeProject({
+    recordOverrides: { ...(stockDonor('grenade')?.recordOverrides ?? {}), 'fires.herd': true },
+  });
+  const staleLua = generateLuaCode(stale);
+  check(
+    'a stalled herd override is dropped on a record that is not placed',
+    !staleLua.includes('herd ='),
+    staleLua,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

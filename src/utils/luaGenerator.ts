@@ -28,6 +28,7 @@ import {
 } from '../types/weapon';
 import { STOCK_WEAPONS, getStockPanelPosition } from '../data/stockWeapons';
 import { stockDonor, stockDonorBaseline } from '../data/stockDonors';
+import { supportsHerding } from '../data/herding';
 import {
   HOLD_FIRE_MODE_SUBTYPES,
   wepWeaponSpriteToStockDonor,
@@ -6624,15 +6625,22 @@ export function generateLuaCode(project: WeaponProject): string {
     return render(root, 10);
   };
   const firesRows: string[] = [];
+  // On a placed or thrown record the `fires` subtype byte is the herd flag, so
+  // a herd edit replaces `subtype`, and the engine refuses a claim that sets
+  // both. Only placed records accept the field, which keeps a stale override
+  // from breaking an unrelated weapon.
+  const herdOverride = supportsHerding(project) ? override('fires.herd') : undefined;
   const beamSilentSubtype = usesBeam && override('fires.subtype') === undefined;
   const effectiveFiresSubtype = beamSilentSubtype ? 8 : firesSubtype;
-  const emitFiresSubtype = beamSilentSubtype || firesSubtypeChanged;
+  const emitFiresSubtype =
+    herdOverride === undefined && (beamSilentSubtype || firesSubtypeChanged);
   if (emitFiresSubtype) {
     firesRows.push(`        subtype = ${effectiveFiresSubtype},`);
   }
   const firesFields = isMissileFamily
     ? ['launch_power_pct', 'creates_projectile']
     : ['creates_projectile'];
+  if (herdOverride !== undefined) firesFields.push('herd');
   firesRows.push(...nativeGroupRows('fires', firesFields));
   if (firesRows.length === 1 && emitFiresSubtype) {
     lines.push(`      fires = { subtype = ${effectiveFiresSubtype} },`);

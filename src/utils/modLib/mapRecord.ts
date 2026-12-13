@@ -775,7 +775,7 @@ export function mapRecord(
   // go straight into the overrides, which is where the panels and the generator
   // read them.
   const NATIVE_GROUPS: Record<string, string[]> = {
-    fires: ['launch_power_pct', 'creates_projectile'],
+    fires: ['launch_power_pct', 'creates_projectile', 'herd'],
     arrow: ['damage'],
     baseball_bat: ['damage', 'knockback_scale'],
     fire_punch: ['damage', 'knockback'],
@@ -799,10 +799,17 @@ export function mapRecord(
       if (value !== undefined && value !== null) overrides[`${group}.${field}`] = value;
     }
     if (group === 'fires') {
-      const sub = int(g.take('subtype'));
-      if (sub !== undefined) {
-        overrides['fires.subtype'] = sub;
-        specialSubtype = sub;
+      // `fires.herd` and `fires.subtype` write the same byte on a placed
+      // record, and the engine refuses a claim that sets both. A `herd` field
+      // wins, so an import of either spelling lands on the same control.
+      if (overrides['fires.herd'] === undefined) {
+        const sub = int(g.take('subtype'));
+        if (sub !== undefined) {
+          overrides['fires.subtype'] = sub;
+          specialSubtype = sub;
+        }
+      } else {
+        g.take('subtype');
       }
     }
     for (const field of SELECTORS[group] ?? []) g.take(field);

@@ -216,6 +216,10 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   // Gas Canister: WA activation 2 (Throw) with throw action 3 (Canister).
   // Its style is four integers at +0x3C..+0x48, not a launcher body.
   const isCanister = fireTypeRaw === 2 && fireMethod === 3;
+  // Placed and thrown records (Mine, Dynamite, Sheep, Mad Cow) keep the herd
+  // flag at +0x34. The Gas Canister also has type 2, but there +0x34 is its
+  // throw action, so it keeps the old read.
+  const isPlacedRecord = fireTypeRaw === 2 && !isCanister;
   const isStrike = fireTypeRaw === 3;
   const isSpecial = fireTypeRaw === 4;
   const isMissile =
@@ -797,6 +801,9 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   }
   if (!isCanister) {
     recordOverrides['fires.creates_projectile'] = (rawOffsets[0x20] ?? 0) !== 0;
+  }
+  if (isPlacedRecord) {
+    recordOverrides['fires.herd'] = subtype !== 0;
   }
 
   // Family-specific native parameters. Each group belongs to one family or one

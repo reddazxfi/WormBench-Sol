@@ -1785,6 +1785,47 @@ entry = "weapons/herd.lua"
   }
 }
 
+// ---- herding -------------------------------------------------------------
+{
+  const herdFiles: ModFile[] = [
+    {
+      path: 'herd/mod.toml',
+      text: `id = "t.herd"
+name = "Herd Test"
+version = "1.0.0"
+
+[[components]]
+id = "t.herd.mine"
+type = "weapon"
+name = "Herd Mine"
+entry = "weapons/mine.lua"
+`,
+    },
+    {
+      path: 'herd/weapons/mine.lua',
+      text: `return {
+  copy_from = "stock.mine",
+  fires = { herd = true },
+}`,
+    },
+  ];
+  const herdBundle = readBundles(herdFiles);
+  const herdWeapon = readWeapons(herdBundle, herdFiles)[0];
+  if (herdWeapon) {
+    const imported = await importBundleWeapon(herdWeapon, herdFiles);
+    const p = imported.project as WeaponProject;
+    check(
+      'a placed record imports fires.herd without a fires.subtype',
+      p.recordOverrides?.['fires.herd'] === true && p.recordOverrides?.['fires.subtype'] === undefined,
+      JSON.stringify(p.recordOverrides),
+    );
+    check(
+      'and re-emits the herd flag',
+      generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
+    );
+  }
+}
+
 // ---- launch WAV + explosion WAV round-trip cleanly without duplication ----
 {
   const wavBytes = new Uint8Array([82, 73, 70, 70]);

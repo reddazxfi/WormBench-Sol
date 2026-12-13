@@ -687,6 +687,13 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     check('default-fuse thrown mine bundle reads back', false);
   } else {
     const recImp = await importBundleWeapon(recWep, recFiles);
+    const recLua = recFiles[1].text;
+    check(
+      'emit_one_mine separates in-movement spawns when worm velocity closes on launch',
+      recLua.includes('local close = (wvx - vx) * ux + (wvy - vy) * uy') &&
+        recLua.includes('bx = bx + ux * (standoff + extra)'),
+      recLua,
+    );
     check(
       'default-fuse thrown mine round-trips fuseStart=record with stock mine defaults',
       recImp.project.mineLaunch?.enabled === true &&

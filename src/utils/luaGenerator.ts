@@ -2924,8 +2924,15 @@ export function generateLuaCode(project: WeaponProject): string {
   const launchSoundPlay = launchSoundPath
     ? `wa.sound.play(ev.worm, ${luaQuote(launchSoundPath)}, ${launchSoundPriority})`
     : null;
+  // A bundle that plays its launch sample by hand already sounds once. Emitting
+  // the card's play before that body would double it, and the second export
+  // would carry both copies.
+  const carriedPlaysLaunch =
+    !!launchSoundPath && !!carriedOnFire && carriedOnFire.body.includes(launchSoundPath);
   const launchInOnFire =
-    !!launchSoundPlay && (usesFireSequence || usesBeam || usesMineLaunch || hasCarriedOnFire);
+    !!launchSoundPlay &&
+    !carriedPlaysLaunch &&
+    (usesFireSequence || usesBeam || usesMineLaunch || hasCarriedOnFire);
   const usesStandaloneLaunchSound =
     !!launchSoundPath && !usesFireSequence && !usesBeam && !usesMineLaunch && !hasCarriedOnFire;
   // The effects SDK's ribbon trail follows a missile WA builds from this

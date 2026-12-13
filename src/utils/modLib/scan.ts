@@ -310,15 +310,40 @@ function componentFrom(table: Record<string, unknown>): ModComponent | null {
 /** Every `mod.toml` in the file map, as bundles. */
 export function readBundles(files: ModFile[]): ModBundle[] {
   const byPath = new Map(files.map((file) => [file.path, file.text]));
-  const bundles: ModBundle[] = [];
+  const manifests: { file: ModFile; doc: TomlDocument; id: string; dir: string }[] = [];
 
   for (const file of files) {
     if (!/(^|\/)mod\.toml$/.test(file.path)) continue;
     const doc: TomlDocument = parseToml(file.text);
     const id = typeof doc.values.id === 'string' ? doc.values.id : '';
     if (!id) continue;
+    manifests.push({ file, doc, id, dir: dirOf(file.path) });
+  }
 
-    const dir = dirOf(file.path);
+  // The engine installs `Mods/<folder>` and reads that folder's manifest. A
+  // second copy of the same bundle inside it (an unpacked duplicate) is not a
+  // second installed bundle: reading it as one duplicates every component and
+  // makes the export reuse another weapon's id. A nested bundle with a
+  // different id is a library the pack ships (`wf-lib/wfws_sdk`), and that one
+  // is read normally.
+  const under = (child: string, parent: string) =>
+    parent === '' ? child !== '' : child.startsWith(`${parent}/`);
+  const duplicateDirs = manifests
+    .filter(
+      (manifest) =>
+        manifest.dir &&
+        manifests.some(
+          (other) =>
+            other.dir !== manifest.dir &&
+            other.id === manifest.id &&
+            under(manifest.dir, other.dir),
+        ),
+    )
+    .map((manifest) => manifest.dir);
+  const kept = manifests.filter((manifest) => !duplicateDirs.includes(manifest.dir));
+
+  const bundles: ModBundle[] = [];
+  for (const { file, doc, id, dir } of kept) {
     const prefix = dir ? `${dir}/` : '';
     const components = doc.components
       .map(componentFrom)
@@ -344,6 +369,9 @@ export function readBundles(files: ModFile[]): ModBundle[] {
       replaces: Array.isArray(doc.values.replaces) ? (doc.values.replaces as string[]) : [],
       files: files
         .filter((entry) => entry.path.startsWith(prefix))
+        .filter(
+          (entry) => !duplicateDirs.some((other) => entry.path.startsWith(`${other}/`)),
+        )
         .map((entry) => entry.path.slice(prefix.length)),
     });
     void byPath;

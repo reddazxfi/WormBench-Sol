@@ -835,6 +835,11 @@ export async function importBundleWeapon(
       if (!name || name.includes('/') || !/\.(png|gif|wav)$/i.test(name)) continue;
       found.push({ source: `${path.source}${name}`, target: `${path.target}${name}` });
     }
+    // A folder prefix names a set, not an order. The source tree lists it
+    // alphabetically while an export lists the same files in manifest order, so
+    // sorting here keeps the claim and the `[sprites]` tables identical on the
+    // next export instead of rotating them.
+    found.sort((a, b) => a.source.localeCompare(b.source));
     return found;
   };
   const artPaths = [

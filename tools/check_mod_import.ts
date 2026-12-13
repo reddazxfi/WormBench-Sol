@@ -3265,6 +3265,117 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
   );
 }
 
+// ---- parser edges found in the installed corpus ---------------------------
+{
+  // A bundle folder that holds a second copy of itself (an unpacked duplicate)
+  // is one installed bundle, not two. A nested bundle with its own id is the
+  // library a pack ships and stays readable.
+  const dupFiles: ModFile[] = [
+    { path: 'mod.toml', text: 'id = "t.dup"\napi_version = 5\n' },
+    { path: 'dup/mod.toml', text: 'id = "t.dup"\napi_version = 5\n' },
+    { path: 'dup/wf-lib/t.lib/mod.toml', text: 'id = "t.lib"\napi_version = 5\n' },
+  ];
+  const dupBundles = readBundles(dupFiles);
+  check(
+    'a nested copy of the same bundle is read once, and its library still reads',
+    dupBundles.length === 2 &&
+      dupBundles.filter((bundle) => bundle.id === 't.dup').length === 1 &&
+      dupBundles.some((bundle) => bundle.id === 't.lib'),
+    dupBundles.map((bundle) => `${bundle.id}@${bundle.dir || '.'}`).join(', '),
+  );
+
+  // A folder prefix names a set, so its expansion is sorted. The file listing
+  // order is alphabetical in a source tree and manifest order in an export;
+  // without sorting the claim and `[sprites]` tables rotate on every pass.
+  const folderFiles: ModFile[] = [
+    {
+      path: 'folder/mod.toml',
+      text: [
+        'id = "t.folder"',
+        'api_version = 5',
+        '',
+        '[[components]]',
+        'id = "t.folder.w"',
+        'type = "weapon"',
+        'name = "Folder"',
+        'entry = "weapons/folder.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'folder/weapons/folder.lua',
+      text: [
+        'local ART = "sprites/folder/"',
+        '',
+        'return {',
+        '  copy_from = "stock.grenade",',
+        '  on_fire = function(ev)',
+        '    if not ev.worm then return end',
+        '    wa.draw.quad{ sprite = ART .. "zzz.png" }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+    { path: 'folder/sprites/folder/zzz.png', text: '', bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+    { path: 'folder/sprites/folder/aaa.png', text: '', bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+  ];
+  const folderBundle = readBundles(folderFiles)[0];
+  const folderWeapon = readWeapons([folderBundle], folderFiles)[0];
+  const folderImport = await importBundleWeapon(folderWeapon, folderFiles);
+  check(
+    'a folder prefix expands in a stable, sorted order',
+    JSON.stringify(folderImport.project.carriedLua?.art?.sprites ?? []) ===
+      JSON.stringify(['sprites/folder/aaa.png', 'sprites/folder/zzz.png']),
+    JSON.stringify(folderImport.project.carriedLua?.art?.sprites),
+  );
+
+  // A carried `on_fire` that already plays the launch sample must not get the
+  // sound card's own play in front of it: the sample would fire twice and the
+  // second export would carry both lines.
+  const launchFiles: ModFile[] = [
+    {
+      path: 'launch/mod.toml',
+      text: [
+        'id = "t.launch"',
+        'api_version = 5',
+        '',
+        '[[components]]',
+        'id = "t.launch.w"',
+        'type = "weapon"',
+        'name = "Launch"',
+        'entry = "weapons/launch.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'launch/weapons/launch.lua',
+      text: [
+        'return {',
+        '  copy_from = "stock.grenade",',
+        '  sounds = { "sounds/launch/launch.wav" },',
+        '  on_fire = function(ev)',
+        '    local worm = ev.worm',
+        '    if not worm then return end',
+        '    wa.sound.play(worm, "sounds/launch/launch.wav")',
+        '    wa.actors.spawn{ sprite = false, x = worm.x, y = worm.y }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+    { path: 'launch/sounds/launch/launch.wav', text: '', bytes: new Uint8Array([0x52, 0x49, 0x46, 0x46]) },
+  ];
+  const launchBundle = readBundles(launchFiles)[0];
+  const launchWeapon = readWeapons([launchBundle], launchFiles)[0];
+  const launchImport = await importBundleWeapon(launchWeapon, launchFiles);
+  const launchLua = generateLuaCode(fullProject(launchImport.project as WeaponProject, 'Launch'));
+  const launchPlays = launchLua
+    .split('\n')
+    .filter((line) => line.includes('wa.sound.play') && line.includes('sounds/launch/launch.wav'));
+  check(
+    'a carried on_fire that plays the launch WAV is not given a second play',
+    launchPlays.length === 1 && !launchLua.includes('the launch WAV, once per trigger'),
+    launchPlays.join(' | '),
+  );
+}
+
 if (failures.length > 0) {
   console.error(`\n${failures.length} check(s) failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);

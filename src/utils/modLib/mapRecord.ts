@@ -24,6 +24,7 @@ import type {
   WeaponProject,
 } from '../../types/weapon';
 import type { LuaTable, LuaValue } from './luaTable';
+import { herdFlag } from '../../data/herding';
 import { stockSpriteId } from '../../data/stockSprites';
 import {
   ARMAGEDDON_METEOR_FIELDS,
@@ -796,7 +797,16 @@ export function mapRecord(
     const g = new Tape(table);
     for (const field of fields) {
       const value = g.take(field);
-      if (value !== undefined && value !== null) overrides[`${group}.${field}`] = value;
+      if (value === undefined || value === null) continue;
+      // `fires.herd` is a boolean in the engine, so an older bundle's herd
+      // count (`herd = 3`) is read as "on" instead of crashing the install on
+      // the next export.
+      if (group === 'fires' && field === 'herd') {
+        const flag = herdFlag(value);
+        if (flag !== undefined) overrides[`${group}.${field}`] = flag;
+      } else {
+        overrides[`${group}.${field}`] = value;
+      }
     }
     if (group === 'fires') {
       // `fires.herd` and `fires.subtype` write the same byte on a placed

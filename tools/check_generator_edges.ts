@@ -3987,6 +3987,17 @@ local afterHook = 42`;
     mineLua,
   );
 
+  const counted = makeProject({
+    ...mine,
+    recordOverrides: { ...(mineBase.recordOverrides ?? {}), 'fires.herd': 3 },
+  });
+  const countedLua = generateLuaCode(counted);
+  check(
+    'a fires.herd count from an older project is written as true',
+    countedLua.includes('herd = true,') && !countedLua.includes('herd = 3,'),
+    countedLua,
+  );
+
   const cowBase = stockDonor('mad_cow') as Partial<WeaponProject>;
   const cow = makeProject({
     based_on: 'stock.mad_cow',

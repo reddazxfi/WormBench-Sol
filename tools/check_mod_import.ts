@@ -1837,6 +1837,43 @@ entry = "weapons/mine.lua"
       generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
     );
   }
+
+  const countFiles: ModFile[] = [
+    {
+      path: 'herdcount/mod.toml',
+      text: `id = "t.herdcount"
+name = "Herd Count Test"
+version = "1.0.0"
+
+[[components]]
+id = "t.herdcount.mine"
+type = "weapon"
+name = "Herd Count Mine"
+entry = "weapons/mine.lua"
+`,
+    },
+    {
+      path: 'herdcount/weapons/mine.lua',
+      text: `return {
+  copy_from = "stock.mine",
+  fires = { herd = 3 },
+}`,
+    },
+  ];
+  const countBundle = readBundles(countFiles);
+  const countWeapon = readWeapons(countBundle, countFiles)[0];
+  if (countWeapon) {
+    const imported = await importBundleWeapon(countWeapon, countFiles);
+    const p = imported.project as WeaponProject;
+    const countLua = generateLuaCode(fullProject(p, 'Herd Count Mine'));
+    check(
+      'an old numeric fires.herd reads as on and re-emits true',
+      p.recordOverrides?.['fires.herd'] === true &&
+        countLua.includes('herd = true,') &&
+        !countLua.includes('herd = 3,'),
+      JSON.stringify(p.recordOverrides),
+    );
+  }
 }
 
 // ---- launch WAV + explosion WAV round-trip cleanly without duplication ----

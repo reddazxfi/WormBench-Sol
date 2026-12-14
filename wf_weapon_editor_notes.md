@@ -11,9 +11,11 @@ and the generator does not write it. Old bundles that still carry
 
 The melee ghost also had a shorter clock than the scheme. Its fuse was tied to
 the record's retreat (3000 ms by default), so a scheme with a longer retreat saw
-the turn end when the ghost expired, not when the scheme said. The ghost now
-uses a fixed long fuse, `3600000` ms, so it survives every scheme retreat and
-turn timer; WA still removes it when the turn actually ends. Turn flow is the
+the turn end when the ghost expired, not when the scheme said. The ghost got a
+fixed long fuse, `3600000` ms, meant to survive every scheme retreat and turn
+timer. Superseded on 2026-12-14: WA hands the turn over only once the shot it
+fired is gone, so a one hour ghost held the turn open until it expired (see
+"Melee ghost fuse softlock" below); the fuse is `6000` ms now. Turn flow is the
 scheme's and the record's native handling, never a timer inside the clip or the
 ghost.
 
@@ -5689,3 +5691,15 @@ overrides. The stage draw path adds a ballistic dashed arc from the `wfws_firing
   - Gated `supportsCollisionEffect` to slot-owned missile weapons (`power`, fused `drop`, `takeoverMissileActive`, `fireSequenceMissileActive`), excluding native air strikes, thrown/placed mines, actor bases, canisters, melee, beams, guns, sprays, and specials.
 - Implemented `CollisionEffectConfig` (`src/types/weapon.ts`), defaults/masks (`src/data/collisionEffects.ts`), UI (`src/components/ImpactCard.tsx`, `EffectsWorkspace.tsx`, `WorkbenchWindowManager.tsx`, `workbenchPanels.ts`, and `RecordEditor.tsx` `"set by Impact"` lock indicators), Lua generation (`src/utils/luaGenerator.ts` with `IMPACT` including `limit`, `impact_thrower`, `impact_owner`, `impact_fx`, `impact_clusters`, `wa.on.missile_contact` with `{ weapons = { ctx.id } }`, main + cluster-bit bounce record overrides, and `wf.sdk` dependency gating on `impact.enabled`), and full round-trip import (`src/data/luaHooks.ts` `missile_contact`, `src/utils/modLib/ownOutput.ts` `collision-effect` / `collision-thrower`, `importFeatures.ts`, `importWeapon.ts`).
 - Verified `check_lua_hooks.ts`, `check_carried_lua.ts`, `check_stock_donors.ts`, `check_copyfrom.ts`, `check_lua_rules.ts`, `audit_records.ts`, Collision Effects round-trip tests in `check_mod_import.ts`, React SSR renders of `ImpactCard`, and `wbcheck.exe` (0 findings on exported Collision Effects bundle).
+
+### Melee ghost fuse softlock (2026-12-14)
+
+A test match (`SOFTLOCK_2026-12-14 16.47.44 [WB] [Offline] Chill of Waifus, 4-UP.WAgame`) hung right after a `WF 55 Melee Combo` swing: the log ends at `[melee] swing done: 24 ticks, 5 hit(s)` and the turn never passed. The weapon is a melee built on `stock.sheep_launcher`, so its shot is a ghost: `sprite = 0`, no trail, no blast, no sound. The generator emitted `missile.fuse = 3600000` (one hour) for every melee ghost, from the mistaken idea that the ghost had to outlive every scheme retreat.
+
+WA hands the turn over only once the shot it fired is gone: the retreat clock runs, but the turn does not finish while the missile is still in the world. A one hour fuse therefore holds the turn open for an hour. The earlier `Crowbar Combo` swing in the same match passed only because that bundle's ghost had `fuse = 5000` (it also had its own `retreat = 5000`); the second swing used the editor's one hour fuse and the game waited on an invisible shot that had landed and was not going anywhere.
+
+- `luaGenerator.ts` now emits `fuse = 6000` for melee ghosts (`ghostFuseMs`), the ceiling: long enough for a swing and for the shot to clear the worm, short enough that it can never hold the turn. The scheme's retreat still runs to its own end after the ghost is gone, so a longer retreat is honored.
+- `check_mod_import.ts` now checks the short fuse (`fuse = 6000,`, never `fuse = 3600000,`) and that an author retreat of 8000 ms is still written without lengthening the ghost fuse.
+- The test pack melee fixtures regenerate with `fuse = 6000`; existing exported melee bundles need a re-export (or the `fuse` line edited) to pick it up.
+
+Separately, the same session's earlier matches failed to load with `weapon wfws.cloned_sheep: install: fires.herd is true or false, got Integer(3)`. The installed `cloned_sheep.lua` was hand-edited from `herd = 3` to `herd = true`; the generator and importer still need to coerce `fires.herd` to a boolean so an imported or stale integer cannot be written back out.

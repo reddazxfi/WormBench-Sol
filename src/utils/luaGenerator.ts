@@ -5550,10 +5550,12 @@ export function generateLuaCode(project: WeaponProject): string {
   handlingBool('handling.ends_turn', 'ends_turn');
   handlingInt('handling.retreat', 'retreat');
   // A melee's ghost shot only exists so WA takes the ammo and runs its own
-  // launch and retreat. Its fuse must outlive every scheme retreat and turn
-  // timer, or the shot would vanish first and end the turn on the weapon's
-  // clock. WA removes the shot at turn end, so a long fuse is safe.
-  const ghostFuseMs = meleeGhost ? 3_600_000 : 0;
+  // launch and retreat. WA hands the turn over once the shot is gone, so the
+  // fuse must stay short: a long one holds the turn open until it expires (the
+  // old one hour fuse softlocked a match on 2026-12-14). Six seconds is the
+  // ceiling, long enough for a swing and short enough that the ghost can never
+  // keep the turn waiting; a scheme's longer retreat still runs to its own end.
+  const ghostFuseMs = 6000;
   if (handlingRows.length > 0) {
     lines.push('      handling = {');
     lines.push(...handlingRows);

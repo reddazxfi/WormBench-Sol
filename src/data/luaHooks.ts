@@ -106,11 +106,12 @@ export const CLAIM_FLAG_KEYS = [
 
 /**
  * The engine's `wa.on.*` events, and the one fact that decides how a carried
- * registration must be carried: **only `worm_message` takes options, and only
- * `body_move` takes `kinds`** (`api.rs`'s `bind_on`: any other second argument is
- * an error at load). So a carried `worm_message` without its `msgs` filter still
- * loads and runs on every message instead of the one it was written for, which is
- * the quiet failure this column exists for.
+ * registration must be carried: `worm_message` takes `msgs`, `body_move` takes
+ * `kinds`, `missile_frame` takes `weapons`/`phase`, and `missile_contact` takes
+ * `weapons` (`api.rs`'s `bind_on`: any other second argument is an error at
+ * load). So a carried `worm_message` without its `msgs` filter still loads and
+ * runs on every message instead of the one it was written for, which is the
+ * quiet failure this column exists for.
  *
  * `count` is the installed corpus (the same 255 modules as above).
  * `oil_explode` and `skim` are bound by the engine and appear in none of them.
@@ -121,7 +122,7 @@ export interface WaOnEvent {
   /** What the handler is called with (`dispatch.rs`, event by event). */
   takes: string;
   /** The options table the engine accepts as the second argument, if any. */
-  options?: { key: 'msgs' | 'kinds'; shape: string; note: string };
+  options?: { key: 'msgs' | 'kinds' | 'weapons'; shape: string; note: string };
   count: number;
 }
 
@@ -140,6 +141,16 @@ export const WA_ON_EVENTS: readonly WaOnEvent[] = [
     event: 'missile_frame',
     takes: 'm: x, y, vx, vy, msg, phase, weapon, sprite, collision_mask',
     count: 34,
+  },
+  {
+    event: 'missile_contact',
+    takes: 'm, ev: other, weapon, is_bit, x, y, vx, vy, nx, ny, first, frame',
+    options: {
+      key: 'weapons',
+      shape: '{ weapons = { ctx.id } }',
+      note: 'optional list of weapon ids; without it every missile calls in',
+    },
+    count: 0,
   },
   { event: 'draw', takes: 'nothing (per viewer; nothing can be read back)', count: 30 },
   { event: 'turn_start', takes: 'event: worm, active (absent when the worm died first)', count: 20 },

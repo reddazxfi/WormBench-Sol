@@ -1259,6 +1259,54 @@ check(
   );
 }
 
+// ---- wa.on.missile_contact carry vs Collision Effects own registration ----
+{
+  const foreignFiles: ModFile[] = [
+    {
+      path: 'mc/mod.toml',
+      text: [
+        'id = "t.mc"',
+        'api_version = 5',
+        '',
+        '[[components]]',
+        'id = "t.mc.w"',
+        'type = "weapon"',
+        'name = "MC Foreign"',
+        'entry = "weapons/mc.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'mc/weapons/mc.lua',
+      text: [
+        'return {',
+        '  copy_from = "stock.grenade",',
+        '  install = function(ctx)',
+        '    wa.weapons.replace{ name = "MC Foreign", copy_from = "stock.grenade" }',
+        '    wa.on.missile_contact(function(m, ev)',
+        '      wa.sound.play({ x = ev.x, y = ev.y }, 69)',
+        '    end, { weapons = { ctx.id } })',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+  ];
+  const mcWeapon = readWeapons(readBundles(foreignFiles), foreignFiles)[0];
+  const mcImport = await importBundleWeapon(mcWeapon, foreignFiles);
+  const mcReemit = generateLuaCode({
+    ...baseProject({ id: 't.mc.w', name: 'MC Foreign' }),
+    ...mcImport.project,
+    carriedLua: mcImport.project.carriedLua,
+  });
+  check(
+    'hand-written wa.on.missile_contact without IMPACT table stays in carriedLua.registrations and keeps { weapons = { ctx.id } }',
+    (mcImport.project.carriedLua?.registrations?.length ?? 0) === 1 &&
+      mcImport.project.carriedLua?.registrations?.[0]?.event === 'missile_contact' &&
+      mcReemit.includes('wa.on.missile_contact') &&
+      mcReemit.includes('weapons = { ctx.id }'),
+    JSON.stringify(mcImport.project.carriedLua?.registrations),
+  );
+}
+
 console.log('');
 if (failures.length > 0) {
   console.error(`${failures.length} failure(s):`);

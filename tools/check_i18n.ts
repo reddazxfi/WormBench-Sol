@@ -40,6 +40,7 @@ import { BEAM_SEQUENCE_PRESETS, FIRE_SEQUENCE_PRESETS } from '../src/data/fireSe
 import { FIRE_SUBTYPES } from '../src/data/fireSubtypes';
 import { FLIGHT_TRAIL_PRESETS } from '../src/data/flightTrail';
 import { MINE_LAUNCH_PRESETS } from '../src/data/mineLaunch';
+import { ACTOR_BASE_PRESETS } from '../src/data/actorBase';
 import {
   MUZZLE_BURST_PRESETS,
   MUZZLE_PARTICLE_ARTS,
@@ -238,6 +239,10 @@ function extractDynamicDataKeys(): {
     add(presets, p.label);
     add(presets, p.hint);
   }
+  for (const p of ACTOR_BASE_PRESETS) {
+    add(presets, p.label);
+    add(presets, p.hint);
+  }
   for (const a of MUZZLE_PARTICLE_ARTS) {
     add(presets, a.label);
     add(presets, a.hint);
@@ -282,7 +287,7 @@ function extractDynamicDataKeys(): {
       add(components, val);
     }
 
-    // RecordEditor field helpers (numField, animField, bitAnimField, roamNum, bitNum, bitRoamNum, bitDigNum)
+    // RecordEditor / ActorBaseCard field helpers
     if (norm.endsWith('/RecordEditor.tsx')) {
       const helperRe =
         /\b(numField|animField|bitAnimField|roamNum|bitNum|bitRoamNum|bitDigNum)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)/g;
@@ -297,6 +302,14 @@ function extractDynamicDataKeys(): {
             add(schema, val);
           }
         }
+      }
+    }
+    if (norm.endsWith('/ActorBaseCard.tsx')) {
+      const strRe = /(['"])((?:\\.|(?!\1)[^\\])*)\1/g;
+      for (const hm of src.matchAll(/\b(?:num|aiNum)\(\s*['"][^;]+?\)\s*\}/g)) {
+        const strs = [...hm[0].matchAll(strRe)].map((sm) => unescapeLiteral(sm[2]));
+        if (strs[1]) add(schema, strs[1]);
+        if (strs[3]) add(schema, strs[3]);
       }
     }
 

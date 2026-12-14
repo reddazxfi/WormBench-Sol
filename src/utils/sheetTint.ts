@@ -21,6 +21,25 @@ export function tintedSheet(image: HTMLImageElement, color: string): HTMLCanvasE
 }
 
 /**
+ * Multiplies colour into an RGBA sprite while preserving transparent pixels
+ * via `destination-in`, avoiding opaque bounding-box fills on non-additive sprites.
+ */
+export function tintedAlphaSheet(image: HTMLImageElement, color: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = normalizeTintHex(color);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(image, 0, 0);
+  return canvas;
+}
+
+/**
  * Any colour the hex inputs accept, as the `#rrggbb` Canvas 2D takes.
  *
  * The generator reads `ff8800` and `#f80` as orange (`hexToRgb`), but Canvas

@@ -412,14 +412,17 @@ local function key_held(keys, name)
   return keys[name] and true or false
 end
 
--- Homing is timed, not detected: WA arms the missile `arm` ms after it is
--- fired and steers it for `time` ms (0 = until it lands or blasts). The game
--- is a 50 Hz lockstep, so a frame is exactly 20 ms on every machine.
+-- Homing: prefer the engine's read-only `m.homing` flag on
+-- `wa.on.missile_frame` when present, and fall back to the 50 Hz `arm`/`time`
+-- timer on older DLLs. A frame is 20 ms on every machine.
 local MS_PER_FRAME = 20
 
-local function homing_art(cfg, ms)
+local function homing_art(cfg, ms, m)
   local h = cfg and cfg.homing
   if not h then return cfg end
+  if m and m.homing ~= nil then
+    return m.homing and h or cfg
+  end
   local arm = h.arm or 0
   if ms < arm then return cfg end
   if (h.time or 0) > 0 and ms >= arm + h.time then return cfg end
@@ -456,6 +459,7 @@ function M.flight(ctx, opts)
   local rest = math.rad(tilt.rest or 90.0)
   local up = math.rad(math.abs(tilt.up or 25.0))
   local down = math.rad(math.abs(tilt.down or 25.0))
+  local turn_rate = math.max(0.1, math.min(1.0, tonumber(opts.turn_rate) or 1.0))
 
   local main = resolve(opts, size, offset)
 
@@ -712,10 +716,10 @@ function M.flight(ctx, opts)
     local is_bit
     if opts.is_bit then
       is_bit = opts.is_bit(m) and true or false
-    elseif m.bit ~= nil then
+    elseif m.is_bit ~= nil then
       -- The engine's own answer (MissileEntity+0x150, `shoot_desc.pellet`),
       -- when a build exposes it.
-      is_bit = m.bit and true or false
+      is_bit = m.is_bit and true or false
     elseif bit_art then
       if dead_main_near(m, now) then
         is_bit = true
@@ -873,21 +877,25 @@ function M.flight(ctx, opts)
     if ent.ident == "main" then note_main(id, frame_now(), m.x, m.y) end
 
     if m.phase == "pre" then
-      if roam and ent.ident == "main" and not flying[id] then
-        -- The Space press that takes off is the turn player's, so the turn's
-        -- worm has to exist. `armed` needs to have seen Space released since
-        -- the animal appeared, so a key already held at launch can't skip the
-        -- ground phase.
-        local keys = wa.world.keys and wa.world.keys() or nil
-        local held = keys and keys.space and true or false
-        if not held then
-          armed[id] = true
-        elseif armed[id] and current_worm() then
-          flying[id] = true
+      if roam and ent.ident == "main" then
+        if m.action == "roam" then
+          flying[id] = (m.state == "flying" or m.state == "swimming")
+        elseif m.action == nil and not flying[id] then
+          -- The Space press that takes off is the turn player's, so the turn's
+          -- worm has to exist. `armed` needs to have seen Space released since
+          -- the animal appeared, so a key already held at launch can't skip the
+          -- ground phase.
+          local keys = wa.world.keys and wa.world.keys() or nil
+          local held = keys and keys.space and true or false
+          if not held then
+            armed[id] = true
+          elseif armed[id] and current_worm() then
+            flying[id] = true
+          end
+          -- WA moves its flown sprite in at the takeoff; if that lands in the
+          -- render slot, it is an exact signal that beats the key.
+          if fly_pose and m.sprite == fly_pose then flying[id] = true end
         end
-        -- WA moves its flown sprite in at the takeoff; if that lands in the
-        -- render slot, it is an exact signal that beats the key.
-        if fly_pose and m.sprite == fly_pose then flying[id] = true end
       end
       -- A stock walk pose is WA art: leave the ground to WA until the
       -- animal is airborne. Without one nothing draws the walk, so the builder
@@ -922,7 +930,7 @@ function M.flight(ctx, opts)
       end
       if m.sprite ~= 0 then sig[id] = m.sprite end   -- read BEFORE zeroing
       local cfg = pick(m, ent)
-      if roam_cfg and ent.ident == "main" then cfg = roam_cfg end
+      if roam_cfg and ent.ident == "main" and flying[id] then cfg = roam_cfg end
       active[id] = cfg
       if cfg == NATIVE then
         -- Hand the sprite back. If our earlier zero stuck, restore the last
@@ -951,14 +959,22 @@ function M.flight(ctx, opts)
     age[id] = (age[id] or 0) + 1
     local ms_now = age[id] * MS_PER_FRAME
     local now_frame = frame_now()
-    local cfg = swap_art(homing_art(base, ms_now), id, ms_now, now_frame)
+    local cfg = swap_art(homing_art(base, ms_now, m), id, ms_now, now_frame)
 
-    -- Digging: terrain probes around the nose decide whether the round is in
-    -- the land. When `dig = true`, it locks to `track` and cycles the owning
-    -- sheet; any `anim`, `spin`, `anim_speed`, `cyclical`, `scale`, `mirror`,
-    -- `z`, or `sheet` in `dig = { ... }` overrides the owning role while in
-    -- the dirt and reverts smoothly in open air.
-    local digging = (dig and update_dig(m, dig, dig_dir, dig_hold)) or false
+    -- Digging: prefer `m.action == "dig"` / `m.state == "digging"` when the
+    -- engine exposes missile state, and fall back to terrain probes around the
+    -- nose when `m.action == nil`. When `dig = true`, it locks to `track` and
+    -- cycles the owning sheet; any `anim`, `spin`, `anim_speed`, `cyclical`,
+    -- `scale`, `mirror`, `z`, or `sheet` in `dig = { ... }` overrides the
+    -- owning role while in the dirt and reverts smoothly in open air.
+    local digging = false
+    if dig then
+      if m.action == "dig" then
+        digging = (m.state == "digging")
+      elseif m.action == nil then
+        digging = update_dig(m, dig, dig_dir, dig_hold)
+      end
+    end
     local dig_swapped = false
     if digging and dig and dig.swap_cfg then
       local sw_cfg = swap_art({ swap = dig.swap_cfg }, id, ms_now, now_frame, dig)
@@ -1043,16 +1059,23 @@ function M.flight(ctx, opts)
     local frame = 0
     local roam_left = false
     local eff_vx = (digging and (m.vx or 0) == 0 and (m.vy or 0) ~= 0) and 0.001 or m.vx
+    local rate = math.max(0.1, math.min(1.0, tonumber(cfg.turn_rate) or turn_rate))
+    local prev_rot = spin_ang[id]
     if cfg.turn_fn then
-      rot = cfg.turn_fn(m, spin_ang[id])
+      rot = cfg.turn_fn(m, prev_rot)
       spin_ang[id] = rot
     elseif active_anim_type == 2 then
       rot = M.track_angle(m.vx, m.vy)
+      if rate < 0.999 and prev_rot ~= nil then
+        local diff = (rot - prev_rot + math.pi) % (2 * math.pi) - math.pi
+        rot = prev_rot + diff * rate
+      end
+      spin_ang[id] = rot
     elseif active_anim_type == 3 then
-      rot = M.rotation_turn(spin_ang[id], eff_vx, m.vy, active_spin)
+      rot = M.rotation_turn(prev_rot, eff_vx, m.vy, active_spin)
       spin_ang[id] = rot
     elseif active_anim_type == 1 then
-      rot = M.spin_turn(spin_ang[id], eff_vx, (ANIM_SPEED[active_anim] or 0.5) * (active_spin or 1.0))
+      rot = M.spin_turn(prev_rot, eff_vx, (ANIM_SPEED[active_anim] or 0.5) * (active_spin or 1.0))
       spin_ang[id] = rot
     elseif active_anim_type == 4 then
       -- `anim = roam`: the walking pose. The sheet is authored facing right and
@@ -1060,7 +1083,12 @@ function M.flight(ctx, opts)
       -- (`hx`) and the mirror supplies the side. Super sheep flight is drawn
       -- from `roam = { sheet = ..., anim = ... }`, a different config with its
       -- own anim, so it never reaches this branch.
-      local grounded = roam and ent.ident == "main" and not flying[id]
+      local grounded
+      if m.action == "roam" then
+        grounded = (m.state == "walking")
+      else
+        grounded = roam and ent.ident == "main" and not flying[id]
+      end
       local vx = m.vx or 0
       if active_mirror then
         if vx < 0 then roam_side[id] = true
@@ -1069,7 +1097,11 @@ function M.flight(ctx, opts)
       end
       local hx = active_mirror and math.abs(vx) or vx
       rot = M.roam_angle(hx, m.vy, rest, up, down,
-        math.sqrt(vx ^ 2 + (m.vy or 0) ^ 2), grounded, spin_ang[id])
+        math.sqrt(vx ^ 2 + (m.vy or 0) ^ 2), grounded, prev_rot)
+      if rate < 0.999 and prev_rot ~= nil then
+        local diff = (rot - prev_rot + math.pi) % (2 * math.pi) - math.pi
+        rot = prev_rot + diff * rate
+      end
       spin_ang[id] = rot
     end
 
@@ -1415,10 +1447,13 @@ end
 -- One frame of a role sheet (`fire` or `buffer` in the spec): the same aim pose
 -- the held art takes, the same cell and hand rules, but its own sheet, size,
 -- strip and numbers. No draw-out and no clip: a shot/charge isn't an aim.
-local function hold_draw_role(entry, role, phase, w)
+local function hold_draw_role(entry, role, phase, w, aim_delta_rad)
   local pi = math.pi
   local facing = w.facing < 0 and -1 or 1
   local a = hold_clamp_aim(entry, w.aim)
+  if aim_delta_rad and aim_delta_rad ~= 0 then
+    a = a - facing * (aim_delta_rad / pi)
+  end
   local rot = (1.0 - a) * pi
   local rot_w = rot + pi * role.weap_radial_rotation
   local rot_h = rot - pi * role.hand_radial_rotation
@@ -1493,7 +1528,10 @@ local function hold_fire_step(entry, w, ws, now)
   if not driven and not firing and not repeat_shot then
     ws.fire_passive_locked = nil
   end
-  if not fire and not keep then return false end
+  if not fire and not keep and not ws.fire_override_ticks then
+    ws.fire_aim_rad = nil
+    return false
+  end
   local ticks = ws.fire_override_ticks or (fire and (fire.ticks or 0) or 0)
   if keep and not fire and not ws.fire_override_ticks then ticks = 0 end
   if not driven and firing and not ws.fire_override_ticks and not ws.fire_passive_locked then
@@ -1504,21 +1542,27 @@ local function hold_fire_step(entry, w, ws, now)
     end
     ws.fire_last = now
   end
-  if ws.fire_start == nil then return false end
+  if ws.fire_start == nil then
+    ws.fire_aim_rad = nil
+    return false
+  end
   if ws.fire_start > now then
     ws.fire_start = nil
     ws.fire_override_ticks = nil
+    ws.fire_aim_rad = nil
     return false
   end
   if ticks <= 0 then
     if driven or (not firing and not repeat_shot) then
       ws.fire_start = nil
       ws.fire_override_ticks = nil
+      ws.fire_aim_rad = nil
       return false
     end
   elseif now - ws.fire_start >= ticks then
     ws.fire_start = nil
     ws.fire_override_ticks = nil
+    ws.fire_aim_rad = nil
     ws.fire_passive_locked = true
     return false
   end
@@ -1569,7 +1613,7 @@ end
 
 -- Deterministically trigger a hold role ("buffer", "fire", or "stop") for
 -- `ticks` 50 Hz frames from simulation callbacks (`firing.beam`, `firing.sequence`, etc.).
-function M.hold_trigger(w, role, ticks)
+function M.hold_trigger(w, role, ticks, aim_delta_rad)
   if not w or w.id == nil then return end
   local now = wa.world and wa.world.frame and wa.world.frame() or 0
   local dur = math.max(0, math.floor(tonumber(ticks) or 0))
@@ -1583,12 +1627,14 @@ function M.hold_trigger(w, role, ticks)
         ws.buf_ticks = nil
         ws.fire_start = nil
         ws.fire_override_ticks = nil
+        ws.fire_aim_rad = nil
         ws.fire_passive_locked = true
       elseif role == "buffer" then
         ws.driven = true
         if dur > 0 then
           ws.fire_start = nil
           ws.fire_override_ticks = nil
+          ws.fire_aim_rad = nil
           ws.fire_passive_locked = true
           ws.buf_start = now
           ws.buf_ticks = dur
@@ -1608,14 +1654,17 @@ function M.hold_trigger(w, role, ticks)
         ws.buf_start = nil
         ws.buf_ticks = nil
         ws.fire_passive_locked = true
+        local delta = tonumber(aim_delta_rad) or 0
         if ticks ~= nil and dur <= 0 then
           ws.fire_start = nil
           ws.fire_override_ticks = nil
-        elseif entry.fire or entry.keep_firing then
+          ws.fire_aim_rad = nil
+        elseif entry.fire or entry.keep_firing or delta ~= 0 then
           local use_ticks = dur > 0 and dur or (entry.fire and entry.fire.ticks) or 4
           if use_ticks > 0 then
             ws.fire_start = now
             ws.fire_override_ticks = use_ticks
+            ws.fire_aim_rad = delta
             ws.fire_phase = 0.0
             ws.fire_frame = now
             ws.fire_last = now
@@ -1740,6 +1789,12 @@ local function hold_ensure_hook()
           -- aim -> buffer never flashes the fire pose for a frame before switching to buffer.
           local buffering = hold_buffer_step(entry, ws, now)
           local firing = (not buffering) and hold_fire_step(entry, w, ws, now) or false
+          local fire_aim_rad = (firing and ws.fire_aim_rad and ws.fire_aim_rad ~= 0) and ws.fire_aim_rad or nil
+          local aim_base = hold_clamp_aim(entry, w.aim)
+          if fire_aim_rad then
+            local face_dir = (w.facing or 1) < 0 and -1 or 1
+            aim_base = aim_base - face_dir * (fire_aim_rad / math.pi)
+          end
           local holding_fire = not aiming and not swinging and entry.keep_firing and owns
             and w.state ~= nil and HOLD_FIRE_STATES[w.state] or false
           if aiming or swinging then
@@ -1768,7 +1823,7 @@ local function hold_ensure_hook()
                 aim_ov = st.aim
                 face_ov = st.facing
               else
-                aim_ov = hold_clamp_aim(entry, w.aim)
+                aim_ov = aim_base
               end
               local echo = entry.clip and entry.clip.echo
               if echo and tick then
@@ -1857,11 +1912,11 @@ local function hold_ensure_hook()
                   ws.phase = hold_next_phase(ws.phase or 0.0, entry.anim_speed or 1.0)
                 end
               end
-              hold_draw_aim(entry, w, ws, nil, true, nil, nil, nil, hold_clamp_aim(entry, w.aim))
+              hold_draw_aim(entry, w, ws, nil, true, nil, nil, nil, aim_base)
               mute = true
             end
             if entry.fire then
-              hold_draw_role(entry, entry.fire, ws.fire_phase, w)
+              hold_draw_role(entry, entry.fire, ws.fire_phase, w, fire_aim_rad)
               if entry.fire.hide_main then mute = true end
             end
           elseif holding_fire then

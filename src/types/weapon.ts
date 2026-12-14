@@ -811,6 +811,181 @@ export interface MineLaunchConfig {
   terrainKeepSpeedPct: number;
 }
 
+export type ActorPhysicsProfile = 'gravity' | 'flying' | 'mine';
+export type ActorBodyShape = 'sprite' | 'mask_png' | 'worm' | 'missile' | 'none';
+export type ActorGrabMode = 'object' | 'worm' | 'projectile' | 'none';
+export type ActorLayer = 'object' | 'missile';
+
+export interface ActorHitsConfig {
+  land: boolean;
+  worms: boolean;
+  mines: boolean;
+  crates: boolean;
+  objects: boolean;
+  missiles: boolean;
+}
+
+export interface ActorHitByConfig {
+  worms: boolean;
+  missiles: boolean;
+  arrows: boolean;
+  mines: boolean;
+  actors: boolean;
+  bullets: boolean;
+  melee: boolean;
+  fire: boolean;
+  dragon_ball: boolean;
+  blasts: boolean;
+}
+
+export interface ActorPushedByConfig {
+  worms: number;
+  missiles: number;
+  arrows: number;
+  mines: number;
+  actors: number;
+}
+
+export type ActorAiMode = 'none' | 'walk' | 'fly';
+export type ActorAiDirMode = 'left' | 'right' | 'random' | 'weighted';
+export type ActorAiVertMode = 'up' | 'down' | 'hover' | 'random' | 'weighted';
+export type ActorAiWallAction = 'turn' | 'jump' | 'stop';
+export type ActorAiActiveOn = 'always' | 'enemy_turn' | 'own_turn' | 'after_retreat';
+export type ActorAiAggroOn = 'always' | 'moved' | 'turn_owner' | 'damaged';
+export type ActorAiEngageMode = 'none' | 'explode' | 'orbit' | 'dive' | 'standoff';
+export type ActorArtRotMode = 'upright' | 'direction' | 'roam';
+export type ActorStateKey = 'idle' | 'walk' | 'jump' | 'fly' | 'chase' | 'orbit' | 'hurt';
+
+export interface ActorArtStateSpec {
+  sprite: string;
+  frames?: number;
+  fps?: number;
+  scale?: number;
+  file?: File;
+  previewUrl?: string;
+  fileName?: string;
+}
+
+export interface ActorArtConfig {
+  rot: ActorArtRotMode;
+  turnRate: number;
+  tiltUp: number;
+  tiltDown: number;
+  tiltRest: number;
+  states: Partial<Record<ActorStateKey, ActorArtStateSpec>>;
+}
+
+export interface ActorAiConfig {
+  mode: ActorAiMode;
+  walkEveryMin: number;
+  walkEveryMax: number;
+  walkDurationMin: number;
+  walkDurationMax: number;
+  walkSpeed: number;
+  stepHeight: number;
+  direction: ActorAiDirMode;
+  rightBias: number;
+  onWall: ActorAiWallAction;
+  jumpAngleDeg: number;
+  jumpSpeed: number;
+  edgeJumpAngleDeg: number;
+  edgeJumpSpeed: number;
+  jumpVx: number;
+  jumpVy: number;
+  moveEveryMin: number;
+  moveEveryMax: number;
+  moveDurationMin: number;
+  moveDurationMax: number;
+  speedX: number;
+  speedY: number;
+  dirY: ActorAiVertMode;
+  upBias: number;
+  upWeight: number;
+  downWeight: number;
+  damping: number;
+  hoverBob: number;
+  waterClearance: number;
+  activeOn: ActorAiActiveOn;
+  senseEvery: number;
+  detectRadius: number;
+  los: boolean;
+  aggroOn: ActorAiAggroOn;
+  alertTicks: number;
+  maxHomeDist: number;
+  maxChaseDist: number;
+  maxChaseTicks: number;
+  giveupCooldown: number;
+  rehomeAfterTicks: number;
+  engageMode: ActorAiEngageMode;
+  triggerRadius: number;
+  orbitRadius: number;
+  orbitSpeed: number;
+  orbitTicks: number;
+  thenExplode: boolean;
+  standoffMin: number;
+  standoffMax: number;
+}
+
+export interface ActorSoundsConfig {
+  detect?: number | string;
+  chase?: number | string;
+  chaseEvery: number;
+  walk?: number | string;
+  walkEvery: number;
+  jump?: number | string;
+  hurt?: number | string;
+  die?: number | string;
+}
+
+/**
+ * Persistent LuaActor base configuration (`wa.actors.spawn` via `wf-lib/wfws_actor`):
+ * alternate mode for deployables, turrets, drones, props, and AI critters.
+ */
+export interface ActorBaseConfig {
+  enabled: boolean;
+  spriteMode: 'custom' | 'none';
+  spriteFile?: File;
+  spritePreviewUrl?: string;
+  spriteFrames: number;
+  spriteFps: number;
+  loop: boolean;
+  origin: 'center' | 'bottom';
+  scale: number;
+  teamColorMod: boolean;
+  physics: ActorPhysicsProfile;
+  gravity: number;
+  persist: boolean;
+  drown: boolean;
+  grab: ActorGrabMode;
+  magnetic: number;
+  bodyShape: ActorBodyShape;
+  maskFile?: File;
+  maskPreviewUrl?: string;
+  bodyLayer: ActorLayer;
+  hits: ActorHitsConfig;
+  hitByAll: boolean;
+  hitBy: ActorHitByConfig;
+  pushedBy: ActorPushedByConfig;
+  stampMask: boolean;
+  maskRope: boolean;
+  planterIgnore: boolean;
+  speed: number;
+  scaleByPower: boolean;
+  standoff: number;
+  offsetX: number;
+  offsetY: number;
+  health: number;
+  lifetimeTicks: number;
+  explodeOnDeath: boolean;
+  deathDamage: number;
+  includeTouchedStub: boolean;
+  includeContactStub: boolean;
+  sleepIdle: boolean;
+  ai?: ActorAiConfig;
+  art?: ActorArtConfig;
+  sounds?: ActorSoundsConfig;
+}
+
 export interface FireSequenceHoming {
   enabled: boolean;
   /** Homing flight speed in px/frame. */
@@ -975,6 +1150,37 @@ export interface ExplosionEffectConfig {
   /** Spawn real WA flames (`wa.fire.spawn`) at explosion center. */
   fireSpawn?: ExplosionFireSpawnConfig;
   smoke: boolean;
+}
+
+export type CollisionScope = 'main' | 'clusters' | 'both';
+
+export interface CollisionTriggersConfig {
+  land: boolean;
+  worms: boolean;
+  objects: boolean;
+}
+
+export interface CollisionClustersConfig {
+  enabled: boolean;
+  count: number;
+}
+
+export interface CollisionEffectConfig {
+  enabled: boolean;
+  /** Which missiles the handler watches: the round, its clusters, or both. */
+  scope: CollisionScope;
+  /** Contacts that count as a bounce. */
+  triggers: CollisionTriggersConfig;
+  /** The contact that explodes: 1 explodes on the first touch. 0 is fuse only. */
+  limit: number;
+  /** Restitution for a custom bounce, percent. */
+  keepSpeedPct: number;
+  /** Below this incoming speed (px/frame) the contact is a settle, not a bounce. */
+  minSpeed: number;
+  /** Per-bounce visual, its fire and its sound (mode forced to "effect"). */
+  impact: ExplosionEffectConfig;
+  /** Clusters thrown by each bounce. */
+  spawnClusters: CollisionClustersConfig;
 }
 
 /**
@@ -2250,6 +2456,8 @@ export interface WeaponProject {
   ribbonTrail: RibbonTrailConfig;
   /** Effects-SDK explosion burst, added to or replacing WA's own blast. */
   explosionEffect: ExplosionEffectConfig;
+  /** Per-bounce effects, restitution, and bounce-limited detonation (`wa.on.missile_contact`). */
+  collisionEffect?: CollisionEffectConfig;
   /** Editor-wide flag: electrical weapons/effects taze mines via `px.electric` instead of detonating them. */
   electricTazeMines?: boolean;
   /**
@@ -2265,6 +2473,8 @@ export interface WeaponProject {
   fireSequence?: FireSequenceConfig;
   /** A placed mine thrown along the aim (`firing.mines`). Optional for older projects. */
   mineLaunch?: MineLaunchConfig;
+  /** Persistent LuaActor base (`wa.actors.spawn`), alternate mode hiding weapon records. */
+  actorBase?: ActorBaseConfig;
   /** Uploaded WAVs played with `wa.sound.play` (blast and flight interval). */
   customSounds: CustomSoundsConfig;
   /** Extra library bundles (`effects.sdk`, …) the exported mod.toml depends on. */

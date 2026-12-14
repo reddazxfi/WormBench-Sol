@@ -1,4 +1,5 @@
 import type { MineLaunchConfig, MineLaunchFuseStart, WeaponProject } from '../types/weapon';
+import { DEFAULT_ACTOR_BASE, mergeActorBaseConfig } from '../data/actorBase';
 import {
   DEFAULT_MINE_LAUNCH,
   MINE_LAUNCH_PRESETS,
@@ -26,9 +27,16 @@ export const MineLaunchCard: React.FC<Props> = ({ project, onChange }) => {
   const isDrop = project.fireType === 'drop';
 
   const update = (patch: Partial<MineLaunchConfig>) => {
-    onChange({
-      mineLaunch: { ...DEFAULT_MINE_LAUNCH, ...cfg, ...patch },
-    });
+    const nextMine = { ...DEFAULT_MINE_LAUNCH, ...cfg, ...patch };
+    const payload: Partial<WeaponProject> = { mineLaunch: nextMine };
+    if (patch.enabled === true && project.actorBase?.enabled) {
+      payload.actorBase = {
+        ...DEFAULT_ACTOR_BASE,
+        ...mergeActorBaseConfig(project.actorBase),
+        enabled: false,
+      };
+    }
+    onChange(payload);
   };
 
   const num = (
@@ -63,7 +71,7 @@ export const MineLaunchCard: React.FC<Props> = ({ project, onChange }) => {
     <div className="space-y-5">
       <SectionHeader
         title={__t('Thrown Mine Launcher')}
-        code="wa.mines.spawn (inline)"
+        code="firing.mines (wfws.sdk)"
         icon={<Bomb className="h-4 w-4 text-forge-500" aria-hidden="true" />}
         desc="Throw one of the game's own mines along the aim. It flies, sticks, senses and explodes through the game, with the blast, radius and sensors from your mine record."
         right={

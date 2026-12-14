@@ -43,6 +43,7 @@ import {
 import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../src/data/defaults';
+import { DEFAULT_COLLISION_EFFECT, DEFAULT_COLLISION_IMPACT } from '../src/data/collisionEffects';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BUNDLE = join(ROOT, 'test_pack', 'wftest_pack');
@@ -159,6 +160,7 @@ for (const weapon of weapons) {
   if (text.includes('sounds = {')) {
     const sounds = p.customSounds;
     const beamSounds = p.beam;
+    const actorSounds = p.actorBase?.sounds;
     check(
       `${name}: a custom sound is enabled`,
       !!(
@@ -167,7 +169,13 @@ for (const weapon of weapons) {
         sounds?.shotEnabled ||
         beamSounds?.chargeSound?.file ||
         beamSounds?.launchSound?.file ||
-        beamSounds?.impactSound?.file
+        beamSounds?.impactSound?.file ||
+        actorSounds?.detect !== undefined ||
+        actorSounds?.chase !== undefined ||
+        actorSounds?.walk !== undefined ||
+        actorSounds?.jump !== undefined ||
+        actorSounds?.hurt !== undefined ||
+        actorSounds?.die !== undefined
       ),
     );
   }
@@ -528,6 +536,10 @@ function fullProject(p: WeaponProject, name: string): WeaponProject {
     hold: p.hold ?? DEFAULT_IMPORT_HOLD,
     aimClip: p.aimClip,
     melee: p.melee,
+    actorBase: p.actorBase,
+    mineLaunch: p.mineLaunch,
+    contactAura: p.contactAura,
+    collisionEffect: p.collisionEffect,
     packArt: p.packArt ?? {},
     customSprites: {},
     recordOverrides: p.recordOverrides ?? {},
@@ -3374,6 +3386,113 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
     launchPlays.length === 1 && !launchLua.includes('the launch WAV, once per trigger'),
     launchPlays.join(' | '),
   );
+}
+
+// ---- Collision Effects round-trip ------------------------------------------
+{
+  const cases: {
+    label: string;
+    collisionEffect: WeaponProject['collisionEffect'];
+    action?: WeaponProject['action'];
+  }[] = [
+    {
+      label: 'main + impact_fx + fireSpawn + spawnClusters',
+      collisionEffect: {
+        ...DEFAULT_COLLISION_EFFECT,
+        enabled: true,
+        scope: 'main',
+        limit: 5,
+        minSpeed: 2.5,
+        triggers: { land: true, worms: true, objects: false },
+        impact: {
+          ...DEFAULT_COLLISION_IMPACT,
+          enabled: true,
+          radius: 30,
+          sound: 'default',
+          fireSpawn: { enabled: true, count: 4, durationMs: 2500, damage: 20, upPower: 100, vy: 4 },
+        },
+        spawnClusters: { enabled: true, count: 2 },
+      },
+    },
+    {
+      label: 'clusters + impact.enabled=false + spawnClusters',
+      collisionEffect: {
+        ...DEFAULT_COLLISION_EFFECT,
+        enabled: true,
+        scope: 'clusters',
+        limit: 2,
+        minSpeed: 1.5,
+        triggers: { land: true, worms: false, objects: true },
+        impact: { ...DEFAULT_COLLISION_IMPACT, enabled: false },
+        spawnClusters: { enabled: true, count: 3 },
+      },
+    },
+    {
+      label: 'both + limit=0 + numeric sound',
+      collisionEffect: {
+        ...DEFAULT_COLLISION_EFFECT,
+        enabled: true,
+        scope: 'both',
+        limit: 0,
+        minSpeed: 3,
+        triggers: { land: true, worms: true, objects: true },
+        impact: {
+          ...DEFAULT_COLLISION_IMPACT,
+          enabled: true,
+          sound: 71,
+        },
+        spawnClusters: { enabled: false, count: 1 },
+      },
+    },
+  ];
+
+  for (const c of cases) {
+    const base = fullProject(
+      {
+        slot: 'grenade',
+        based_on: 'stock.grenade',
+        fireType: 'power',
+        action: 'bounce',
+        body: {
+          ...DEFAULT_BODY,
+          clustlet: { ...DEFAULT_BODY.clustlet, count: 3, damage: 15 },
+        },
+        collisionEffect: c.collisionEffect,
+      } as WeaponProject,
+      'Impact Test',
+    );
+    base.id = 't.impact.w';
+    const lua = generateLuaCode(base);
+    const toml = generateModToml(base);
+    const modFiles: ModFile[] = [
+      { path: 'imp/mod.toml', text: toml },
+      { path: 'imp/weapons/impact_test.lua', text: lua },
+    ];
+    const b = readBundles(modFiles)[0];
+    const w = readWeapons([b], modFiles)[0];
+    const imp = await importBundleWeapon(w, modFiles);
+    const ce = imp.project.collisionEffect;
+    const expected = c.collisionEffect!;
+    check(
+      `collisionEffect round-trips (${c.label}) without carriedLua or explosionEffect hijacking`,
+      !!ce?.enabled &&
+        ce.scope === expected.scope &&
+        ce.limit === expected.limit &&
+        ce.minSpeed === expected.minSpeed &&
+        ce.triggers.land === expected.triggers.land &&
+        ce.triggers.worms === expected.triggers.worms &&
+        ce.triggers.objects === expected.triggers.objects &&
+        ce.spawnClusters.enabled === expected.spawnClusters.enabled &&
+        ce.spawnClusters.count === expected.spawnClusters.count &&
+        ce.impact.enabled === expected.impact.enabled &&
+        ce.impact.sound === expected.impact.sound &&
+        (ce.impact.fireSpawn?.enabled ?? false) === (expected.impact.fireSpawn?.enabled ?? false) &&
+        !imp.project.explosionEffect?.enabled &&
+        (imp.project.carriedLua?.hooks?.length ?? 0) === 0 &&
+        (imp.project.carriedLua?.registrations?.length ?? 0) === 0,
+      JSON.stringify({ ce, ex: imp.project.explosionEffect?.enabled, carried: imp.project.carriedLua }),
+    );
+  }
 }
 
 if (failures.length > 0) {

@@ -383,13 +383,15 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       Math.round(hold?.fireTicks ?? Math.ceil((holdFireFrames * 50) / holdFireFps)),
     );
 
-    // Find most recent dispatched shot for firing animation & HUD counter
+    // Find most recent dispatched shot for firing animation, jitter & HUD counter
     let shotsDispatched = 0;
     let lastDispatchFrame = -1;
+    let lastShotIdx = -1;
     for (let s = 0; s < schedule.dispatchFrames.length; s += 1) {
       if (bf >= schedule.dispatchFrames[s]) {
         shotsDispatched = s + 1;
         lastDispatchFrame = schedule.dispatchFrames[s];
+        lastShotIdx = s;
       }
     }
 
@@ -402,6 +404,10 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       framesSinceLastFire < fireTicks;
 
     const poseRole: HoldPoseRole = isBuffering ? 'buffer' : isFiringPose ? 'firing' : 'aim';
+    const fireAimOffsetDeg =
+      isFiringPose && schedule.spreadDeg > 0 && schedule.pellets <= 1 && lastShotIdx >= 0
+        ? (hash01(lastShotIdx * 97 + 13) * 2 - 1) * (schedule.spreadDeg * 0.5)
+        : 0;
 
     const tanHalfCone = Math.tan((beam.coneAngleDeg * Math.PI) / 180);
 
@@ -689,6 +695,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       isBuffering,
       isDone,
       isFiringPose,
+      fireAimOffsetDeg,
       poseRole,
       framesSinceLastFire,
       shotsDispatched,
@@ -1056,11 +1063,15 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               )
             : 0;
 
+        const fireAimT = Math.max(
+          0,
+          Math.min(1, 0.5 + (aimDeg + (simState.isFiringPose ? simState.fireAimOffsetDeg : 0)) / 180),
+        );
         drawHoldOverlay(offCtx, {
           hold,
           cx,
           cy,
-          aimT,
+          aimT: fireAimT,
           poseRole: simState.poseRole,
           firingView: simState.poseRole === 'firing',
           currentFrame: currentHoldFrame,

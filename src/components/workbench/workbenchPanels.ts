@@ -1,6 +1,7 @@
 import type React from 'react';
 import {
   Bomb,
+  Bot,
   Code2,
   Crosshair,
   FileCode2,
@@ -20,10 +21,12 @@ import type { WeaponProject } from '../../types/weapon';
 import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fireSequence';
 import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsCollisionEffect } from '../../data/collisionEffects';
 import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsMineLaunch } from '../../data/mineLaunch';
+import { actorBaseActive } from '../../data/actorBase';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import {
   supportsExplosionEffect,
@@ -42,7 +45,8 @@ export type WorkbenchWindowId =
   | 'fire_sequence'
   | 'effects'
   | 'audio'
-  | 'code';
+  | 'code'
+  | 'actor';
 
 export interface WorkbenchSubTabDef {
   id: string;
@@ -68,6 +72,7 @@ const MINE_LAUNCH_HIDDEN_TABS = new Set<RecordTabId>(['missile', 'action', 'burs
 
 export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[] {
   const mineLaunchActive = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
+  const actorBaseOn = actorBaseActive(project);
   const fireSeqMissile = fireSequenceMissileActive(project);
   const recordTabs = visibleRecordTabs(
     project.burst,
@@ -103,7 +108,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       activeDot: !!project.hold?.enabled || !!project.wormSprites?.enabled || !!project.muzzleFlash?.enabled,
       keywords: ['hold', 'hand', 'grip', 'radius', 'rotation', 'scale', 'buffer', 'firing', 'clamp', 'extrahand', 'worm_sprites', 'swing', 'aimclip', 'muzzle', 'flash'],
     },
-    ...(!mineLaunchActive
+    ...(!mineLaunchActive && !actorBaseOn
       ? [
           {
             id: 'flight' as const,
@@ -132,6 +137,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
   // Dynamic Record tools directly from visibleRecordTabs
   for (const rt of recordTabs) {
     if (rt.id === 'callbacks') continue; // Hosted inside 'code' (Lua & Export)
+    if (actorBaseOn) continue;
     if (mineLaunchActive && MINE_LAUNCH_HIDDEN_TABS.has(rt.id)) continue;
     const defaultSize: 'compact' | 'wide' =
       rt.id === 'airstrike' || rt.id === 'melee' || rt.id === 'beam' || rt.id === 'beam_prebuffer' || rt.id === 'beam_explosion'
@@ -202,7 +208,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     });
   }
 
-  if (supportsFireSequence(project) && !mineLaunchActive) {
+  if (supportsFireSequence(project)) {
     panels.push({
       id: 'fire_sequence',
       label: 'Fire Sequential',
@@ -219,10 +225,12 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
   const hasFxLibs =
     supportsRibbonTrail(project) ||
     supportsExplosionEffect(project) ||
+    supportsCollisionEffect(project) ||
     supportsEmitter(project) ||
-    supportsTerrainStamp(project) ||
-    supportsDigLand(project) ||
-    supportsOwnerRide(project) ||
+    (!actorBaseOn && supportsMineLaunch(project)) ||
+    (!actorBaseOn && supportsTerrainStamp(project)) ||
+    (!actorBaseOn && supportsDigLand(project)) ||
+    (!actorBaseOn && supportsOwnerRide(project)) ||
     (CONTACT_AURA_UI_ENABLED && supportsContactAura(project));
   if (hasFxLibs) {
     panels.push({
@@ -232,13 +240,14 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       group: 'FX',
       icon: Sparkles,
       hint: CONTACT_AURA_UI_ENABLED
-        ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land, owner ride & contact aura'
-        : 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land & owner ride',
+        ? 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land, owner ride & contact aura'
+        : 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land & owner ride',
       defaultSize: 'wide',
       cameraPreset: 'targets',
       activeDot:
         !!project.ribbonTrail?.enabled ||
         !!project.explosionEffect?.enabled ||
+        !!project.collisionEffect?.enabled ||
         !!project.emitter?.enabled ||
         !!project.mineLaunch?.enabled ||
         !!project.terrainStamp?.enabled ||
@@ -246,6 +255,9 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         !!project.ownerRide?.enabled ||
         (CONTACT_AURA_UI_ENABLED && !!project.contactAura?.enabled),
       keywords: [
+        'impact',
+        'bounce',
+        'restitution',
         'ribbon',
         'trail',
         'rainbow',
@@ -288,7 +300,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
         ...(supportsEmitter(project)
           ? [{ id: 'emitter', label: 'Emitter', keywords: ['emitter', 'bolts', 'ring', 'muzzle', 'round'] }]
           : []),
-        ...(supportsMineLaunch(project)
+        ...(supportsMineLaunch(project) && !actorBaseOn
           ? [
               {
                 id: 'mine',
@@ -297,16 +309,16 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
               },
             ]
           : []),
-        ...(supportsTerrainStamp(project)
+        ...(supportsTerrainStamp(project) && !actorBaseOn
           ? [{ id: 'stamp', label: 'Terrain Stamp', keywords: ['stamp', 'pierce', 'clearance', 'buried'] }]
           : []),
-        ...(supportsDigLand(project)
+        ...(supportsDigLand(project) && !actorBaseOn
           ? [{ id: 'dig', label: 'Dig Land', keywords: ['dig', 'land', 'cut', 'tunnel', 'carve', 'circle', 'every'] }]
           : []),
         ...(CONTACT_AURA_UI_ENABLED && supportsContactAura(project)
           ? [{ id: 'aura', label: 'Contact Aura', keywords: ['aura', 'damage aura', 'contact aura', 'hit mask', 'bulldozer', 'knockback', 'shove', 'ram', 'push', 'magnet', 'turret', 'actor'] }]
           : []),
-        ...(supportsOwnerRide(project)
+        ...(supportsOwnerRide(project) && !actorBaseOn
           ? [{ id: 'ride', label: 'Owner Ride', keywords: ['ride', 'rodeo', 'teleport', 'warp', 'dismount', 'owner'] }]
           : []),
       ],
@@ -353,6 +365,18 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     ],
   });
 
+  panels.push({
+    id: 'actor',
+    label: 'Actor Base Maker',
+    short: 'Actor',
+    group: 'Output',
+    icon: Bot,
+    hint: 'Persistent Lua actor base (turret, sentry, drone, AI critter, or prop) via wa.actors.spawn',
+    defaultSize: 'wide',
+    activeDot: actorBaseOn,
+    keywords: ['actor', 'turret', 'sentry', 'bee', 'drone', 'ai', 'patrol', 'walk', 'fly', 'persistent', 'spawn', 'body', 'mask', 'hp'],
+  });
+
   return panels;
 }
 
@@ -372,6 +396,8 @@ export function iconForWorkbenchWindow(id: WorkbenchWindowId): React.ElementType
       return Volume2;
     case 'code':
       return FileCode2;
+    case 'actor':
+      return Bot;
     case 'airstrike':
       return Plane;
     case 'beam':

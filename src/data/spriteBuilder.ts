@@ -7,6 +7,7 @@ import type {
   WeaponProject,
   WormSpritePoseKey,
 } from '../types/weapon';
+import { actorBaseActive } from './actorBase';
 
 export const WORM_SPRITE_POSE_ORDER: readonly WormSpritePoseKey[] = [
   'weaponlnk',
@@ -352,7 +353,7 @@ export function resolveBehaviorStates(project: WeaponProject): ResolvedBehaviorS
 
 /** True when the primary flight builder is on (bits and states hang off it). */
 export function primaryBuilderOn(project: WeaponProject): boolean {
-  if (project.canister) return false;
+  if (project.canister || actorBaseActive(project)) return false;
   // A native air strike has no placed missile for the builder to follow: its
   // munitions are built from the strike's own record copy. When Lua airstrike
   // takeover is on with a missile payload, the rounds launch through this

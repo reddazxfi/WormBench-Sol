@@ -48,14 +48,15 @@ const lines = (...rows: string[]) => rows.join(nl);
   const events = WA_ON_EVENTS.map((entry) => entry.event);
   check('every wa.on event is listed once', new Set(events).size === events.length);
   check(
-    'only worm_message and body_move take options',
-    [...WA_ON_EVENTS_WITH_OPTIONS].sort().join(',') === 'body_move,worm_message',
+    'worm_message, body_move, and missile_contact take options',
+    [...WA_ON_EVENTS_WITH_OPTIONS].sort().join(',') === 'body_move,missile_contact,worm_message',
     [...WA_ON_EVENTS_WITH_OPTIONS].join(','),
   );
   check(
-    'the filter is named msgs, the body_move option kinds',
+    'the filter keys match the engine event option names',
     WA_ON_EVENTS.find((e) => e.event === 'worm_message')?.options?.key === 'msgs' &&
-      WA_ON_EVENTS.find((e) => e.event === 'body_move')?.options?.key === 'kinds',
+      WA_ON_EVENTS.find((e) => e.event === 'body_move')?.options?.key === 'kinds' &&
+      WA_ON_EVENTS.find((e) => e.event === 'missile_contact')?.options?.key === 'weapons',
   );
   check(
     'every event says what it takes',
@@ -738,6 +739,56 @@ const lines = (...rows: string[]) => rows.join(nl);
     'a TRAIL handler without wf-lib/effects/trail is foreign',
     out.own.length === 0 && out.foreign.length === 1,
     `own ${out.own.map((o) => o.emission.feature).join(',') || 'none'}, foreign ${out.foreign.length}`,
+  );
+}
+{
+  const foreignContact = lines(
+    'return {',
+    '  install = function(ctx)',
+    '    wa.on.missile_contact(function(m, ev)',
+    '      wa.sound.play({ x = ev.x, y = ev.y }, 70)',
+    '    end, { weapons = { ctx.id } })',
+    '  end,',
+    '}',
+  );
+  const splitForeign = splitModule(foreignContact);
+  const outForeign = ownOutputOf(splitForeign);
+  check(
+    'a hand-written wa.on.missile_contact without IMPACT table stays foreign and keeps { weapons = ... }',
+    outForeign.own.length === 0 &&
+      outForeign.foreign.length === 1 &&
+      outForeign.foreign[0].event === 'missile_contact' &&
+      outForeign.foreign[0].text.includes('weapons = { ctx.id }'),
+    `own=${outForeign.own.length} foreign=${outForeign.foreign.length}`,
+  );
+
+  const ownCollision = lines(
+    'return {',
+    '  install = function(ctx)',
+    '    local IMPACT = {',
+    '      min_speed = 2,',
+    '    }',
+    '    local impact_thrower = {}',
+    '    wa.on.worm_message(function(w, msg, data)',
+    '      if msg == "WEAPON_RELEASED" and data and data.missile_id then',
+    '        impact_thrower[data.missile_id] = w.id',
+    '      end',
+    '    end, { msgs = { "WEAPON_RELEASED" } })',
+    '    if wa.on.missile_contact then',
+    '      wa.on.missile_contact(function(m, ev)',
+    '        if IMPACT.min_speed then end',
+    '      end, { weapons = { ctx.id } })',
+    '    end',
+    '  end,',
+    '}',
+  );
+  const outOwn = ownOutputOf(splitModule(ownCollision));
+  check(
+    'generated wa.on.missile_contact and impact_thrower worm_message are claimed as own output',
+    outOwn.foreign.length === 0 &&
+      outOwn.own.some((o) => o.emission.feature === 'collision-effect') &&
+      outOwn.own.some((o) => o.emission.feature === 'collision-thrower'),
+    `own=${outOwn.own.map((o) => o.emission.feature).join(',')} foreign=${outOwn.foreign.length}`,
   );
 }
 

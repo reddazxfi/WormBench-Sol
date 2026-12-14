@@ -96,7 +96,7 @@ def pre(mid, sprite, weapon="test.roles"):
             "weapon": weapon,
             "phase": "pre",
             "sprite": sprite,
-            "bit": sprite != 0,
+            "is_bit": sprite != 0,
             "x": 100.0,
             "y": 100.0,
             "vx": 1.0,

@@ -17,6 +17,22 @@
  * pixels/samples instead of the default art.
  */
 import type {
+  ActorAiActiveOn,
+  ActorAiAggroOn,
+  ActorAiConfig,
+  ActorAiDirMode,
+  ActorAiEngageMode,
+  ActorAiMode,
+  ActorAiVertMode,
+  ActorAiWallAction,
+  ActorArtRotMode,
+  ActorArtStateSpec,
+  ActorBaseConfig,
+  ActorBodyShape,
+  ActorGrabMode,
+  ActorLayer,
+  ActorPhysicsProfile,
+  ActorStateKey,
   AirstrikeAltitudeMode,
   AirstrikeBoomHitKind,
   AirstrikeBoomMode,
@@ -124,6 +140,11 @@ const VALID_SWAP_KEYS = new Set<string>(FLIGHT_SWAP_KEYS.map((k) => k.id));
 const VALID_SWAP_TRIGGERS = new Set<string>(['time', 'either', ...VALID_SWAP_KEYS]);
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../../data/explosionPresets';
 import {
+  DEFAULT_COLLISION_EFFECT,
+  DEFAULT_COLLISION_IMPACT,
+  mergeCollisionEffectConfig,
+} from '../../data/collisionEffects';
+import {
   DEFAULT_MUZZLE_BURST,
   DEFAULT_MUZZLE_FLASH,
   mergeMuzzleBurstConfig,
@@ -141,6 +162,19 @@ import { mergeOwnerRideConfig } from '../../data/ownerRide';
 import { DEFAULT_DIG_LAND, mergeDigLandConfig } from '../../data/digLand';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
+import {
+  DEFAULT_ACTOR_AI,
+  DEFAULT_ACTOR_ART,
+  DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_HIT_BY,
+  DEFAULT_ACTOR_HITS,
+  DEFAULT_ACTOR_PUSHED_BY,
+  DEFAULT_ACTOR_SOUNDS,
+  mergeActorAiConfig,
+  mergeActorArtConfig,
+  mergeActorBaseConfig,
+  mergeActorSoundsConfig,
+} from '../../data/actorBase';
 import {
   DEFAULT_ARM_MS,
   DEFAULT_DAMAGE,
@@ -1056,6 +1090,7 @@ function customExplodeBody(
    */
   stripOwnedBurst = false,
   stripOwnedRide = false,
+  stripOwnedImpact = false,
 ): string {
   const tableForm = /on_explode\s*=\s*\{\s*on\s*=\s*function\s*\(\s*(\w*)\s*\)/.exec(
     moduleText,
@@ -1076,6 +1111,14 @@ function customExplodeBody(
     // The generated burst/blast blocks and the custom-WAV play line are the
     // features' own emission; they are rebuilt from the panels on export.
     // The pierce guard is one line (`if stamp_hit(ev) then return end`).
+    if (
+      stripOwnedImpact &&
+      /^if ev\.missile and impact_carriers\[ev\.missile\] then impact_carriers\[ev\.missile\] = nil; return end$/.test(
+        trimmed,
+      )
+    ) {
+      continue;
+    }
     if (stripStamp && /^if stamp_hit\(ev\) then return end/.test(trimmed)) continue;
     // The worm guard wraps our stamp (`if stamp_clear(ev.x, ev.y) then … end`),
     // so the whole block goes: skipping only the call would leave a dangling
@@ -1174,6 +1217,7 @@ export async function readBundleFeatures(args: {
   digging: boolean;
   fireType?: FireType;
   body?: Partial<BodyConfig>;
+  recordOverrides?: Record<string, unknown>;
   holdBase?: HoldConfig;
   missileBase?: MissileSpriteConfig;
   soundBase?: CustomSoundsConfig;
@@ -1233,9 +1277,43 @@ export async function readBundleFeatures(args: {
     const fireTable = holdFireTable ?? firingTable;
     const flashTable = isTable(holdTable.flash) ? holdTable.flash : undefined;
     const flashSource = flashTable ?? fireTable;
-    const flashAsset = flashSource
-      ? await readAsset(files, bundleDir, str(flashSource.sheet))
-      : undefined;
+    const fireExtra = isTable(holdTable.extra_hand) ? holdTable.extra_hand : undefined;
+    const hasFirePlacementOverride =
+      !!holdFireTable &&
+      ((num(holdFireTable.weap_radius) !== undefined &&
+        num(holdFireTable.weap_radius) !== Number(hold.weapRadius ?? 6)) ||
+        (num(holdFireTable.weap_rotation) !== undefined &&
+          (num(holdFireTable.weap_rotation) as number) !==
+            Math.round((1 + (Number(hold.weapRotation) || 0) / 180) * 1e4) / 1e4) ||
+        (num(holdFireTable.scale) !== undefined &&
+          Math.abs((num(holdFireTable.scale) as number) - Number(hold.scale ?? 1)) > 0.001) ||
+        isTable(holdFireTable.offset) ||
+        (num(holdFireTable.hand_radius) !== undefined &&
+          num(holdFireTable.hand_radius) !== Number(hold.handRadius ?? 10)) ||
+        (num(holdFireTable.hand_rotation) !== undefined &&
+          (num(holdFireTable.hand_rotation) as number) !==
+            Math.round((1 + (Number(hold.handRotation) || 0) / 180) * 1e4) / 1e4) ||
+        (num(holdFireTable.hand_scale) !== undefined &&
+          num(holdFireTable.hand_scale) !== Number(hold.handScale ?? 1)) ||
+        isTable(holdFireTable.hand_offset) ||
+        holdFireTable.draw_hand !== undefined ||
+        (!!fireExtra &&
+          (fireExtra.fire_draw === false ||
+            num(fireExtra.fire_radius) !== undefined ||
+            num(fireExtra.fire_rotation) !== undefined ||
+            num(fireExtra.fire_scale) !== undefined ||
+            isTable(fireExtra.fire_offset))));
+    const fireReusesMainSheet =
+      !flashTable &&
+      !!holdFireTable &&
+      str(holdFireTable.sheet) !== undefined &&
+      str(holdFireTable.sheet) === str(holdTable.sheet) &&
+      holdFireTable.hide_main === true &&
+      hasFirePlacementOverride;
+    const flashAsset =
+      flashSource && !fireReusesMainSheet
+        ? await readAsset(files, bundleDir, str(flashSource.sheet))
+        : undefined;
     const holdBufferTable = isTable(holdTable.buffer) ? holdTable.buffer : undefined;
     const bufferAsset = holdBufferTable
       ? await readAsset(files, bundleDir, str(holdBufferTable.sheet))
@@ -1264,7 +1342,7 @@ export async function readBundleFeatures(args: {
       sheetPreview: asset?.preview,
       sheetWidth: asset?.width,
       sheetHeight: asset?.height,
-      ...(flashSource
+      ...(flashSource && !fireReusesMainSheet
         ? {
             flashFile: flashAsset?.file,
             flashPreview: flashAsset?.preview,
@@ -1282,102 +1360,113 @@ export async function readBundleFeatures(args: {
                     Math.round(((num(flashTable.scale) ?? 1) / weapScale) * 1000) / 1000,
                 }
               : {}),
+          }
+        : {}),
+      ...(fireTable
+        ? {
             // The FAMAS entry carries its own geometry only when the author
             // copied and changed it (`firing` for `px_hold_art`); unset means
             // "the aiming numbers", which is the common case.
-            ...(fireTable
+            ...(num(fireTable.weap_radius) !== undefined &&
+            num(fireTable.weap_radius) !== Number(hold.weapRadius ?? 6)
+              ? { fireWeapRadius: num(fireTable.weap_radius) }
+              : {}),
+            ...(num(fireTable.weap_rotation) !== undefined &&
+            (num(fireTable.weap_rotation) as number) !==
+              Math.round((1 + (Number(hold.weapRotation) || 0) / 180) * 1e4) / 1e4
               ? {
-                  ...(num(fireTable.weap_radius) !== undefined &&
-                  num(fireTable.weap_radius) !== Number(hold.weapRadius ?? 6)
-                    ? { fireWeapRadius: num(fireTable.weap_radius) }
-                    : {}),
-                  ...(num(fireTable.weap_rotation) !== undefined &&
-                  (num(fireTable.weap_rotation) as number) !==
-                    Math.round((1 + (Number(hold.weapRotation) || 0) / 180) * 1e4) / 1e4
-                    ? {
-                        fireWeapRotation:
-                          Math.round(
-                            (((num(fireTable.weap_rotation) as number) - 1) * 180 +
-                              Number.EPSILON) *
-                              1000,
-                          ) / 1000,
-                      }
-                    : {}),
-                  // The firing hand: its own numbers when they differ from the
-                  // aiming hand, which is the usual case (`px_hold_art` draws it
-                  // from the same table, so the keys are the hand's own).
-                  ...(num(fireTable.hand_radius) !== undefined &&
-                  (num(fireTable.hand_radius) as number) !==
-                    Number(hold.handRadius ?? 10)
-                    ? { fireHandRadius: num(fireTable.hand_radius) }
-                    : {}),
-                  ...(num(fireTable.hand_rotation) !== undefined &&
-                  (num(fireTable.hand_rotation) as number) !==
-                    Math.round((1 + (Number(hold.handRotation) || 0) / 180) * 1e4) / 1e4
-                    ? {
-                        fireHandRotation:
-                          Math.round(
-                            (((num(fireTable.hand_rotation) as number) - 1) * 180 +
-                              Number.EPSILON) *
-                              1000,
-                          ) / 1000,
-                      }
-                    : {}),
-                  ...(num(fireTable.hand_scale) !== undefined &&
-                  (num(fireTable.hand_scale) as number) !== Number(hold.handScale ?? 1)
-                    ? { fireHandScale: num(fireTable.hand_scale) }
-                    : {}),
-                  // `size` is the sheet's cell times the scale (the helper has
-                  // no `weap_scale` of its own), so it is also the only place
-                  // the firing scale is written.
-                  ...(num(fireTable.size) !== undefined &&
-                  flashCell > 0 &&
-                  Math.abs((num(fireTable.size) as number) / flashCell - Number(hold.scale ?? 1)) >
-                    0.001
-                    ? {
-                        fireScale:
-                          Math.round(
-                            ((num(fireTable.size) as number) / flashCell) * 1000,
-                          ) / 1000,
-                      }
-                    : {}),
-                  ...(fireTable.draw_hand === false
-                    ? { fireDrawHand: false }
-                    : fireTable.draw_hand === true
-                      ? { fireDrawHand: true }
-                      : {}),
-                  // The firing window and the main weapon, both new with the
-                  // `fire` role (an old `firing` table has neither).
-                  ...(holdFireTable
-                    ? {
-                        fireTicks: Math.max(0, Math.round(num(holdFireTable.ticks) ?? 0)),
-                        ...(holdFireTable.hide_main === true ? { fireHideMain: true } : {}),
-                      }
-                    : {}),
-                  // `scale` is the role's own number; the old shape only has
-                  // `size` (the cell times that scale).
-                  ...(num(holdFireTable?.scale) !== undefined
-                    ? { fireScale: num(holdFireTable?.scale) }
-                    : {}),
-                  // Its own nudge channels, read the way the held art's are
-                  // (a `{ x, y }` table the generator only writes when used).
-                  ...readOffset(fireTable?.offset, 'fireOffset'),
-                  ...readOffset(fireTable?.hand_offset, 'fireHandOffset'),
-                  // The firing strip: `frames` slices the sheet, `anim_speed`
-                  // is the engine's multiplier for `fps / (1.5 x frames)`.
-                  ...(num(fireTable.frames) !== undefined
-                    ? {
-                        fireFrames: Math.max(1, Math.round(num(fireTable.frames) as number)),
-                        fireFps: Math.max(
-                          1,
-                          Math.round(
-                            (num(fireTable.anim_speed) ?? 1) *
-                              1.5 *
-                              Math.max(1, Math.round(num(fireTable.frames) as number)),
-                          ),
-                        ),
-                      }
-                    : {}),
+                  fireWeapRotation:
+                    Math.round(
+                      (((num(fireTable.weap_rotation) as number) - 1) * 180 +
+                        Number.EPSILON) *
+                        1000,
+                    ) / 1000,
+                }
+              : {}),
+            // The firing hand: its own numbers when they differ from the
+            // aiming hand, which is the usual case (`px_hold_art` draws it
+            // from the same table, so the keys are the hand's own).
+            ...(num(fireTable.hand_radius) !== undefined &&
+            (num(fireTable.hand_radius) as number) !==
+              Number(hold.handRadius ?? 10)
+              ? { fireHandRadius: num(fireTable.hand_radius) }
+              : {}),
+            ...(num(fireTable.hand_rotation) !== undefined &&
+            (num(fireTable.hand_rotation) as number) !==
+              Math.round((1 + (Number(hold.handRotation) || 0) / 180) * 1e4) / 1e4
+              ? {
+                  fireHandRotation:
+                    Math.round(
+                      (((num(fireTable.hand_rotation) as number) - 1) * 180 +
+                        Number.EPSILON) *
+                        1000,
+                    ) / 1000,
+                }
+              : {}),
+            ...(num(fireTable.hand_scale) !== undefined &&
+            (num(fireTable.hand_scale) as number) !== Number(hold.handScale ?? 1)
+              ? { fireHandScale: num(fireTable.hand_scale) }
+              : {}),
+            // `size` is the sheet's cell times the scale (the helper has
+            // no `weap_scale` of its own), so it is also the only place
+            // the firing scale is written.
+            ...(num(fireTable.size) !== undefined &&
+            flashCell > 0 &&
+            Math.abs((num(fireTable.size) as number) / flashCell - Number(hold.scale ?? 1)) >
+              0.001
+              ? {
+                  fireScale:
+                    Math.round(
+                      ((num(fireTable.size) as number) / flashCell) * 1000,
+                    ) / 1000,
+                }
+              : {}),
+            ...(fireTable.draw_hand === false
+              ? { fireDrawHand: false }
+              : fireTable.draw_hand === true
+                ? { fireDrawHand: true }
+                : {}),
+            // The firing window and the main weapon, both new with the
+            // `fire` role (an old `firing` table has neither).
+            ...(holdFireTable && !fireReusesMainSheet
+              ? {
+                  fireTicks: Math.max(0, Math.round(num(holdFireTable.ticks) ?? 0)),
+                  ...(holdFireTable.hide_main === true ? { fireHideMain: true } : {}),
+                }
+              : {}),
+            ...(holdFireTable &&
+            fireReusesMainSheet &&
+            num(holdFireTable.ticks) !== undefined &&
+            Math.round(num(holdFireTable.ticks) as number) !== 4
+              ? {
+                  fireTicks: Math.max(0, Math.round(num(holdFireTable.ticks) as number)),
+                }
+              : {}),
+            // `scale` is the role's own number; the old shape only has
+            // `size` (the cell times that scale).
+            ...(num(holdFireTable?.scale) !== undefined &&
+            (!fireReusesMainSheet ||
+              Math.abs((num(holdFireTable?.scale) as number) - Number(hold.scale ?? 1)) >
+                0.001)
+              ? { fireScale: num(holdFireTable?.scale) }
+              : {}),
+            // Its own nudge channels, read the way the held art's are
+            // (a `{ x, y }` table the generator only writes when used).
+            ...readOffset(fireTable?.offset, 'fireOffset'),
+            ...readOffset(fireTable?.hand_offset, 'fireHandOffset'),
+            // The firing strip: `frames` slices the sheet, `anim_speed`
+            // is the engine's multiplier for `fps / (1.5 x frames)`.
+            ...(!fireReusesMainSheet && num(fireTable.frames) !== undefined
+              ? {
+                  fireFrames: Math.max(1, Math.round(num(fireTable.frames) as number)),
+                  fireFps: Math.max(
+                    1,
+                    Math.round(
+                      (num(fireTable.anim_speed) ?? 1) *
+                        1.5 *
+                        Math.max(1, Math.round(num(fireTable.frames) as number)),
+                    ),
+                  ),
                 }
               : {}),
           }
@@ -2360,9 +2449,13 @@ export async function readBundleFeatures(args: {
     moduleText,
     /\blocal\s+function\s+muzzle_burst\s*\([^)]*\)/,
   );
-  const { cleaned: moduleWithoutNonExplodeBursts } = stripLuaFunctionBlock(
+  const { cleaned: withoutPlaneBoom } = stripLuaFunctionBlock(
     withoutMuzzleBurst,
     /\bon_plane_boom\s*=\s*function\s*\([^)]*\)/,
+  );
+  const { cleaned: moduleWithoutNonExplodeBursts, body: impactFxBody } = stripLuaFunctionBlock(
+    withoutPlaneBoom,
+    /\blocal\s+function\s+impact_fx\s*\([^)]*\)/,
   );
   const burstCall = isBeamImpactBurstOnly
     ? undefined
@@ -2452,11 +2545,106 @@ export async function readBundleFeatures(args: {
     notes.push(isBlast ? 'explosion burst (blast)' : 'explosion burst (overlay)');
   }
 
+  // ---- Collision / Impact (`IMPACT` + `wa.on.missile_contact`) -----------
+  const impactTable = firstTable(scan, 'IMPACT');
+  if (impactTable && /\bwa\.on\.missile_contact\b/.test(maskLuaCode(moduleText))) {
+    const rawScope = str(impactTable.scope);
+    const scope = rawScope === 'clusters' || rawScope === 'both' ? rawScope : 'main';
+    const limitRaw = num(impactTable.limit);
+    const limit =
+      limitRaw !== undefined
+        ? Math.max(0, Math.round(limitRaw))
+        : scope === 'clusters'
+          ? Math.max(0, Math.round(Number(args.body?.clustlet?.bounces ?? 0)))
+          : Math.max(
+              0,
+              Math.round(Number(args.recordOverrides?.['missile.bounce.max_bounces'] ?? 0)),
+            );
+    const keepRaw = num(impactTable.keep);
+    const keepSpeedPct =
+      keepRaw !== undefined ? Math.round(keepRaw * 100) : DEFAULT_COLLISION_EFFECT.keepSpeedPct;
+    const minSpeed = num(impactTable.min_speed) ?? DEFAULT_COLLISION_EFFECT.minSpeed;
+    const clusterCount = Math.max(0, Math.round(num(impactTable.cluster_count) ?? 0));
+
+    let impactFxCfg: ExplosionEffectConfig = {
+      ...DEFAULT_COLLISION_IMPACT,
+      enabled: false,
+    };
+    if (impactFxBody) {
+      const impBurstCall = readCallTable(impactFxBody, 'fx.burst');
+      const impFireCall = readCallTable(impactFxBody, 'wa.fire.spawn');
+      let impSound: ExplosionEffectConfig['sound'] = 'none';
+      if (
+        /wa\.sound\.play\(\s*\{\s*x\s*=\s*x\s*,\s*y\s*=\s*y\s*\}\s*,\s*wa\.random\(\s*69\s*,\s*71\s*\)\s*\)/.test(
+          impactFxBody,
+        )
+      ) {
+        impSound = 'default';
+      } else {
+        const sndMatch =
+          /wa\.sound\.play\(\s*\{\s*x\s*=\s*x\s*,\s*y\s*=\s*y\s*\}\s*,\s*(\d+)\s*\)/.exec(
+            impactFxBody,
+          );
+        if (sndMatch) impSound = Number(sndMatch[1]);
+      }
+      if (impBurstCall?.table) {
+        impactFxCfg = {
+          ...readBurstRows(impBurstCall.table, {
+            ...DEFAULT_COLLISION_IMPACT,
+            enabled: true,
+          }),
+          enabled: true,
+          mode: 'effect',
+          sound: impSound,
+        };
+        impactFxCfg = {
+          ...impactFxCfg,
+          preset: presetFor(impactFxCfg),
+        };
+      }
+      if (impFireCall?.table) {
+        const ft = impFireCall.table;
+        impactFxCfg = {
+          ...impactFxCfg,
+          enabled: true,
+          fireSpawn: {
+            enabled: true,
+            count: Math.max(1, Math.round(num(ft.count) ?? 4)),
+            durationMs: Math.max(200, Math.round(num(ft.duration) ?? 2000)),
+            damage: Math.max(0, Math.round(num(ft.damage) ?? 1)),
+            upPower: Math.max(1, Math.round(num(ft.up_power) ?? 40)),
+            vy: num(ft.vy) ?? -3,
+          },
+        };
+      }
+    }
+
+    project.collisionEffect = mergeCollisionEffectConfig({
+      enabled: true,
+      scope,
+      triggers: {
+        land: bool(impactTable.land) ?? true,
+        worms: bool(impactTable.worms) ?? true,
+        objects: bool(impactTable.objects) ?? false,
+      },
+      limit,
+      keepSpeedPct,
+      minSpeed,
+      impact: impactFxCfg,
+      spawnClusters: {
+        enabled: clusterCount > 0,
+        count: clusterCount > 0 ? clusterCount : 1,
+      },
+    });
+    notes.push(`impact (${scope}, limit=${limit})`);
+  }
+
   // ---- sequential fire (`wf-lib/wfws_firing` or legacy `px.fire_seq`) -----
   const hasFiringLaunch = /\bfiring\.launch\s*\(/.test(moduleText);
   const hasFiringActor = /\bfiring\.actor\s*\(/.test(moduleText);
   const hasFiringSeq = /\bfiring\.sequence\s*\(/.test(moduleText);
   const hasFiringMines = /\b(?:firing\.mines|spawn_mine)\s*\(/.test(moduleText);
+  const hasActorBase = /\b(?:spawn_actor_base|actor\.spawn)\s*\(/.test(moduleText);
   const sourceGun = isTable(source?.gun) ? source.gun : undefined;
   const hasNativeGunMineBurst =
     hasFiringMines &&
@@ -2464,18 +2652,33 @@ export async function readBundleFeatures(args: {
     !!sourceGun &&
     num(sourceGun.damage) === 0 &&
     (num(sourceGun.bullets) !== undefined || num(sourceGun.shot_interval_ms) !== undefined);
+  const hasNativeGunActorBurst =
+    hasActorBase &&
+    !hasFiringSeq &&
+    !!sourceGun &&
+    num(sourceGun.damage) === 0 &&
+    (num(sourceGun.bullets) !== undefined || num(sourceGun.shot_interval_ms) !== undefined) &&
+    ((num(sourceGun.bullets) ?? 1) > 1 || (num(sourceGun.shot_interval_ms) ?? 0) > 0);
   const actorCall = readCallTable(moduleText, 'seq.fire_sequential_actor');
   const seqCall = readCallTable(moduleText, 'seq.fire_seq_mis') ?? actorCall;
   let shotSound: { path: string; priority: number; every: number } | undefined;
 
-  if (hasFiringLaunch || hasFiringActor || hasFiringSeq || hasNativeGunMineBurst) {
+  if (
+    hasFiringLaunch ||
+    hasFiringActor ||
+    hasFiringSeq ||
+    hasNativeGunMineBurst ||
+    hasNativeGunActorBurst
+  ) {
     const engine = hasFiringSeq ? 'timed' : 'native';
     const cfg =
       (hasFiringSeq
         ? firstTable(scan, 'SEQ')
         : hasNativeGunMineBurst
           ? firstTable(scan, 'MINE')
-          : firstTable(scan, 'PAYLOAD')) ?? {};
+          : hasNativeGunActorBurst
+            ? firstTable(scan, 'ACTOR')
+            : firstTable(scan, 'PAYLOAD')) ?? {};
     const sourceProj = isTable(source?.projectile) ? source.projectile : undefined;
     const projDonor = str(sourceProj?.copy_from)?.replace(/^stock\./, '');
     const spread = isTable(cfg.spread) ? cfg.spread : undefined;
@@ -2686,7 +2889,324 @@ export async function readBundleFeatures(args: {
       dudProof: bool(mineTbl?.dud_proof) ?? false,
       terrainKeepSpeedPct: num(mineTbl?.terrain_keep_speed_pct) ?? DEFAULT_KEEP_PCT,
     } satisfies MineLaunchConfig;
-    notes.push('thrown mine (inline wa.mines.spawn)');
+    notes.push('thrown mine (firing.mines)');
+  }
+
+  // ---- Actor Base (`ACTOR` table + `actor.spawn` / `spawn_actor_base`) ----
+  if (hasActorBase) {
+    const at = firstTable(scan, 'ACTOR') ?? {};
+    const offsetTbl = isTable(at.offset) ? at.offset : undefined;
+    const bodyTbl = isTable(at.body) ? at.body : undefined;
+    const hitsTbl = isTable(bodyTbl?.hits)
+      ? bodyTbl!.hits
+      : isTable(at.hits)
+        ? at.hits
+        : undefined;
+    const hitByRaw = bodyTbl?.hit_by ?? at.hit_by;
+    const hitByTbl = isTable(hitByRaw) ? hitByRaw : undefined;
+    const pushedTbl = isTable(bodyTbl?.pushed_by)
+      ? bodyTbl!.pushed_by
+      : isTable(at.pushed_by)
+        ? at.pushed_by
+        : undefined;
+    const maskTbl = isTable(bodyTbl?.mask) ? bodyTbl!.mask : undefined;
+    const explodeTbl = isTable(at.explode) ? at.explode : undefined;
+    const aiTbl = isTable(at.ai) ? at.ai : undefined;
+    const artTbl = isTable(at.art) ? at.art : undefined;
+    const sndTbl = isTable(at.sounds) ? at.sounds : undefined;
+
+    const spriteStr = str(at.sprite);
+    const rawShape = str(bodyTbl?.shape) ?? str(at.body_shape);
+    const maskStr =
+      str(at.mask_path) ??
+      (rawShape && rawShape !== 'sprite' && rawShape !== 'worm' && rawShape !== 'missile' && rawShape !== 'none'
+        ? rawShape
+        : undefined);
+    const rawPhysics = str(at.physics) ?? str(bodyTbl?.physics);
+    const physics: ActorPhysicsProfile =
+      rawPhysics === 'flying' || rawPhysics === 'mine' ? rawPhysics : 'gravity';
+    const bodyShape: ActorBodyShape = !bodyTbl && at.body_shape === undefined
+      ? 'none'
+      : rawShape === 'sprite' || rawShape === 'worm' || rawShape === 'missile' || rawShape === 'none'
+        ? rawShape
+        : rawShape === 'mask_png' || maskStr
+          ? 'mask_png'
+          : 'worm';
+    const rawLayer = str(bodyTbl?.layer) ?? str(at.body_layer);
+    const bodyLayer: ActorLayer = rawLayer === 'missile' ? 'missile' : 'object';
+    const rawGrab = at.grab;
+    const grab: ActorGrabMode =
+      rawGrab === false
+        ? 'none'
+        : rawGrab === 'projectile' || rawGrab === 'worm'
+          ? rawGrab
+          : 'object';
+    let spriteFile: File | undefined;
+    let spritePreviewUrl: string | undefined;
+    let spriteFrames = num(at.frames) ?? 1;
+    let spriteFps = num(at.fps) ?? DEFAULT_ACTOR_BASE.spriteFps;
+    if (spriteStr) {
+      const loaded = await readAsset(files, bundleDir, spriteStr);
+      const decl = spriteDecl(weapon, spriteStr);
+      spriteFile = loaded?.file;
+      spritePreviewUrl = loaded?.preview;
+      spriteFrames = numFrom(decl?.frames) ?? num(at.frames) ?? loaded?.frames ?? 1;
+      spriteFps = numFrom(decl?.fps) ?? num(at.fps) ?? DEFAULT_ACTOR_BASE.spriteFps;
+    }
+    let maskFile: File | undefined;
+    let maskPreviewUrl: string | undefined;
+    if (maskStr) {
+      const loaded = await readAsset(files, bundleDir, maskStr);
+      maskFile = loaded?.file;
+      maskPreviewUrl = loaded?.preview;
+    }
+
+    let importedAi: ActorAiConfig | undefined;
+    if (aiTbl) {
+      const walkEveryTbl = isTable(aiTbl.walk_every) ? aiTbl.walk_every : undefined;
+      const walkDurTbl = isTable(aiTbl.walk_duration) ? aiTbl.walk_duration : undefined;
+      const moveEveryTbl = isTable(aiTbl.move_every) ? aiTbl.move_every : undefined;
+      const moveDurTbl = isTable(aiTbl.move_duration) ? aiTbl.move_duration : undefined;
+      const engageTbl = isTable(aiTbl.engage) ? aiTbl.engage : undefined;
+      const rawMode = str(aiTbl.mode);
+      const mode: ActorAiMode = rawMode === 'walk' || rawMode === 'fly' ? rawMode : 'none';
+      const rawDir = str(aiTbl.dir_x) ?? str(aiTbl.direction);
+      const direction: ActorAiDirMode =
+        rawDir === 'left' || rawDir === 'right' || rawDir === 'random' ? rawDir : 'weighted';
+      const rawDirY = str(aiTbl.dir_y);
+      const dirY: ActorAiVertMode =
+        rawDirY === 'up' || rawDirY === 'down' || rawDirY === 'hover' || rawDirY === 'random'
+          ? rawDirY
+          : 'weighted';
+      const rawWall = str(aiTbl.on_wall);
+      const onWall: ActorAiWallAction =
+        rawWall === 'jump' || rawWall === 'stop' ? rawWall : 'turn';
+      const rawActive = str(aiTbl.active_on);
+      const activeOn: ActorAiActiveOn =
+        rawActive === 'enemy_turn' || rawActive === 'own_turn' || rawActive === 'after_retreat'
+          ? rawActive
+          : 'always';
+      const rawAggro = str(aiTbl.aggro_on);
+      const aggroOn: ActorAiAggroOn =
+        rawAggro === 'always' || rawAggro === 'turn_owner' || rawAggro === 'damaged'
+          ? rawAggro
+          : 'moved';
+      const rawEng = str(engageTbl?.mode);
+      const engageMode: ActorAiEngageMode =
+        rawEng === 'explode' || rawEng === 'orbit' || rawEng === 'dive' || rawEng === 'standoff'
+          ? rawEng
+          : 'none';
+      importedAi = mergeActorAiConfig({
+        ...DEFAULT_ACTOR_AI,
+        mode,
+        activeOn,
+        walkEveryMin: num(walkEveryTbl?.min) ?? num(aiTbl.walk_every) ?? DEFAULT_ACTOR_AI.walkEveryMin,
+        walkEveryMax: num(walkEveryTbl?.max) ?? num(aiTbl.walk_every) ?? DEFAULT_ACTOR_AI.walkEveryMax,
+        walkDurationMin:
+          num(walkDurTbl?.min) ?? num(aiTbl.walk_duration) ?? DEFAULT_ACTOR_AI.walkDurationMin,
+        walkDurationMax:
+          num(walkDurTbl?.max) ?? num(aiTbl.walk_duration) ?? DEFAULT_ACTOR_AI.walkDurationMax,
+        walkSpeed: num(aiTbl.walk_speed) ?? DEFAULT_ACTOR_AI.walkSpeed,
+        stepHeight: num(aiTbl.step_height) ?? DEFAULT_ACTOR_AI.stepHeight,
+        direction,
+        rightBias: num(aiTbl.right_bias) ?? DEFAULT_ACTOR_AI.rightBias,
+        onWall,
+        jumpAngleDeg: num(aiTbl.jump_angle_deg) ?? DEFAULT_ACTOR_AI.jumpAngleDeg,
+        jumpSpeed: num(aiTbl.jump_speed) ?? DEFAULT_ACTOR_AI.jumpSpeed,
+        edgeJumpAngleDeg: num(aiTbl.edge_jump_angle_deg) ?? DEFAULT_ACTOR_AI.edgeJumpAngleDeg,
+        edgeJumpSpeed: num(aiTbl.edge_jump_speed) ?? DEFAULT_ACTOR_AI.edgeJumpSpeed,
+        jumpVx: num(aiTbl.jump_vx) ?? DEFAULT_ACTOR_AI.jumpVx,
+        jumpVy: num(aiTbl.jump_vy) ?? DEFAULT_ACTOR_AI.jumpVy,
+        moveEveryMin: num(moveEveryTbl?.min) ?? num(aiTbl.move_every) ?? DEFAULT_ACTOR_AI.moveEveryMin,
+        moveEveryMax: num(moveEveryTbl?.max) ?? num(aiTbl.move_every) ?? DEFAULT_ACTOR_AI.moveEveryMax,
+        moveDurationMin:
+          num(moveDurTbl?.min) ?? num(aiTbl.move_duration) ?? DEFAULT_ACTOR_AI.moveDurationMin,
+        moveDurationMax:
+          num(moveDurTbl?.max) ?? num(aiTbl.move_duration) ?? DEFAULT_ACTOR_AI.moveDurationMax,
+        speedX: num(aiTbl.speed_x) ?? DEFAULT_ACTOR_AI.speedX,
+        speedY: num(aiTbl.speed_y) ?? DEFAULT_ACTOR_AI.speedY,
+        dirY,
+        upBias: num(aiTbl.up_bias) ?? DEFAULT_ACTOR_AI.upBias,
+        upWeight: num(aiTbl.up_weight) ?? DEFAULT_ACTOR_AI.upWeight,
+        downWeight: num(aiTbl.down_weight) ?? DEFAULT_ACTOR_AI.downWeight,
+        damping: num(aiTbl.damping) ?? DEFAULT_ACTOR_AI.damping,
+        hoverBob: num(aiTbl.hover_bob) ?? DEFAULT_ACTOR_AI.hoverBob,
+        waterClearance: num(aiTbl.water_clearance) ?? DEFAULT_ACTOR_AI.waterClearance,
+        senseEvery: num(aiTbl.sense_every) ?? DEFAULT_ACTOR_AI.senseEvery,
+        detectRadius: num(aiTbl.detect_radius) ?? 0,
+        los: bool(aiTbl.los) ?? false,
+        aggroOn,
+        alertTicks: num(aiTbl.alert_ticks) ?? 0,
+        maxHomeDist: num(aiTbl.max_home_dist) ?? 0,
+        maxChaseDist: num(aiTbl.max_chase_dist) ?? 0,
+        maxChaseTicks: num(aiTbl.max_chase_ticks) ?? 0,
+        giveupCooldown: num(aiTbl.giveup_cooldown) ?? 0,
+        rehomeAfterTicks: num(aiTbl.rehome_after_ticks) ?? 0,
+        engageMode,
+        triggerRadius: num(engageTbl?.trigger_radius) ?? DEFAULT_ACTOR_AI.triggerRadius,
+        orbitRadius: num(engageTbl?.orbit_radius) ?? DEFAULT_ACTOR_AI.orbitRadius,
+        orbitSpeed: num(engageTbl?.orbit_speed) ?? DEFAULT_ACTOR_AI.orbitSpeed,
+        orbitTicks: num(engageTbl?.orbit_ticks) ?? DEFAULT_ACTOR_AI.orbitTicks,
+        thenExplode: bool(engageTbl?.then_explode) ?? DEFAULT_ACTOR_AI.thenExplode,
+        standoffMin: num(engageTbl?.standoff_min) ?? DEFAULT_ACTOR_AI.standoffMin,
+        standoffMax: num(engageTbl?.standoff_max) ?? DEFAULT_ACTOR_AI.standoffMax,
+      });
+    }
+
+    const artStatesTbl = isTable(artTbl?.states) ? artTbl!.states : undefined;
+    const artStates: Partial<Record<ActorStateKey, ActorArtStateSpec>> = {};
+    if (artStatesTbl) {
+      for (const k of ['idle', 'walk', 'jump', 'fly', 'chase', 'orbit', 'hurt'] as ActorStateKey[]) {
+        const stRaw = artStatesTbl[k];
+        const rawSprite = isTable(stRaw) ? str(stRaw.sprite) : str(stRaw);
+        if (!rawSprite) continue;
+        let stFile: File | undefined;
+        let stPreviewUrl: string | undefined;
+        let declFrames: number | undefined;
+        let declFps: number | undefined;
+        if (rawSprite.includes('/') || rawSprite.includes('.')) {
+          const loaded = await readAsset(files, bundleDir, rawSprite);
+          const decl = spriteDecl(weapon, rawSprite);
+          stFile = loaded?.file;
+          stPreviewUrl = loaded?.preview;
+          declFrames = numFrom(decl?.frames) ?? loaded?.frames;
+          declFps = numFrom(decl?.fps);
+        }
+        if (isTable(stRaw)) {
+          artStates[k] = {
+            sprite: rawSprite,
+            frames: num(stRaw.frames) ?? declFrames,
+            fps: num(stRaw.fps) ?? declFps,
+            scale: num(stRaw.scale),
+            ...(stFile ? { file: stFile, fileName: stFile.name } : {}),
+            ...(stPreviewUrl ? { previewUrl: stPreviewUrl } : {}),
+          };
+        } else {
+          artStates[k] = {
+            sprite: rawSprite,
+            ...(declFrames !== undefined ? { frames: declFrames } : {}),
+            ...(declFps !== undefined ? { fps: declFps } : {}),
+            ...(stFile ? { file: stFile, fileName: stFile.name } : {}),
+            ...(stPreviewUrl ? { previewUrl: stPreviewUrl } : {}),
+          };
+        }
+      }
+    }
+    const rawArtRot = str(artTbl?.rot);
+    const artRot: ActorArtRotMode =
+      rawArtRot === 'direction' || rawArtRot === 'roam' ? rawArtRot : 'upright';
+    const importedArt = artTbl
+      ? mergeActorArtConfig({
+          ...DEFAULT_ACTOR_ART,
+          rot: artRot,
+          turnRate: num(artTbl.turn_rate) ?? 1.0,
+          tiltUp: num(artTbl.tilt_up) ?? DEFAULT_ACTOR_ART.tiltUp,
+          tiltDown: num(artTbl.tilt_down) ?? DEFAULT_ACTOR_ART.tiltDown,
+          tiltRest: num(artTbl.tilt_rest) ?? DEFAULT_ACTOR_ART.tiltRest,
+          states: artStates,
+        })
+      : undefined;
+
+    const readSndVal = (v: LuaValue | undefined): number | string | undefined =>
+      num(v) !== undefined ? num(v) : str(v);
+    const importedSounds = sndTbl
+      ? mergeActorSoundsConfig({
+          ...DEFAULT_ACTOR_SOUNDS,
+          detect: readSndVal(sndTbl.detect),
+          chase: readSndVal(sndTbl.chase),
+          chaseEvery: num(sndTbl.chase_every) ?? DEFAULT_ACTOR_SOUNDS.chaseEvery,
+          walk: readSndVal(sndTbl.walk),
+          walkEvery: num(sndTbl.walk_every) ?? DEFAULT_ACTOR_SOUNDS.walkEvery,
+          jump: readSndVal(sndTbl.jump),
+          hurt: readSndVal(sndTbl.hurt),
+          die: readSndVal(sndTbl.die),
+        })
+      : undefined;
+
+    const hitByAll = hitByRaw === 'all' || !hitByTbl;
+    const stampMask = maskTbl !== undefined ? true : (bool(at.stamp_mask) ?? false);
+    const maskRope = maskTbl !== undefined ? (bool(maskTbl.rope) ?? false) : (bool(at.mask_rope) ?? false);
+    const explodeOnDeath =
+      bool(at.explode_on_death) ?? (!!explodeTbl || /\bACTOR\.on_explode_fx\b/.test(moduleText));
+    const deathDamage = num(explodeTbl?.damage) ?? num(at.death_damage) ?? DEFAULT_ACTOR_BASE.deathDamage;
+
+    project.actorBase = mergeActorBaseConfig({
+      enabled: true,
+      spriteMode: spriteStr ? 'custom' : 'none',
+      spriteFile,
+      spritePreviewUrl,
+      spriteFrames,
+      spriteFps,
+      loop: bool(at.loop) ?? true,
+      origin: str(at.origin) === 'center' ? 'center' : 'bottom',
+      scale: num(at.scale) ?? 1,
+      teamColorMod: bool(at.team_tint) ?? false,
+      physics,
+      gravity: num(at.gravity) ?? (physics === 'flying' ? 0 : 1),
+      persist: bool(at.persist) ?? true,
+      drown: bool(at.drown) ?? true,
+      grab,
+      magnetic: num(at.magnetic) ?? 0,
+      bodyShape,
+      maskFile,
+      maskPreviewUrl,
+      bodyLayer,
+      hits: hitsTbl
+        ? {
+            land: bool(hitsTbl.land) ?? false,
+            worms: bool(hitsTbl.worms) ?? false,
+            mines: bool(hitsTbl.mines) ?? false,
+            crates: bool(hitsTbl.crates) ?? false,
+            objects: bool(hitsTbl.objects) ?? false,
+            missiles: bool(hitsTbl.missiles) ?? false,
+          }
+        : { ...DEFAULT_ACTOR_HITS },
+      hitByAll,
+      hitBy: hitByTbl
+        ? {
+            worms: bool(hitByTbl.worms) ?? false,
+            missiles: bool(hitByTbl.missiles) ?? false,
+            arrows: bool(hitByTbl.arrows) ?? false,
+            mines: bool(hitByTbl.mines) ?? false,
+            actors: bool(hitByTbl.actors) ?? false,
+            bullets: bool(hitByTbl.bullets) ?? false,
+            melee: bool(hitByTbl.melee) ?? false,
+            fire: bool(hitByTbl.fire) ?? false,
+            dragon_ball: bool(hitByTbl.dragon_ball) ?? false,
+            blasts: bool(hitByTbl.blasts) ?? false,
+          }
+        : { ...DEFAULT_ACTOR_HIT_BY },
+      pushedBy: pushedTbl
+        ? {
+            worms: num(pushedTbl.worms) ?? 1,
+            missiles: num(pushedTbl.missiles) ?? 1,
+            arrows: num(pushedTbl.arrows) ?? 1,
+            mines: num(pushedTbl.mines) ?? 1,
+            actors: num(pushedTbl.actors) ?? 1,
+          }
+        : { ...DEFAULT_ACTOR_PUSHED_BY },
+      stampMask,
+      maskRope,
+      planterIgnore: bool(at.planter_ignore) ?? false,
+      speed: num(at.speed) ?? DEFAULT_ACTOR_BASE.speed,
+      scaleByPower: bool(at.scale_by_power) ?? false,
+      standoff: num(at.standoff) ?? 0,
+      offsetX: num(offsetTbl?.x) ?? 0,
+      offsetY: num(offsetTbl?.y) ?? 0,
+      health: num(at.hp) ?? num(at.health) ?? DEFAULT_ACTOR_BASE.health,
+      lifetimeTicks: num(at.lifetime_ticks) ?? 0,
+      explodeOnDeath,
+      deathDamage,
+      includeTouchedStub:
+        (bool(at.touched_stub) ?? false) || /\bon_touched\s*=/.test(moduleText),
+      includeContactStub:
+        (bool(at.contact_stub) ?? false) || /\bon_contact\s*=/.test(moduleText),
+      sleepIdle: bool(at.sleep_idle) ?? false,
+      ...(importedAi ? { ai: importedAi } : {}),
+      ...(importedArt ? { art: importedArt } : {}),
+      ...(importedSounds ? { sounds: importedSounds } : {}),
+    }) satisfies ActorBaseConfig;
+    notes.push(`actor base (${physics}, shape=${bodyShape})`);
   }
 
   // ---- beam weapon (`firing.beam` + `BEAM` table) -------------------------
@@ -3364,6 +3884,7 @@ export async function readBundleFeatures(args: {
     // writes `fx.burst{` / `blast.explode{` only from the card.
     /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutNonExplodeBursts),
     !!project.ownerRide?.enabled,
+    !!impactTable,
   );
   if (custom) {
     carriedHooks.push({

@@ -48,6 +48,7 @@ LOG = []
 SPAWNS = []
 LOOKS = []      # (actor, sheet) for every `a:look`
 DESPAWNS = []   # every actor despawned
+GFX_CALLS = []  # (actor, spec) for every `a:gfx`
 CALLS = {}
 FRAMES = []
 TRAIL_BOXES = []
@@ -118,8 +119,9 @@ def spawn(spec):
         raise RuntimeError("API 5 actors.spawn requires numeric gravity")
     SPAWNS.append(spec)
     actor = lua.table()
-    for name in ("frame", "gfx", "sound"):
+    for name in ("frame", "sound"):
         actor[name] = lambda *a: None
+    actor["gfx"] = lambda self, spec: GFX_CALLS.append((self, dict(spec)))
     actor["look"] = lambda self, sheet: LOOKS.append((self, sheet))
     actor["remove"] = lambda self: DESPAWNS.append(self)
     return actor
@@ -146,30 +148,33 @@ def counter(m):
     return False
 
 
-def missile(mid, sprite, weapon, x=1000.0, y=1000.0):
+def missile(mid, sprite, weapon, x=1000.0, y=1000.0, vx=0.0, vy=0.0, extra=None):
     m = lua.table()
     m.id = mid
     m.weapon = weapon
     m.sprite = sprite
-    m.x, m.y, m.vx, m.vy = x, y, 0.0, 0.0
+    m.x, m.y, m.vx, m.vy = x, y, vx, vy
     m.phase = "pre"
     m.remove = lambda *a: None
+    if extra:
+        for k, v in extra.items():
+            m[k] = v
     return m
 
 
-def call(mid, sprite, weapon, x=1000.0, y=1000.0):
+def call(mid, sprite, weapon, x=1000.0, y=1000.0, vx=0.0, vy=0.0, extra=None):
     """Both phases of the current frame, without advancing the clock."""
     for phase in ("pre", "post"):
         for fn in FRAMES:
-            m = missile(mid, sprite, weapon, x, y)
+            m = missile(mid, sprite, weapon, x, y, vx, vy, extra)
             m.phase = phase
             fn(m)
 
 
-def step(mid, sprite, weapon, x=1000.0, y=1000.0):
+def step(mid, sprite, weapon, x=1000.0, y=1000.0, vx=0.0, vy=0.0, extra=None):
     """One 50 Hz frame: WA delivers the missile to both its phases."""
     WORLD["frame"] += 1
-    call(mid, sprite, weapon, x, y)
+    call(mid, sprite, weapon, x, y, vx, vy, extra)
 
 
 def advance(n=1):
@@ -674,6 +679,210 @@ check(
     "dig.swap without its own trail inherits dig.trail",
     len(TRAIL_BOXES) >= 1 and any(b.spec.get("sprite") == "sprites/test/dig_trail.png" for b in TRAIL_BRUSHES),
     str([b.spec.get("sprite") for b in TRAIL_BRUSHES]),
+)
+
+# ---- Engine missile-state fields (WormBench commit f3e0db077) ----------------
+# 1. `m.is_bit`: engine boolean classifies without opts.is_bit or burst timing
+flight("test.native_bit", track=False, bits=bits_table())
+step(201, 0, "test.native_bit", extra={"is_bit": False})
+step(202, 0, "test.native_bit", extra={"is_bit": True})
+check(
+    "native m.is_bit classifies main vs bit without burst heuristics",
+    sb.role(201) == "main" and sb.role(202) == "bit",
+    f"201={sb.role(201)}, 202={sb.role(202)}",
+)
+
+# 2. `m.homing`: overrides arm/time timer when exposed
+flight(
+    "test.native_homing",
+    track=False,
+    homing=lua.table_from({
+        "sheet": "sprites/test/homing.png",
+        "arm": 40,
+        "time": 100,
+        "anim": "track",
+    }),
+)
+looked = len(LOOKS)
+# Past arm=40ms (3 frames = 60ms), m.homing=False still stays on base
+for _ in range(3):
+    step(210, 0, "test.native_homing", extra={"action": "homing", "state": "arming", "homing": False})
+check(
+    "native m.homing=False stays on base sheet even past arm timer",
+    len(LOOKS) == looked,
+    repr(LOOKS[looked:]),
+)
+step(210, 0, "test.native_homing", extra={"action": "homing", "state": "locked", "homing": True})
+check(
+    "native m.homing=True switches to homing sheet via look",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/homing.png",
+    repr(LOOKS[looked:]),
+)
+step(210, 0, "test.native_homing", extra={"action": "homing", "state": "expired", "homing": False})
+check(
+    "native m.homing=False after lock reverts to base sheet",
+    len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
+    repr(LOOKS[looked:]),
+)
+
+# 3. `m.action == "dig"` + `m.state == "digging"` (primary and cluster bits)
+flight(
+    "test.native_dig",
+    track=False,
+    bits=bits_table(),
+    dig=lua.table_from({"sheet": "sprites/test/dig.png", "anim": "track"}),
+)
+WORLD["solid"] = True
+looked = len(LOOKS)
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "diving", "is_bit": False})
+check(
+    "native dig: state='diving' does not dig even when terrain is solid",
+    len(LOOKS) == looked,
+    repr(LOOKS[looked:]),
+)
+WORLD["solid"] = False
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "digging", "is_bit": False})
+check(
+    "native dig: state='digging' switches to dig sheet even with solid=False",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/dig.png",
+    repr(LOOKS[looked:]),
+)
+WORLD["solid"] = True
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "done", "is_bit": False})
+check(
+    "native dig: state='done' reverts to base sheet even when terrain is solid",
+    len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
+    repr(LOOKS[looked:]),
+)
+# Digging cluster bit (m.is_bit=True) and non-dig action ("none")
+spawns_before = len(SPAWNS)
+looked = len(LOOKS)
+WORLD["solid"] = False
+step(221, 0, "test.native_dig", extra={"action": "dig", "state": "digging", "is_bit": True})
+check(
+    "native dig: works identically on digging cluster bits (is_bit=True)",
+    len(SPAWNS) == spawns_before + 1
+    and SPAWNS[-1]["sprite"] == "sprites/test/dig.png"
+    and len(LOOKS) == looked,
+    f"spawns={len(SPAWNS)-spawns_before}, sprite={SPAWNS[-1]['sprite'] if SPAWNS else None}",
+)
+looked = len(LOOKS)
+WORLD["solid"] = True
+step(222, 0, "test.native_dig", extra={"action": "none", "is_bit": False})
+check(
+    "native dig: m.action='none' does not fall back to terrain probes",
+    len(LOOKS) == looked,
+    repr(LOOKS[looked:]),
+)
+WORLD["solid"] = False
+
+# 4. `m.action == "roam"` flight + pre-takeoff `roam_cfg` bugfix
+# 4a. Custom walk (`main`) + custom fly (`roam.sheet`), no stock `walk` id
+flight(
+    "test.native_roam_custom",
+    track=False,
+    roam=lua.table_from({"sheet": "sprites/test/roam_fly.png", "anim": "track"}),
+)
+WORLD["keys"]["space"] = False
+spawns_before = len(SPAWNS)
+looked = len(LOOKS)
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "walking", "is_bit": False})
+check(
+    "pre-takeoff roam_cfg bugfix: walking animal draws main sheet before takeoff",
+    len(SPAWNS) == spawns_before + 1
+    and SPAWNS[-1]["sprite"] == "sprites/test/missile.png"
+    and len(LOOKS) == looked,
+    f"spawn={SPAWNS[-1]['sprite'] if SPAWNS else None}, looks={LOOKS[looked:]}",
+)
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "flying", "is_bit": False})
+check(
+    "native roam: state='flying' switches to roam_fly.png without Space key",
+    len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/roam_fly.png",
+    repr(LOOKS[looked:]),
+)
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "swimming", "is_bit": False})
+check(
+    "native roam: state='swimming' keeps roam_fly.png",
+    len(LOOKS) - looked == 1,
+    repr(LOOKS[looked:]),
+)
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "falling", "is_bit": False})
+check(
+    "native roam: state='falling' exits flight art back to main sheet",
+    len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
+    repr(LOOKS[looked:]),
+)
+
+# 4b. Stock walk (`walk = 900`): stays native while walking, takes over on state='flying'
+flight(
+    "test.native_roam_stock",
+    track=False,
+    roam=lua.table_from({"walk": 900, "fly": 699, "sheet": "sprites/test/roam_fly.png", "anim": "track"}),
+)
+spawns_before = len(SPAWNS)
+step(231, 900, "test.native_roam_stock", extra={"action": "roam", "state": "walking", "is_bit": False})
+check(
+    "native roam stock walk: stays NATIVE (no follower) while state='walking'",
+    len(SPAWNS) == spawns_before,
+    str(len(SPAWNS) - spawns_before),
+)
+step(231, 900, "test.native_roam_stock", extra={"action": "roam", "state": "flying", "is_bit": False})
+check(
+    "native roam stock walk: spawns roam_fly.png on state='flying' without Space",
+    len(SPAWNS) == spawns_before + 1 and SPAWNS[-1]["sprite"] == "sprites/test/roam_fly.png",
+    str(SPAWNS[-1]["sprite"] if len(SPAWNS) > spawns_before else None),
+)
+
+# 5. `m.action == "roam"` groundedness (`walking` vs `airborne` / `underwater`)
+flight(
+    "test.native_roam_ground",
+    track=False,
+    anim="roam",
+    roam=True,
+    tilt=lua.table_from({"rest": 90, "up": 25, "down": 25}),
+)
+GFX_CALLS.clear()
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "walking", "is_bit": False})
+walk_angle = GFX_CALLS[-1][1]["angle"]
+GFX_CALLS.clear()
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "airborne", "is_bit": False})
+air_angle = GFX_CALLS[-1][1]["angle"]
+GFX_CALLS.clear()
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "underwater", "is_bit": False})
+water_angle = GFX_CALLS[-1][1]["angle"]
+check(
+    "native roam groundedness: walking clamps tilt (65 deg), airborne/underwater track full pitch (<20 deg)",
+    abs(walk_angle - 65.0) < 0.01 and air_angle < 20.0 and water_angle < 20.0,
+    f"walk={walk_angle}, air={air_angle}, water={water_angle}",
+)
+
+# 6. Opt-in `turn_rate` smoothing vs instant snap default
+flight("test.turn_rate_snap", track=False, anim="track")
+GFX_CALLS.clear()
+step(240, 0, "test.turn_rate_snap", vx=5.0, vy=0.0)
+snap_start = GFX_CALLS[-1][1]["angle"]
+GFX_CALLS.clear()
+step(240, 0, "test.turn_rate_snap", vx=0.0, vy=5.0)
+snap_next = GFX_CALLS[-1][1]["angle"]
+
+flight("test.turn_rate_smooth", track=False, anim="track", turn_rate=0.25)
+GFX_CALLS.clear()
+step(241, 0, "test.turn_rate_smooth", vx=5.0, vy=0.0)
+smooth_start = GFX_CALLS[-1][1]["angle"]
+GFX_CALLS.clear()
+step(241, 0, "test.turn_rate_smooth", vx=0.0, vy=5.0)
+smooth_step1 = GFX_CALLS[-1][1]["angle"]
+GFX_CALLS.clear()
+step(241, 0, "test.turn_rate_smooth", vx=0.0, vy=5.0)
+smooth_step2 = GFX_CALLS[-1][1]["angle"]
+check(
+    "turn_rate: default snaps 90 -> 180 deg in 1 tick while turn_rate=0.25 interpolates monotonically",
+    abs(snap_start - 90.0) < 0.01
+    and abs(snap_next - 180.0) < 0.01
+    and abs(smooth_start - 90.0) < 0.01
+    and abs(smooth_step1 - 112.5) < 0.01
+    and smooth_step1 < smooth_step2 < 180.0,
+    f"snap=({snap_start}->{snap_next}), smooth=({smooth_start}->{smooth_step1}->{smooth_step2})",
 )
 
 if fails > 0:

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Blocks, CircleDot, ListOrdered, Navigation, Orbit, Pickaxe, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
+import { Blocks, CircleDot, CornerDownRight, ListOrdered, Navigation, Orbit, Pickaxe, Sparkles, Stamp, Volume2, Zap } from 'lucide-react';
 import type { WeaponProject } from '../types/weapon';
 import {
   CustomSoundsCard,
@@ -15,7 +15,9 @@ import { ContactAuraCard } from './ContactAuraCard';
 import { DigLandCard } from './DigLandCard';
 import { EmitterCard } from './EmitterCard';
 import { FireSequenceCard } from './FireSequenceCard';
+import { ImpactCard } from './ImpactCard';
 import { OwnerRideCard } from './OwnerRideCard';
+import { supportsCollisionEffect } from '../data/collisionEffects';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../data/contactAura';
 import { supportsDigLand } from '../data/digLand';
 import { supportsEmitter } from '../data/emitter';
@@ -30,7 +32,7 @@ interface Props {
   onChange: (updated: Partial<WeaponProject>) => void;
 }
 
-type EffectTabId = 'trail' | 'explosion' | 'emitter' | 'sounds' | 'sequence' | 'stamp' | 'dig' | 'aura' | 'ride';
+type EffectTabId = 'trail' | 'explosion' | 'impact' | 'emitter' | 'sounds' | 'sequence' | 'stamp' | 'dig' | 'aura' | 'ride';
 
 interface EffectTabDef {
   id: EffectTabId;
@@ -61,6 +63,15 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
         hint: 'Custom shockwave ring, lens flare & optional smoke cloud',
         icon: Sparkles,
         active: !!project.explosionEffect?.enabled,
+      });
+    }
+    if (supportsCollisionEffect(project)) {
+      list.push({
+        id: 'impact',
+        label: 'Impact',
+        hint: 'Custom bounce restitution, per-bounce FX/clusters, and bounce-limited explosion',
+        icon: CornerDownRight,
+        active: !!project.collisionEffect?.enabled,
       });
     }
     if (supportsEmitter(project)) {
@@ -212,6 +223,13 @@ export const EffectsWorkspace: React.FC<Props> = ({ project, onChange }) => {
           <div className="p-4 sm:p-5">
             {currentTab === 'trail' && <RibbonTrailCard project={project} onChange={onChange} />}
             {currentTab === 'explosion' && <ExplosionEffectCard project={project} onChange={onChange} />}
+            {currentTab === 'impact' && (
+              <ImpactCard
+                project={project}
+                onChange={onChange}
+                onOpenExplosionTab={() => setSelectedTab('explosion')}
+              />
+            )}
             {currentTab === 'emitter' && <EmitterCard project={project} onChange={onChange} />}
             {currentTab === 'sounds' && <CustomSoundsCard project={project} onChange={onChange} />}
             {currentTab === 'sequence' && <FireSequenceCard project={project} onChange={onChange} />}

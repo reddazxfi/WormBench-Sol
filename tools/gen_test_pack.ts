@@ -72,7 +72,15 @@ import {
   terrainStampPath,
   missileSwapSheetPath,
   wepBundlePath,
+  actorSpritePath,
+  actorMaskPath,
 } from '../src/utils/luaGenerator';
+import {
+  ACTOR_BASE_PRESETS,
+  DEFAULT_ACTOR_BASE,
+  actorBaseActive,
+  mergeActorBaseConfig,
+} from '../src/data/actorBase';
 import { patchCanisterWep } from '../src/utils/canisterWep';
 import {
   DEFAULT_MUZZLE_FLASH,
@@ -392,6 +400,12 @@ const ICE_PNG = encodePng(ICE_BMP);
 const DRUM_PNG = encodePng(DRUM_BMP);
 const SHEEP_PNG = encodePng(SHEEP_BMP);
 const TRAIL_4 = encodePng(rotationSheet(GRENADE_BMP, 4));
+const BEE_FLIGHT_PATH = [
+  'D:\\Worms Armageddon\\WormBench\\Mods\\wf-lib\\roaming_bees\\sprites\\bee_flight.png',
+  'C:\\Users\\lucia\\Documents\\GitHub\\WormForge-mods\\from_modders\\roaming_bees\\sprites\\bee_flight.png',
+].find((p) => existsSync(p));
+const BEE_FLIGHT_PNG = BEE_FLIGHT_PATH ? readFileSync(BEE_FLIGHT_PATH) : SHEEP_PNG;
+const BEE_FLIGHT_FRAMES = BEE_FLIGHT_PATH ? 4 : 1;
 
 // ---------------------------------------------------------------------------
 // The Gas Canister's own record and hand sheets, from the PXL it came in.
@@ -672,6 +686,8 @@ function makeOp(partial: {
   canister?: Partial<CanisterRecord>;
   /** The original Project X record the canister carries (patched at export). */
   wep?: File;
+  /** Persistent Lua actor base configuration (`wf-lib/wfws_actor`). */
+  actorBase?: WeaponProject['actorBase'];
 }): WeaponProject {
   return {
     id: partial.id,
@@ -757,6 +773,7 @@ function makeOp(partial: {
     ...(partial.contactAura ? { contactAura: { ...DEFAULT_CONTACT_AURA, ...partial.contactAura } } : {}),
     ...(partial.ownerRide ? { ownerRide: { ...DEFAULT_OWNER_RIDE, ...partial.ownerRide } } : {}),
     ...(partial.digLand ? { digLand: { ...DEFAULT_DIG_LAND, ...partial.digLand } } : {}),
+    ...(partial.actorBase ? { actorBase: mergeActorBaseConfig(partial.actorBase) } : {}),
     airstrike: partial.airstrike,
     extraDependencies: [],
     hold: {
@@ -4631,6 +4648,98 @@ const EXTRA_TESTS: TestCase[] = [
     watch:
       'Main round carving before detonation (`target = "bit"` misclassified) or cluster bits failing to carve holes.',
   },
+  {
+    project: makeOp({
+      id: 'wftest.95_walking_guard_actor',
+      name: 'WF 95 Walking Guard Actor',
+      slot: 'bazooka',
+      actorBase: mergeActorBaseConfig({
+        ...DEFAULT_ACTOR_BASE,
+        ...(ACTOR_BASE_PRESETS.find((p) => p.id === 'walking_guard')!.patch),
+        enabled: true,
+        spriteMode: 'none',
+        sounds: {
+          detect: 42,
+          chase: 50,
+          chaseEvery: 16,
+          walk: 22,
+          walkEvery: 14,
+          jump: 50,
+          hurt: 30,
+          die: 31,
+        },
+      }),
+      contactAura: {
+        ...DEFAULT_CONTACT_AURA,
+        enabled: true,
+        radius: 22,
+        damage: 4,
+        hitCooldown: 10,
+        worms: true,
+        mines: false,
+        crates: false,
+        oil: false,
+        actors: false,
+        spareShooter: true,
+      },
+    }),
+    intent:
+      'Persistent walking guard actor (`wf-lib/wfws_actor`) using native `wa_sprites` (`wbrth1`, `wwalk`, `wflylnk`), 70% right patrol bias, wall turnaround, moved-worm aggro, sound states, and enemy Contact Aura.',
+    expect:
+      'Spawns a team-tinted worm-sprite guard that patrols in timed bursts, flips on walls, stays calm while enemy worms stand idle, locks onto any enemy worm that starts moving, and deals aura hits cleanly.',
+    watch:
+      'Missing native sprite poses (`wa.assets.load{ wa_sprites }`), chasing idle worms (`aggro_on = "moved"`), or silent state transitions.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.96_flying_bee_drone_actor',
+      name: 'WF 96 Flying Bee Drone Actor',
+      slot: 'bazooka',
+      actorBase: mergeActorBaseConfig({
+        ...DEFAULT_ACTOR_BASE,
+        ...(ACTOR_BASE_PRESETS.find((p) => p.id === 'bee_drone_ai')!.patch),
+        enabled: true,
+        spriteMode: 'custom',
+        spriteFile: file(BEE_FLIGHT_PNG, 'bee_flight.png'),
+        spriteFrames: BEE_FLIGHT_FRAMES,
+        spriteFps: 18,
+        sounds: {
+          detect: 42,
+          chase: 50,
+          chaseEvery: 14,
+          walkEvery: 14,
+          hurt: 30,
+          die: 31,
+        },
+      }),
+      contactAura: {
+        ...DEFAULT_CONTACT_AURA,
+        enabled: true,
+        radius: 24,
+        damage: 3,
+        hitCooldown: 8,
+        worms: true,
+        mines: false,
+        crates: false,
+        oil: false,
+        actors: false,
+        spareShooter: true,
+      },
+      explosion: {
+        enabled: true,
+        mode: 'blast',
+        damage: 45,
+        radius: 56,
+        color: '#fbbf24',
+      },
+    }),
+    intent:
+      'Gravity-free flying bee drone actor (`wf-lib/wfws_actor`) with asymmetric lift weights, home range limits, `turn_rate = 0.25`, moved-target lock-on, Contact Aura, orbit engagement, and Explosion FX blast.',
+    expect:
+      'Spawns a team-tinted flier that bobs above water, banks smoothly toward moving enemies inside its leash radius, orbits while ticking Contact Aura, and detonates with the custom blast effect.',
+    watch:
+      'Instant heading snap (`turn_rate` ignored), diving below water, chasing past `max_chase_dist`, or missing `on_explode_fx` blast.',
+  },
 ];
 // The swap tests ship FAMAS art, so they are always in; the canister pair needs
 // the PXL's record and strips.
@@ -4986,6 +5095,32 @@ for (const test of TESTS) {
     }
   }
 
+  // Persistent actor sprites and optional custom collision mask PNG.
+  if (actorBaseActive(project) && project.actorBase) {
+    if (project.actorBase.spriteMode === 'custom') {
+      const spPath = actorSpritePath(project);
+      mkdirSync(join(BUNDLE, dirname(spPath)), { recursive: true });
+      const spBytes = (project.actorBase.spriteFile && FILE_BYTES.get(project.actorBase.spriteFile)) || SHEEP_PNG;
+      writeFileSync(join(BUNDLE, spPath), spBytes);
+      usedSheets.add(spPath);
+      const frames = Math.max(1, project.actorBase.spriteFrames ?? 1);
+      if (frames > 1) {
+        spriteDecls.set(spPath, {
+          frames,
+          fps: Math.max(1, project.actorBase.spriteFps ?? 10),
+          play: 'loop',
+        });
+      }
+    }
+    if (project.actorBase.bodyShape === 'mask_png') {
+      const mPath = actorMaskPath(project);
+      mkdirSync(join(BUNDLE, dirname(mPath)), { recursive: true });
+      const mBytes = (project.actorBase.maskFile && FILE_BYTES.get(project.actorBase.maskFile)) || GRENADE_PNG;
+      writeFileSync(join(BUNDLE, mPath), mBytes);
+      usedSheets.add(mPath);
+    }
+  }
+
   // Beam WAVs (shared beam sprites live once inside `wf-lib/wfws_sdk/sprites/`).
   if (beamActive(project)) {
     for (const [role, spec] of [
@@ -5068,6 +5203,7 @@ for (const rel of [
   'lib/wfws_firing.lua',
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',
+  'lib/wfws_actor.lua',
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',

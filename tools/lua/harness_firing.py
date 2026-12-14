@@ -32,6 +32,7 @@ STATE = {
 }
 
 LAUNCHES = []
+MINES_SPAWNED = []
 ACTORS_SPAWNED = []
 SOUNDS = []
 LOGS = []
@@ -100,6 +101,7 @@ def py_reset(seed=13579):
     TERRAIN_WALL_X = None
     TERRAIN_CUT_HOOK = None
     LAUNCHES.clear()
+    MINES_SPAWNED.clear()
     ACTORS_SPAWNED.clear()
     SOUNDS.clear()
     LOGS.clear()
@@ -171,6 +173,34 @@ def py_launch(spec):
     LAUNCHES.append(rec)
     MISSILES[mid] = dict(rec)
     return mid
+
+
+def py_mine_spawn(spec):
+    mid = 5000 + len(MINES_SPAWNED)
+    rec = {
+        "id": mid,
+        "frame": STATE["frame"],
+        "x": float(spec["x"] or 0),
+        "y": float(spec["y"] or 0),
+        "vx": float(spec["vx"] or 0),
+        "vy": float(spec["vy"] or 0),
+        "arm": spec["arm"],
+        "fuse": spec["fuse"],
+        "damage": spec["damage"],
+        "radius": spec["radius"],
+        "dud_proof": spec["dud_proof"],
+        "triggered": spec["triggered"],
+        "terrain_keep_speed_pct": spec["terrain_keep_speed_pct"],
+    }
+    MINES_SPAWNED.append(rec)
+    return lua.table_from({
+        "id": mid,
+        "x": rec["x"],
+        "y": rec["y"],
+        "vx": rec["vx"],
+        "vy": rec["vy"],
+        "alive": True,
+    })
 
 
 def py_actor_spawn(spec, handle):
@@ -525,6 +555,7 @@ _PY = {
     "oil_all": py_oil_all,
     "fire_spawn": py_fire_spawn,
     "launch": py_launch,
+    "mine_spawn": py_mine_spawn,
     "actor_spawn": py_actor_spawn,
     "actor_despawn": py_actor_despawn,
     "sound_play": py_sound_play,
@@ -612,7 +643,10 @@ wa = {
   },
   random = function(a, b) return _py.random(a, b) end,
   worms = { all = function() return _py.worms_all() end },
-  mines = { all = function() return _py.mines_all() end },
+  mines = {
+    all = function() return _py.mines_all() end,
+    spawn = function(s) return _py.mine_spawn(s) end,
+  },
   crates = { all = function() return _py.crates_all() end },
   oil = { all = function() return _py.oil_all() end },
   fire = { spawn = function(s) _py.fire_spawn(s) end },
@@ -2443,6 +2477,138 @@ check(
     and cuts_while_worm_blocks == 0
     and cuts_after_worm_leaves >= 1,
     f"first_x={first_cut_x_14z}, wall={wall_after_12}, min_y={swept_cut_y_14z}, while_worm={cuts_while_worm_blocks}, after_worm={cuts_after_worm_leaves}, cuts={CUTS}",
+)
+
+# Case 15: firing.mines (single, pellets, spread, power scaling, closing-speed standoff, on_mine) + sequence mode="mines"
+py_reset()
+w15 = lua.eval('_make_worm(150, 100, 200, 0.5, 1, "test.mines")')
+w15["vx"] = 6.0
+w15["vy"] = 0.0
+WORMS.append(w15)
+on_mine_seen = []
+spec_15 = to_lua({
+    "weapon": "test.mines",
+    "speed": 4.0,
+    "scale_by_power": True,
+    "standoff": 20.0,
+    "offset": {"x": 2.0, "y": -3.0},
+    "pellets": 2,
+    "spread_deg": 10.0,
+    "mine": {
+        "arm": 250,
+        "fuse": 1500,
+        "damage": 40,
+        "radius": 32,
+        "dud_proof": True,
+        "triggered": True,
+        "terrain_keep_speed_pct": 60,
+    },
+})
+spec_15["on_mine"] = lambda mine, worm, mx, my: on_mine_seen.append((int(mine["id"]), float(mx), float(my)))
+firing.mines(to_lua({"x": 100, "y": 200, "vx": 1, "vy": 0, "power": 0.5, "worm": w15, "weapon": "test.mines"}), spec_15)
+check(
+    "case 15a: firing.mines spawns pellets with power scaling, mine params, closing-speed standoff, and on_mine",
+    len(MINES_SPAWNED) == 2
+    and len(on_mine_seen) == 2
+    and MINES_SPAWNED[0]["arm"] == 250
+    and MINES_SPAWNED[0]["fuse"] == 1500
+    and MINES_SPAWNED[0]["damage"] == 40
+    and MINES_SPAWNED[0]["radius"] == 32
+    and MINES_SPAWNED[0]["dud_proof"] is True
+    and MINES_SPAWNED[0]["triggered"] is True
+    and MINES_SPAWNED[0]["terrain_keep_speed_pct"] == 60
+    and abs(math.hypot(MINES_SPAWNED[0]["vx"], MINES_SPAWNED[0]["vy"]) - 2.0) < 1e-4
+    and MINES_SPAWNED[0]["x"] > 122.0,
+    f"mines={MINES_SPAWNED}, on_mine={on_mine_seen}",
+)
+
+py_reset()
+w15b = lua.eval('_make_worm(151, 100, 200, 0.5, 1, "test.seq_mines")')
+WORMS.append(w15b)
+seq_mines_seen = []
+seq_mine_spec = to_lua({
+    "weapon": "test.seq_mines",
+    "mode": "mines",
+    "count": 3,
+    "interval_ms": 40,
+    "speed": 14,
+    "standoff": 16,
+    "mine": {"damage": 33},
+})
+seq_mine_spec["on_mine"] = lambda mine, worm, mx, my: seq_mines_seen.append(int(mine["id"]))
+firing.sequence(to_lua({"x": 100, "y": 200, "vx": 1, "vy": 0, "worm": w15b, "weapon": "test.seq_mines"}), seq_mine_spec)
+for _ in range(5):
+    step_tick()
+check(
+    "case 15b: firing.sequence with mode='mines' dispatches 3 timed mines cleanly",
+    len(MINES_SPAWNED) == 3 and len(seq_mines_seen) == 3 and all(m["damage"] == 33 for m in MINES_SPAWNED),
+    f"mines={MINES_SPAWNED}, seen={seq_mines_seen}",
+)
+
+# Case 16: firing.sequence + firing.beam passes b.jitter_rad ~= 0 for single-pellet spread and 0 for multi-pellet fan
+py_reset()
+w16 = lua.eval('_make_worm(160, 100, 200, 0.5, 1, "test.beam_jit")')
+WORMS.append(w16)
+BODIES.append(w16)
+disc_jit_single = []
+beam_jit_spec = to_lua({
+    "weapon": "test.beam_jit",
+    "reach": "instant",
+    "hold": 2,
+    "fade": 1,
+    "hits": "none",
+    "range": 120,
+})
+lua.globals()["_py_disc_16a"] = lambda b: disc_jit_single.append(float(b["jitter_rad"]))
+beam_jit_spec["on_discharge"] = lua.eval("function(_w, b) _py_disc_16a(b) end")
+seq_jit_single = to_lua({
+    "weapon": "test.beam_jit",
+    "count": 3,
+    "interval_ms": 20,
+    "burst_size": 1,
+    "spread_deg": 20,
+})
+lua.globals()["_py_fire_16a"] = lambda pev: firing.beam(pev, beam_jit_spec)
+seq_jit_single["fire_fn"] = lua.eval("function(pev) _py_fire_16a(pev) end")
+firing.sequence(to_lua({"x": 100, "y": 200, "vx": 1, "vy": 0, "worm": w16, "weapon": "test.beam_jit"}), seq_jit_single)
+for _ in range(6):
+    step_tick()
+
+py_reset()
+w16b = lua.eval('_make_worm(161, 100, 200, 0.5, 1, "test.beam_fan")')
+WORMS.append(w16b)
+BODIES.append(w16b)
+disc_jit_fan = []
+beam_fan_spec = to_lua({
+    "weapon": "test.beam_fan",
+    "reach": "instant",
+    "hold": 2,
+    "fade": 1,
+    "hits": "none",
+    "range": 120,
+})
+lua.globals()["_py_disc_16b"] = lambda b: disc_jit_fan.append(float(b["jitter_rad"]))
+beam_fan_spec["on_discharge"] = lua.eval("function(_w, b) _py_disc_16b(b) end")
+seq_jit_fan = to_lua({
+    "weapon": "test.beam_fan",
+    "count": 2,
+    "interval_ms": 20,
+    "burst_size": 3,
+    "spread_deg": 20,
+})
+lua.globals()["_py_fire_16b"] = lambda pev: firing.beam(pev, beam_fan_spec)
+seq_jit_fan["fire_fn"] = lua.eval("function(pev) _py_fire_16b(pev) end")
+firing.sequence(to_lua({"x": 100, "y": 200, "vx": 1, "vy": 0, "worm": w16b, "weapon": "test.beam_fan"}), seq_jit_fan)
+for _ in range(5):
+    step_tick()
+
+check(
+    "case 16: firing.sequence + firing.beam passes b.jitter_rad ~= 0 on single-pellet spread and 0 on multi-pellet fan",
+    len(disc_jit_single) == 3
+    and any(abs(v) > 1e-4 for v in disc_jit_single)
+    and len(disc_jit_fan) == 6
+    and all(abs(v) < 1e-9 for v in disc_jit_fan),
+    f"single={disc_jit_single}, fan={disc_jit_fan}",
 )
 
 print()

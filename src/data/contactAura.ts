@@ -12,6 +12,7 @@ import type {
   WeaponProject,
 } from '../types/weapon';
 import { fireSequenceMissileActive } from './fireSequence';
+import { actorBaseActive } from './actorBase';
 
 /**
  * Controls visibility of the Contact Aura card in the editor UI (`wfws.sdk`
@@ -111,7 +112,8 @@ export function supportsContactAura(project: WeaponProject): boolean {
       !project.teleport &&
       !!project.airstrike?.enabled &&
       (project.airstrike.payload?.kind ?? 'missile') === 'missile') ||
-    fireSequenceMissileActive(project)
+    fireSequenceMissileActive(project) ||
+    actorBaseActive(project)
   );
 }
 

@@ -284,7 +284,7 @@ make_actor = lua.globals()["make_actor"]
 def step_missile(mid, weapon, x, y, bit=None, phase="pre"):
     m = {"id": mid, "weapon": weapon, "phase": phase, "x": x, "y": y}
     if bit is not None:
-        m["bit"] = bit
+        m["is_bit"] = bit
     lm = lua.table_from(m)
     for fn in list(HOOKS["missile_frame"]):
         fn(lm)
@@ -295,7 +295,7 @@ def step_missile_pre_post(mid, weapon, x, y, bit=None):
     for ph in ("pre", "post"):
         m = {"id": mid, "weapon": weapon, "phase": ph, "x": x, "y": y}
         if bit is not None:
-            m["bit"] = bit
+            m["is_bit"] = bit
         lm = lua.table_from(m)
         for fn in list(HOOKS["missile_frame"]):
             fn(lm)
@@ -422,6 +422,20 @@ step_missile(701, "w.mainnofn", 100, 100, bit=True)
 check(
     "case 4b: target='main' without role_fn hits main and skips cluster bit",
     len(HITS) == 1 and HITS[0]["frame"] == 0,
+    f"hits={HITS}",
+)
+
+py_reset()
+WORMS.append(make_worm(2, 105, 100, 100, False))
+scripts.contact_aura(lua.table_from({
+    "weapon": "w.bitnofn",
+    "target": "bit",
+}))
+step_missile(702, "w.bitnofn", 100, 100, bit=False)
+step_missile(703, "w.bitnofn", 100, 100, bit=True)
+check(
+    "case 4c: target='bit' without role_fn skips m.is_bit=False and hits m.is_bit=True",
+    len(HITS) == 1 and HITS[0]["frame"] == 1,
     f"hits={HITS}",
 )
 
@@ -778,6 +792,37 @@ check(
     "case 13: dig_land target='bit' with role_fn skips main and cuts only cluster bits",
     len(CUTS) == 1 and int(CUTS[0]["x"]) == 240 and int(CUTS[0]["radius"]) == 10,
     f"cuts={CUTS}",
+)
+
+# Case 14: contact_aura attach_actor spares owner & self actor, hits enemy worm, cleans up on alive=false
+py_reset()
+owner14 = make_worm(1, 100, 100, 100, True)
+enemy14 = make_worm(2, 108, 100, 100, False)
+WORMS.extend([owner14, enemy14])
+self_actor = make_actor(701, 100, 100, True)
+self_actor["alive"] = True
+other_actor = make_actor(702, 106, 100, True)
+other_actor["alive"] = True
+ACTORS.extend([self_actor, other_actor])
+actor_aura = scripts.contact_aura(to_lua({
+    "weapon": "w.actoraura",
+    "mine_only": True,
+    "radius": 10,
+    "damage": 9,
+    "hit_cooldown": 5,
+}))
+actor_aura.attach_actor(self_actor, owner14)
+tracker14 = ACTORS[-1]
+STATE["frame"] = 1
+step_actors()
+hits_actor_14 = {(h["cat"], h["id"]) for h in HITS}
+self_actor["alive"] = False
+STATE["frame"] = 2
+step_actors()
+check(
+    "case 14: attach_actor spares owner & self actor, hits enemy worm & sibling actor, and cleans up when alive=false",
+    hits_actor_14 == {("worm", 2), ("actor", 702)} and bool(tracker14["dead"]),
+    f"hits={HITS}, tracker_dead={tracker14['dead']}",
 )
 
 print()

@@ -148,7 +148,6 @@
   "Stock trail sprite emitted behind the meteor (0 or blank disables it).": "Стандартный спрайт следа за метеором (0 или пусто: отключает).",
   "Stock trail sprite emitted while homing.": "Стандартный спрайт следа во время наведения.",
   "Strike & Bombs": "Авиаудар и бомбы",
-  "Subtype selector for special weapons and utilities.": "Выбор подтипа для особого оружия и утилит.",
   "Successive generations each flame sheds. 0 keeps only the first flames, as the stock Flame Thrower does.": "Число поколений, порождаемых каждым пламенем. 0 оставляет только первые языки, как у стандартного Flame Thrower.",
   "Teleport Setup": "Настройка телепорта",
   "Terrain contacts before detonation (0 keeps the fuse timer).": "Касаний рельефа до взрыва (0 сохраняет таймер запала).",

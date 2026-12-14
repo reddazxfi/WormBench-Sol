@@ -1,6 +1,7 @@
 import type { EmitterConfig, EmitterRingConfig, EmitterTrailConfig, WeaponProject } from '../types/weapon';
 import { fireSequenceMissileActive } from './fireSequence';
 import { supportsMineLaunch } from './mineLaunch';
+import { actorBaseActive } from './actorBase';
 
 /**
  * PX's effect manager as a live emitter. The numbers below are its own:
@@ -202,7 +203,8 @@ export function supportsEmitterRound(project: WeaponProject): boolean {
       !!project.airstrike?.enabled &&
       (project.airstrike.payload?.kind ?? 'missile') === 'missile') ||
     fireSequenceMissileActive(project) ||
-    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project)) ||
+    actorBaseActive(project)
   );
 }
 

@@ -181,8 +181,8 @@ def reset(water=900.0, solid_fn=None, space=True):
     STATE["solid_fn"] = solid_fn or (lambda x, y, mask=None: False)
 
 
-def emit_missile_frame(mid, wid, x, y, vx=2.0, vy=-1.0, phase="post"):
-    m = lua.table_from({
+def emit_missile_frame(mid, wid, x, y, vx=2.0, vy=-1.0, phase="post", is_bit=None):
+    m_data = {
         "id": mid,
         "weapon": wid,
         "phase": phase,
@@ -190,7 +190,10 @@ def emit_missile_frame(mid, wid, x, y, vx=2.0, vy=-1.0, phase="post"):
         "y": float(y),
         "vx": float(vx),
         "vy": float(vy),
-    })
+    }
+    if is_bit is not None:
+        m_data["is_bit"] = bool(is_bit)
+    m = lua.table_from(m_data)
     for fn in list(HOOKS["missile_frame"]):
         fn(m)
 
@@ -446,6 +449,18 @@ emit_missile_frame(602, "test.dkey_digit", 120, 290, 4.0, 0.0)
 STATE["keys"] = {"digit": 0}
 emit_missile_frame(602, "test.dkey_digit", 124, 290, 4.0, 0.0)
 check("dismount_key='digit' treats digit=0 as pressed (~= nil)", not ride["active"]() and len(RELEASES) == 1)
+
+# ------------------------------------------------------------ 7. Default m.is_bit exclusion when opts.is_bit is omitted ---
+reset(space=False)
+owner = make_worm(24, x=100, y=300)
+WORMS.append(owner)
+ride = scripts.owner_ride(lua.eval('{ weapon = "test.native_bit" }'))
+MISSILES.append(lua.table_from({"id": 701, "weapon": "test.native_bit"}))
+emit_missile_frame(701, "test.native_bit", 120, 290, 4.0, 0.0, is_bit=True)
+check("owner_ride without opts.is_bit skips m.is_bit=True cluster bits", not ride["active"]() and len(TAKES) == 0)
+MISSILES.append(lua.table_from({"id": 702, "weapon": "test.native_bit"}))
+emit_missile_frame(702, "test.native_bit", 120, 290, 4.0, 0.0, is_bit=False)
+check("owner_ride without opts.is_bit mounts m.is_bit=False main missile", bool(ride["active"]()) and len(TAKES) == 1)
 
 print()
 if FAILED:

@@ -5195,7 +5195,6 @@ ctx.restore();
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={!hold.flashFile}
                         onClick={() =>
                           updateHold({
                             fireWeapRadius: hold.weapRadius ?? 6,

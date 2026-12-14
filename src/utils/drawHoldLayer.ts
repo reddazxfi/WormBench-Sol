@@ -10,6 +10,41 @@ export const HAND_UPPER_SRC = assetUrl('assets/worm/hand_rad_upper.png');
 
 export type HoldPoseRole = 'aim' | 'buffer' | 'firing';
 
+/**
+ * True when any firing-role placement or hand override is customized on the
+ * hold configuration, allowing firing pose edits without a separate flash PNG.
+ */
+export function hasHoldFireOverrides(hold?: HoldConfig | null): boolean {
+  if (!hold) return false;
+  if (
+    hold.fireWeapRadius !== undefined ||
+    hold.fireWeapRotation !== undefined ||
+    hold.fireScale !== undefined ||
+    hold.fireOffsetX !== undefined ||
+    hold.fireOffsetY !== undefined ||
+    hold.fireHandRadius !== undefined ||
+    hold.fireHandRotation !== undefined ||
+    hold.fireHandScale !== undefined ||
+    hold.fireHandOffsetX !== undefined ||
+    hold.fireHandOffsetY !== undefined ||
+    hold.fireDrawHand !== undefined
+  ) {
+    return true;
+  }
+  const ex = hold.extraHand;
+  if (ex?.enabled) {
+    return (
+      ex.fireDraw === false ||
+      ex.fireRadius !== undefined ||
+      ex.fireRotation !== undefined ||
+      ex.fireScale !== undefined ||
+      ex.fireOffsetX !== undefined ||
+      ex.fireOffsetY !== undefined
+    );
+  }
+  return false;
+}
+
 export interface DrawHoldLayerOptions {
   hold: HoldConfig;
   cx: number;
@@ -120,24 +155,33 @@ export function drawHoldOverlay(
   const roleDrawScale = roleScale * putAwayShrink * poseScale;
   const roleAngle = rot + roleRotRad + ((swingPose?.angle ?? 0) * Math.PI) / 180;
 
+  const hasFlashImg = !!flashImg && flashImg.complete && flashImg.naturalWidth > 0;
+  const useFirePoseOnMain = isFiring && !hasFlashImg && hasHoldFireOverrides(hold);
+
   const hideMain =
-    (isFiring && !!hold.fireHideMain && !!flashImg && flashImg.complete && flashImg.naturalWidth > 0) ||
+    (isFiring && !!hold.fireHideMain && hasFlashImg) ||
     (isBuffer && !!hold.bufferHideMain && !!bufferImg && bufferImg.complete && bufferImg.naturalWidth > 0);
 
   const drawHeldArt = (pose: ClipPose | null, alphaMul = 1, additive = false) => {
     if (hideMain) return;
     const poseScaleLocal = pose?.scale ?? 1;
-    const localScale = aimScale * putAwayShrink * poseScaleLocal;
-    const localAngle = rot + aimRotRad + ((pose?.angle ?? 0) * Math.PI) / 180;
+    const baseScale = useFirePoseOnMain ? roleScale : aimScale;
+    const baseRotRad = useFirePoseOnMain ? roleRotRad : aimRotRad;
+    const baseX = useFirePoseOnMain ? roleWeapX : aimWeapX;
+    const baseY = useFirePoseOnMain ? roleWeapY : aimWeapY;
+    const baseOffX = useFirePoseOnMain ? Number(hold.fireOffsetX ?? hold.offsetX ?? 0) : Number(hold.offsetX ?? 0);
+    const baseOffY = useFirePoseOnMain ? Number(hold.fireOffsetY ?? hold.offsetY ?? 0) : Number(hold.offsetY ?? 0);
+    const localScale = baseScale * putAwayShrink * poseScaleLocal;
+    const localAngle = rot + baseRotRad + ((pose?.angle ?? 0) * Math.PI) / 180;
     offCtx.save();
     offCtx.imageSmoothingEnabled = false;
     offCtx.globalAlpha = (pose?.alpha ?? 1) * alphaMul;
     if (additive) offCtx.globalCompositeOperation = 'lighter';
-    offCtx.translate(aimWeapX, aimWeapY);
+    offCtx.translate(baseX, baseY);
     offCtx.rotate(localAngle);
     offCtx.scale(localScale, localScale);
-    const holdOffsetX = Number(hold.offsetX ?? 0) + (pose?.dx ?? 0);
-    const holdOffsetY = Number(hold.offsetY ?? 0) + (pose?.dy ?? 0);
+    const holdOffsetX = baseOffX + (pose?.dx ?? 0);
+    const holdOffsetY = baseOffY + (pose?.dy ?? 0);
     if (holdOffsetX || holdOffsetY) offCtx.translate(holdOffsetX, holdOffsetY);
 
     if (weaponImg && weaponImg.complete && weaponImg.naturalWidth > 0) {

@@ -5,6 +5,7 @@ import type {
   WeaponProject,
 } from '../types/weapon';
 import { supportsMineLaunch } from './mineLaunch';
+import { actorBaseActive } from './actorBase';
 
 /**
  * `wf-lib/wfws_firing` fires a burst from one `on_fire`. It needs a weapon whose
@@ -241,6 +242,7 @@ export function fireSequenceMissileActive(project: WeaponProject): boolean {
   if (!supportsFireSequence(project)) return false;
   if (project.fireType === 'beam') return false;
   if (project.mineLaunch?.enabled && supportsMineLaunch(project)) return false;
+  if (actorBaseActive(project)) return false;
   return project.fireSequence.mode !== 'actors';
 }
 

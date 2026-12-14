@@ -21,13 +21,17 @@ import {
   CustomSoundsCard,
 } from '../EffectsCards';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsCollisionEffect } from '../../data/collisionEffects';
 import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import { supportsMineLaunch } from '../../data/mineLaunch';
+import { actorBaseActive } from '../../data/actorBase';
+import { ActorBaseCard } from '../ActorBaseCard';
 import { ContactAuraCard } from '../ContactAuraCard';
 import { DigLandCard } from '../DigLandCard';
+import { ImpactCard } from '../ImpactCard';
 import { OwnerRideCard } from '../OwnerRideCard';
 import { WeaponSettings } from '../WeaponSettings';
 import { WeaponOptionsPanel } from '../WeaponOptionsPanel';
@@ -89,7 +93,7 @@ const EffectsWindowContent: React.FC<{
   onChangeSubTab?: (tab: string) => void;
 }> = ({ project, onChange, onFocusStage, onTriggerExplosion, subTab, onChangeSubTab }) => {
   const tabs: {
-    id: 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine';
+    id: 'trail' | 'explosion' | 'impact' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine';
     label: string;
     active: boolean;
   }[] = [];
@@ -99,32 +103,36 @@ const EffectsWindowContent: React.FC<{
   if (supportsExplosionEffect(project)) {
     tabs.push({ id: 'explosion', label: 'Explosion FX', active: !!project.explosionEffect?.enabled });
   }
+  if (supportsCollisionEffect(project)) {
+    tabs.push({ id: 'impact', label: 'Impact', active: !!project.collisionEffect?.enabled });
+  }
   if (supportsEmitter(project)) {
     tabs.push({ id: 'emitter', label: 'Emitter', active: !!project.emitter?.enabled });
   }
-  if (supportsMineLaunch(project)) {
+  const actorBaseOn = actorBaseActive(project);
+  if (supportsMineLaunch(project) && !actorBaseOn) {
     tabs.push({ id: 'mine', label: 'Thrown Mine', active: !!project.mineLaunch?.enabled });
   }
-  if (supportsTerrainStamp(project)) {
+  if (supportsTerrainStamp(project) && !actorBaseOn) {
     tabs.push({ id: 'stamp', label: 'Terrain Stamp', active: !!project.terrainStamp?.enabled });
   }
-  if (supportsDigLand(project)) {
+  if (supportsDigLand(project) && !actorBaseOn) {
     tabs.push({ id: 'dig', label: 'Dig Land', active: !!project.digLand?.enabled });
   }
   if (CONTACT_AURA_UI_ENABLED && supportsContactAura(project)) {
     tabs.push({ id: 'aura', label: 'Contact Aura', active: !!project.contactAura?.enabled });
   }
-  if (supportsOwnerRide(project)) {
+  if (supportsOwnerRide(project) && !actorBaseOn) {
     tabs.push({ id: 'ride', label: 'Owner Ride', active: !!project.ownerRide?.enabled });
   }
   const [localSub, setLocalSub] = useState<
-    'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine'
+    'trail' | 'explosion' | 'impact' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine'
   >(tabs[0]?.id ?? 'trail');
 
   useEffect(() => {
     if (subTab && tabs.some((t) => t.id === subTab)) {
       setLocalSub(
-        subTab as 'trail' | 'explosion' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine',
+        subTab as 'trail' | 'explosion' | 'impact' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine',
       );
     }
   }, [subTab]);
@@ -133,6 +141,7 @@ const EffectsWindowContent: React.FC<{
     (subTab as
       | 'trail'
       | 'explosion'
+      | 'impact'
       | 'emitter'
       | 'stamp'
       | 'dig'
@@ -198,6 +207,17 @@ const EffectsWindowContent: React.FC<{
           onTriggerExplosion={onTriggerExplosion}
         />
       )}
+      {cur === 'impact' && (
+        <ImpactCard
+          project={project}
+          onChange={onChange}
+          hidePreview
+          onOpenExplosionTab={() => {
+            setLocalSub('explosion');
+            onChangeSubTab?.('explosion');
+          }}
+        />
+      )}
       {cur === 'emitter' && (
         <EmitterCard
           project={project}
@@ -250,7 +270,7 @@ const CodeWindowContent: React.FC<{
             { id: 'callbacks', label: 'Custom Hooks' },
             { id: 'carried', label: 'Carried Lua' },
             { id: 'deps', label: 'Dependencies' },
-          ] as const
+          ] as { id: CodeTab; label: string; active?: boolean }[]
         ).map((t) => {
           const selected = sub === t.id;
           return (
@@ -270,6 +290,7 @@ const CodeWindowContent: React.FC<{
               }`}
             >
               {__t(t.label)}
+              {t.active && <span className="ml-1 text-amber-500">{__t('· on')}</span>}
             </button>
           );
         })}
@@ -384,6 +405,9 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
         onChangeSubTab={onChangeSubTab}
       />
     );
+  }
+  if (id === 'actor') {
+    return <ActorBaseCard project={project} onChange={onUpdateWeapon} />;
   }
   return (
     <RecordEditor

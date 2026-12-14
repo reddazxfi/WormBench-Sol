@@ -41,6 +41,7 @@ import { DEFAULT_BEAM, applyBeamHoldDefaults, isHoldFireModeUnmodified } from '.
 import { DEFAULT_TERRAIN_STAMP } from '../src/data/terrainStamp';
 import { DEFAULT_FLIGHT_TRAIL } from '../src/data/flightTrail';
 import { DEFAULT_MUZZLE_FLASH } from '../src/data/muzzleFlash';
+import { DEFAULT_COLLISION_EFFECT, DEFAULT_COLLISION_IMPACT } from '../src/data/collisionEffects';
 import { scanLua } from '../src/utils/modLib/luaTable';
 import { splitModule } from '../src/utils/modLib/splitModule';
 import { ownOutputOf } from '../src/utils/modLib/ownOutput';
@@ -66,7 +67,7 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     id: 'wfws.check.edges',
     name: 'Edges',
     based_on: 'stock.grenade',
-    defaults: { ammo: 1, delay: 0, crateChance: 0, cratePool: 'default', afterFire: 'end_turn' },
+    defaults: { ammo: 1, delay: 0, crateChance: 0, crateType: 'weapon', afterUse: 'end' },
     fireType: 'power',
     hold: { enabled: false } as WeaponProject['hold'],
     donorBaseline: stockDonorBaseline('grenade'),
@@ -4010,6 +4011,260 @@ local afterHook = 42`;
     'a stalled herd override is dropped on a record that is not placed',
     !staleLua.includes('herd ='),
     staleLua,
+  );
+}
+
+// ---- firing pose edits without duplicate flashFile + beam spread jitter ----
+{
+  const recoilBeamProj = makeProject({
+    name: 'Beam Machine Gun',
+    slot: 'uzi',
+    based_on: 'stock.uzi',
+    donorBaseline: stockDonorBaseline('uzi'),
+    fireType: 'beam',
+    beam: { ...DEFAULT_BEAM, enabled: true, growFrames: 0, holdFrames: 2, fadeFrames: 2 },
+    fireSequence: {
+      ...DEFAULT_FIRE_SEQUENCE,
+      enabled: true,
+      engine: 'timed',
+      count: 6,
+      intervalMs: 60,
+      burstSize: 1,
+      spreadDeg: 14,
+    },
+    hold: {
+      ...DEFAULT_IMPORT_HOLD,
+      enabled: true,
+      sheet: '',
+      sheetFile: new File([new Uint8Array(64)], 'hold.png', { type: 'image/png' }),
+      sheetWidth: 64,
+      sheetHeight: 64,
+      frames: 2,
+      fps: 15,
+      weapRadius: 6,
+      weapRotation: 0,
+      scale: 1,
+      handType: 'mid',
+      handRadius: 10,
+      handRotation: 0,
+      handScale: 1,
+      drawHand: true,
+      fireWeapRadius: -2,
+    } as WeaponProject['hold'],
+  });
+  const recoilLua = generateLuaCode(recoilBeamProj);
+  const recoilToml = generateModToml(recoilBeamProj);
+  const recoilLint = checkLua(recoilLua, { mode: 'module' }).filter(
+    (r) => r.severity === 'error',
+  );
+  const recoilScan = scanLua(recoilLua);
+  const recoilParsed = await readBundleFeatures({
+    weapon: {
+      bundleId: 'edges',
+      bundleName: 'Edges',
+      bundleDir: '',
+      dependencies: autoDependenciesForProject(recoilBeamProj).map((d) => d.id),
+      spriteDecls: {},
+      componentId: recoilBeamProj.id,
+      name: recoilBeamProj.name,
+      modulePath: 'weapons/edges.lua',
+      source: recoilScan.calls['wa.weapons.replace'],
+    },
+    files: [],
+    moduleText: recoilLua,
+    mappedPackArt: {},
+    digging: false,
+  });
+  const holdSpriteMatches = recoilToml.match(/\[sprites\."sprites\/[^"]+\/hold\.png"\]/g) ?? [];
+  check(
+    'hold firing overrides without flashFile reuse hold sheet with hide_main=true, pass jitter_rad on single-pellet spread beam, declare sprite once, and round-trip cleanly',
+    recoilLua.includes('hide_main = true,') &&
+      recoilLua.includes('weap_radius = -2,') &&
+      recoilLua.includes('on_discharge = function(w, b) sb.hold_trigger(w, "fire", 4, b and b.jitter_rad) end,') &&
+      holdSpriteMatches.length === 1 &&
+      recoilLint.length === 0 &&
+      recoilParsed.project.hold?.flashFile === undefined &&
+      recoilParsed.project.hold?.fireWeapRadius === -2 &&
+      (recoilParsed.project.carriedLua?.hooks?.length ?? 0) === 0,
+    `${recoilLua}\n---\n${JSON.stringify(recoilLint)}\n---\n${JSON.stringify(recoilParsed.project.hold)}`,
+  );
+
+  const jitterOnlyBeamProj = makeProject({
+    name: 'Jitter Only Beam',
+    slot: 'uzi',
+    based_on: 'stock.uzi',
+    donorBaseline: stockDonorBaseline('uzi'),
+    fireType: 'beam',
+    beam: { ...DEFAULT_BEAM, enabled: true, growFrames: 0, holdFrames: 2, fadeFrames: 2 },
+    fireSequence: {
+      ...DEFAULT_FIRE_SEQUENCE,
+      enabled: true,
+      engine: 'timed',
+      count: 4,
+      intervalMs: 60,
+      burstSize: 1,
+      spreadDeg: 12,
+    },
+    hold: {
+      ...DEFAULT_IMPORT_HOLD,
+      enabled: true,
+      sheet: '',
+      sheetFile: new File([new Uint8Array(64)], 'hold.png', { type: 'image/png' }),
+      sheetWidth: 64,
+      sheetHeight: 32,
+      frames: 1,
+      fps: 15,
+      weapRadius: 6,
+      weapRotation: 0,
+      scale: 1,
+      handType: 'mid',
+      handRadius: 10,
+      handRotation: 0,
+      handScale: 1,
+      drawHand: true,
+    } as WeaponProject['hold'],
+  });
+  const jitterOnlyLua = generateLuaCode(jitterOnlyBeamProj);
+  check(
+    'sequenced beam with single-pellet spread + hold without flashFile or fire overrides still passes jitter_rad via on_discharge',
+    jitterOnlyLua.includes('on_discharge = function(w, b) sb.hold_trigger(w, "fire", 4, b and b.jitter_rad) end,') &&
+      jitterOnlyLua.includes('on_end = function(w, _, interrupted) if interrupted then sb.hold_trigger(w, "stop") end end,'),
+    jitterOnlyLua,
+  );
+}
+
+// ---- Collision Effects (Impact card) ---------------------------------------
+{
+  const offProj = makeProject({
+    collisionEffect: { ...DEFAULT_COLLISION_EFFECT, enabled: false },
+  });
+  const offLua = generateLuaCode(offProj);
+  check(
+    'collisionEffect disabled emits no IMPACT block and no wf.sdk dependency',
+    !offLua.includes('IMPACT') &&
+      !offLua.includes('missile_contact') &&
+      !autoDependenciesForProject(offProj).some((d) => d.id === 'wf.sdk'),
+    offLua,
+  );
+
+  const bazookaBase = stockDonor('bazooka') as Partial<WeaponProject>;
+  const mainProj: WeaponProject = {
+    ...(bazookaBase as WeaponProject),
+    id: 'wfws.check.impact_bazooka',
+    name: 'Impact Bazooka',
+    based_on: 'stock.bazooka',
+    defaults: { ammo: 1, delay: 0, crateChance: 0, crateType: 'weapon', afterUse: 'end' },
+    fireType: 'power',
+    hold: { enabled: false } as WeaponProject['hold'],
+    donorBaseline: stockDonorBaseline('bazooka'),
+    action: 'none',
+    burst: 'nothing',
+    customSprites: {},
+    recordOverrides: {
+      ...(bazookaBase.recordOverrides ?? {}),
+      'missile.ends_on_contact.land': true,
+      'missile.ends_on_contact.worms': true,
+      'missile.ends_on_contact.worms_normal': true,
+      'missile.ends_on_contact.mines': true,
+    },
+    collisionEffect: {
+      ...DEFAULT_COLLISION_EFFECT,
+      enabled: true,
+      scope: 'main',
+      limit: 5,
+      keepSpeedPct: 85,
+      minSpeed: 2.5,
+      triggers: { land: true, worms: true, objects: false },
+      impact: {
+        ...DEFAULT_COLLISION_IMPACT,
+        enabled: true,
+        sound: 70,
+        fireSpawn: { enabled: true, count: 4, durationMs: 2500, damage: 20, upPower: 100, vy: 4 },
+      },
+      spawnClusters: { enabled: true, count: 2 },
+    },
+    body: {
+      ...DEFAULT_BODY,
+      ...(bazookaBase.body ?? {}),
+      clustlet: { ...DEFAULT_CLUSTLET, count: 4, damage: 18 },
+    },
+    explosionEffect: { ...DEFAULT_EXPLOSION_EFFECT, enabled: true, radius: 55 },
+    emitter: { ...DEFAULT_EMITTER, enabled: true, anchor: 'round' },
+    ribbonTrail: { enabled: true, max: 10, every: 1, vanish: 2, coreWidth: 3, glowWidth: 6, color: '#ffffff', target: 'main', noise: 0, rainbow: false },
+  };
+  const mainLua = generateLuaCode(mainProj);
+  const mainLint = checkLua(mainLua, { mode: 'module' }).filter((r) => r.severity === 'error');
+  const mainDeps = autoDependenciesForProject(mainProj).map((d) => d.id);
+  check(
+    'collisionEffect main emits IMPACT, limit=5, alive & bit guard, bounce overrides, impact_fx/owner/clusters, impact_carriers guards, wf.sdk, and 0 Lua errors',
+    mainLua.includes('limit = 5,') &&
+      mainLua.includes('if not m.alive then return end') &&
+      mainLua.includes('if IMPACT.scope == "main" and is_bit then return end') &&
+      mainLua.includes('max_bounces = 5,') &&
+      mainLua.includes('contact_sides = 31,') &&
+      mainLua.includes('action = "bounce",') &&
+      mainLua.includes('wa.sound.play({ x = x, y = y }, 70)') &&
+      mainLua.includes('local owner = impact_owner(m.team)') &&
+      mainLua.includes('wa.fire.spawn({') &&
+      mainLua.includes('impact_carriers[cid] = true') &&
+      mainLua.includes('if ev.missile and impact_carriers[ev.missile] then impact_carriers[ev.missile] = nil; return end') &&
+      mainLua.includes('if impact_carriers[m.id] then return end') &&
+      mainDeps.includes('wf.sdk') &&
+      mainLint.length === 0,
+    `${JSON.stringify(mainLint)}\n---\n${mainLua}`,
+  );
+
+  const fxOffClusterProj = makeProject({
+    collisionEffect: {
+      ...DEFAULT_COLLISION_EFFECT,
+      enabled: true,
+      scope: 'clusters',
+      limit: 0,
+      triggers: { land: true, worms: false, objects: true },
+      impact: { ...DEFAULT_COLLISION_IMPACT, enabled: false },
+      spawnClusters: { enabled: true, count: 2 },
+    },
+    body: {
+      ...DEFAULT_BODY,
+      clustlet: { ...DEFAULT_CLUSTLET, count: 3, damage: 15, bounces: 3, contact: 'impact' },
+    },
+  });
+  const fxOffLua = generateLuaCode(fxOffClusterProj);
+  const fxOffDeps = autoDependenciesForProject(fxOffLua.length ? fxOffClusterProj : fxOffClusterProj).map((d) => d.id);
+  const fxOffLint = checkLua(fxOffLua, { mode: 'module' }).filter((r) => r.severity === 'error');
+  check(
+    'collisionEffect scope=clusters + impact.enabled=false + limit=0 omits wf.sdk and fx.burst, configures clusters.bit bounce, and passes checkLua',
+    fxOffLua.includes('limit = 0,') &&
+      fxOffLua.includes('scope = "clusters",') &&
+      !fxOffLua.includes('local function impact_fx') &&
+      !fxOffDeps.includes('wf.sdk') &&
+      fxOffLua.includes('impact_carriers[cid] = true') &&
+      fxOffLint.length === 0,
+    `${JSON.stringify(fxOffLint)}\nDeps: ${fxOffDeps.join(',')}\n---\n${fxOffLua}`,
+  );
+
+  const bothProj = makeProject({
+    collisionEffect: {
+      ...DEFAULT_COLLISION_EFFECT,
+      enabled: true,
+      scope: 'both',
+      limit: 0,
+      triggers: { land: true, worms: true, objects: true },
+      impact: { ...DEFAULT_COLLISION_IMPACT, enabled: true, sound: 'default' },
+      spawnClusters: { enabled: false, count: 1 },
+    },
+    body: {
+      ...DEFAULT_BODY,
+      clustlet: { ...DEFAULT_CLUSTLET, count: 2, bounces: 4, contact: 'impact' },
+    },
+  });
+  const bothLua = generateLuaCode(bothProj);
+  check(
+    'collisionEffect scope=both overrides both main and clusters.bit to bounce and emits no impact_clusters',
+    bothLua.includes('scope = "both",') &&
+      !bothLua.includes('local function impact_clusters') &&
+      bothLua.includes('wa.random(69, 71)'),
+    bothLua,
   );
 }
 

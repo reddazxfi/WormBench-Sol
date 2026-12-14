@@ -16,6 +16,7 @@
  *  - `fire_sequence` is hidden graphically when Thrown Mine is enabled, while
  *    legacy `fireSequence` + `mineLaunch` generation/import paths stay intact.
  */
+import fs from 'node:fs';
 import {
   DEFAULT_ARM_MS,
   DEFAULT_DAMAGE,
@@ -143,14 +144,14 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   });
   const lua = generateLuaCode(project);
   check(
-    'does not require wfws_firing for standalone thrown mine',
-    !lua.includes('require("wf-lib/wfws_firing")'),
+    'requires wfws_firing for thrown mine',
+    lua.includes('require("wf-lib/wfws_firing")'),
     lua,
   );
   const toml = generateModToml(project);
   check(
-    'does not require wfws.sdk in the manifest',
-    !/^dependencies\s*=\s*\[[^\]]*"wfws\.sdk"/m.test(toml),
+    'requires wfws.sdk in the manifest',
+    /^dependencies\s*=\s*\[[^\]]*"wfws\.sdk"/m.test(toml),
     toml,
   );
   const deps = /^dependencies\s*=\s*\[([^\]]*)\]/m.exec(toml)?.[1] ?? '';
@@ -165,13 +166,9 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     JSON.stringify(depFindings),
   );
   check(
-    'emits inline lockstep spawn_mine helper and throws from on_fire',
-    lua.includes('local function spawn_mine(ev, spec)') &&
-      lua.includes('wa.mines.spawn') &&
-      lua.includes('wa.math.sin') &&
-      lua.includes('wa.math.cos') &&
-      !/(?<!wa\.)math\.(?:sin|cos|atan|random|randomseed)\b/.test(lua) &&
-      lua.includes('spawn_mine(ev, MINE)'),
+    'throws via firing.mines(ev, MINE) without inline spawn_mine boilerplate',
+    !lua.includes('local function spawn_mine(ev, spec)') &&
+      lua.includes('firing.mines(ev, MINE)'),
     lua,
   );
   check('declares MINE', lua.includes('local MINE = {'), lua);
@@ -282,10 +279,10 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   });
   const powerPanels = buildWorkbenchPanels(powerWithMine).map((p) => p.id);
   check(
-    'power + Thrown Mine hides flight, missile, action, burst, sprite, fire_sequence and keeps loadout, hold, effects',
+    'power + Thrown Mine hides flight, missile, action, burst, sprite and keeps loadout, hold, fire_sequence, effects',
     buildWorkbenchPanels(powerNoMine).some((p) => p.id === 'fire_sequence') &&
       buildWorkbenchPanels(powerNoMine).some((p) => p.id === 'flight') &&
-      !powerPanels.includes('fire_sequence') &&
+      powerPanels.includes('fire_sequence') &&
       !powerPanels.includes('flight') &&
       !powerPanels.includes('missile') &&
       !powerPanels.includes('action') &&
@@ -304,9 +301,9 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     }),
   ).map((p) => p.id);
   check(
-    'hitscan + Thrown Mine hides flight & fire_sequence while keeping gun (Firearm Specs), hold, loadout, effects',
+    'hitscan + Thrown Mine hides flight while keeping gun (Firearm Specs), hold, loadout, fire_sequence, effects',
     !uziPanels.includes('flight') &&
-      !uziPanels.includes('fire_sequence') &&
+      uziPanels.includes('fire_sequence') &&
       uziPanels.includes('gun') &&
       uziPanels.includes('hold') &&
       uziPanels.includes('loadout') &&
@@ -387,8 +384,8 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   const fxToml = generateModToml(fxMine);
   const fxFindings = checkLua(fxLua, { mode: 'module' });
   check(
-    'power thrown mine + Emitter + Ribbon Trail + Custom Explosion emits inline wiring without wfws.sdk or Lua errors',
-    !/^dependencies\s*=\s*\[[^\]]*"wfws\.sdk"/m.test(fxToml) &&
+    'power thrown mine + Emitter + Ribbon Trail + Custom Explosion emits on_mine_spawned with wfws.sdk + wf.sdk and 0 Lua errors',
+    /^dependencies\s*=\s*\[[^\]]*"wfws\.sdk"/m.test(fxToml) &&
       /^dependencies\s*=\s*\[[^\]]*"wf\.sdk"/m.test(fxToml) &&
       fxLua.includes('local function emitter_for(') &&
       fxLua.includes('fx.emitter(mspec)') &&
@@ -396,7 +393,8 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
       fxLua.includes('trail.sample(tkey, lx, ly') &&
       fxLua.includes('local function trigger_explosion_fx(x, y, owner)') &&
       fxLua.includes('blast.explode{') &&
-      fxLua.includes('args.damage = 0') &&
+      fxLua.includes('damage = 0') &&
+      fxLua.includes('on_mine = on_mine_spawned,') &&
       fxLua.includes('trigger_explosion_fx(lx, ly, worm)') &&
       !fxLua.includes('on_place =') &&
       fxFindings.filter((f) => f.severity === 'error').length === 0,
@@ -464,12 +462,11 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   const launcherLua = generateLuaCode(launcher);
   const launcherToml = generateModToml(launcher);
   check(
-    'power + timed fireSequence emits MINE + forward spawn_mine before SEQ with fire_fn calling spawn_mine and no nested projectile',
+    'power + timed fireSequence emits MINE before SEQ with fire_fn calling firing.mines and no nested projectile',
     launcherLua.includes('local MINE = {') &&
-      launcherLua.includes('local spawn_mine') &&
       launcherLua.includes('local SEQ = {') &&
       launcherLua.indexOf('local MINE = {') < launcherLua.indexOf('local SEQ = {') &&
-      launcherLua.includes('fire_fn = function(shot_ev) spawn_mine(shot_ev, MINE) end,') &&
+      launcherLua.includes('fire_fn = function(shot_ev) firing.mines(shot_ev, MINE) end,') &&
       launcherLua.includes('firing.sequence(ev, SEQ)') &&
       launcherLua.includes('scale_by_power = true,') &&
       launcherLua.includes('damage = 60') &&
@@ -534,14 +531,14 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   const uziToml = generateModToml(uzi);
   const uziMineDecl = /local MINE = \{[\s\S]*?\n    \}/.exec(uziLua)?.[0] ?? '';
   check(
-    'hitscan + native fireSequence emits zeroed gun cadence + MINE + spawn_mine(ev, MINE) and omits standoff=0',
+    'hitscan + native fireSequence emits zeroed gun cadence + MINE + firing.mines(ev, MINE) and omits standoff=0',
     uziLua.includes('bullets = 6,') &&
       uziLua.includes('shot_interval_ms = 60,') &&
       uziLua.includes('damage = 0,') &&
       uziMineDecl.includes('local MINE = {') &&
       !uziLua.includes('local PAYLOAD = {') &&
       !uziMineDecl.includes('standoff =') &&
-      uziLua.includes('spawn_mine(ev, MINE)') &&
+      uziLua.includes('firing.mines(ev, MINE)') &&
       uziLua.includes('damage = 25'),
     uziLua,
   );
@@ -655,7 +652,7 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     const againMineDecl = /local MINE = \{[\s\S]*?\n    \}/.exec(again)?.[0] ?? '';
     check(
       're-exporting throws the same mine',
-      again.includes('spawn_mine(ev, MINE)') &&
+      again.includes('firing.mines(ev, MINE)') &&
         againMineDecl.includes('speed = 18,') &&
         !againMineDecl.includes('scale_by_power') &&
         againMineDecl.includes('arm = 250') &&
@@ -687,12 +684,12 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     check('default-fuse thrown mine bundle reads back', false);
   } else {
     const recImp = await importBundleWeapon(recWep, recFiles);
-    const recLua = recFiles[1].text;
+    const firingSdkLua = fs.readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_firing.lua', 'utf8');
     check(
-      'emit_one_mine separates in-movement spawns when worm velocity closes on launch',
-      recLua.includes('local close = (wvx - vx) * ux + (wvy - vy) * uy') &&
-        recLua.includes('bx = bx + ux * (standoff + extra)'),
-      recLua,
+      'wfws_firing emit_one_mine separates in-movement spawns when worm velocity closes on launch',
+      firingSdkLua.includes('local close = (wvx - vx) * ux + (wvy - vy) * uy') &&
+        firingSdkLua.includes('base_x = base_x + ux * (standoff + extra)'),
+      firingSdkLua.slice(0, 300),
     );
     check(
       'default-fuse thrown mine round-trips fuseStart=record with stock mine defaults',

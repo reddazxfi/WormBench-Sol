@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { bitActionOf, visibleRecordTabs, type RecordTabId } from '../data/recordTabs';
 import { bitBuilderMode } from '../data/spriteBuilder';
+import { mergeCollisionEffectConfig, supportsCollisionEffect } from '../data/collisionEffects';
 import { fireSequenceMissileActive } from '../data/fireSequence';
 import { FIRE_SUBTYPES, fireSubtypeLabel } from '../data/fireSubtypes';
 import { PackSpriteUpload } from './PackSpriteUpload';
@@ -1372,6 +1373,15 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               })}
             </div>
 
+            {project.collisionEffect?.enabled &&
+              supportsCollisionEffect(project) &&
+              mergeCollisionEffectConfig(project.collisionEffect).scope !== 'clusters' &&
+              project.action !== 'bounce' && (
+                <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+                  {__t('Impact effect is enabled: export sets action = "bounce", max_bounces, and contact_sides = 31.')}
+                </div>
+              )}
+
             {(!project.action || project.action === 'none') && (
               <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
 {__t("Unguided ballistic arc, detonates immediately on impact or when the fuse expires.")}
@@ -1426,28 +1436,72 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <TooltipLabel
-                      label={__t("Max Bounces")}
-                      code="missile.bounce.max_bounces"
-                      desc={__t("Detonate after this many bounces. 0 keeps the normal fuse timer.")}
-                    />
-                    <NumberInput
-                      min={0}
-                      max={20}
-                      value={field('missile.bounce.max_bounces', 0)}
-                      onChange={(e) => updateOverride('missile.bounce.max_bounces', Number(e.target.value))}
-                      className={inputClass}
-                    />
-                  </div>
+                  {(() => {
+                    const impactOwnsMain =
+                      !!project.collisionEffect?.enabled &&
+                      supportsCollisionEffect(project) &&
+                      mergeCollisionEffectConfig(project.collisionEffect).scope !== 'clusters';
+                    const impactCfg = impactOwnsMain
+                      ? mergeCollisionEffectConfig(project.collisionEffect)
+                      : null;
+                    return (
+                      <>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <TooltipLabel
+                              label={__t("Max Bounces")}
+                              code="missile.bounce.max_bounces"
+                              desc={__t("Detonate after this many bounces. 0 keeps the normal fuse timer.")}
+                            />
+                            {impactOwnsMain && (
+                              <span className="mb-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                                {__t("set by Impact")}
+                              </span>
+                            )}
+                          </div>
+                          <NumberInput
+                            min={0}
+                            max={50}
+                            disabled={impactOwnsMain}
+                            value={impactCfg ? impactCfg.limit : field('missile.bounce.max_bounces', 0)}
+                            onChange={(e) => updateOverride('missile.bounce.max_bounces', Number(e.target.value))}
+                            className={inputClass}
+                          />
+                        </div>
 
-                  {numField('missile.bounce.sound', 'Bounce Sound', 0, 'Native sound ID played on bounce (0 = silent).')}
-                  {numField(
-                    'missile.bounce.contact_sides',
-                    'Counted Impact Sides',
-                    0,
-                    'Native side mask controlling which hit directions count toward Max Bounces or contact blasts.'
-                  )}
+                        {numField('missile.bounce.sound', 'Bounce Sound', 0, 'Native sound ID played on bounce (0 = silent).')}
+                        {impactOwnsMain ? (
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <TooltipLabel
+                                label={__t("Counted Impact Sides")}
+                                code="missile.bounce.contact_sides"
+                                desc={__t("Native side mask controlling which hit directions count toward Max Bounces or contact blasts.")}
+                              />
+                              <span className="mb-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                                {__t("set by Impact")}
+                              </span>
+                            </div>
+                            <NumberInput
+                              min={0}
+                              max={31}
+                              disabled
+                              value={31}
+                              onChange={() => {}}
+                              className={inputClass}
+                            />
+                          </div>
+                        ) : (
+                          numField(
+                            'missile.bounce.contact_sides',
+                            'Counted Impact Sides',
+                            0,
+                            'Native side mask controlling which hit directions count toward Max Bounces or contact blasts.'
+                          )
+                        )}
+                      </>
+                    );
+                  })()}
                   {numField(
                     'missile.bounce.extra_reverse_chance_pct',
                     'Extra Rebound Chance',
@@ -2170,8 +2224,64 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         {bitNum('bounciness', 'Bit Bounciness', 'clusters.bit.bounce.bounciness', 0, '0 matches standard grenade bounciness.', { min: 0, max: 100 })}
                         {bitNum('bounce_terrain_keep_speed_pct', 'Speed Kept on Bounce', 'clusters.bit.bounce.terrain_keep_speed_pct', 75, 'Velocity preserved when bouncing off terrain.', { min: 0, max: 100, unit: '%' })}
-                        {bitNum('bounces', 'Max Bounces', 'clusters.bit.bounce.max_bounces', 0, 'Detonate on Nth bounce (0 keeps normal fuse timing).', { min: 0, max: 20 })}
-                        {bitNum('bounce_contact_sides', 'Counted Impact Sides', 'clusters.bit.bounce.contact_sides', 0, 'Native side mask for bounce limit and contact blasts.')}
+                      {(() => {
+                        const impactOwnsBits =
+                          !!project.collisionEffect?.enabled &&
+                          supportsCollisionEffect(project) &&
+                          mergeCollisionEffectConfig(project.collisionEffect).scope !== 'main';
+                        const impactCfg = impactOwnsBits
+                          ? mergeCollisionEffectConfig(project.collisionEffect)
+                          : null;
+                        return impactOwnsBits && impactCfg ? (
+                          <>
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <TooltipLabel
+                                  label={__t('Max Bounces')}
+                                  code="clusters.bit.bounce.max_bounces"
+                                  desc={__t('Detonate on Nth bounce (0 keeps normal fuse timing).')}
+                                />
+                                <span className="mb-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                                  {__t('set by Impact')}
+                                </span>
+                              </div>
+                              <NumberInput
+                                min={0}
+                                max={50}
+                                disabled
+                                value={impactCfg.limit}
+                                onChange={() => {}}
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <TooltipLabel
+                                  label={__t('Counted Impact Sides')}
+                                  code="clusters.bit.bounce.contact_sides"
+                                  desc={__t('Native side mask for bounce limit and contact blasts.')}
+                                />
+                                <span className="mb-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                                  {__t('set by Impact')}
+                                </span>
+                              </div>
+                              <NumberInput
+                                min={0}
+                                max={31}
+                                disabled
+                                value={31}
+                                onChange={() => {}}
+                                className={inputClass}
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            {bitNum('bounces', 'Max Bounces', 'clusters.bit.bounce.max_bounces', 0, 'Detonate on Nth bounce (0 keeps normal fuse timing).', { min: 0, max: 20 })}
+                            {bitNum('bounce_contact_sides', 'Counted Impact Sides', 'clusters.bit.bounce.contact_sides', 0, 'Native side mask for bounce limit and contact blasts.')}
+                          </>
+                        );
+                      })()}
                         {bitNum('bounce_extra_reverse_chance_pct', 'Extra Rebound Chance', 'clusters.bit.bounce.extra_reverse_chance_pct', 0, 'Chance for an extra horizontal direction flip.', { min: 0, max: 100, unit: '%' })}
                       </div>
 

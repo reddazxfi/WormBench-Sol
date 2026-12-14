@@ -148,7 +148,6 @@
   "Stock trail sprite emitted behind the meteor (0 or blank disables it).": "Sprite de estela estándar emitido detrás del meteoro (0 o vacío lo desactiva).",
   "Stock trail sprite emitted while homing.": "Sprite de estela estándar emitido durante el teledirigido.",
   "Strike & Bombs": "Ataque y bombas",
-  "Subtype selector for special weapons and utilities.": "Selector de subtipo para armas especiales y utilidades.",
   "Successive generations each flame sheds. 0 keeps only the first flames, as the stock Flame Thrower does.": "Generaciones sucesivas que emite cada llama. 0 conserva solo las primeras llamas, como el Flame Thrower estándar.",
   "Teleport Setup": "Configuración de teletransporte",
   "Terrain contacts before detonation (0 keeps the fuse timer).": "Contactos con el terreno antes de detonar (0 mantiene la mecha).",

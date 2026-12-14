@@ -14,6 +14,7 @@ import { DEFAULT_BURST_GLOW } from '../data/beam';
 import { takeoverMissileActive } from '../data/airstrike';
 import { fireSequenceMissileActive } from '../data/fireSequence';
 import { supportsMineLaunch } from '../data/mineLaunch';
+import { actorBaseActive } from '../data/actorBase';
 import { bitBuilderMode } from '../data/spriteBuilder';
 import { DEFAULT_CUSTOM_SOUNDS, INTERVAL_PRESETS, SOUND_PRIORITIES } from '../data/soundPresets';
 import { ExplosionPreview } from './ExplosionPreview';
@@ -52,7 +53,8 @@ export function supportsRibbonTrail(project: WeaponProject): boolean {
     project.fireType === 'drop' ||
     takeoverMissileActive(project) ||
     fireSequenceMissileActive(project) ||
-    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project)) ||
+    actorBaseActive(project)
   );
 }
 
@@ -71,7 +73,8 @@ export function supportsExplosionEffect(project: WeaponProject): boolean {
     project.fireType === 'beam' ||
     takeoverMissileActive(project) ||
     fireSequenceMissileActive(project) ||
-    (!!project.mineLaunch?.enabled && supportsMineLaunch(project))
+    (!!project.mineLaunch?.enabled && supportsMineLaunch(project)) ||
+    actorBaseActive(project)
   );
 }
 

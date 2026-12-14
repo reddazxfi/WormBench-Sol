@@ -1365,6 +1365,112 @@ check(
 w_hg["state"] = "standing"
 step(1)
 
+# 20) sb.hold_trigger(w, "fire", ticks, aim_delta_rad) rotates both entry.fire and keep_firing hold_draw_aim
+# consistently in facing=+1 and facing=-1, and clears fire_aim_rad on expiry / stop.
+sb.hold(
+    build_ctx("w.jitter_fire"),
+    lua.table_from(
+        {
+            "weapon": "w.jitter_fire",
+            "sheet": "jf_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 60,
+            "cell_h": 60,
+            "frames": 1,
+            "weap_radius": 0,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": True,
+            "fire": lua.table_from(
+                {
+                    "sheet": "jf_hold.png",
+                    "cell_w": 60,
+                    "cell_h": 60,
+                    "frames": 1,
+                    "ticks": 4,
+                    "hide_main": True,
+                    "weap_radius": 0,
+                    "weap_rotation": 1.0,
+                    "weap_radial_rotation": 1.0,
+                    "hand": "hand.png",
+                    "hand_radius": 0,
+                    "draw_hand": False,
+                }
+            ),
+        }
+    ),
+)
+sb.hold(
+    build_ctx("w.jitter_aim"),
+    lua.table_from(
+        {
+            "weapon": "w.jitter_aim",
+            "sheet": "ja_hold.png",
+            "silent_sheet": "silent.png",
+            "cell_w": 60,
+            "cell_h": 60,
+            "frames": 1,
+            "weap_radius": 0,
+            "weap_rotation": 1.0,
+            "weap_radial_rotation": 1.0,
+            "hand": "hand.png",
+            "hand_radius": 0,
+            "draw_hand": False,
+            "keep_firing": True,
+        }
+    ),
+)
+
+
+def _quad_edge_angle(q):
+    return math.atan2(q["y2"] - q["y1"], q["x2"] - q["x1"])
+
+
+w_jfr = register_worm(make_worm_data(1910, "w.jitter_fire", aim=0.5, state="ready"))
+w_jfl_data = make_worm_data(1911, "w.jitter_fire", aim=0.5, state="ready")
+w_jfl_data["facing"] = -1
+w_jfl_data["x"] = 2000.0
+w_jfl = register_worm(w_jfl_data)
+w_ja = register_worm(make_worm_data(1912, "w.jitter_aim", aim=0.5, state="ready"))
+step(2)
+q_base_r = [q for q in QUADS if q["sprite"] == "jf_hold.png" and q["x1"] < 1500.0][0]
+q_base_l = [q for q in QUADS if q["sprite"] == "jf_hold.png" and q["x1"] > 1500.0][0]
+base_ang_r = _quad_edge_angle(q_base_r)
+ang_left_base = _quad_edge_angle(q_base_l)
+
+delta = 0.25
+sb.hold_trigger(FRESH(1910), "fire", 3, delta)
+sb.hold_trigger(FRESH(1911), "fire", 3, delta)
+sb.hold_trigger(FRESH(1912), "fire", 3, delta)
+step(1)
+jf_r = [q for q in QUADS if q["sprite"] == "jf_hold.png" and q["x1"] < 1500.0][0]
+jf_l = [q for q in QUADS if q["sprite"] == "jf_hold.png" and q["x1"] > 1500.0][0]
+ja_r = [q for q in QUADS if q["sprite"] == "ja_hold.png"][0]
+diff_fr = math.atan2(math.sin(_quad_edge_angle(jf_r) - base_ang_r), math.cos(_quad_edge_angle(jf_r) - base_ang_r))
+diff_ja = math.atan2(math.sin(_quad_edge_angle(ja_r) - base_ang_r), math.cos(_quad_edge_angle(ja_r) - base_ang_r))
+diff_fl = math.atan2(math.sin(_quad_edge_angle(jf_l) - ang_left_base), math.cos(_quad_edge_angle(jf_l) - ang_left_base))
+
+# Wait for 3-tick window to expire and verify angle restores to baseline
+step(3)
+jf_after = [q for q in QUADS if q["sprite"] == "jf_hold.png" and q["x1"] < 1500.0][0]
+diff_after = math.atan2(math.sin(_quad_edge_angle(jf_after) - base_ang_r), math.cos(_quad_edge_angle(jf_after) - base_ang_r))
+
+check(
+    "20a: hold_trigger(..., 'fire', ticks, delta) rotates entry.fire + keep_firing hold in facing=+1 and facing=-1, and restores after expiry/stop",
+    abs(diff_fr - delta) < 1e-4
+    and abs(diff_fr - diff_ja) < 1e-4
+    and abs(diff_fl - delta) < 1e-4
+    and abs(diff_after) < 1e-4,
+    f"diff_fr={diff_fr:.5f}, diff_ja={diff_ja:.5f}, diff_fl={diff_fl:.5f}, diff_after={diff_after:.5f}",
+)
+w_jfr["state"] = "standing"
+w_jfl["state"] = "standing"
+w_ja["state"] = "standing"
+step(1)
+
 print()
 if failures:
     print(f"FAILED ({len(failures)}):")

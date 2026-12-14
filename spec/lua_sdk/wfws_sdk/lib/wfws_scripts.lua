@@ -175,8 +175,8 @@ local function make_missile_role_filter(target_mode, role_fn)
         if r == nil then return false end
         role = (r == "main") and "main" or "bit"
         classified[mid] = role
-      elseif m.bit ~= nil then
-        role = m.bit and "bit" or "main"
+      elseif m.is_bit ~= nil then
+        role = m.is_bit and "bit" or "main"
         classified[mid] = role
       else
         local other_main = false
@@ -765,6 +765,32 @@ function M.contact_aura(spec)
     })
   end
 
+  function handle.attach_actor(target_actor, owner)
+    if not (target_actor and wa and wa.actors and wa.actors.spawn) then return end
+    local aid = target_actor.id
+    local real_owner = matching_worm(owner) or turn_worm()
+    local spawn_owner = real_owner or living_worm() or "none"
+    local src_key = "actor:" .. tostring(aid or frame_now())
+    wa.actors.spawn({
+      sprite = false,
+      visible = false,
+      x = 0,
+      y = 0,
+      gravity = 0,
+      persist = true,
+      drown = false,
+      owner = spawn_owner,
+      on = function(a)
+        if target_actor.alive == false or target_actor.dead == true then
+          forget_source(src_key)
+          a:remove()
+          return
+        end
+        scan_aura(src_key, target_actor.x, target_actor.y, real_owner, nil, frame_now(), aid)
+      end,
+    })
+  end
+
   return handle
 end
 
@@ -919,7 +945,11 @@ function M.owner_ride(opts)
       if not ride then
         if saw_missiles[mid] then return end
         saw_missiles[mid] = true
-        if is_bit and is_bit(mid) then return end
+        if is_bit then
+          if is_bit(mid) then return end
+        elseif m.is_bit == true then
+          return
+        end
         local w = turn_worm()
         if not w or worm_dead(w) then return end
         if not (w.take and w:take({ turn = "run", fire = false })) then return end

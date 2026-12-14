@@ -20,6 +20,8 @@ import {
   parseCustomIntervalsMs,
   supportsFireSequence,
 } from '../data/fireSequence';
+import { actorBaseActive } from '../data/actorBase';
+import { supportsMineLaunch } from '../data/mineLaunch';
 import { STOCK_WEAPONS } from '../data/stockWeapons';
 import { recordField } from '../utils/recordField';
 import { SoundUpload } from './EffectsCards';
@@ -48,6 +50,9 @@ const MISSILE_DONORS = STOCK_WEAPONS.filter((w) => w.family === 'missile');
 
 export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact = false }) => {
   const isBeam = project.fireType === 'beam';
+  const isActorBase = actorBaseActive(project);
+  const isThrownMine = !isActorBase && !!project.mineLaunch?.enabled && supportsMineLaunch(project);
+  const isExternalPayload = isThrownMine || isActorBase;
   const beam = isBeam ? mergeBeamConfig(project.beam) : null;
   const seq = mergeFireSequenceConfig(project.fireSequence);
   const sounds: CustomSoundsConfig = project.customSounds ?? DEFAULT_CUSTOM_SOUNDS;
@@ -556,30 +561,46 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               desc={
                 compact
                   ? undefined
-                  : seq.engine === 'native'
-                    ? 'Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.'
-                    : 'Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.'
+                  : isThrownMine
+                    ? 'Cadence, wind-up buffer, pellets, and spread for Thrown Mine (firing.mines). Launch speed, standoff, and offsets stay on Thrown Mine.'
+                    : isActorBase
+                      ? 'Cadence, wind-up buffer, pellets, and spread for Actor Base (spawn_actor_base). Launch speed, standoff, and offsets stay on the Actor card.'
+                      : seq.engine === 'native'
+                        ? 'Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.'
+                        : 'Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.'
               }
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div>
-                <TooltipLabel
-                  label={__t("Round Type")}
-                  code={seq.engine === 'native' ? 'launch / actor' : 'mode'}
-                  desc={__t("WA Projectiles spawns native projectiles using this weapon's payload record. Custom Lua Actors spawns script-driven sprites.")}
-                  htmlFor="seq-mode"
-                />
-                <select
-                  id="seq-mode"
-                  value={seq.mode}
-                  onChange={(e) => update({ mode: e.target.value as FireSequenceConfig['mode'] })}
-                  className={selectClass}
-                >
-                  <option value="missiles">{__t("WA Projectiles")}</option>
-                  <option value="actors">{__t("Custom Lua Actors")}</option>
-                </select>
+            {isExternalPayload && (
+              <div className="rounded-xl border border-sky-200/80 bg-sky-50/60 px-3.5 py-2 text-xs text-sky-950 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
+                {isThrownMine ? (
+                  <Rich text="Controlling cadence and burst spread for <strong>Thrown Mine</strong> (<code>firing.mines</code>). Launch speed, standoff, offsets, and power scaling come from the <strong>Thrown Mine</strong> card." />
+                ) : (
+                  <Rich text="Controlling cadence and burst spread for <strong>Actor Base</strong> (<code>spawn_actor_base</code>). Launch speed, standoff, offsets, and actor body settings come from <strong>Lua → Actor</strong>." />
+                )}
               </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {!isExternalPayload && (
+                <div>
+                  <TooltipLabel
+                    label={__t("Round Type")}
+                    code={seq.engine === 'native' ? 'launch / actor' : 'mode'}
+                    desc={__t("WA Projectiles spawns native projectiles using this weapon's payload record. Custom Lua Actors spawns script-driven sprites.")}
+                    htmlFor="seq-mode"
+                  />
+                  <select
+                    id="seq-mode"
+                    value={seq.mode}
+                    onChange={(e) => update({ mode: e.target.value as FireSequenceConfig['mode'] })}
+                    className={selectClass}
+                  >
+                    <option value="missiles">{__t("WA Projectiles")}</option>
+                    <option value="actors">{__t("Custom Lua Actors")}</option>
+                  </select>
+                </div>
+              )}
 
               {seqNum(
                 'seq-count',
@@ -629,7 +650,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 { min: seq.engine === 'native' ? 20 : 0, max: 5000, step: 20, unit: 'ms' },
               )}
 
-              {seqNum(
+              {!isExternalPayload && seqNum(
                 'seq-speed',
                 'Launch Velocity',
                 'speed',
@@ -638,7 +659,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 { min: 0, max: 100, step: 0.5, unit: 'px/f' },
               )}
 
-              {seqNum(
+              {!isExternalPayload && seqNum(
                 'seq-standoff',
                 'Muzzle Standoff',
                 'standoff',
@@ -647,7 +668,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 { min: 0, max: 200, unit: 'px' },
               )}
 
-              {seqNum(
+              {!isExternalPayload && seqNum(
                 'seq-offset-x',
                 'Muzzle Offset X',
                 'offset_x',
@@ -656,7 +677,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 { min: -100, max: 100, unit: 'px' },
               )}
 
-              {seqNum(
+              {!isExternalPayload && seqNum(
                 'seq-offset-y',
                 'Muzzle Offset Y',
                 'offset_y',
@@ -743,7 +764,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                     <span title={__t("Stops the remaining burst immediately if the worm swaps weapons or takes knockback.")}>{__t("Stop if Weapon Switched")}</span>
                   </label>
 
-                  {project.fireType === 'power' && (
+                  {!isExternalPayload && project.fireType === 'power' && (
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                       <input
                         id="seq-scale-power"
@@ -761,7 +782,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           </div>
 
           {/* Payload & Controls (Missiles) */}
-          {seq.mode === 'missiles' && (
+          {!isExternalPayload && seq.mode === 'missiles' && (
             <div className="space-y-3.5 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <SubSectionTitle
                 title={__t("Payload & Fuse Controls")}
@@ -850,7 +871,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           )}
 
           {/* Lockstep Click-to-Mark Homing */}
-          {seq.mode === 'missiles' && (
+          {!isExternalPayload && seq.mode === 'missiles' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SubSectionTitle
@@ -974,7 +995,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
           )}
 
           {/* Custom Lua Actor Settings */}
-          {seq.mode === 'actors' && (
+          {!isExternalPayload && seq.mode === 'actors' && (
             <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
               <SubSectionTitle
                 title={__t("Custom Lua Actor Settings")}

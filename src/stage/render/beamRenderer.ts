@@ -33,6 +33,16 @@ function hash01(seed: number): number {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
+/** Deterministic per-shot angular jitter in degrees for single-pellet spread beams. */
+export function beamShotJitterDeg(
+  shotIdx: number,
+  pellets: number,
+  spreadDeg: number,
+): number {
+  if (spreadDeg <= 0 || pellets > 1 || shotIdx < 0) return 0;
+  return (hash01(shotIdx * 97 + 13) * 2 - 1) * (spreadDeg * 0.5);
+}
+
 function hslToHex(hDeg: number, s = 0.9, l = 0.62): string {
   const h = ((hDeg % 360) + 360) % 360;
   const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -393,7 +403,7 @@ export function renderUnifiedBeam(
         spreadDeg > 0
           ? pellets > 1
             ? (p / (pellets - 1) - 0.5) * spreadDeg
-            : (hash01(s * 97 + 13) * 2 - 1) * (spreadDeg * 0.5)
+            : beamShotJitterDeg(s, pellets, spreadDeg)
           : 0;
 
       const ray = traceBeamRay(

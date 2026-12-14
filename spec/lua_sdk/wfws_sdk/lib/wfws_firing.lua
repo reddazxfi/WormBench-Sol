@@ -580,6 +580,71 @@ local function emit_one_actor(ev, spec, dx, dy)
   return wa.actors.spawn(args)
 end
 
+local function emit_one_mine(ev, spec, dx, dy)
+  local worm = ev and ev.worm
+  local speed = tonumber(spec and spec.speed) or 14
+  if spec and spec.scale_by_power and ev and ev.power ~= nil then
+    speed = speed * ev.power
+  end
+
+  local spread_deg = tonumber(spec and spec.spread_deg) or 0
+  if spread_deg > 0 then
+    local jitter_deg = rand_signed(spread_deg * 0.5)
+    dx, dy = rotate_vec(dx, dy, jitter_deg * DEG2RAD)
+  end
+
+  local vx = dx * speed
+  local vy = dy * speed
+  local sp = spec and spec.spread
+  if sp then
+    vx = vx + rand_signed(sp.x)
+    vy = vy + rand_signed(sp.y)
+  end
+
+  local base_x = (ev and ev.x) or (worm and worm.x) or 0
+  local base_y = (ev and ev.y) or (worm and worm.y) or 0
+  local off = spec and spec.offset
+  if off then
+    base_x = base_x + (tonumber(off.x) or 0)
+    base_y = base_y + (tonumber(off.y) or 0)
+  end
+  local standoff = tonumber(spec and spec.standoff) or 0
+  if standoff > 0 then
+    local vlen = math.sqrt(vx * vx + vy * vy)
+    local ux = vlen > 0.0001 and (vx / vlen) or dx
+    local uy = vlen > 0.0001 and (vy / vlen) or dy
+    -- Give the mine extra clearance when the throwing worm is moving toward it
+    -- so a fast-moving thrower does not immediately collide with its own mine.
+    local extra = 0
+    if worm then
+      local wvx = tonumber(worm.vx) or 0
+      local wvy = tonumber(worm.vy) or 0
+      local close = (wvx - vx) * ux + (wvy - vy) * uy
+      if close > 0 then extra = close * 2 end
+    end
+    base_x = base_x + ux * (standoff + extra)
+    base_y = base_y + uy * (standoff + extra)
+  end
+
+  if not (wa and wa.mines and wa.mines.spawn) then return nil end
+  local m = (spec and spec.mine) or {}
+  local args = { owner = worm or "none", x = base_x, y = base_y, vx = vx, vy = vy }
+  if m.arm ~= nil then args.arm = m.arm end
+  if m.fuse ~= nil then args.fuse = m.fuse end
+  if m.damage ~= nil then args.damage = m.damage end
+  if m.radius ~= nil then args.radius = math.max(1, m.radius) end
+  if m.dud_proof ~= nil then args.dud_proof = m.dud_proof end
+  if m.triggered ~= nil then args.triggered = m.triggered end
+  if m.terrain_keep_speed_pct ~= nil then args.terrain_keep_speed_pct = m.terrain_keep_speed_pct end
+
+  local ok, mine = pcall(wa.mines.spawn, args)
+  if not ok or not mine then return nil end
+  if spec and spec.on_mine then
+    spec.on_mine(mine, worm, mine.x or base_x, mine.y or base_y)
+  end
+  return mine
+end
+
 function M.launch(ev, spec, _internal_shot_idx)
   spec = spec or {}
   local worm = ev and ev.worm
@@ -616,6 +681,25 @@ function M.actor(ev, spec, _internal_shot_idx)
     if a then actors[#actors + 1] = a end
   end
   return actors[1], actors
+end
+
+function M.mines(ev, spec, _internal_shot_idx)
+  spec = spec or {}
+  local worm = ev and ev.worm
+  local shot_idx = _internal_shot_idx or bump_shot_counter(worm, spec.burst_reset_frames)
+  if spec.on_shot then spec.on_shot(shot_idx, worm, ev) end
+  play_shot_sound(worm, spec.sound, shot_idx)
+  local dx, dy = unit_dir_from_ev(ev, spec.aim_clamp)
+  local pellets = math.max(1, math.floor(tonumber(spec.pellets) or 1))
+  if pellets == 1 then
+    return emit_one_mine(ev, spec, dx, dy)
+  end
+  local mines = {}
+  for p = 1, pellets do
+    local mine = emit_one_mine(ev, spec, dx, dy)
+    if mine then mines[#mines + 1] = mine end
+  end
+  return mines[1], mines
 end
 
 -- ---------------------------------------------------------------------------
@@ -769,6 +853,7 @@ function M.sequence(ev, spec)
             vx = rdx,
             vy = rdy,
             spread_rad = spread_rad,
+            jitter_rad = (pellets <= 1) and spread_rad or 0,
             weapon = shot_ev.weapon,
             worm = shot_ev.worm,
             power = shot_ev.power,
@@ -779,6 +864,8 @@ function M.sequence(ev, spec)
       end
     elseif spec.mode == "actors" then
       M.actor(shot_ev, round_spec, shot_idx)
+    elseif spec.mode == "mines" then
+      M.mines(shot_ev, round_spec, shot_idx)
     else
       M.launch(shot_ev, round_spec, shot_idx)
     end
@@ -2761,6 +2848,7 @@ function M.beam(ev, spec)
     dx = dx,
     dy = dy,
     spread_rad = spread_rad,
+    jitter_rad = (ev and ev.jitter_rad ~= nil) and (tonumber(ev.jitter_rad) or 0) or spread_rad,
     ex = x0,
     ey = y0,
     len = 0,

@@ -35,6 +35,8 @@ import type { LuaRegistration, SplitModule } from './splitModule';
 export type OwnFeature =
   | 'ribbon-trail'
   | 'bit-explosion'
+  | 'collision-effect'
+  | 'collision-thrower'
   | 'interval-sound'
   | 'launch-sound'
   | 'fuse-sampler'
@@ -135,6 +137,19 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
     if (!declares(split, 'local SOUND = {')) return null;
     return 'missile_frame ticking sound_ticks and playing SOUND.path';
   },
+  'collision-effect': (registration, split) => {
+    if (registration.event !== 'missile_contact') return null;
+    if (!declares(split, 'local IMPACT = {')) return null;
+    if (!registration.handler.includes('IMPACT.min_speed')) return null;
+    return 'missile_contact using IMPACT table for custom bounce and FX';
+  },
+  'collision-thrower': (registration, split) => {
+    if (registration.event !== 'worm_message') return null;
+    if (!registration.options?.includes('WEAPON_RELEASED')) return null;
+    if (!declares(split, 'local IMPACT = {')) return null;
+    if (!registration.handler.includes('impact_thrower[')) return null;
+    return 'worm_message on WEAPON_RELEASED tracking impact_thrower';
+  },
   'launch-sound': (registration, split) => {
     if (registration.event !== 'worm_message') return null;
     if (!registration.options?.includes('WEAPON_RELEASED')) return null;
@@ -147,6 +162,8 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
 const PANELS: Record<OwnFeature, string> = {
   'ribbon-trail': 'ribbon trail',
   'bit-explosion': 'explosion burst',
+  'collision-effect': 'impact',
+  'collision-thrower': 'impact',
   'interval-sound': 'interval sound',
   'launch-sound': 'launch sound',
   'fuse-sampler': 'fuse sampler',

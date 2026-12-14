@@ -87,6 +87,7 @@ import { hitTestWorm, moveWormTo, presetCenter, type StageWormHit } from './layo
 import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
 import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
 import {
+  beamShotJitterDeg,
   renderContactAuraBeams,
   renderUnifiedBeam,
   type BeamAssetSheets,
@@ -124,6 +125,10 @@ import {
   type FlightTrajectorySample,
 } from './render/flightSpriteRenderer';
 import { mergeMineLaunchConfig, supportsMineLaunch } from '../data/mineLaunch';
+import { actorBaseActive, mergeActorArtConfig } from '../data/actorBase';
+import { simulateActorPlan } from './sim/actorSim';
+import { getCachedCanvas, setCachedCanvas, tintedAlphaSheet } from '../utils/sheetTint';
+import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import { recordField } from '../utils/recordField';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
@@ -464,6 +469,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     // A thrown or placed mine becomes a MineEntity in the engine, which always
     // draws the stock mine sheet, never the weapon's missile or grenade art.
     const stockMineImgRef = useRef<HTMLImageElement | null>(null);
+    const actorSpriteImgRef = useRef<HTMLImageElement | null>(null);
+    const actorStateImgsRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
     const stockMainHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
@@ -567,6 +574,19 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         stockSpritePreviewFor('mine')?.url,
         bump,
       );
+      actorSpriteImgRef.current = loadImg(
+        project.actorBase?.spriteMode === 'custom' ? project.actorBase.spritePreviewUrl : undefined,
+        bump,
+      );
+      const nextActorStateImgs = new Map<string, HTMLImageElement | null>();
+      for (const [k, st] of Object.entries(project.actorBase?.art?.states ?? {})) {
+        if (!st) continue;
+        const url = st.previewUrl ?? (st.sprite ? stockSpritePreviewFor(st.sprite)?.url : undefined);
+        if (url) {
+          nextActorStateImgs.set(k, loadImg(url, bump));
+        }
+      }
+      actorStateImgsRef.current = nextActorStateImgs;
       stockMainHomingImgRef.current = loadImg(
         stockSpritePreviewFor(recordField(project, 'missile.homing.sprite', ''))?.url,
         bump,
@@ -652,6 +672,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
     // ballistic arc. It still needs the full projectile plan (worms, terrain,
     // guide, timeline) so only the duplicate guide stroke is suppressed.
     const isThrownMine = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
+    const isActorBase = actorBaseActive(project);
 
     const aimClamp = project.hold?.aimClamp;
     const effectiveAimDeg = aimClamp?.enabled
@@ -714,6 +735,11 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       [isHitscan, project, effectiveAimDeg, facing, showWall, layout],
     );
 
+    const actorPlan = useMemo(
+      () => (isActorBase ? simulateActorPlan(project, effectiveAimDeg, facing, showWall, layout) : null),
+      [isActorBase, project, effectiveAimDeg, facing, showWall, layout],
+    );
+
     const flamePuffs = useMemo(
       () => (isFlame ? buildFlameStream(effectiveAimDeg, facing, layout) : []),
       [isFlame, effectiveAimDeg, facing, layout],
@@ -728,6 +754,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (beamPlan) return beamPlan.totalFrames;
       if (airPlan) return airPlan.endFrame;
       if (isMelee) return Math.max(48, (project.aimClip?.ticks || 24) + 28);
+      if (isActorBase && actorPlan) return actorPlan.totalFrames;
       // Let the throw arc, land, and sit before the loop restarts.
       if (isThrownMine) return 120;
       if (isHitscan) {
@@ -740,7 +767,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
       return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
-    }, [beamPlan, airPlan, isMelee, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, isThrownMine, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
+    }, [beamPlan, airPlan, isMelee, isActorBase, actorPlan, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, isThrownMine, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
  cycleFramesRef.current = cycleFrames;
  playingRef.current = playing;
  autoLoopRef.current = autoLoop;
@@ -827,6 +854,15 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           label = 'Flame Stream';
         } else if (isArmageddon) {
           label = 'Armageddon Shower';
+        } else if (isActorBase && actorPlan) {
+          const s = actorPlan.samples[Math.min(actorPlan.samples.length - 1, Math.max(0, Math.floor(tick)))];
+          if (s && s.explodeAge >= 0) label = 'Actor Detonated';
+          else if (s?.aiState === 'fly') label = 'Actor Flying';
+          else if (s?.aiState === 'orbit') label = 'Actor Orbiting';
+          else if (s?.aiState === 'chase') label = 'Actor Chasing';
+          else if (s?.aiState === 'jump') label = 'Actor Jumping';
+          else if (s?.aiState === 'walk') label = 'Actor Walking';
+          else label = 'Actor Active';
         } else if (isDrop) {
           label = project.body?.fuse ? __t('Timed Fuse') : __t('Proximity Mine');
         } else if (projPlan) {
@@ -867,6 +903,8 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       isDrop,
       projPlan,
       seqCfg,
+      isActorBase,
+      actorPlan,
       cycleFrames,
       project.body?.fuse,
       statusBus,
@@ -1043,6 +1081,11 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           ? simulateProjectilesPlan(effectiveAimDeg, facing, project, showWall, previewRole, stageLayout)
           : projPlan
         : null;
+      const activeActorPlan = actorPlan
+        ? draggingRef.current?.moved
+          ? simulateActorPlan(project, effectiveAimDeg, facing, showWall, stageLayout)
+          : actorPlan
+        : null;
       const craters: CraterHole[] = [];
       const ff = shotTick >= 0 ? shotTick - 6 : -99;
       const blastRadius = Math.max(20, Math.min(120, (Number(project.body.damage) || 45) * 1.15));
@@ -1116,7 +1159,12 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
             }
           }
         }
-      } else if (activeProjPlan && !isThrownMine && shotTick >= 0 && !project.terrainStamp?.enabled) {
+      } else if (isActorBase && activeActorPlan && shotTick >= 0 && activeActorPlan.explodeTick >= 0 && shotTick >= activeActorPlan.explodeTick) {
+        const bAge = shotTick - activeActorPlan.explodeTick;
+        if (bAge < 50) {
+          craters.push({ x: activeActorPlan.explodeX, y: activeActorPlan.explodeY, radius: blastRadius * 0.56 });
+        }
+      } else if (activeProjPlan && !isThrownMine && !isActorBase && shotTick >= 0 && !project.terrainStamp?.enabled) {
         const digLandCfg =
           project.digLand?.enabled && supportsDigLand(project)
             ? mergeDigLandConfig(project.digLand)
@@ -1358,6 +1406,268 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
       const ribbonOnMain = !!project.ribbonTrail?.enabled && ribbonTarget !== 'bit';
       const ribbonOnBits = !!project.ribbonTrail?.enabled && ribbonTarget !== 'main';
       const pxSheets = toPxExplosionSheets(fxAssets);
+      const sharedAuraCfg =
+        project.contactAura?.enabled && supportsContactAura(project)
+          ? mergeContactAuraConfig(project.contactAura)
+          : null;
+
+      const applyActorTargetHits = () => {
+        if (!isActorBase || !activeActorPlan || shotTick < 0) return;
+        const aTick = Math.min(activeActorPlan.samples.length - 1, Math.max(0, Math.floor(shotTick)));
+        const s = activeActorPlan.samples[aTick];
+        if (!s) return;
+        if (activeActorPlan.explodeTick >= 0 && shotTick >= activeActorPlan.explodeTick) {
+          const bAge = shotTick - activeActorPlan.explodeTick;
+          if (bAge < 24) {
+            const actorBlastR = Math.max(24, (Number(activeActorPlan.cfg.deathDamage) || 35) * 1.15 + 24);
+            for (const w of liveTargets) {
+              if (Math.hypot(w.x - activeActorPlan.explodeX, w.y - activeActorPlan.explodeY) <= actorBlastR) {
+                targetStates.set(w.id, {
+                  hurting: true,
+                  hurtAge: bAge,
+                  damageText: `-${Math.round(Number(activeActorPlan.cfg.deathDamage) || 35)}`,
+                  poisonDose: expOnMain ? expCfg.poisonPower : 0,
+                  tazed: expOnMain && expCfg.damageType === 'electric',
+                });
+              }
+            }
+          }
+          return;
+        }
+        if (!s.alive || !sharedAuraCfg || !sharedAuraCfg.worms) return;
+        for (const w of liveTargets) {
+          if (
+            Math.abs(w.x - s.x) <= sharedAuraCfg.radius + 14 &&
+            Math.abs(w.y - s.y) <= sharedAuraCfg.radius + 14
+          ) {
+            targetStates.set(w.id, {
+              hurting: true,
+              hurtAge: aTick % 14,
+              damageText: sharedAuraCfg.damage > 0 ? `-${sharedAuraCfg.damage}` : undefined,
+              tazed: sharedAuraCfg.kind === 'taze',
+            });
+            const backfill: { x: number; y: number }[] = [];
+            for (let k = 0; k <= auraBeamGrow; k += 1) {
+              const pt = activeActorPlan.samples[Math.max(0, aTick - k)] ?? s;
+              backfill.push({ x: pt.x, y: pt.y });
+            }
+            pushAuraBeam(`actor:0`, `w:${w.id}`, s.x, s.y, w.x, w.y, backfill);
+          }
+        }
+      };
+
+      const drawActorPreview = () => {
+        if (!isActorBase || !activeActorPlan || shotTick < 0) return;
+        const cfg = activeActorPlan.cfg;
+        const samples = activeActorPlan.samples;
+        const aTick = Math.min(samples.length - 1, Math.max(0, Math.floor(shotTick)));
+        const s = samples[aTick];
+        if (!s) return;
+
+        // Subtle dashed predicted path & detect radius guide
+        if (showGuides) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.32)';
+          ctx.lineWidth = 1.2 / cam.zoom;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          const pathLimit = activeActorPlan.explodeTick >= 0 ? activeActorPlan.explodeTick : samples.length - 1;
+          for (let i = 0; i <= pathLimit; i += 2) {
+            const pt = samples[i];
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+          if (s.alive && activeActorPlan.detectRadius > 0) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, activeActorPlan.detectRadius, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (s.alive) {
+          if (sharedAuraCfg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, sharedAuraCfg.radius + 6, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+            ctx.fill();
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+            ctx.lineWidth = 1.2 / cam.zoom;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (ribbonOnMain && project.ribbonTrail) {
+            renderRibbonTrail(
+              ctx,
+              samples,
+              aTick,
+              activeActorPlan.explodeTick >= 0 ? activeActorPlan.explodeTick : samples.length - 1,
+              project.ribbonTrail,
+              fxAssets,
+              tintCacheRef.current,
+            );
+          }
+
+          if (emitterCfg.enabled && emitterCfg.anchor === 'round') {
+            const dirDeg = (Math.atan2(s.vy, s.vx) * 180) / Math.PI;
+            const aSim = stepEmitterToTick(
+              emitterSimsRef.current,
+              'actor:0',
+              aTick,
+              emitterSig,
+              () => createPxEmitterSim(emitterCfg, s.x, s.y, dirDeg, 7001),
+              (sim, tIdx) => {
+                const pt = samples[Math.min(samples.length - 1, tIdx)] ?? s;
+                const d = (Math.atan2(pt.vy, pt.vx) * 180) / Math.PI;
+                stepPxEmitterSim(sim, emitterCfg, pt.x, pt.y, pt.vx, pt.vy, d, true, true, 7001);
+              },
+            );
+            activeEmitterSimIds.add('actor:0');
+            renderEmitterState(ctx, aSim, emitterCfg, fxAssets, tintCacheRef.current);
+          }
+
+          // Resolve state sprite using wfws_actor.lua fallback chain
+          const actorArt = mergeActorArtConfig(cfg.art);
+          const states = actorArt.states;
+          const mode = s.aiState;
+          const pickStateKey = (): keyof typeof states | undefined => {
+            if (mode in states && states[mode as keyof typeof states]) {
+              return mode as keyof typeof states;
+            }
+            if (mode === 'chase' || mode === 'orbit' || mode === 'dive' || mode === 'alert') {
+              for (const k of ['chase', 'fly', 'walk', 'idle'] as const) {
+                if (states[k]) return k;
+              }
+            } else if (mode === 'jump') {
+              for (const k of ['jump', 'walk', 'idle'] as const) {
+                if (states[k]) return k;
+              }
+            } else if (mode === 'walk' || mode === 'fly') {
+              if (states[mode]) return mode;
+              if (states.idle) return 'idle';
+            } else if (states.idle) {
+              return 'idle';
+            }
+            return undefined;
+          };
+          const resolvedKey = pickStateKey();
+          const stSpec = resolvedKey ? states[resolvedKey] : undefined;
+
+          const stateImg = resolvedKey ? actorStateImgsRef.current.get(resolvedKey) ?? null : null;
+          const customImg = cfg.spriteMode === 'custom' ? actorSpriteImgRef.current : null;
+          const chosenImg =
+            stateImg && stateImg.complete && stateImg.naturalWidth > 0
+              ? stateImg
+              : customImg && customImg.complete && customImg.naturalWidth > 0
+                ? customImg
+                : null;
+
+          if (chosenImg) {
+            const isStock =
+              stateImg === chosenImg &&
+              !stSpec?.previewUrl &&
+              !stSpec?.file &&
+              !!stSpec?.sprite &&
+              !!stockSpritePreviewFor(stSpec.sprite);
+            const stockMeta = isStock && stSpec?.sprite ? stockSpritePreviewFor(stSpec.sprite) : null;
+            const hintFrames =
+              stateImg === chosenImg
+                ? stSpec?.frames ?? stockMeta?.frames ?? 1
+                : cfg.spriteFrames;
+            const fps =
+              stateImg === chosenImg
+                ? stSpec?.fps ?? stockMeta?.fps ?? 12
+                : cfg.spriteFps;
+            const scale = stateImg === chosenImg ? stSpec?.scale ?? 1 : 1;
+            const strip = resolvePreviewSpriteStrip(
+              chosenImg.naturalWidth,
+              chosenImg.naturalHeight,
+              hintFrames,
+              { columns: 1 },
+            );
+            const rawFrame =
+              strip.frames > 1 ? Math.floor((Math.max(0, s.animAge) / 50) * Math.max(1, fps)) : 0;
+            const frame =
+              strip.frames > 1
+                ? mode === 'jump'
+                  ? Math.min(strip.frames - 1, rawFrame)
+                  : rawFrame % strip.frames
+                : 0;
+
+            let srcSheet: HTMLImageElement | HTMLCanvasElement = chosenImg;
+            if (cfg.teamColorMod) {
+              const tintKey = `actor_alpha_team0:${chosenImg.src}`;
+              let cached = getCachedCanvas(tintCacheRef.current, tintKey);
+              if (!cached) {
+                cached = tintedAlphaSheet(chosenImg, '#ff6447');
+                setCachedCanvas(tintCacheRef.current, tintKey, cached);
+              }
+              srcSheet = cached;
+            }
+
+            const drawSign = isStock ? -s.facing : s.facing;
+            let drawnDeg = s.angleDeg;
+            if (actorArt.rot === 'roam' && s.facing < 0) drawnDeg = -drawnDeg;
+            else if (actorArt.rot === 'direction' && s.facing < 0) drawnDeg = 180 - drawnDeg;
+
+            const dw = strip.cellW * scale;
+            const dh = strip.cellH * scale;
+            const oy = cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0;
+            const sx = strip.orientation === 'horizontal' ? frame * strip.cellW : 0;
+            const sy = strip.orientation === 'vertical' ? frame * strip.cellH : 0;
+
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(s.x, s.y + oy);
+            if (drawnDeg !== 0) ctx.rotate((drawnDeg * Math.PI) / 180);
+            ctx.scale(drawSign, 1);
+            ctx.drawImage(srcSheet, sx, sy, strip.cellW, strip.cellH, -dw / 2, -dh / 2, dw, dh);
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.fillStyle = cfg.teamColorMod ? '#ff6447' : '#38bdf8';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(s.facing * 12, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (s.explodeAge >= 0) {
+          if (expActive) {
+            renderExplosionBurst(
+              ctx,
+              activeActorPlan.explodeX,
+              activeActorPlan.explodeY,
+              s.explodeAge,
+              expCfg,
+              fxAssets,
+              tintCacheRef.current,
+            );
+          } else if (s.explodeAge < 28) {
+            const p = s.explodeAge / 28;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = Math.max(0, 1 - p);
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.arc(activeActorPlan.explodeX, activeActorPlan.explodeY, 12 + p * 44, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      };
 
       // ---------------------------------------------------------------------
       // ARCHETYPE A: BEAM
@@ -1366,8 +1676,13 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         const bf = shotTick >= 0 ? shotTick - 6 : -99;
         const isBuffering = bf >= 0 && bf < activeBeamPlan.firstWaitFrames;
         let lastFire = -1;
-        for (const df of activeBeamPlan.dispatchFrames) {
-          if (bf >= df) lastFire = df;
+        let lastShotIdx = -1;
+        for (let si = 0; si < activeBeamPlan.dispatchFrames.length; si += 1) {
+          const df = activeBeamPlan.dispatchFrames[si];
+          if (bf >= df) {
+            lastFire = df;
+            lastShotIdx = si;
+          }
         }
         const isFiring = lastFire >= 0 && bf - lastFire < Math.max(6, activeBeamPlan.beam.growFrames + 6);
         const autoRole: HoldPoseRole = isBuffering ? 'buffer' : isFiring ? 'firing' : 'aim';
@@ -1376,6 +1691,10 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
           posePreview !== 'auto'
             ? ambientTick
             : Math.max(0, isBuffering ? bf : bf - Math.max(0, lastFire));
+        const beamJitterDeg =
+          shooterRole === 'firing' && lastShotIdx >= 0
+            ? beamShotJitterDeg(lastShotIdx, activeBeamPlan.pellets, activeBeamPlan.spreadDeg)
+            : 0;
         muzzleDispatchAbs = activeBeamPlan.dispatchFrames.map((df) => 6 + df);
 
         const anyBeamActive =
@@ -1402,7 +1721,7 @@ export const UnifiedStageCanvas = forwardRef<StageHandle, UnifiedStageCanvasProp
         }
 
         renderShooterWorm(ctx, offRef.current, project, {
-          aimDeg: effectiveAimDeg,
+          aimDeg: effectiveAimDeg + beamJitterDeg,
           facing,
           role: shooterRole,
           roleFrame: shooterRoleFrame,
@@ -1859,7 +2178,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           const triggerAt = isDyn ? 55 : 42;
           const blastAge = shotTick >= triggerAt ? shotTick - triggerAt : -1;
 
-          if (!mineThrown && blastAge >= 0 && blastAge < 28) {
+          if (isActorBase) {
+            applyActorTargetHits();
+          } else if (!mineThrown && blastAge >= 0 && blastAge < 28) {
             targetStates.set(1, {
               hurting: true,
               hurtAge: blastAge,
@@ -1874,16 +2195,18 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           renderShooterWorm(ctx, offRef.current, project, {
             aimDeg: effectiveAimDeg,
             facing,
-            role: posePreview === 'auto' ? 'aim' : posePreview,
-            roleFrame: ambientTick,
+            role: posePreview === 'auto' ? (isActorBase && shotTick >= 6 && shotTick < 14 ? 'firing' : 'aim') : posePreview,
+            roleFrame: isActorBase && shotTick >= 6 ? shotTick - 6 : ambientTick,
             ambientTick,
             shooter: liveShooter,
 
             images: actorImages,
           });
 
-          if (mineThrown) drawThrownMineArc();
-          if (blastAge < 0 && !mineThrown) {
+          if (isActorBase) {
+            drawActorPreview();
+          } else if (mineThrown) drawThrownMineArc();
+          if (blastAge < 0 && !mineThrown && !isActorBase) {
             if (emitterCfg.enabled && emitterCfg.anchor === 'round') {
               const mSim = stepEmitterToTick(
  emitterSimsRef.current,
@@ -1976,8 +2299,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 ctx.restore();
               }
             }
-          } else if (mineThrown) {
-            // The thrown round rests and senses; it does not pre-explode.
+          } else if (isActorBase || mineThrown) {
+            // Actor and thrown mine handle their own detonation and blast.
           } else if (expActive) {
             renderExplosionBurst(ctx, mx, my, blastAge, expCfg, fxAssets, tintCacheRef.current);
           } else if (blastAge < 28) {
@@ -2163,7 +2486,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
           }
         } else if (isHitscan && !seqCfg) {
-          if (shotTick >= 0 && !isThrownMine) {
+          if (isActorBase) {
+            applyActorTargetHits();
+          } else if (shotTick >= 0 && !isThrownMine) {
             for (const ray of hitscanRays) {
               const age = ff - ray.dispatchFrame;
               if (age >= 0 && age < 14 && ray.hitWormId) {
@@ -2201,7 +2526,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             images: actorImages,
           });
           if (shotTick >= 0) {
-            if (throwCfg) {
+            if (isActorBase) {
+              drawActorPreview();
+            } else if (throwCfg) {
               drawThrownMineArc();
             } else {
               ctx.save();
@@ -2260,13 +2587,13 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             ctx.restore();
           };
 
-          // A thrown-mine weapon draws its own arc, so skip the bullet guide.
-          if (showGuides && !isThrownMine) {
+          // A thrown-mine or actor weapon draws its own path, so skip the bullet guide.
+          if (showGuides && !isThrownMine && !isActorBase) {
             renderProjectileGuide(ctx, guide.traj, guide.impactIdx, blastRadius, stampEnabled, cam.zoom);
           }
 
           // Terrain stamps for landed rounds
-          if (shotTick >= 0 && stampEnabled && !isThrownMine) {
+          if (shotTick >= 0 && stampEnabled && !isThrownMine && !isActorBase) {
             for (const r of rounds) {
               const lf = ff - r.dispatchFrame;
               if (lf < r.impactIdx) continue;
@@ -2288,9 +2615,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             }
           }
 
-          // Target worm hits. A thrown mine does not use the ballistic impact,
-          // so its damage must come from the mine blast, never from this path.
-          if (shotTick >= 0 && !throwCfg) {
+          // Target worm hits. Thrown mines and Actor Base do not use the ballistic impact path.
+          if (isActorBase) {
+            applyActorTargetHits();
+          } else if (shotTick >= 0 && !throwCfg) {
             for (const w of liveTargets) {
               let bestAge = -1;
               let dmgText: string | undefined;
@@ -2526,8 +2854,9 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
           // Active projectiles + Trails + Round Emitters + Explosions
           if (shotTick >= 0) {
-            if (throwCfg) drawThrownMineArc();
-            if (!throwCfg) for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
+            if (isActorBase) drawActorPreview();
+            else if (throwCfg) drawThrownMineArc();
+            if (!throwCfg && !isActorBase) for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
               const r = rounds[rIdx];
               const lf = ff - r.dispatchFrame;
               if (lf < 0) continue;
@@ -3416,8 +3745,20 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
  if (standaloneBlastAgeRef.current >= 0) {
  // The manual Explode test plays where the weapon actually lands: a thrown
  // mine detonates at its landing point, not at the camera centre.
- const blastX = throwCfg && mineFlight ? mineFlight.landedX : Math.round(cam.cx);
- const blastY = throwCfg && mineFlight ? mineFlight.landedY : Math.round(cam.cy);
+ const actorCurSample =
+   isActorBase && activeActorPlan && shotTick >= 0
+     ? activeActorPlan.samples[Math.min(activeActorPlan.samples.length - 1, Math.floor(shotTick))]
+     : null;
+ const blastX = actorCurSample
+   ? Math.round(actorCurSample.x)
+   : throwCfg && mineFlight
+     ? mineFlight.landedX
+     : Math.round(cam.cx);
+ const blastY = actorCurSample
+   ? Math.round(actorCurSample.y)
+   : throwCfg && mineFlight
+     ? mineFlight.landedY
+     : Math.round(cam.cy);
  renderExplosionBurst(
  ctx,
  blastX,
@@ -3456,6 +3797,8 @@ renderEmitterState(ctx, mSim, emitterCfg, fxAssets, tintCacheRef.current);
       isArmageddon,
       isTeleport,
       seqCfg,
+      isActorBase,
+      actorPlan,
       cursorTarget,
     ])
 drawRef.current = drawStageFrame;

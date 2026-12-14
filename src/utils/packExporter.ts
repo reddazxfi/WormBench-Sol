@@ -7,6 +7,9 @@
 // export needs for the effects SDK's sheets.
 import { PackProject, WeaponProject } from '../types/weapon';
 import {
+  actorMaskPath,
+  actorSpritePath,
+  actorStateSpritePath,
   airstrikeCasingSheetPath,
   airstrikePartSheetPath,
   airstrikePlaneSheetPath,
@@ -51,6 +54,7 @@ import { activeFlightTrails } from '../data/flightTrail';
 import { muzzleFlashUsesCustomSheet } from '../data/muzzleFlash';
 import { meleeStrikes } from '../data/melee';
 import { airstrikeActive, mergeAirstrikeConfig } from '../data/airstrike';
+import { actorBaseActive, mergeActorBaseConfig } from '../data/actorBase';
 import { beamActive, mergeBeamConfig } from '../data/beam';
 import {
   bitBuilderMode,
@@ -254,6 +258,25 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
   if (muzzleFlashUsesCustomSheet(project)) {
     const blob = project.muzzleFlash?.sheetFile ?? (await createDefaultTrailSheet());
     addSheet(muzzleFlashSheetPath(project), blob);
+  }
+
+  // Actor Base display sprite and optional bare mask PNG.
+  if (actorBaseActive(project)) {
+    const ab = mergeActorBaseConfig(project.actorBase);
+    if (ab.spriteMode === 'custom') {
+      const blob =
+        ab.spriteFile ??
+        (await createDefaultMissileSheet(project, 'none', ab.spriteFrames));
+      addSheet(actorSpritePath(project), blob);
+    }
+    if (ab.bodyShape === 'mask_png' && ab.maskFile) {
+      plain.push({ path: actorMaskPath(project), source: ab.maskFile });
+    }
+    for (const [k, st] of Object.entries(ab.art?.states ?? {})) {
+      if (st?.file) {
+        addSheet(actorStateSpritePath(project, k as import('../types/weapon').ActorStateKey), st.file);
+      }
+    }
   }
 
   // A roaming animal's two flying sheets (`sheep_sprites`). The engine installs

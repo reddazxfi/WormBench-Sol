@@ -448,11 +448,19 @@ local function ensure_draw_hook()
               oy = -(bh * 0.5)
             end
             local ax, ay = a.x or 0, a.y or 0
+            local raw_x, raw_y = st.last_frame_x, st.last_frame_y
             local px, py = st.prev_draw_x, st.prev_draw_y
             local draw_x, draw_y = ax, ay
-            if px ~= nil and py ~= nil and math.abs(ax - px) <= 48 and math.abs(ay - py) <= 48 then
-              draw_x = px + (ax - px) * frac
-              draw_y = py + (ay - py) * frac
+            -- The engine already interpolates a physical actor's x/y during
+            -- draw (render_motion). Only smooth here when it is not moving the
+            -- read position (a Lua step with vx/vy cleared), or the sprite
+            -- would be interpolated twice and lag a frame behind.
+            local engine_moves = raw_x == nil or raw_y == nil
+              or math.abs(ax - raw_x) > 0.001 or math.abs(ay - raw_y) > 0.001
+            if not engine_moves and frac > 0 and px ~= nil and py ~= nil
+              and math.abs(raw_x - px) <= 48 and math.abs(raw_y - py) <= 48 then
+              draw_x = px + (raw_x - px) * frac
+              draw_y = py + (raw_y - py) * frac
             end
             brush:box(draw_x, draw_y + oy, bw * draw_sign, bh, drawn_deg * DEG_TO_RAD, frame, col)
           end
@@ -957,6 +965,7 @@ end
 local function step_ai(a, st, now)
   local ai = st.ai
   if not ai or not ai_active(st) then
+    if st.aggro_flying then set_aggro_flight(a, st, false) end
     set_ai_state(st, "idle", now)
     return
   end

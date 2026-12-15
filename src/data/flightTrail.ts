@@ -227,8 +227,8 @@ export function rgbToHex(r: number, g: number, b: number): string {
   return `#${byte(r)}${byte(g)}${byte(b)}`;
 }
 
-export function flightTrailDepthValue(depth: FlightTrailDepth): 'BEHIND' | 'EFFECTS' | 'FRONT' {
-  return depth === 'BEHIND' || depth === 'FRONT' ? depth : 'EFFECTS';
+export function flightTrailDepthValue(depth: FlightTrailDepth): FlightTrailDepth {
+  return depth;
 }
 
 /** True when this role config owns a trail that should be emitted. */

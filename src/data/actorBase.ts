@@ -717,6 +717,18 @@ export const STOCK_ROAMING_ACTOR_SOURCES: { slot: string; label: string }[] = [
 ];
 
 /**
+ * A preview URL owned by the Actor Base copy. Copies that point at a role or
+ * missile sheet would otherwise share that role's object URL, and clearing the
+ * Actor Base art revokes it out from under the original preview too.
+ */
+function ownPreviewUrl(file: File | undefined, fallback?: string): string | undefined {
+  if (file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    return URL.createObjectURL(file);
+  }
+  return fallback && !fallback.startsWith('blob:') ? fallback : undefined;
+}
+
+/**
  * Copies a roaming weapon's movement physics, jump sound, damage/fuse, and
  * sprite / Sprite Builder settings into an `ActorBaseConfig` patch. Pass
  * `stockSlot` to copy a stock WA roaming animal, or omit it to copy the
@@ -740,8 +752,9 @@ export function roamingToActorPatch(
   const hasRoamBuilderFlight =
     !stockSlot &&
     project.behaviorArt?.roam?.mode === 'builder' &&
-    !!project.behaviorArt.roam.sheetPreview;
-  const hasRoamFlightStrip = !stockSlot && !!project.roamSheets?.flight1?.preview;
+    (!!project.behaviorArt.roam.sheetPreview || !!project.behaviorArt.roam.sheetFile);
+  const hasRoamFlightStrip =
+    !stockSlot && (!!project.roamSheets?.flight1?.preview || !!project.roamSheets?.flight1?.file);
   const hasStockFlight = !roam.grounded && Number(roam.flight_1 ?? 0) > 0;
   const hasFlightArt = hasRoamBuilderFlight || hasRoamFlightStrip || hasStockFlight;
 
@@ -768,7 +781,7 @@ export function roamingToActorPatch(
     const flyState: ActorArtStateSpec = {
       sprite: '',
       file: r.sheetFile,
-      previewUrl: r.sheetPreview,
+      previewUrl: ownPreviewUrl(r.sheetFile, r.sheetPreview),
       frames: Math.max(1, Math.round(r.frames || 1)),
       fps: Math.max(1, Math.round(r.fps || 15)),
     };
@@ -779,7 +792,7 @@ export function roamingToActorPatch(
     const flyState: ActorArtStateSpec = {
       sprite: '',
       file: f1.file,
-      previewUrl: f1.preview,
+      previewUrl: ownPreviewUrl(f1.file, f1.preview),
       frames: Math.max(1, Math.round(f1.frames || 32)),
       fps: 15,
     };
@@ -800,6 +813,7 @@ export function roamingToActorPatch(
 
   const ms = !stockSlot ? project.missileSprite : undefined;
   const packBody = !stockSlot ? project.packArt?.strike_sprite : undefined;
+  const hasPackBody = !!(packBody?.previewUrl || packBody?.file);
   const stockSpriteRaw = stockSlot
     ? (donor?.recordOverrides?.['missile.sprite'] ?? donor?.body?.sprite)
     : (project.recordOverrides?.['missile.sprite'] ?? project.body?.sprite);
@@ -810,7 +824,7 @@ export function roamingToActorPatch(
     spritePatch = {
       spriteMode: 'custom',
       spriteFile: ms.sheetFile,
-      spritePreviewUrl: ms.sheetPreview,
+      spritePreviewUrl: ownPreviewUrl(ms.sheetFile, ms.sheetPreview),
       spriteFrames: Math.max(1, Math.round(ms.frames || 1)),
       spriteFps: Math.max(1, Math.round(ms.fps || 15)),
       scale: ms.size ?? 1,
@@ -822,11 +836,11 @@ export function roamingToActorPatch(
       tiltDown: Math.abs(ms.roamTilt?.down ?? DEFAULT_ROAM_TILT.down),
       tiltRest: ms.roamTilt?.rest ?? DEFAULT_ROAM_TILT.rest,
     };
-  } else if (packBody?.previewUrl) {
+  } else if (hasPackBody && packBody) {
     spritePatch = {
       spriteMode: 'custom',
       spriteFile: packBody.file,
-      spritePreviewUrl: packBody.previewUrl,
+      spritePreviewUrl: ownPreviewUrl(packBody.file, packBody.previewUrl),
       spriteFrames: Math.max(1, Math.round(packBody.frames || 1)),
       spriteFps: Math.max(1, Math.round(packBody.fps || 15)),
     };

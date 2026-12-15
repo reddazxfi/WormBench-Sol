@@ -505,6 +505,7 @@ export const FlightTrailModal: React.FC<FlightTrailModalProps> = ({
                   <option value="BEHIND">{__t("Behind")}</option>
                   <option value="EFFECTS">{__t("Effects")}</option>
                   <option value="FRONT">{__t("Front")}</option>
+                  <option value="BEHIND_TERRAIN">{__t("Behind Terrain")}</option>
                 </SelectField>
                 <label className="flex items-center gap-1.5 pt-5 text-[11px] text-stone-600 dark:text-stone-300">
                   <input

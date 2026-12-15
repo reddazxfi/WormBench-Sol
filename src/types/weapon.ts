@@ -1407,7 +1407,7 @@ export type FlightTrailRoleKey =
   | 'dig_swap';
 export type FlightTrailPlayMode = 'lifetime' | 'loop' | 'pingpong' | 'random';
 export type FlightTrailRotateMode = 'none' | 'random' | 'align' | 'missile';
-export type FlightTrailDepth = 'BEHIND' | 'EFFECTS' | 'FRONT';
+export type FlightTrailDepth = 'BEHIND' | 'EFFECTS' | 'FRONT' | 'BEHIND_TERRAIN';
 
 export type MuzzleFlashMode = 'particles' | 'explosion';
 export type MuzzleFlashTrigger = 'auto' | 'fire' | 'release' | 'space';

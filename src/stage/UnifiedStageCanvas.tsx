@@ -138,7 +138,7 @@ import {
   stockWormFirePreview,
   stockWormPoseSubtype,
 } from '../data/stockWormPoses';
-import { t as __t } from '../i18n';
+import { t as __t, useLocale } from '../i18n';
 
 interface EmitterSimEntry {
  sim: PxEmitterSim;
@@ -348,6 +348,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     },
     ref,
   ) => {
+    useLocale();
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const offRef = useRef<HTMLCanvasElement | null>(null);
@@ -889,14 +890,14 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
 
     const reportStatus = useCallback((tick: number) => {
       if (!statusBus && !onStatusChange) return;
-      let label = 'Ready';
+      let label = __t('Ready');
       if (posePreview !== 'auto') {
         label =
           posePreview === 'buffer'
             ? __t('Inspecting Buffer Pose')
             : posePreview === 'firing'
               ? __t('Inspecting Firing Pose')
-              : 'Inspecting Aim Pose';
+              : __t('Inspecting Aim Pose');
       } else if (tick >= 0) {
         if (beamPlan) {
           const bf = tick - 6;
@@ -924,8 +925,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
           label = project.body?.fuse ? __t('Timed Fuse') : __t('Proximity Mine');
         } else if (projPlan) {
           const ff = tick - 6;
-          if (ff < 0) label = 'Aiming';
-          else if (seqCfg && ff < projPlan.firstWaitFrames) label = 'Wind-Up Buffer';
+          if (ff < 0) label = __t('Aiming');
+          else if (seqCfg && ff < projPlan.firstWaitFrames) label = __t('Wind-Up Buffer');
           else if (seqCfg && projPlan.dispatchFrames.length > 1) {
             const fired = projPlan.dispatchFrames.filter((df) => ff >= df).length;
             label =

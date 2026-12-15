@@ -104,6 +104,7 @@ const DEPTH_OPTIONS: { value: FlightTrailDepth; label: string }[] = [
   { value: 'FRONT', label: 'Front (Above Worms)' },
   { value: 'EFFECTS', label: 'Effects Band' },
   { value: 'BEHIND', label: 'Behind Worms' },
+  { value: 'BEHIND_TERRAIN', label: 'Behind Terrain' },
 ];
 
 export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({

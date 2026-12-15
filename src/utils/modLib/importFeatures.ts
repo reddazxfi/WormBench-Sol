@@ -509,8 +509,8 @@ const pick = <T extends string>(value: LuaValue | undefined, allowed: readonly T
   typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 const normalizeTrailDepth = (raw: string | undefined): FlightTrailDepth | undefined => {
   if (!raw) return undefined;
-  if (raw === 'BEHIND' || raw === 'OBJECTS' || raw === 'BEHIND_TERRAIN') return 'BEHIND';
-  if (raw === 'EFFECTS' || raw === 'FRONT') return raw;
+  if (raw === 'BEHIND' || raw === 'OBJECTS') return 'BEHIND';
+  if (raw === 'EFFECTS' || raw === 'FRONT' || raw === 'BEHIND_TERRAIN') return raw;
   return undefined;
 };
 
@@ -1221,6 +1221,8 @@ export async function readBundleFeatures(args: {
   /** True when the record's own action or cluster bits dig. */
   digging: boolean;
   fireType?: FireType;
+  action?: WeaponProject['action'];
+  burst?: WeaponProject['burst'];
   body?: Partial<BodyConfig>;
   recordOverrides?: Record<string, unknown>;
   holdBase?: HoldConfig;
@@ -1985,8 +1987,8 @@ export async function readBundleFeatures(args: {
           'homing_bit',
           'homing_bit',
         );
-      } else if (project.burst === 'clusters' && project.body?.clustlet?.bit_action === 'homing') {
-        const bitHomingSprite = project.body?.clustlet?.homing_sprite;
+      } else if (args.burst === 'clusters' && args.body?.clustlet?.bit_action === 'homing') {
+        const bitHomingSprite = args.body?.clustlet?.homing_sprite;
         const bitHomingZeroed = !bitHomingSprite;
         behaviorArt.homing_bit = {
           ...DEFAULT_ROLE_ART,
@@ -2023,8 +2025,8 @@ export async function readBundleFeatures(args: {
         'homing',
         'homing',
       );
-    } else if (project.action === 'homing') {
-      const homingSprite = project.recordOverrides?.['missile.homing.sprite'];
+    } else if (args.action === 'homing') {
+      const homingSprite = args.recordOverrides?.['missile.homing.sprite'];
       const homingZeroed =
         homingSprite === 0 || homingSprite === '0' || homingSprite === '' || homingSprite === undefined;
       behaviorArt.homing = {

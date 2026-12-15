@@ -316,6 +316,8 @@ export async function importBundleWeapon(
     digging:
       mapped.action === 'dig' || (mapped.burst === 'clusters' && bitAction === 'dig'),
     fireType: project.fireType,
+    action: mapped.action,
+    burst: mapped.burst,
     body: { ...(project.body ?? {}), ...(mapped.body ?? {}) },
     recordOverrides: { ...(project.recordOverrides ?? {}), ...(mapped.recordOverrides ?? {}) },
   });

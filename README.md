@@ -6,7 +6,10 @@
   > Maintenance and hand-off notes live in [AGENTS.md](AGENTS.md).
 </p>
 
+#  Preview
+ <img width="1794" height="857" alt="Screenshot_13-12-2026_2018_reddazxfi github io" src="https://github.com/user-attachments/assets/a3e4f0ce-b2fb-4681-abad-6676078dae50" /> 
 
+ 
 ## Features
 
 - **Current WormBench bundle format**:

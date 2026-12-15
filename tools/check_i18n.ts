@@ -496,6 +496,12 @@ const localeRules: Record<string, Rule[]> = {
     { id: 'keyframe-key', test: (k, v) => /^(add (return )?key|remove this key|key)$/i.test(k) && /ключ|клавиш/i.test(v), hint: 'animation Key is кадр or точка, not ключ' },
     { id: 'hand-to-round', test: (k, v) => /^hand to the round$/i.test(k) && /рука к/i.test(v), hint: 'use Передать снаряду' },
     { id: 'voice-golos', test: (k, v) => /voice priority/i.test(k) && /приоритет голоса/i.test(v), hint: 'audio voice is канал, not голос' },
+    { id: 'worm-cherv', test: (_k, v) => /черв(?!як|яч)/i.test(v), hint: 'use червяк / червяки consistently (not червь / черви)' },
+    { id: 'cluster-bit', test: (k, v) => !/\bbat\b|bitmask|8-bit|16-bit|32-bit/i.test(k) && /кластерн\S*\s+бит|(?<![а-яё])битов(?![а-яё])|(?<![а-яё])битами(?![а-яё])/i.test(v), hint: 'cluster bit is осколок, not бит' },
+    { id: 'scan-box-korobka', test: (_k, v) => /коробк/i.test(v), hint: 'melee scan box is зона удара / рамка, not коробка' },
+    { id: 'roam-ferment', test: (_k, v) => /бродяч|блуждан|брожен/i.test(v), hint: 'roam is ходьба / ходячее животное, not бродячее/блуждание/брожение' },
+    { id: 'canister-granata', test: (k, v) => /canister/i.test(k) && /гранат/i.test(v), hint: 'gas canister is газовый баллон, not граната' },
+    { id: 'prebuffer-before', test: (k, v) => /pre-?buffer/i.test(k) && /до накоплен/i.test(v), hint: 'pre-buffer is предзаряд, not до накопления' },
   ],
   es: [
     { id: 'bundle-paquete', test: (k, v) => /\bbundle\b/i.test(k) && /paquete|conjunto/i.test(v), hint: 'keep bundle' },
@@ -520,6 +526,13 @@ const localeRules: Record<string, Rule[]> = {
     { id: 'roam-vagar', test: (k, v) => /roam/i.test(k) && /vagar|vagueio|errante/i.test(v), hint: 'use caminhar / caminhada' },
     { id: 'hand-to-round', test: (k, v) => /^hand to the round$/i.test(k) && /mão no/i.test(v), hint: 'use Passar ao projétil' },
     { id: 'voice-voz', test: (k, v) => /voice priority/i.test(k) && /prioridade de voz/i.test(v), hint: 'use Prioridade de canal' },
+    { id: 'worm-verme', test: (_k, v) => /\bvermes?\b/i.test(v), hint: 'use minhoca / minhocas (feminine) consistently' },
+    { id: 'spanish-leak', test: (_k, v) => /\bpatrulla\b|\bhereda\b|teleteledirigid/i.test(v), hint: 'fix Spanish leak or typo (patrulha, herda, teleguiado)' },
+    { id: 'bit-de-cacho', test: (_k, v) => /bit(?:s)?\s+de\s+cacho|\bclustlets?\b/i.test(v), hint: 'use fragmento / fragmentos' },
+    { id: 'retreat-recuo', test: (k, v) => /retreat/i.test(k) && /\brecuo\b|\bretirada\b/i.test(v), hint: 'retreat time is tempo de fuga' },
+    { id: 'flinch-careta', test: (_k, v) => /\bcareta\b/i.test(v), hint: 'flinch is reação de impacto, not careta' },
+    { id: 'pellets-bagos', test: (_k, v) => /\bbagos\b/i.test(v), hint: 'pellets are balins, not bagos' },
+    { id: 'taze-hold', test: (_k, v) => /empunhadura el[eé]trica/i.test(v), hint: 'electric taze hold is paralisia elétrica, not empunhadura' },
   ],
 };
 

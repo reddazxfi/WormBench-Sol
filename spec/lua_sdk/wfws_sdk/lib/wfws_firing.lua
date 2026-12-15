@@ -1150,8 +1150,6 @@ local BEAM_KEYS = {
   impact_sound = true,
   look = true,
   visibility = true,
-  sprite = true,
-  glow_sprite = true,
   end_sprite = true,
   orb_sprite = true,
   on_hit = true,
@@ -1219,6 +1217,14 @@ local function beam_body_key(body)
   return tostring(body.kind or "obj") .. ":" .. tostring(body.id)
 end
 
+local function actor_hittable(a)
+  if not a or a.alive == false or a.visible == false or a.hit == nil then return false end
+  local hb = a.hit_by
+  if hb == "all" then return true end
+  if type(hb) == "table" then return next(hb) ~= nil end
+  return false
+end
+
 local function beam_target_allowed(body, targets_mode)
   if not body or body.id == nil then return false end
   local k = body.kind
@@ -1228,6 +1234,9 @@ local function beam_target_allowed(body, targets_mode)
   end
   if k == "worm" then
     return body.hp == nil or body.hp > 0
+  end
+  if k == "actor" then
+    return actor_hittable(body)
   end
   return k == "mine" or k == "crate" or k == "oil"
 end
@@ -1719,31 +1728,13 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
         end
       end
     end
-  end
-  if wa.world and wa.world.electrical_nearby then
-    local step = BEAM_SAMPLE_STEP
-    local half_step = step * 0.5
-    local s = 0
-    while true do
-      local sample_s = s > head and head or s
-      local local_hw = beam_half_width_at(b, sample_s)
-      local reach = math.floor(math.sqrt(local_hw * local_hw + half_step * half_step)) + 24
-      if reach < 24 then reach = 24 elseif reach > 1000 then reach = 1000 end
-      local sx = b.x0 + b.dx * sample_s
-      local sy = b.y0 + b.dy * sample_s
-      if is_arc then
-        local bow = b.bulge * wa.math.sin(math.min(1, sample_s / b.len) * PI)
-        sx = sx + anx * bow
-        sy = sy + any * bow
-      end
-      local ok, bodies = pcall(wa.world.electrical_nearby, sx, sy, reach, false)
-      if ok and bodies then
-        for i = 1, #bodies do
-          beam_add_candidate(list, seen, bodies[i], b.targets, b.spare_shooter, b.owner_id)
+    if wa.actors and wa.actors.all then
+      local actors = wa.actors.all()
+      if actors then
+        for i = 1, #actors do
+          beam_add_candidate(list, seen, actors[i], b.targets, b.spare_shooter, b.owner_id)
         end
       end
-      if sample_s >= head then break end
-      s = s + step
     end
   end
   return list

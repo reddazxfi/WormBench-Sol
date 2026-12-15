@@ -698,7 +698,7 @@ function emitEmitterBlock(
     lines.push('    -- Cartesian offsets and ends automatically when the plane finishes or crashes.');
     lines.push('    local function emitter_plane(s)');
     lines.push('      return function()');
-    lines.push('        if s.done or (s.hull and s.hull.dead) then return nil end');
+    lines.push('        if s.done or (s.hull and not s.hull.alive) then return nil end');
     lines.push(`        return s.x${planePosXTerm}, s.y${posYTerm}, (s.vx or 0) * (s.dir or 1), s.vy or 0`);
     lines.push('      end');
     lines.push('    end');
@@ -708,6 +708,32 @@ function emitEmitterBlock(
     lines.push('    end');
   }
   lines.push('');
+}
+
+/**
+ * Maps UI depth band names to valid WormBench `wa.depth.*` constants.
+ * `wa.depth.BEHIND` does not exist in the engine (reads nil); `BEHIND` ("Behind
+ * Worms") maps to `wa.depth.OBJECTS` (0xE0000, behind worms 0xD0000 and effects
+ * 0xC0000 while staying in front of terrain 0x180000).
+ */
+function luaDepthExpr(depth: string): string {
+  switch (depth) {
+    case 'FRONT':
+      return 'wa.depth.FRONT';
+    case 'EFFECTS':
+      return 'wa.depth.EFFECTS';
+    case 'WORMS':
+      return 'wa.depth.WORMS';
+    case 'OBJECTS':
+    case 'BEHIND':
+      return 'wa.depth.OBJECTS';
+    case 'TERRAIN':
+      return 'wa.depth.TERRAIN';
+    case 'BEHIND_TERRAIN':
+      return 'wa.depth.BEHIND_TERRAIN';
+    default:
+      return 'wa.depth.EFFECTS';
+  }
 }
 
 function hexToRgb(color: string): { r: number; g: number; b: number } {
@@ -1156,7 +1182,10 @@ function emitExplosionEffectLines(opts: {
     if (e.mode === 'blast') {
       out.push(`${indent}zap.set_message_electric(20, 0, -4, true)`);
     } else if (isNativeOverlay) {
-      out.push(`${indent}zap.set_message_electric_missile(20, ${ownerExpr}, 2)`);
+      // Pass nil for the owner filter: WA native missile explosions dispatch
+      // `wa.on.hurt` with `hit.attacker == nil`, so filtering by `ev.worm`
+      // silently drops the taze on main missiles while passing on mines.
+      out.push(`${indent}zap.set_message_electric_missile(20, nil, 2)`);
     }
   }
   if (e.mode === 'blast') {
@@ -1703,7 +1732,7 @@ function emitAirstrikeInstallBlock(
   if (p.spreadVy > 0) lines.push(`        spread_vy = ${formatNumber(p.spreadVy)},`);
   if (p.kind === 'mine') {
     lines.push(
-      `        mine = { fuse = ${Math.max(0, Math.round(p.mine.fuse))}, arm = ${Math.max(0, Math.round(p.mine.arm))}, damage = ${Math.max(0, Math.round(p.mine.damage))}, radius = ${Math.max(0, Math.round(p.mine.radius))}, dud_proof = ${p.mine.dudProof ? 'true' : 'false'} },`,
+      `        mine = { fuse = ${Math.max(0, Math.round(p.mine.fuse))}, arm = ${Math.max(0, Math.round(p.mine.arm))}, damage = ${Math.max(0, Math.round(p.mine.damage))}, radius = ${Math.max(1, Math.round(p.mine.radius))}, dud_proof = ${p.mine.dudProof ? 'true' : 'false'} },`,
     );
   } else if (p.kind === 'crate') {
     const crateFields = [
@@ -1711,7 +1740,7 @@ function emitAirstrikeInstallBlock(
       `health = ${Math.max(1, Math.round(p.crate.health))}`,
       `drop = ${luaQuote(p.crate.drop)}`,
     ];
-    if (p.crate.contents.trim()) {
+    if (p.crate.kind !== 'health' && p.crate.contents.trim()) {
       crateFields.push(`contents = ${luaQuote(p.crate.contents.trim())}`);
       crateFields.push(`amount = ${Math.max(1, Math.round(p.crate.amount))}`);
     }
@@ -1910,7 +1939,7 @@ function emitOnMineSpawnedHelper(
       lines.push('          trail.drop(tkey)');
     }
     if (usesExplosionEffect || explosionSoundPath) {
-      lines.push('          local wy = wa.world and wa.world.water_y and wa.world.water_y()');
+      lines.push('          local wy = wa.world and wa.world.water and wa.world.water()');
       lines.push('          if not wy or ly < wy then');
       if (explosionSoundPath) {
         lines.push(`            if worm then wa.sound.play(worm, ${luaQuote(explosionSoundPath)}, ${explosionSoundPriority}) end`);
@@ -1949,6 +1978,7 @@ function emitActorBaseConfigTable(
       snd.die !== undefined);
 
   lines.push('    local ACTOR = {');
+  lines.push('      weapon = ctx.id,');
   lines.push(`      speed = ${formatNumber(cfg.speed)},`);
   if (cfg.scaleByPower) lines.push('      scale_by_power = true,');
   if (cfg.standoff > 0) lines.push(`      standoff = ${formatNumber(cfg.standoff)},`);
@@ -2042,7 +2072,7 @@ function emitActorBaseConfigTable(
     lines.push('      ai = {');
     lines.push(`        mode = ${luaQuote(ai.mode)},`);
     if (ai.activeOn !== 'always') lines.push(`        active_on = ${luaQuote(ai.activeOn)},`);
-    if (ai.mode === 'walk') {
+    if (ai.mode === 'walk' || ai.mode === 'walk_fly') {
       lines.push(`        walk_every = { min = ${ai.walkEveryMin}, max = ${ai.walkEveryMax} },`);
       lines.push(`        walk_duration = { min = ${ai.walkDurationMin}, max = ${ai.walkDurationMax} },`);
       lines.push(`        walk_speed = ${formatNumber(ai.walkSpeed)},`);
@@ -2056,19 +2086,24 @@ function emitActorBaseConfigTable(
         lines.push(`        edge_jump_angle_deg = ${formatNumber(ai.edgeJumpAngleDeg)},`);
         lines.push(`        edge_jump_speed = ${formatNumber(ai.edgeJumpSpeed)},`);
       }
-    } else if (ai.mode === 'fly') {
-      lines.push(`        move_every = { min = ${ai.moveEveryMin}, max = ${ai.moveEveryMax} },`);
-      lines.push(`        move_duration = { min = ${ai.moveDurationMin}, max = ${ai.moveDurationMax} },`);
+    }
+    if (ai.mode === 'fly' || ai.mode === 'walk_fly') {
+      if (ai.mode === 'fly') {
+        lines.push(`        move_every = { min = ${ai.moveEveryMin}, max = ${ai.moveEveryMax} },`);
+        lines.push(`        move_duration = { min = ${ai.moveDurationMin}, max = ${ai.moveDurationMax} },`);
+      }
       lines.push(`        speed_x = ${formatNumber(ai.speedX)},`);
       lines.push(`        speed_y = ${formatNumber(ai.speedY)},`);
-      lines.push(`        dir_x = ${luaQuote(ai.direction)},`);
-      if (ai.direction === 'weighted') lines.push(`        right_bias = ${ai.rightBias},`);
-      lines.push(`        dir_y = ${luaQuote(ai.dirY)},`);
-      if (ai.dirY === 'weighted') lines.push(`        up_bias = ${ai.upBias},`);
+      if (ai.mode === 'fly') {
+        lines.push(`        dir_x = ${luaQuote(ai.direction)},`);
+        if (ai.direction === 'weighted') lines.push(`        right_bias = ${ai.rightBias},`);
+        lines.push(`        dir_y = ${luaQuote(ai.dirY)},`);
+        if (ai.dirY === 'weighted') lines.push(`        up_bias = ${ai.upBias},`);
+      }
       lines.push(`        up_weight = ${formatNumber(ai.upWeight)},`);
       lines.push(`        down_weight = ${formatNumber(ai.downWeight)},`);
       lines.push(`        damping = ${formatNumber(ai.damping)},`);
-      lines.push(`        hover_bob = ${formatNumber(ai.hoverBob)},`);
+      if (ai.mode === 'fly') lines.push(`        hover_bob = ${formatNumber(ai.hoverBob)},`);
       lines.push(`        water_clearance = ${ai.waterClearance},`);
     }
     if (ai.detectRadius > 0) {
@@ -2080,13 +2115,17 @@ function emitActorBaseConfigTable(
       if (ai.maxHomeDist > 0) lines.push(`        max_home_dist = ${ai.maxHomeDist},`);
       if (ai.maxChaseDist > 0) lines.push(`        max_chase_dist = ${ai.maxChaseDist},`);
       if (ai.maxChaseTicks > 0) lines.push(`        max_chase_ticks = ${ai.maxChaseTicks},`);
+      if (ai.chaseSpeed > 0) lines.push(`        chase_speed = ${formatNumber(ai.chaseSpeed)},`);
+      if ((ai.mode === 'fly' || ai.mode === 'walk_fly') && ai.chaseGain > 0) {
+        lines.push(`        chase_gain = ${formatNumber(ai.chaseGain)},`);
+      }
       if (ai.giveupCooldown > 0) lines.push(`        giveup_cooldown = ${ai.giveupCooldown},`);
       if (ai.rehomeAfterTicks > 0) lines.push(`        rehome_after_ticks = ${ai.rehomeAfterTicks},`);
     }
     if (ai.engageMode !== 'none') {
       lines.push('        engage = {');
       lines.push(`          mode = ${luaQuote(ai.engageMode)},`);
-      if (ai.engageMode === 'explode') {
+      if (ai.engageMode === 'explode' || ai.engageMode === 'dive') {
         lines.push(`          trigger_radius = ${ai.triggerRadius},`);
       } else if (ai.engageMode === 'orbit') {
         lines.push(`          orbit_radius = ${ai.orbitRadius},`);
@@ -2371,7 +2410,7 @@ export function flightTrailRows(
   rows.push(
     `${indent}  rainbow = ${t.rainbow ? 'true' : 'false'},`,
     `${indent}  hide_native_trail = ${t.hideNativeTrail ? 'true' : 'false'},`,
-    `${indent}  blend = ${luaQuote(t.blend)}, depth = wa.depth.${t.depth},`,
+    `${indent}  blend = ${luaQuote(t.blend)}, depth = ${luaDepthExpr(t.depth)},`,
     `${indent}  max_particles = ${Math.round(t.maxParticles)},`,
     `${indent}},`,
   );
@@ -4282,7 +4321,7 @@ export function generateLuaCode(project: WeaponProject): string {
         lines.push(`      r_end = ${endRgb.r}, g_end = ${endRgb.g}, b_end = ${endRgb.b},`);
       }
       if (mf.rainbow) lines.push('      rainbow = true,');
-      lines.push(`      blend = ${luaQuote(mf.blend)}, depth = wa.depth.${mf.depth},`);
+      lines.push(`      blend = ${luaQuote(mf.blend)}, depth = ${luaDepthExpr(mf.depth)},`);
       lines.push(`      max_particles = ${Math.round(mf.maxParticles)},`);
       lines.push('    }');
     }
@@ -4367,7 +4406,7 @@ export function generateLuaCode(project: WeaponProject): string {
     lines.push(`      r = ${r}, g = ${g}, b = ${bl},`);
     if (b.rainbow) lines.push('      rainbow = true,');
     if (b.flicker) lines.push('      flicker = 0.25,');
-    lines.push(`      depth = wa.depth.${b.depth},`);
+    lines.push(`      depth = ${luaDepthExpr(b.depth)},`);
     lines.push(`      hits = ${luaQuote(b.hurtMode)},`);
     if (b.hurtMode === 'cone') {
       lines.push(`      width0 = ${formatNumber(b.muzzleWidth)},`);
@@ -4514,7 +4553,7 @@ export function generateLuaCode(project: WeaponProject): string {
         pbParts.push(`orb_sprite = ${luaQuote(paths.orb)}`);
       }
       if (pb.depth !== 'inherit') {
-        pbParts.push(`depth = wa.depth.${pb.depth}`);
+        pbParts.push(`depth = ${luaDepthExpr(pb.depth)}`);
       }
       lines.push(`      pre_buffer = { ${pbParts.join(', ')} },`);
     }
@@ -4577,9 +4616,6 @@ export function generateLuaCode(project: WeaponProject): string {
       (!!usesExplosionEffect && !!explosionEffect) ||
       !!explosionSoundPath);
   if (usesMineLaunch && mineRows) {
-    if (needsOnMineHook) {
-      lines.push('    local on_mine_spawned');
-    }
     lines.push('    local MINE = {');
     if (usesFireSeqNative && muzzleDirectNativeSeq) {
       lines.push(`      on_shot = function(_, w) particle.trigger(${muzzleTargetName}, w, MUZZLE_OPTS) end,`);
@@ -4603,9 +4639,6 @@ export function generateLuaCode(project: WeaponProject): string {
     for (const row of mineRows.header) lines.push(row);
     if (mineRows.launch.length > 0) {
       lines.push(`      mine = { ${mineRows.launch.join(', ')} },`);
-    }
-    if (needsOnMineHook) {
-      lines.push('      on_mine = on_mine_spawned,');
     }
     lines.push('    }');
     lines.push('');
@@ -4840,7 +4873,7 @@ export function generateLuaCode(project: WeaponProject): string {
       !usesBeamImpactBurst;
     const burstDepth = muzzleOnlyBurst ? muzzleCfg!.burst.depth : 'FRONT';
     lines.push(
-      `    fx.install{ trail = ${sdkTrail ? 'true' : 'false'}, depth = { burst = wa.depth.${burstDepth} } }`,
+      `    fx.install{ trail = ${sdkTrail ? 'true' : 'false'}, depth = { burst = ${luaDepthExpr(burstDepth)} } }`,
     );
   }
   if (usesCollisionClusters) {
@@ -4956,7 +4989,7 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesMineLaunch && needsOnMineHook) {
     emitOnMineSpawnedHelper(lines, {
-      forwardDeclared: true,
+      forwardDeclared: false,
       usesMineEmitter,
       usesMineTrail,
       usesMineAura,
@@ -4964,6 +4997,7 @@ export function generateLuaCode(project: WeaponProject): string {
       explosionSoundPath: usesExplosionSound ? explosionSoundPath : null,
       explosionSoundPriority: Math.max(0, Math.round(customSounds?.explosionPriority ?? 10)),
     });
+    lines.push('    MINE.on_mine = on_mine_spawned');
     lines.push('');
   }
   if (usesActorBase && actorBaseCfg) {

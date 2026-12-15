@@ -1,5 +1,5 @@
 import type { WeaponProject } from '../../types/weapon';
-import { DEFAULT_AIM_CLIP, evalClip, type ClipPose } from '../../data/aimClip';
+import { DEFAULT_AIM_CLIP, DEFAULT_AIM_ECHO, evalClip, type ClipPose } from '../../data/aimClip';
 import { drawHoldOverlay, type HoldPoseRole } from '../../utils/drawHoldLayer';
 import { resolvePreviewSpriteStrip } from '../../utils/sheetFrames';
 import { SHOOTER_POS, type StageTargetWorm } from '../types';
@@ -153,6 +153,24 @@ export function renderShooterWorm(
         : clip.enabled && role !== 'aim'
           ? evalClip(clip, Math.max(0, roleFrame))
           : null;
+    const clipEcho = clip.echo ?? DEFAULT_AIM_ECHO;
+    const echoPoses: { pose: ClipPose; alpha: number; additive: boolean }[] = [];
+    if (clip.enabled && clipEcho.enabled && swingPose) {
+      const tick = Math.min(Math.max(0, roleFrame), Math.max(1, Math.round(clip.ticks || 1)));
+      const count = Math.max(1, Math.round(clipEcho.count));
+      const every = Math.max(1, Math.round(clipEcho.every));
+      for (let k = count; k >= 1; k -= 1) {
+        const ghostTick = tick - k * every;
+        if (ghostTick < 0) continue;
+        const pose = evalClip(clip, ghostTick);
+        if (!pose) continue;
+        echoPoses.push({
+          pose,
+          alpha: Math.pow(clipEcho.fade, k),
+          additive: clipEcho.blend === 'add',
+        });
+      }
+    }
 
     drawHoldOverlay(octx, {
       hold: effectiveHold,
@@ -173,6 +191,7 @@ export function renderShooterWorm(
           : 0,
       fireStripFrames: fireFrames,
       swingPose,
+      echoPoses,
       weaponImg: images.hold,
       defaultHoldImg: images.defaultHold,
       bufferImg: images.buffer,

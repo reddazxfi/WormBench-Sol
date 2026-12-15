@@ -215,13 +215,17 @@ check("the walking animal is classified once", CALLS.get(7) == 1, str(CALLS.get(
 check("WA keeps its own walk pose: no follower", len(SPAWNS) == 0, str(len(SPAWNS)))
 check("its role is answered while WA draws it", sb.role(7) == "main", repr(sb.role(7)))
 
-# A round a second later is when the sweep is due, and it is the only thing that
-# can free a missile the follower never owned.
+# Actively stepped followerless round stays cached past 60 frames (last_seen),
+# and is swept once idle for STALE_AGE (50+) frames without appearing.
 step(8, 900, "test.roam")
 check("the newcomer is classified", CALLS.get(8) == 1, str(CALLS.get(8)))
 step(7, 900, "test.roam")
+check("recently seen followerless entry stays cached past STALE_AGE", CALLS.get(7) == 1, str(CALLS.get(7)))
+advance(55)
+step(11, 900, "test.roam")
+step(7, 900, "test.roam")
 check(
-    "the second-old entry with no follower was swept and re-classified",
+    "the idle entry with no follower was swept after STALE_AGE gap and re-classified",
     CALLS.get(7) == 2,
     f"{CALLS.get(7)} classifications",
 )

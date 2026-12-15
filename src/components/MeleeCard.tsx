@@ -149,6 +149,9 @@ const StrikeSoundCell: React.FC<{
           const file = event.target.files?.[0];
           event.target.value = '';
           if (!file || !/\.wav$/i.test(file.name)) return;
+          if (sound.file?.previewUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(sound.file.previewUrl);
+          }
           const asset: CustomSoundAsset = {
             file,
             fileName: file.name,
@@ -191,6 +194,9 @@ const StrikeSoundCell: React.FC<{
         label={`Pick Strike ${index + 1} WAV`}
         onPick={(file) => {
           if (!/\.wav$/i.test(file.name)) return;
+          if (sound.file?.previewUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(sound.file.previewUrl);
+          }
           patch({
             file: {
               file,
@@ -206,7 +212,12 @@ const StrikeSoundCell: React.FC<{
           difference to be visible. */}
       <button
         type="button"
-        onClick={() => onChange(undefined)}
+        onClick={() => {
+          if (sound.file?.previewUrl?.startsWith('blob:')) {
+            URL.revokeObjectURL(sound.file.previewUrl);
+          }
+          onChange(undefined);
+        }}
         aria-label={`Clear strike ${index + 1} sound`}
         title={`Use the weapon's hit sound for strike ${index + 1} again`}
         className="rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-forge-600 dark:hover:bg-stone-700 dark:hover:text-forge-400"

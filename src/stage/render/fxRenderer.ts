@@ -24,18 +24,6 @@ import { normalizeTintHex, quantizeTintHex } from '../../utils/sheetTint';
 import { GROUND_Y, TARGET_WORMS, type StageTargetWorm } from '../types';
 import type { TrajPoint } from '../sim/projectileSim';
 
-const DEFAULT_MERGED_FLIGHT_TRAIL = mergeFlightTrailConfig();
-const mergedFlightTrailCache = new WeakMap<object, FlightTrailConfig>();
-
-function resolveFlightTrail(rawCfg: FlightTrailConfig | undefined): FlightTrailConfig {
- if (!rawCfg) return DEFAULT_MERGED_FLIGHT_TRAIL;
- const hit = mergedFlightTrailCache.get(rawCfg);
- if (hit) return hit;
- const cfg = resolveFlightTrail(rawCfg);
- mergedFlightTrailCache.set(rawCfg, cfg);
- return cfg;
-}
-
 export interface FxAssetImages {
   beam: Partial<Record<BeamArtStyle, { core?: HTMLImageElement; glow?: HTMLImageElement }>>;
   star?: HTMLImageElement | null;

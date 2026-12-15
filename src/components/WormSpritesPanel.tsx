@@ -211,6 +211,10 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
     key: WormSpritePoseKey,
     asset: WormSpritePoseAsset | undefined,
   ) => {
+    const prevPreview = poses[key]?.preview;
+    if (prevPreview && prevPreview !== asset?.preview && prevPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(prevPreview);
+    }
     const nextPoses: Partial<Record<WormSpritePoseKey, WormSpritePoseAsset>> = {
       ...poses,
     };

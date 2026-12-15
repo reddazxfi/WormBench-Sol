@@ -43,16 +43,25 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
   const [activeFile, setActiveFile] = useState<'lua' | 'mod_toml' | 'profile_toml'>('lua');
   const [copied, setCopied] = useState(false);
 
-  if (!inline && !isOpen) return null;
-
   const many = !!pack && pack.weapons.length > 1;
   const shown = many ? (pack!.weapons[activeWeaponIndex] ?? project) : project;
-  const luaCode = generateLuaCode(shown);
+  const visible = inline || isOpen;
+
+  const luaCode = useMemo(
+    () => (visible ? generateLuaCode(shown) : ''),
+    [visible, shown],
+  );
   // One manifest and one profile per bundle: for a pack of one the pack
   // generators write the same file the single-weapon ones do (checked by
   // `tools/check_pack_roundtrip.ts`), so both paths are the same text.
-  const modToml = many ? generatePackToml(pack!) : generateModToml(shown);
-  const profileToml = many ? generatePackProfile(pack!) : generateProfileToml(shown);
+  const modToml = useMemo(
+    () => (visible && activeFile === 'mod_toml' ? (many ? generatePackToml(pack!) : generateModToml(shown)) : ''),
+    [visible, activeFile, many, pack, shown],
+  );
+  const profileToml = useMemo(
+    () => (visible && activeFile === 'profile_toml' ? (many ? generatePackProfile(pack!) : generateProfileToml(shown)) : ''),
+    [visible, activeFile, many, pack, shown],
+  );
   const profileName = many
     ? (pack!.profileName || pack!.name || 'Profile').replace(/[\/:*?"<>|]/g, '_')
     : (shown.name || 'Profile');
@@ -64,12 +73,15 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
   // The report is on the file, not on the text box, and a finding inside the
   // marked custom block is tagged as such by `LuaFindings`.
   const luaFindings = useMemo(() => {
+    if (!visible || !luaCode) return [];
     const deps = many
       ? [...new Set(pack!.weapons.flatMap((weapon) => weaponManifestPart(weapon).dependencies))]
       : weaponManifestPart(shown).dependencies;
     const availableRequires = availableRequiresForCheck(luaCode, deps);
     return checkLua(luaCode, { mode: 'module', availableRequires });
-  }, [luaCode, many, pack, shown]);
+  }, [visible, luaCode, many, pack, shown]);
+
+  if (!visible) return null;
 
   const getActiveContent = () => {
     if (activeFile === 'lua') return luaCode;

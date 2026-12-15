@@ -14,6 +14,7 @@ import { recordField } from '../../utils/recordField';
 import { stockSpritePreviewFor } from '../../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../../utils/digSpriteSequence';
 import { resolvePreviewSpriteStrip } from '../../utils/sheetFrames';
+import { resolveWeaponMode } from '../../utils/weaponMode';
 import { assetUrl } from '../../utils/assetUrl';
 import {
   drawFlightSprite,
@@ -28,7 +29,7 @@ import clustersIconSrc from '../../../spec/clusters.png';
 import homingClustletsIconSrc from '../../../spec/homing_clustlets.png';
 import roamIconSrc from '../../../spec/sspsheep1.png';
 import digIconSrc from '../../../spec/dig.png';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchRolePreviewStripProps {
   project: WeaponProject;
@@ -83,42 +84,39 @@ function nativeAnimBadge(animNum: number): string {
   return 'Spin';
 }
 
-function buildSyntheticTraj(
+const TRACK_SYNTH_TRAJ: FlightTrajectorySample[] = Array.from({ length: 181 }, () => ({
+  vx: 4,
+  vy: -4,
+  grounded: false,
+}));
+
+const SPIN_SYNTH_TRAJ: FlightTrajectorySample[] = Array.from({ length: 181 }, () => ({
+  vx: 4,
+  vy: 0,
+  grounded: false,
+}));
+
+const ROAM_SYNTH_TRAJ: FlightTrajectorySample[] = Array.from({ length: 41 }, (_, i) => {
+  const phase = i % 40;
+  if (phase >= 16 && phase <= 31) {
+    return { vx: 3.5, vy: -5.2 + (phase - 16) * 0.65, grounded: true };
+  }
+  return { vx: 3.5, vy: 0, grounded: true };
+});
+
+const ROAM_HOP_OFFSETS: number[] = Array.from({ length: 40 }, (_, phase) =>
+  phase >= 16 && phase <= 31 ? -Math.sin(((phase - 16) / 15) * Math.PI) * 5 : 0,
+);
+
+function getSyntheticTraj(
   mode: 'track' | 'spin' | 'roam',
   tick: number,
 ): { traj: FlightTrajectorySample[]; hopOffsetY: number } {
-  if (mode === 'track') {
-    const traj: FlightTrajectorySample[] = [];
-    for (let i = 0; i <= tick; i += 1) {
-      traj.push({ vx: 4, vy: -4, grounded: false });
-    }
-    return { traj, hopOffsetY: 0 };
-  }
-
+  if (mode === 'track') return { traj: TRACK_SYNTH_TRAJ, hopOffsetY: 0 };
   if (mode === 'roam') {
-    const traj: FlightTrajectorySample[] = [];
-    for (let i = 0; i <= tick; i += 1) {
-      const phase = i % 40;
-      if (phase >= 16 && phase <= 31) {
-        const vy = -5.2 + (phase - 16) * 0.65;
-        traj.push({ vx: 3.5, vy, grounded: true });
-      } else {
-        traj.push({ vx: 3.5, vy: 0, grounded: true });
-      }
-    }
-    const curPhase = tick % 40;
-    const hopOffsetY =
-      curPhase >= 16 && curPhase <= 31
-        ? -Math.sin(((curPhase - 16) / 15) * Math.PI) * 5
-        : 0;
-    return { traj, hopOffsetY };
+    return { traj: ROAM_SYNTH_TRAJ, hopOffsetY: ROAM_HOP_OFFSETS[tick % 40] ?? 0 };
   }
-
-  const traj: FlightTrajectorySample[] = [];
-  for (let i = 0; i <= tick; i += 1) {
-    traj.push({ vx: 4, vy: 0, grounded: false });
-  }
-  return { traj, hopOffsetY: 0 };
+  return { traj: SPIN_SYNTH_TRAJ, hopOffsetY: 0 };
 }
 
 function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
@@ -129,10 +127,17 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
   const behaviorArt = project.behaviorArt ?? {};
   const bitFlight = project.bitFlight ?? DEFAULT_ROLE_ART;
 
+  const isAirstrikeMinePayload =
+    isAirstrike &&
+    (project.airstrike?.enabled
+      ? project.airstrike.payload.kind === 'mine'
+      : Number(recordField(project, 'strike.munition', -1)) === 0);
   const mainRecordSprite =
     project.fireType === 'arrow' && project.recordOverrides?.['missile.sprite'] === undefined
       ? 'arrow'
-      : recordField(project, 'missile.sprite', project.body.sprite);
+      : isAirstrikeMinePayload
+        ? 'mine'
+        : recordField(project, 'missile.sprite', project.body.sprite);
   const mainStock = stockSpritePreviewFor(mainRecordSprite);
   const mainPack = project.packArt?.strike_sprite;
   const mainRecordAnim = Number(recordField(project, 'missile.animation', 0));
@@ -170,7 +175,9 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
 
   // 2. Primary Homing
   if (!isAirstrike && project.action === 'homing') {
-    const homingRole = behaviorArt.homing ?? DEFAULT_ROLE_ART;
+    const homingRole =
+      behaviorArt.homing ??
+      (spbMainOn ? { ...DEFAULT_ROLE_ART, mode: 'inherit' as const } : DEFAULT_ROLE_ART);
     if (spbMainOn && msCfg && homingRole.mode === 'builder') {
       specs.push({
         id: 'homing',
@@ -274,7 +281,9 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
   // 4. Homing Cluster Bits
   const bitAction = bitActionOf(project);
   if (clustersOn && bitAction === 'homing') {
-    const homingBitRole = behaviorArt.homing_bit ?? DEFAULT_ROLE_ART;
+    const homingBitRole =
+      behaviorArt.homing_bit ??
+      (spbMainOn && bitSpbOwner ? { ...DEFAULT_ROLE_ART, mode: 'inherit' as const } : DEFAULT_ROLE_ART);
     if (spbMainOn && msCfg && homingBitRole.mode === 'builder') {
       specs.push({
         id: 'homing_bit',
@@ -461,215 +470,188 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
   return specs;
 }
 
-const RoleMiniCanvas: React.FC<{
-  spec: RoleSpec;
-  project: WeaponProject;
-  tickRef: React.MutableRefObject<number>;
-  imgCache: React.MutableRefObject<Map<string, HTMLImageElement>>;
-  assetEpoch: number;
-}> = ({ spec, project, tickRef, imgCache, assetEpoch }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+function drawRoleSpec(
+  canvas: HTMLCanvasElement,
+  spec: RoleSpec,
+  project: WeaponProject,
+  tick: number,
+  imgCache: Map<string, HTMLImageElement>,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
-  useEffect(() => {
-    let raf = 0;
-    let lastDrawTick = -1;
+  ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  ctx.imageSmoothingEnabled = false;
 
-    const draw = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+  const msCfg = project.missileSprite;
+  const cx = CANVAS_SIZE / 2;
+  const cy = CANVAS_SIZE / 2;
 
-      const tick = tickRef.current;
-      if (tick === lastDrawTick) {
-        raf = window.requestAnimationFrame(draw);
-        return;
-      }
-      lastDrawTick = tick;
+  if (spec.kind === 'spb' && spec.roleCfg) {
+    const img = spec.url ? imgCache.get(spec.url) : undefined;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const animMode = spec.roleCfg.anim || 'rotation';
+      const trajKind =
+        spec.isRoamCycle || animMode === 'roam'
+          ? 'roam'
+          : animMode === 'track'
+            ? 'track'
+            : 'spin';
+      const synthTick = trajKind === 'roam' ? (tick % 40) : (tick % 180);
+      const { traj, hopOffsetY } = getSyntheticTraj(trajKind, synthTick);
+      const pose = evaluateFlightSpritePose(
+        traj,
+        synthTick,
+        spec.roleCfg,
+        {
+          size: msCfg?.size ?? 1,
+          angle: msCfg?.angle ?? 0,
+          offsetX: 0,
+          offsetY: 0,
+          roamTilt: msCfg?.roamTilt ?? DEFAULT_ROAM_TILT,
+        },
+        !!spec.isDig,
+      );
+      const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, pose.frames, {
+        columns: 1,
+      });
+      const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH) * pose.scaleMult);
+      const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+      drawFlightSprite(
+        ctx,
+        img,
+        { ...pose, scaleMult: pose.scaleMult * fit },
+        cx,
+        cy + hopOffsetY,
+      );
+    }
+  } else if (spec.kind === 'super-native') {
+    const useAlt = spec.altUrl && Math.floor(tick / 4) % 2 === 1;
+    const chosenUrl = useAlt ? spec.altUrl : spec.url;
+    const img = chosenUrl ? imgCache.get(chosenUrl) : undefined;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const frames = useAlt ? (spec.altFrames ?? spec.frames ?? 32) : (spec.frames ?? 32);
+      const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+        columns: spec.columns ?? 1,
+      });
+      const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+      const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+      drawNativeStrip(ctx, img, {
+        x: cx,
+        y: cy,
+        tick,
+        frames: strip.frames,
+        fps: spec.fps ?? 24,
+        animate: true,
+        scale: fit,
+      });
+    }
+  } else if (spec.kind === 'dig-native') {
+    const digTick = tick % 28;
+    const digId = spec.digConfig ? digSpriteIdAt(spec.digConfig, digTick) : undefined;
+    const digMeta = digId !== undefined ? stockSpritePreviewFor(digId) : undefined;
+    const chosenUrl = digMeta?.url || spec.url;
+    const img = chosenUrl ? imgCache.get(chosenUrl) : undefined;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const frames = digMeta?.frames ?? 1;
+      const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+        columns: spec.columns ?? 1,
+      });
+      const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+      const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+      const synth = getSyntheticTraj('spin', digTick);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(fit, fit);
+      drawPackArtProjectile(ctx, img, {
+        x: 0,
+        y: 0,
+        vx: 4,
+        vy: 0,
+        tick: digTick,
+        traj: synth.traj,
+        frames,
+        fps: digMeta?.fps ?? 15,
+        recordAnimation: 4,
+        animate: frames > 1,
+        columns: 1,
+      });
+      ctx.restore();
+    }
+  } else {
+    const img = spec.url ? imgCache.get(spec.url) : undefined;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const isRoam = spec.kind === 'roam-native';
+      const recAnim = spec.recordAnim ?? 0;
+      const synthMode = isRoam ? 'roam' : recAnim === 2 ? 'track' : 'spin';
+      const synthTick = synthMode === 'roam' ? (tick % 40) : (tick % 180);
+      const { traj, hopOffsetY } = getSyntheticTraj(synthMode, synthTick);
+      const frames = spec.frames ?? 1;
+      const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
+        columns: spec.columns ?? 1,
+      });
+      const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+      const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
 
-      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-      ctx.imageSmoothingEnabled = false;
-
-      const msCfg = project.missileSprite;
-      const cx = CANVAS_SIZE / 2;
-      const cy = CANVAS_SIZE / 2;
-
-      if (spec.kind === 'spb' && spec.roleCfg) {
-        const img = spec.url ? imgCache.current.get(spec.url) : undefined;
-        if (img && img.complete && img.naturalWidth > 0) {
-          const animMode = spec.roleCfg.anim || 'rotation';
-          const trajKind =
-            spec.isRoamCycle || animMode === 'roam'
-              ? 'roam'
-              : animMode === 'track'
-                ? 'track'
-                : 'spin';
-          const synthTick = trajKind === 'roam' ? (tick % 40) : (tick % 180);
-          const { traj, hopOffsetY } = buildSyntheticTraj(trajKind, synthTick);
-          const pose = evaluateFlightSpritePose(
-            traj,
-            synthTick,
-            spec.roleCfg,
-            {
-              size: msCfg?.size ?? 1,
-              angle: msCfg?.angle ?? 0,
-              offsetX: 0,
-              offsetY: 0,
-              roamTilt: msCfg?.roamTilt ?? DEFAULT_ROAM_TILT,
-            },
-            !!spec.isDig,
-          );
-          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, pose.frames, {
-            columns: 1,
-          });
-          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH) * pose.scaleMult);
-          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
-          drawFlightSprite(
-            ctx,
-            img,
-            { ...pose, scaleMult: pose.scaleMult * fit },
-            cx,
-            cy + hopOffsetY,
-          );
-        }
-      } else if (spec.kind === 'super-native') {
-        const useAlt = spec.altUrl && Math.floor(tick / 4) % 2 === 1;
-        const chosenUrl = useAlt ? spec.altUrl : spec.url;
-        const img = chosenUrl ? imgCache.current.get(chosenUrl) : undefined;
-        if (img && img.complete && img.naturalWidth > 0) {
-          const frames = useAlt ? (spec.altFrames ?? spec.frames ?? 32) : (spec.frames ?? 32);
-          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
-            columns: spec.columns ?? 1,
-          });
-          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
-          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
-          drawNativeStrip(ctx, img, {
-            x: cx,
-            y: cy,
-            tick,
-            frames: strip.frames,
-            fps: spec.fps ?? 24,
-            animate: true,
-            scale: fit,
-          });
-        }
-      } else if (spec.kind === 'dig-native') {
-        const digTick = tick % 28;
-        const digId = spec.digConfig ? digSpriteIdAt(spec.digConfig, digTick) : undefined;
-        const digMeta = digId !== undefined ? stockSpritePreviewFor(digId) : undefined;
-        const chosenUrl = digMeta?.url || spec.url;
-        const img = chosenUrl ? imgCache.current.get(chosenUrl) : undefined;
-        if (img && img.complete && img.naturalWidth > 0) {
-          const frames = digMeta?.frames ?? 1;
-          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
-            columns: spec.columns ?? 1,
-          });
-          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
-          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
-          const synth = buildSyntheticTraj('spin', digTick);
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(fit, fit);
-          drawPackArtProjectile(ctx, img, {
-            x: 0,
-            y: 0,
-            vx: 4,
-            vy: 0,
-            tick: digTick,
-            traj: synth.traj,
-            frames,
-            fps: digMeta?.fps ?? 15,
-            recordAnimation: 4,
-            animate: frames > 1,
-            columns: 1,
-          });
-          ctx.restore();
-        }
+      ctx.save();
+      ctx.translate(cx, cy + hopOffsetY);
+      ctx.scale(fit, fit);
+      if (isRoam && frames >= 8) {
+        drawNativeStrip(ctx, img, {
+          x: 0,
+          y: 0,
+          vx: 3.5,
+          vy: 0,
+          tick: synthTick,
+          frames,
+          fps: spec.fps ?? 15,
+          directional: true,
+        });
       } else {
-        const img = spec.url ? imgCache.current.get(spec.url) : undefined;
-        if (img && img.complete && img.naturalWidth > 0) {
-          const isRoam = spec.kind === 'roam-native';
-          const recAnim = spec.recordAnim ?? 0;
-          const synthMode = isRoam ? 'roam' : recAnim === 2 ? 'track' : 'spin';
-          const synthTick = synthMode === 'roam' ? (tick % 40) : (tick % 180);
-          const { traj, hopOffsetY } = buildSyntheticTraj(synthMode, synthTick);
-          const frames = spec.frames ?? 1;
-          const strip = resolvePreviewSpriteStrip(img.naturalWidth, img.naturalHeight, frames, {
-            columns: spec.columns ?? 1,
-          });
-          const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
-          const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
-
-          ctx.save();
-          ctx.translate(cx, cy + hopOffsetY);
-          ctx.scale(fit, fit);
-          if (isRoam && frames >= 8) {
-            drawNativeStrip(ctx, img, {
-              x: 0,
-              y: 0,
-              vx: 3.5,
-              vy: 0,
-              tick: synthTick,
-              frames,
-              fps: spec.fps ?? 15,
-              directional: true,
-            });
-          } else {
-            drawPackArtProjectile(ctx, img, {
-              x: 0,
-              y: 0,
-              vx: synthMode === 'track' ? 4 : 3.5,
-              vy: synthMode === 'track' ? -4 : 0,
-              tick: synthTick,
-              traj,
-              asset: spec.packAsset,
-              frames,
-              fps: spec.fps ?? 15,
-              recordAnimation: recAnim,
-              columns: spec.columns ?? 1,
-            });
-          }
-          ctx.restore();
-        }
+        drawPackArtProjectile(ctx, img, {
+          x: 0,
+          y: 0,
+          vx: synthMode === 'track' ? 4 : 3.5,
+          vy: synthMode === 'track' ? -4 : 0,
+          tick: synthTick,
+          traj,
+          asset: spec.packAsset,
+          frames,
+          fps: spec.fps ?? 15,
+          recordAnimation: recAnim,
+          columns: spec.columns ?? 1,
+        });
       }
+      ctx.restore();
+    }
+  }
+}
 
-      raf = window.requestAnimationFrame(draw);
-    };
-
-    raf = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(raf);
-  }, [spec, project, tickRef, imgCache, assetEpoch]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      width={CANVAS_SIZE}
-      height={CANVAS_SIZE}
-      className="h-11 w-11 shrink-0"
-      style={{ imageRendering: 'pixelated' }}
-    />
-  );
-};
-
-export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps> = ({
+export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps> = React.memo(({
   project,
   previewRole,
   onSelectRole,
 }) => {
+  const locale = useLocale();
   const [collapsed, setCollapsed] = useState(false);
-  const [assetEpoch, setAssetEpoch] = useState(0);
   const tickRef = useRef(0);
+  const dirtyRef = useRef(true);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const canvasMapRef = useRef<Map<RoleId, HTMLCanvasElement>>(new Map());
+  const latestRef = useRef<{ specs: RoleSpec[]; project: WeaponProject }>({
+    specs: [],
+    project,
+  });
 
-  const supported =
-    project.fireType === 'power' ||
-    project.fireType === 'arrow' ||
-    (project.fireType === 'cursor' && !project.teleport);
+  const supported = resolveWeaponMode(project).supportsRoleStrip;
 
   const specs = useMemo(
     () => (supported ? buildRoleSpecs(project) : []),
-    [supported, project],
+    [supported, project, locale],
   );
+
+  latestRef.current = { specs, project };
+  dirtyRef.current = true;
 
   // Preload all referenced sprite URLs
   useEffect(() => {
@@ -691,10 +673,10 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
       if (imgCacheRef.current.has(url)) continue;
       const img = new Image();
       img.onload = () => {
-        if (!cancelled) setAssetEpoch((n) => n + 1);
+        if (!cancelled) dirtyRef.current = true;
       };
       img.onerror = () => {
-        if (!cancelled) setAssetEpoch((n) => n + 1);
+        if (!cancelled) dirtyRef.current = true;
       };
       img.src = url;
       imgCacheRef.current.set(url, img);
@@ -704,12 +686,14 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
     };
   }, [supported, specs]);
 
-  // Shared 50 Hz ticker for all role mini-canvases
+  // Single shared 50 Hz RAF loop drawing all mounted role mini-canvases
   useEffect(() => {
     if (!supported || collapsed) return;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
+    let lastDrawnTick = -1;
+
     const step = (now: number) => {
       const dt = Math.min(100, Math.max(0, now - last));
       last = now;
@@ -721,6 +705,20 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
         steps += 1;
       }
       if (steps >= 3) acc = 0;
+
+      const tick = tickRef.current;
+      if (dirtyRef.current || tick !== lastDrawnTick) {
+        dirtyRef.current = false;
+        lastDrawnTick = tick;
+        const { specs: curSpecs, project: curProject } = latestRef.current;
+        const cache = imgCacheRef.current;
+        const canvases = canvasMapRef.current;
+        for (const spec of curSpecs) {
+          const canvas = canvases.get(spec.id);
+          if (canvas) drawRoleSpec(canvas, spec, curProject, tick, cache);
+        }
+      }
+
       raf = window.requestAnimationFrame(step);
     };
     raf = window.requestAnimationFrame(step);
@@ -797,12 +795,19 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
                   </div>
 
                   <div className="flex h-11 w-11 items-center justify-center rounded-md bg-stone-900/85 dark:bg-stone-900">
-                    <RoleMiniCanvas
-                      spec={spec}
-                      project={project}
-                      tickRef={tickRef}
-                      imgCache={imgCacheRef}
-                      assetEpoch={assetEpoch}
+                    <canvas
+                      ref={(el) => {
+                        if (el) {
+                          canvasMapRef.current.set(spec.id, el);
+                          dirtyRef.current = true;
+                        } else {
+                          canvasMapRef.current.delete(spec.id);
+                        }
+                      }}
+                      width={CANVAS_SIZE}
+                      height={CANVAS_SIZE}
+                      className="h-11 w-11 shrink-0"
+                      style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
 
@@ -817,4 +822,5 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
       </div>
     </div>
   );
-};
+});
+WorkbenchRolePreviewStrip.displayName = 'WorkbenchRolePreviewStrip';

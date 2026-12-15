@@ -20,7 +20,7 @@
   "None (0)": "Nenhum (0)",
   "Off (0)": "Desligado (0)",
   "Open Airstrike": "Abrir ataque aéreo",
-  "Panic Nearby Worms": "Assustar vermes próximos",
+  "Panic Nearby Worms": "Assustar minhocas próximas",
   "Play Explosion Sound": "Tocar som de explosão",
   "Play Warning Sound": "Tocar aviso",
   "Proximity Mine": "Mina de proximidade",
@@ -45,5 +45,5 @@
   "Utility Effect": "Efeito utilitário",
   "Visible Countdown": "Contagem visível",
   "Wind Sensitivity": "Sensibilidade ao vento",
-  "Worms": "Vermes"
+  "Worms": "Minhocas"
 }

@@ -6,7 +6,7 @@
   "{files} · {bundles} · {weapons} ·": "{files} · {bundles} · {weapons} ·",
   "{libraries} · {assets}": "{libraries} · {assets}",
   "4 shot terrain stamper": "Штамп рельефа на 4 выстрела",
-  "50 Hz Live Muzzle": "Дуло 50 Hz в реальном времени",
+  "50 Hz Live Muzzle": "Предпросмотр дула (50 Hz)",
   "Additional libraries": "Дополнительные библиотеки",
   "Additive": "Аддитивный",
   "Additive Glow": "Аддитивное свечение",
@@ -93,7 +93,7 @@
   "Lifetime & Physics": "Время жизни и физика",
   "Lifetime Jitter": "Разброс времени жизни",
   "Load Local Weapon Icons Folder": "Загрузить локальную папку значков",
-  "Load Worms Armageddon Level or Image Map": "Загрузить уровень WA или карту-картинку",
+  "Load Worms Armageddon Level or Image Map": "Загрузить уровень WA или карту из изображения",
   "Loop at FPS": "Цикл по FPS",
   "Match": "Совпадение",
   "Match Lifetime": "Совпадает со временем жизни",
@@ -184,7 +184,7 @@
   "Use .wep weapon file": "Использовать файл оружия .wep",
   "Use stock": "Использовать стандартное",
   "Using {name} icon": "Значок: {name}",
-  "Vertical Screen Lift": "Вертикальный подъём экрана",
+  "Vertical Screen Lift": "Вертикальный подъём на экране",
   "WAVs": "WAV",
   "weapon": "оружие",
   "White Hot Core": "Раскалённое ядро",
@@ -220,7 +220,7 @@
   "Close the topmost floating window or modal": "Закрыть верхнее окно или диалог",
   "Pin floating windows to dock them on the right without covering the stage.": "Закрепляйте окна на правой панели, чтобы они не перекрывали сцену.",
   "Pause and use the frame scrubber or step 1 tick (20 ms) to inspect exact animation frames, muzzle offsets, and hitboxes.": "Поставьте на паузу и используйте прокрутку или шаг на 1 тик (20 ms), чтобы проверить кадры анимации, дуло и хитбоксы.",
-  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "Экспорт строится как разница от стандартного донора или .wep, чтобы сгенерированный Lua оставался чистым.",
+  "Exports are diff-based against the stock donor or .wep baseline to keep generated Lua clean.": "Экспорт строится как разница от стандартного шаблона или .wep, чтобы сгенерированный Lua оставался чистым.",
   "Use .wep weapon file (required)": "Использовать файл .wep (обязательно)",
-  "A canister's style lives in four words of this file, not in named record fields. The editor patches those words into the original file at export, so the file cannot be dropped.": "Параметры гранаты задаются четырьмя словами в этом файле, а не именованными полями записи. Редактор обновляет эти слова в исходном файле при экспорте, поэтому файл нельзя отключить."
+  "A canister's style lives in four words of this file, not in named record fields. The editor patches those words into the original file at export, so the file cannot be dropped.": "Параметры газового баллона задаются четырьмя словами в этом файле, а не именованными полями записи. Редактор обновляет эти слова в исходном файле при экспорте, поэтому файл нельзя отключить."
 }

@@ -846,7 +846,7 @@ export interface ActorPushedByConfig {
   actors: number;
 }
 
-export type ActorAiMode = 'none' | 'walk' | 'fly';
+export type ActorAiMode = 'none' | 'walk' | 'fly' | 'walk_fly';
 export type ActorAiDirMode = 'left' | 'right' | 'random' | 'weighted';
 export type ActorAiVertMode = 'up' | 'down' | 'hover' | 'random' | 'weighted';
 export type ActorAiWallAction = 'turn' | 'jump' | 'stop';
@@ -914,6 +914,8 @@ export interface ActorAiConfig {
   maxHomeDist: number;
   maxChaseDist: number;
   maxChaseTicks: number;
+  chaseSpeed: number;
+  chaseGain: number;
   giveupCooldown: number;
   rehomeAfterTicks: number;
   engageMode: ActorAiEngageMode;

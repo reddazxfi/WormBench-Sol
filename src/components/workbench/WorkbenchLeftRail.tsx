@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkbenchPanelDef, WorkbenchWindowId } from './workbenchPanels';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchLeftRailProps {
   panels: WorkbenchPanelDef[];
@@ -15,7 +15,7 @@ interface WorkbenchLeftRailProps {
 
 const GROUP_ORDER: WorkbenchPanelDef['group'][] = ['Weapon', 'Record', 'FX', 'Output'];
 
-export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
+export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = React.memo(({
   panels,
   openIds,
   expanded,
@@ -24,6 +24,7 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
   luaErrorCount,
   luaWarningCount,
 }) => {
+  useLocale();
   return (
     <aside
       aria-label={__t("Weapon tool rail")}
@@ -137,4 +138,5 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = ({
       </div>
     </aside>
   );
-};
+});
+WorkbenchLeftRail.displayName = 'WorkbenchLeftRail';

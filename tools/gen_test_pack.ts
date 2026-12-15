@@ -324,6 +324,7 @@ const SHEEP_BMP = specPng('sspsheep1.png');
 const BEAM_AIM_HOLD_PNG = readFileSync(join(specDir, 'beam_aim', 'hold.png'));
 const BEAM_AIM_BUFFER_PNG = readFileSync(join(specDir, 'beam_aim', 'buffer.png'));
 const BEAM_AIM_FLASH_PNG = readFileSync(join(specDir, 'beam_aim', 'flash.png'));
+const HAND_RAD_PNG = readFileSync(join(specDir, '..', 'public', 'assets', 'worm', 'hand_rad.png'));
 
 /**
  * The stamp picture: an arrow pointing up, built rather than taken from `spec/`
@@ -1099,12 +1100,13 @@ const TESTS: TestCase[] = [
     project: makeOp({
       id: 'wftest.19_fire_burst',
       name: 'WF 19 Fire Burst',
-      slot: 'sheep',
+      slot: 'petrol_bomb',
       burst: 'fire',
       body: { sprite: 'grenade', damage: 15 },
       fire: { spread_delay_ms: 30, burn_time_ms: 1500, spread_generations: 10 },
       packArt: { missile_trail: art('missile_trail', TRAIL_4, 4) },
       overrides: {
+        'missile.sprite': 'grenade',
         'missile.trail.enabled': true,
         'missile.trail.power': 25,
         'missile.trail.speed': 250,
@@ -2091,7 +2093,7 @@ const TESTS: TestCase[] = [
         // that puts it on the grip rather than in the middle of the blade.
         extraHand: {
           enabled: true,
-          file: file(ICE_PNG, 'hand2.png'),
+          file: file(HAND_RAD_PNG, 'hand2.png'),
           preview: '',
           sheetWidth: 60,
           sheetHeight: 60,

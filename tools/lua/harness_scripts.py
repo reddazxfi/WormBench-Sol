@@ -150,11 +150,13 @@ def py_spawn_actor(spec):
         "visible": True if spec["visible"] is None else bool(spec["visible"]),
         "owner": owner,
         "dead": False,
+        "alive": True,
         "solid": False,
         "_on": spec["on"],
     })
     def _remove(self):
         self["dead"] = True
+        self["alive"] = False
     a["remove"] = _remove
     ACTORS.append(a)
     return a
@@ -265,7 +267,7 @@ function make_obj(cat, id, x, y)
 end
 
 function make_actor(id, x, y, solid)
-  local a = { id = id, x = x, y = y, dead = false }
+  local a = { id = id, x = x, y = y, dead = false, alive = true }
   function a:hit(amt, vx, vy, kd)
     if not solid then return false end
     _py.record_hit("actor", self.id, amt, vx, vy, kd)

@@ -18,7 +18,7 @@ import { BundleIconThumb } from './BundleIconThumb';
 import { WeaponIconThumb } from './WeaponIconThumb';
 import { CONTACT_AURA_UI_ENABLED } from '../../data/contactAura';
 import type { WorkbenchWindowId } from './workbenchPanels';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchRightSidebarProps {
   pack: PackProject;
@@ -46,7 +46,7 @@ interface WorkbenchRightSidebarProps {
 const inputCls =
   'w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-900 focus:border-forge-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/50 dark:border-stone-700/80 dark:bg-stone-950/90 dark:text-stone-100';
 
-export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
+export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React.memo(({
   pack,
   project,
   activeIndex,
@@ -65,6 +65,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
   onOpenWindow,
   width,
 }) => {
+  useLocale();
   const many = pack.weapons.length > 1;
   const [profileExpanded, setProfileExpanded] = useState(false);
   const [replacesDraft, setReplacesDraft] = useState<string | null>(null);
@@ -454,4 +455,5 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = ({
       </div>
     </aside>
   );
-};
+});
+WorkbenchRightSidebar.displayName = 'WorkbenchRightSidebar';

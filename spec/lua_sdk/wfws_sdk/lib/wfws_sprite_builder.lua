@@ -598,6 +598,8 @@ function M.flight(ctx, opts)
   local dig_dir = {}     -- [id] = last heading, for the terrain probes
   local dig_hold = {}    -- [id] = frames left of "digging"
   local dig = dig_settings(opts.dig, size, offset, resolve)
+  local dig_swap_holder = dig and dig.swap_cfg and { swap = dig.swap_cfg } or nil
+  local dig_cfgs = {}    -- [base_cfg] = cached merged dig cfg (stable identity for f.cfg ~= cfg)
   -- Roaming animals: WA draws the walk from the record `sprite` (the ground
   -- pose) and the flown art from `sheep.flight_1/2`. `roam` carries the ids
   -- the generator wrote, when there are any:
@@ -665,7 +667,8 @@ function M.flight(ctx, opts)
   -- make a follower, so it would never see the leak.
   local STALE_AGE = 50      -- one second at 50 Hz
   local seen_ids = {}
-  local seen_at = {}        -- [id] = the frame it was first classified
+  local seen_at = {}        -- [id] = frame queued for staleness check
+  local last_seen = {}      -- [id] = most recent missile_frame seen
   local seen_head = 1
 
   local function sweep_stale(now)
@@ -675,18 +678,28 @@ function M.flight(ctx, opts)
       if at == nil or now - at < STALE_AGE then
         break -- the queue is in age order, so everything behind it is younger
       end
-      if not follow[id] then
-        kind[id], sig[id], age[id], armed[id] = nil, nil, nil, nil
-        swapped[id], swap_armed[id], swap_edge[id] = nil, nil, nil
-        flying[id], logged[id], dig_dir[id], dig_hold[id] = nil, nil, nil, nil
-        active[id], spin_ang[id], cycl_phase[id], roam_side[id] = nil, nil, nil, nil
-        deferred[id], deferred_at[id] = nil, nil
-      end
-      -- An id with a follower is `gone`'s to clear; either way it leaves the
-      -- queue, so the sweep only ever holds ids that are still in flight.
-      seen_at[id] = nil
       seen_ids[seen_head] = false
       seen_head = seen_head + 1
+      if not follow[id] then
+        local recent = last_seen[id]
+        if recent ~= nil and now - recent < STALE_AGE then
+          -- Still alive without a follower (e.g. a roaming animal walking with
+          -- WA's stock walk pose): keep its state and re-check later.
+          seen_at[id] = recent
+          seen_ids[#seen_ids + 1] = id
+        else
+          kind[id], sig[id], age[id], armed[id] = nil, nil, nil, nil
+          swapped[id], swap_armed[id], swap_edge[id] = nil, nil, nil
+          flying[id], logged[id], dig_dir[id], dig_hold[id] = nil, nil, nil, nil
+          active[id], spin_ang[id], cycl_phase[id], roam_side[id] = nil, nil, nil, nil
+          deferred[id], deferred_at[id], last_seen[id] = nil, nil, nil
+          seen_at[id] = nil
+        end
+      else
+        -- An id with a follower is `gone`'s to clear; either way it leaves the
+        -- queue, so the sweep only ever holds ids that are still in flight.
+        seen_at[id] = nil
+      end
     end
     -- Compact once the dropped prefix is worth the copy, so the queue is a list
     -- of live ids and can't grow with the match either.
@@ -774,7 +787,7 @@ function M.flight(ctx, opts)
       swap_edge[id] = nil
       logged[id] = nil
       age[id] = nil
-      deferred[id], deferred_at[id] = nil, nil
+      deferred[id], deferred_at[id], last_seen[id] = nil, nil, nil
       trail_lib.forget_all(id)
       b:remove()
     end
@@ -874,7 +887,9 @@ function M.flight(ctx, opts)
       wa.log(string.format("wfws: id=%s sprite=%s ident=%s phase=%s",
         tostring(m.id), tostring(m.sprite), tostring(ent.ident), tostring(m.phase)))
     end
-    if ent.ident == "main" then note_main(id, frame_now(), m.x, m.y) end
+    local frame_cur = frame_now()
+    last_seen[id] = frame_cur
+    if ent.ident == "main" then note_main(id, frame_cur, m.x, m.y) end
 
     if m.phase == "pre" then
       if roam and ent.ident == "main" then
@@ -976,30 +991,34 @@ function M.flight(ctx, opts)
       end
     end
     local dig_swapped = false
-    if digging and dig and dig.swap_cfg then
-      local sw_cfg = swap_art({ swap = dig.swap_cfg }, id, ms_now, now_frame, dig)
+    if digging and dig_swap_holder then
+      local sw_cfg = swap_art(dig_swap_holder, id, ms_now, now_frame, dig)
       if sw_cfg == dig.swap_cfg then
         cfg = dig.swap_cfg
         dig_swapped = true
       end
     end
     if digging and not dig_swapped and dig.sheet and dig.sheet ~= cfg.sheet then
-      local dig_cfg = {
-        sheet = dig.sheet,
-        anim = dig.anim or "track",
-        anim_type = dig.anim_type or ANIM_TYPE[dig.anim or "track"],
-        spin = dig.spin ~= nil and dig.spin or cfg.spin,
-        cyclical = dig.cyclical ~= nil and dig.cyclical or cfg.cyclical,
-        anim_speed = dig.anim_speed ~= nil and dig.anim_speed or cfg.anim_speed,
-        z = dig.z ~= nil and dig.z or cfg.z,
-        scale = dig.scale ~= nil and dig.scale or cfg.scale,
-        mirror = dig.mirror ~= nil and dig.mirror or cfg.mirror,
-        -- The underground sheet is the same cell, so it keeps the pivot fix.
-        ox = cfg.ox,
-        oy = cfg.oy,
-        frame_fn = cfg.frame_fn,
-        turn_fn = cfg.turn_fn,
-      }
+      local dig_cfg = dig_cfgs[cfg]
+      if not dig_cfg then
+        dig_cfg = {
+          sheet = dig.sheet,
+          anim = dig.anim or "track",
+          anim_type = dig.anim_type or ANIM_TYPE[dig.anim or "track"],
+          spin = dig.spin ~= nil and dig.spin or cfg.spin,
+          cyclical = dig.cyclical ~= nil and dig.cyclical or cfg.cyclical,
+          anim_speed = dig.anim_speed ~= nil and dig.anim_speed or cfg.anim_speed,
+          z = dig.z ~= nil and dig.z or cfg.z,
+          scale = dig.scale ~= nil and dig.scale or cfg.scale,
+          mirror = dig.mirror ~= nil and dig.mirror or cfg.mirror,
+          -- The underground sheet is the same cell, so it keeps the pivot fix.
+          ox = cfg.ox,
+          oy = cfg.oy,
+          frame_fn = cfg.frame_fn,
+          turn_fn = cfg.turn_fn,
+        }
+        dig_cfgs[cfg] = dig_cfg
+      end
       cfg = dig_cfg
     end
 

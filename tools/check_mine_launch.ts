@@ -394,7 +394,10 @@ const makeMine = (patch: Partial<WeaponProject> = {}): WeaponProject => {
       fxLua.includes('local function trigger_explosion_fx(x, y, owner)') &&
       fxLua.includes('blast.explode{') &&
       fxLua.includes('damage = 0') &&
-      fxLua.includes('on_mine = on_mine_spawned,') &&
+      fxLua.includes('local function on_mine_spawned(') &&
+      fxLua.includes('MINE.on_mine = on_mine_spawned') &&
+      fxLua.indexOf('local function on_mine_spawned(') <
+        fxLua.indexOf('MINE.on_mine = on_mine_spawned') &&
       fxLua.includes('trigger_explosion_fx(lx, ly, worm)') &&
       !fxLua.includes('on_place =') &&
       fxFindings.filter((f) => f.severity === 'error').length === 0,

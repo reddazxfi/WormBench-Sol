@@ -579,6 +579,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Preload enabled custom worm pose sheets so combined preview shows them too.
   useEffect(() => {
+    if (hidePreview) return;
     if (!project.wormSprites?.enabled) {
       wormPoseImgsRef.current = {};
       return;
@@ -607,6 +608,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       alive = false;
     };
   }, [
+    hidePreview,
     project.wormSprites?.enabled,
     project.wormSprites?.poses?.weaponlnk?.preview,
     project.wormSprites?.poses?.wthrow?.preview,
@@ -811,6 +813,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // a focused button, link, summary or role=button uses it as its activation
   // key, and taking it would break keyboard use of every control on the page.
   useEffect(() => {
+    if (hidePreview) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (muzzleModalOpenRef.current) return;
       if (event.code !== 'Space' && event.key !== ' ') return;
@@ -836,7 +839,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [playerClip.enabled]);
+  }, [hidePreview, playerClip.enabled]);
   const updateHold = (patch: Partial<typeof hold>) => {
     onChange({ hold: { ...hold, ...patch } });
   };
@@ -1096,7 +1099,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   };
 
   useEffect(() => {
-    if (!muzzleEnabled) return;
+    if (hidePreview || !muzzleEnabled) return;
     for (const [key, url] of Object.entries(MUZZLE_FX_SHEETS)) {
       if (muzzleFxSheetsRef.current[key]) continue;
       const img = new Image();
@@ -1110,11 +1113,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         return img;
       });
     }
-  }, [muzzleEnabled]);
+  }, [hidePreview, muzzleEnabled]);
 
   const muzzlePreviewUrl = muzzleArtPreviewUrl(muzzleCfg.art, muzzleCfg.sheetPreview);
   useEffect(() => {
-    if (!muzzleEnabled || !muzzlePreviewUrl) {
+    if (hidePreview || !muzzleEnabled || !muzzlePreviewUrl) {
       muzzleSheetImgRef.current = null;
       return;
     }
@@ -1127,7 +1130,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [muzzleEnabled, muzzlePreviewUrl]);
+  }, [hidePreview, muzzleEnabled, muzzlePreviewUrl]);
 
   const triggerMuzzleFx = () => {
     if (!muzzleEnabledRef.current) return;
@@ -1150,6 +1153,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Live 50 Hz muzzle reticle + particle/burst overlay above the 600x600 worm canvas.
   useEffect(() => {
+    if (hidePreview) return;
     const overlay = muzzleOverlayCanvasRef.current;
     if (!overlay) return;
     if (!muzzleEnabled) {
@@ -1223,7 +1227,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [muzzleEnabled]);
+  }, [hidePreview, muzzleEnabled]);
   const [flightAngleDeg, setFlightAngleDeg] = useState<number>(25); // trajectory launch angle
   const [flightSpeed, setFlightSpeed] = useState<number>(14); // velocity magnitude
   const [flightMode, setFlightMode] = useState<'orbit' | 'arc' | 'static' | 'walk'>('arc');
@@ -1396,6 +1400,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const roleFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (hidePreview) return;
     let cancelled = false;
     const img = new Image();
     img.onload = () => {
@@ -1405,12 +1410,14 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hidePreview]);
 
   // ---------------------------------------------------------------------------
-  // PRELOAD WORM ASSETS
+  // PRELOAD WORM ASSETS (needed for inline preview OR MuzzleFlashModal)
   // ---------------------------------------------------------------------------
+  const needHoldArt = !hidePreview || muzzleModalOpen;
   useEffect(() => {
+    if (!needHoldArt) return;
     let loadedCount = 0;
     const totalAssets = 5;
     const checkAllLoaded = () => {
@@ -1445,10 +1452,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     mapImg.onload = checkAllLoaded;
     mapImg.src = mapBackgroundSrc;
     mapImgRef.current = mapImg;
-  }, []);
+  }, [needHoldArt]);
 
   // Preload user weapon sheet image and immediately trigger canvas re-render on load
   useEffect(() => {
+    if (!needHoldArt) return;
     if (hold.sheetPreview) {
       const img = new Image();
       img.onload = () => {
@@ -1460,10 +1468,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       weaponImgRef.current = null;
       setWeaponLoadedImg(null);
     }
-  }, [hold.sheetPreview]);
+  }, [needHoldArt, hold.sheetPreview]);
 
   // Preload the firing-state sprite, so the muzzle flash can be drawn at once.
   useEffect(() => {
+    if (!needHoldArt) return;
     if (hold.flashPreview) {
       const img = new Image();
       img.onload = () => {
@@ -1475,9 +1484,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       flashImgRef.current = null;
       setFlashLoadedImg(null);
     }
-  }, [hold.flashPreview]);
+  }, [needHoldArt, hold.flashPreview]);
 
   useEffect(() => {
+    if (!needHoldArt) return;
     if (hold.bufferPreview) {
       const img = new Image();
       img.onload = () => {
@@ -1489,12 +1499,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       bufferImgRef.current = null;
       setBufferLoadedImg(null);
     }
-  }, [hold.bufferPreview]);
+  }, [needHoldArt, hold.bufferPreview]);
 
   // The second hand's own art, when it has one. Without it the preview draws
   // the first hand's sheet, exactly as the layer does.
   const extraHandPreview = hold.extraHand?.enabled ? hold.extraHand.preview : undefined;
   useEffect(() => {
+    if (!needHoldArt) return;
     if (extraHandPreview) {
       const img = new Image();
       img.onload = () => {
@@ -1506,10 +1517,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       extraHandImgRef.current = null;
       setExtraHandLoadedImg(null);
     }
-  }, [extraHandPreview]);
+  }, [needHoldArt, extraHandPreview]);
 
   // Preload missile sprite image
   useEffect(() => {
+    if (hidePreview) return;
     if (missile.sheetPreview) {
       const img = new Image();
       img.onload = () => {
@@ -1519,7 +1531,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     } else {
       missileImgRef.current = null;
     }
-  }, [missile.sheetPreview]);
+  }, [hidePreview, missile.sheetPreview]);
 
   // The native roam sheet can be either flight slot. Super Sheep imports
   // sometimes fill only `flight2`, and keying everything off `flight1` dropped
@@ -1567,6 +1579,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               : missile.sheetPreview;
 
   useEffect(() => {
+    if (hidePreview) return;
     if (secondarySheetPreview) {
       let cancelled = false;
       const img = new Image();
@@ -1583,10 +1596,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       roleImgRef.current = null;
       setRoleLoadedImg(null);
     }
-  }, [secondarySheetPreview]);
+  }, [hidePreview, secondarySheetPreview]);
 
   const nativeStockUrl = nativeStockPreview?.url;
   useEffect(() => {
+    if (hidePreview) return;
     if (nativeStockUrl) {
       let cancelled = false;
       const img = new Image();
@@ -1600,8 +1614,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       };
     }
     setStockRoleLoadedImg(null);
-  }, [nativeStockUrl]);
+  }, [hidePreview, nativeStockUrl]);
   useEffect(() => {
+    if (hidePreview) return;
     let cancelled = false;
     Promise.all(
       nativeDigPreviews.map(
@@ -1619,11 +1634,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [nativeDigUrlKey]);
+  }, [hidePreview, nativeDigUrlKey]);
 
   // The supplied stock-style defaults stand in until a PNG is uploaded. They
   // are the same files the exporter writes, so the preview is honest.
   useEffect(() => {
+    if (!needHoldArt) return;
     if (hold.sheetPreview) {
       defaultHoldImgRef.current = null;
       setDefaultHoldLoaded(null);
@@ -1640,9 +1656,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [defaultArt.url, hold.sheetPreview]);
+  }, [needHoldArt, defaultArt.url, hold.sheetPreview]);
 
   useEffect(() => {
+    if (hidePreview) return;
     if (missile.sheetPreview) {
       defaultMissileImgRef.current = null;
       setDefaultMissileLoaded(null);
@@ -1659,7 +1676,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [defaultArt.url, missile.sheetPreview]);
+  }, [hidePreview, defaultArt.url, missile.sheetPreview]);
 
   // Worm Hold frame animation timer (always plays when hold.frames > 1)
   useEffect(() => {
@@ -2066,10 +2083,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       : roleBaseTrailRaw
     : roleBaseTrailRaw;
   const previewTrail = previewTrailRaw ? mergeFlightTrailConfig(previewTrailRaw) : null;
-  const previewTrailKey = JSON.stringify(previewTrail ?? null);
+  const previewTrailKey = hidePreview ? '' : JSON.stringify(previewTrail ?? null);
   const previewTrailSheet = previewTrail?.sheetPreview;
 
   useEffect(() => {
+    if (hidePreview) return;
     if (previewTrailSheet) {
       let cancelled = false;
       const img = new Image();
@@ -2082,23 +2100,25 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       };
     }
     setTrailLoadedImg(null);
-  }, [previewTrailSheet]);
+  }, [hidePreview, previewTrailSheet]);
 
   // Switching hotbar role starts a fresh trail pool, exactly as the game drops
   // the old role's accumulator when the handle changes.
   useEffect(() => {
+    if (hidePreview) return;
     const pool = trailPoolRef.current;
     pool.n = 0;
     pool.acc = 0;
     pool.now = 0;
     pool.lastStep = -1;
     pool.seed = 0x9e3779b9;
-  }, [activeFlightRole]);
+  }, [hidePreview, activeFlightRole]);
 
   // ---------------------------------------------------------------------------
   // 3. MISSILE FLIGHT SPRITE RENDER & ANIMATION LOOP (px_sprite_builder.lua exact)
   // ---------------------------------------------------------------------------
   useEffect(() => {
+    if (hidePreview || section === 'hold') return;
     let animationFrameId: number;
     let lastTime = performance.now();
     let accumulator = 0;
@@ -2916,6 +2936,8 @@ ctx.restore();
     defaultMissileLoaded,
     showDrumRef,
     oildrumLoadedImg,
+    hidePreview,
+    section,
   ]);
 
   // Fallback high-contrast pixelated missile graphic per role

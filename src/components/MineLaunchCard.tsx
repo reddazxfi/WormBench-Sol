@@ -73,7 +73,7 @@ export const MineLaunchCard: React.FC<Props> = ({ project, onChange }) => {
         title={__t('Thrown Mine Launcher')}
         code="firing.mines (wfws.sdk)"
         icon={<Bomb className="h-4 w-4 text-forge-500" aria-hidden="true" />}
-        desc="Throw one of the game's own mines along the aim. It flies, sticks, senses and explodes through the game, with the blast, radius and sensors from your mine record."
+        desc={__t("Throw one of the game's own mines along the aim. It flies, sticks, senses and explodes through the game, with the blast, radius and sensors from your mine record.")}
         right={
           <label
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${

@@ -983,7 +983,7 @@ return {
   const overlayLua = generateLuaCode(overlay);
   check(
     'WF 41 overlay: WA blast is armed, not replaced',
-    overlayLua.includes('zap.set_message_electric_missile(20, ev.worm, 2)') &&
+    overlayLua.includes('zap.set_message_electric_missile(20, nil, 2)') &&
       !overlayLua.includes('blast.explode{'),
     'overlay arm or blast replacement wrong',
   );
@@ -1007,7 +1007,7 @@ return {
   const lua = generateLuaCode(fullProject(p, 'WF 42 Electric Overlay'));
   check(
     'WF 42: WA blast is armed, not replaced',
-    lua.includes('zap.set_message_electric_missile(20, ev.worm, 2)') &&
+    lua.includes('zap.set_message_electric_missile(20, nil, 2)') &&
       !lua.includes('blast.explode{'),
     'arm or replacement wrong',
   );

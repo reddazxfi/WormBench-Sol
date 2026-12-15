@@ -71,23 +71,25 @@ const SheetUploadRow: React.FC<{
   onRemove: () => void;
 }> = ({ id, label, asset, onPick, onRemove }) => {
   const ref = useRef<HTMLInputElement>(null);
+  const revokeIfBlob = (u?: string) => {
+    if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+  };
   const acceptFile = (file: File) => {
+    const prevUrl = asset?.previewUrl;
     const url = URL.createObjectURL(file);
+    const commit = (width?: number, height?: number) => {
+      revokeIfBlob(prevUrl);
+      onPick({
+        file,
+        fileName: file.name,
+        previewUrl: url,
+        width,
+        height,
+      });
+    };
     const img = new Image();
-    img.onload = () =>
-      onPick({
-        file,
-        fileName: file.name,
-        previewUrl: url,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-      });
-    img.onerror = () =>
-      onPick({
-        file,
-        fileName: file.name,
-        previewUrl: url,
-      });
+    img.onload = () => commit(img.naturalWidth, img.naturalHeight);
+    img.onerror = () => commit();
     img.src = url;
   };
 
@@ -144,7 +146,10 @@ const SheetUploadRow: React.FC<{
         {asset?.file && (
           <button
             type="button"
-            onClick={onRemove}
+            onClick={() => {
+              revokeIfBlob(asset?.previewUrl);
+              onRemove();
+            }}
             title={`Remove ${label}`}
             className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
           >
@@ -363,11 +368,13 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
 
       {!air.enabled && (
         <div className="space-y-2">
-          <AirstrikePreview
-            config={nativeAirstrikeConfig(project)}
-            gravityPct={gravityPct}
-            packPlane={project.packArt?.strike_plane}
-          />
+          {!hidePreview && (
+            <AirstrikePreview
+              config={nativeAirstrikeConfig(project)}
+              gravityPct={gravityPct}
+              packPlane={project.packArt?.strike_plane}
+            />
+          )}
           {hidePreview && onFocusStage && (
             <button
               type="button"

@@ -75,7 +75,7 @@
   "Include on.touched Stub": "Incluir plantilla on.touched",
   "Include on.contact Stub": "Incluir plantilla on.contact",
   "AI Patrol & Target Lock-On": "Patrulla IA y fijación de objetivo",
-  "Built-in grounded walk patrol, asymmetric flying patrol, range limits, worm-state aggro, and orbit/explode engagement.": "Patrulla terrestre integrada, patrulla de vuelo asimétrica, límites de alcance, detección por estado del gusano y ataque en órbita/explosión.",
+  "Built-in grounded walk patrol, asymmetric flying patrol, range limits, worm-state aggro, and orbit/explode engagement.": "Patrulla terrestre integrada, patrulla aérea asimétrica, límites de alcance, detección por estado del gusano y enfrentamiento en órbita/explosión.",
   "AI Mode": "Modo de IA",
   "Disabled, grounded walk patrol with wall handling, or gravity-free flying patrol.": "Desactivado, patrulla terrestre con manejo de muros o patrulla aérea sin gravedad.",
   "None (Stationary / Custom Lua)": "Ninguno (Estacionario / Lua propio)",

@@ -562,12 +562,12 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
                 compact
                   ? undefined
                   : isThrownMine
-                    ? 'Cadence, wind-up buffer, pellets, and spread for Thrown Mine (firing.mines). Launch speed, standoff, and offsets stay on Thrown Mine.'
+                    ? __t('Cadence, wind-up buffer, pellets, and spread for Thrown Mine (firing.mines). Launch speed, standoff, and offsets stay on Thrown Mine.')
                     : isActorBase
-                      ? 'Cadence, wind-up buffer, pellets, and spread for Actor Base (spawn_actor_base). Launch speed, standoff, and offsets stay on the Actor card.'
+                      ? __t('Cadence, wind-up buffer, pellets, and spread for Actor Base (spawn_actor_base). Launch speed, standoff, and offsets stay on the Actor card.')
                       : seq.engine === 'native'
-                        ? 'Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.'
-                        : 'Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.'
+                        ? __t('Native WA gun timing drives on_fire per shot; PAYLOAD launches each projectile or Lua actor.')
+                        : __t('Lockstep 50 Hz scheduler (20 ms per frame) supporting an opening buffer or a custom per-shot delay list.')
               }
             />
 

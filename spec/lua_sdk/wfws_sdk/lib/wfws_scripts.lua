@@ -73,8 +73,10 @@ local function resolve_depth(band)
   local d = wa and wa.depth
   if type(band) == "number" then return band end
   if d then
-    if band == "BEHIND" and d.BEHIND ~= nil then return d.BEHIND end
+    if band == "BEHIND" then return d.BEHIND or d.OBJECTS or 0xE0000 end
     if band == "OBJECTS" and d.OBJECTS ~= nil then return d.OBJECTS end
+    if band == "WORMS" and d.WORMS ~= nil then return d.WORMS end
+    if band == "BEHIND_TERRAIN" and d.BEHIND_TERRAIN ~= nil then return d.BEHIND_TERRAIN end
     if band == "EFFECTS" and d.EFFECTS ~= nil then return d.EFFECTS end
     if band == "FRONT" and d.FRONT ~= nil then return d.FRONT end
     if d.FRONT ~= nil then return d.FRONT end
@@ -663,7 +665,7 @@ function M.contact_aura(spec)
       end
       if ok_list and all_actors then
         for idx, a in ipairs(all_actors) do
-          if a and a.x ~= nil and a.y ~= nil and a.hit ~= nil and not a.dead and a.solid ~= false and a.visible ~= false and not (self_actor_id ~= nil and a.id == self_actor_id) then
+          if a and a.x ~= nil and a.y ~= nil and a.hit ~= nil and a.alive and a.visible ~= false and not (self_actor_id ~= nil and a.id == self_actor_id) then
             local key = target_key("actor", a, idx)
             if can_hit(cd_map, key, now) then
               local vx, vy = push_of(mx, my, a.x, a.y, half, r_actor, force, lift)
@@ -1022,8 +1024,12 @@ function M.owner_ride(opts)
   end
 
   if wa and wa.on and wa.on.worm_message and wa.msg and wa.msg.FRAME_FINISH then
+    local last_ride_frame = -1
     wa.on.worm_message(function()
       if not ride then return end
+      local now = frame_now()
+      if now == last_ride_frame then return end
+      last_ride_frame = now
       local w = worm_by_id(ride.worm_id)
       if not w or worm_dead(w) or w.taken == false then
         end_ride(ride.last_safe_x, ride.last_safe_y, false)
@@ -1056,6 +1062,7 @@ function M.owner_ride(opts)
     if wa.on.turn_cleanup then
       wa.on.turn_cleanup(function()
         if ride then end_ride(ride.last_safe_x, ride.last_safe_y, true) end
+        saw_missiles = {}
       end)
     end
     if wa.on.death then

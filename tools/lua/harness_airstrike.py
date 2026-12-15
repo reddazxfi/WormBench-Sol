@@ -540,6 +540,7 @@ local function make_actor(spec)
     vx = spec.vx or 0,
     vy = spec.vy or 0,
     facing = 1,
+    alive = true,
     dead = false,
     _on_frame = frame_fn,
     _on_hit = hit_fn,
@@ -556,6 +557,7 @@ local function make_actor(spec)
   function a:remove()
     if not self.dead then
       self.dead = true
+      self.alive = false
       _py.on_actor_despawn(self.id)
     end
   end

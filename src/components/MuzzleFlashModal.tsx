@@ -136,7 +136,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
         : project.fireSequence?.enabled &&
             (project.fireSequence.count > 1 || (project.fireSequence.firstDelayMs ?? 0) > 0)
           ? __t('Auto (Per Shot)')
-          : 'Auto (On Fire)';
+          : __t('Auto (On Fire)');
 
   const [testAimIdx, setTestAimIdx] = useState(aimIdx);
   const [testFacingRight, setTestFacingRight] = useState(facingRight);
@@ -448,6 +448,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
   if (!open) return null;
 
   const applyFile = async (file: File) => {
+    const prevPreview = mf.sheetPreview;
     const url = URL.createObjectURL(file);
     const size = await imagePixelSize(url);
     const width = size?.width ?? mf.cellW;
@@ -459,6 +460,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
     const cellW = width || 32;
     const cellH =
       likelyFrames > 1 ? Math.max(1, Math.floor(height / likelyFrames)) : height || 32;
+    if (prevPreview?.startsWith('blob:')) URL.revokeObjectURL(prevPreview);
     updateMuzzle({
       enabled: true,
       mode: 'particles',
@@ -476,6 +478,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
   };
 
   const clearCustomSheet = () => {
+    if (mf.sheetPreview?.startsWith('blob:')) URL.revokeObjectURL(mf.sheetPreview);
     updateMuzzle({
       art: 'puff',
       sheetFile: undefined,

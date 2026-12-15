@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -49,7 +49,7 @@ import {
   type WorkbenchPanelDef,
   type WorkbenchWindowId,
 } from './workbenchPanels';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 export interface FloatingWindowState {
   id: WorkbenchWindowId;
@@ -125,17 +125,9 @@ const EffectsWindowContent: React.FC<{
   if (supportsOwnerRide(project) && !actorBaseOn) {
     tabs.push({ id: 'ride', label: 'Owner Ride', active: !!project.ownerRide?.enabled });
   }
-  const [localSub, setLocalSub] = useState<
+  const [fallbackSub, setFallbackSub] = useState<
     'trail' | 'explosion' | 'impact' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine'
   >(tabs[0]?.id ?? 'trail');
-
-  useEffect(() => {
-    if (subTab && tabs.some((t) => t.id === subTab)) {
-      setLocalSub(
-        subTab as 'trail' | 'explosion' | 'impact' | 'emitter' | 'stamp' | 'dig' | 'aura' | 'ride' | 'mine',
-      );
-    }
-  }, [subTab]);
 
   const requested =
     (subTab as
@@ -148,7 +140,7 @@ const EffectsWindowContent: React.FC<{
       | 'aura'
       | 'ride'
       | 'mine'
-      | undefined) ?? localSub;
+      | undefined) ?? fallbackSub;
   const cur = tabs.some((t) => t.id === requested) ? requested : tabs[0]?.id;
 
   if (tabs.length === 0) {
@@ -175,7 +167,7 @@ const EffectsWindowContent: React.FC<{
               role="tab"
               aria-selected={selected}
               onClick={() => {
-                setLocalSub(t.id);
+                if (!onChangeSubTab) setFallbackSub(t.id);
                 onChangeSubTab?.(t.id);
               }}
               className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
@@ -213,7 +205,7 @@ const EffectsWindowContent: React.FC<{
           onChange={onChange}
           hidePreview
           onOpenExplosionTab={() => {
-            setLocalSub('explosion');
+            if (!onChangeSubTab) setFallbackSub('explosion');
             onChangeSubTab?.('explosion');
           }}
         />
@@ -246,16 +238,10 @@ const CodeWindowContent: React.FC<{
 }> = ({ pack, project, activeIndex, onSelectWeapon, onUpdateWeapon, subTab, onChangeSubTab }) => {
   const valid = ['files', 'callbacks', 'carried', 'deps'] as const;
   type CodeTab = (typeof valid)[number];
-  const [localSub, setLocalSub] = useState<CodeTab>('files');
-
-  useEffect(() => {
-    if (subTab && (valid as readonly string[]).includes(subTab)) {
-      setLocalSub(subTab as CodeTab);
-    }
-  }, [subTab]);
+  const [fallbackSub, setFallbackSub] = useState<CodeTab>('files');
 
   const sub: CodeTab =
-    subTab && (valid as readonly string[]).includes(subTab) ? (subTab as CodeTab) : localSub;
+    subTab && (valid as readonly string[]).includes(subTab) ? (subTab as CodeTab) : fallbackSub;
 
   return (
     <div className="space-y-3">
@@ -280,7 +266,7 @@ const CodeWindowContent: React.FC<{
               role="tab"
               aria-selected={selected}
               onClick={() => {
-                setLocalSub(t.id);
+                if (!onChangeSubTab) setFallbackSub(t.id);
                 onChangeSubTab?.(t.id);
               }}
               className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
@@ -323,7 +309,7 @@ const CodeWindowContent: React.FC<{
   );
 };
 
-export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
+export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(({
   id,
   pack,
   project,
@@ -338,6 +324,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
   onFocusStage,
   onTriggerExplosion,
 }) => {
+  useLocale();
   if (id === 'loadout') {
     return (
       <div className="space-y-3 wb-compact">
@@ -421,7 +408,8 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = ({
       onFocusStage={(preset) => onFocusStage(preset ?? 'stage')}
     />
   );
-};
+});
+WorkbenchPanelBody.displayName = 'WorkbenchPanelBody';
 
 interface WorkbenchWindowManagerProps {
   windows: FloatingWindowState[];
@@ -444,6 +432,7 @@ interface WorkbenchWindowManagerProps {
     id: WorkbenchWindowId,
     patch: { width?: number; height?: number; x?: number; pinnedHeight?: number },
   ) => void;
+  onCommitPinnedHeight?: () => void;
   onOpenWindow: (
     id: WorkbenchWindowId,
     opts?: { subTab?: string; focusCamera?: boolean },
@@ -454,7 +443,7 @@ interface WorkbenchWindowManagerProps {
   highlightedPinnedId?: WorkbenchWindowId | null;
 }
 
-export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
+export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = React.memo(({
   windows,
   panels,
   pack,
@@ -472,12 +461,14 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
   onTogglePin,
   onMoveWindow,
   onResizeWindow,
+  onCommitPinnedHeight,
   onOpenWindow,
   onFocusStage,
   onTriggerExplosion,
   mode = 'floating-only',
   highlightedPinnedId = null,
 }) => {
+  useLocale();
   const dragRef = useRef<{
     id: WorkbenchWindowId;
     startX: number;
@@ -828,7 +819,10 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                   aria-orientation="horizontal"
                   aria-label={`Resize ${__t(meta?.label ?? win.id)} height`}
                   title={__t("Drag to resize panel height (double-click to reset)")}
-                  onDoubleClick={() => onResizeWindow(win.id, { pinnedHeight: undefined })}
+                  onDoubleClick={() => {
+                    onResizeWindow(win.id, { pinnedHeight: undefined });
+                    onCommitPinnedHeight?.();
+                  }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     const bodyEl = e.currentTarget.previousElementSibling as HTMLElement | null;
@@ -846,10 +840,16 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
                     onResizeWindow(win.id, { pinnedHeight: r.origH + (e.clientY - r.startY) });
                   }}
                   onPointerUp={() => {
-                    pinnedResizeRef.current = null;
+                    if (pinnedResizeRef.current) {
+                      pinnedResizeRef.current = null;
+                      onCommitPinnedHeight?.();
+                    }
                   }}
                   onPointerCancel={() => {
-                    pinnedResizeRef.current = null;
+                    if (pinnedResizeRef.current) {
+                      pinnedResizeRef.current = null;
+                      onCommitPinnedHeight?.();
+                    }
                   }}
                   className="group flex h-2.5 shrink-0 cursor-ns-resize items-center justify-center border-t hover:bg-forge-500/12"
                   style={{ borderColor: 'var(--wb-border)' }}
@@ -863,4 +863,5 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = ({
       })}
     </>
   );
-};
+});
+WorkbenchWindowManager.displayName = 'WorkbenchWindowManager';

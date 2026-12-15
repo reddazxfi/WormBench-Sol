@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { PackProject, WeaponProject } from './types/weapon';
+import { resolveWeaponMode } from './utils/weaponMode';
 import { TooltipTap } from './components/TooltipTap';
 import { WepImportModal } from './components/WepImportModal';
 import { ModBrowserModal } from './components/ModBrowserModal';
@@ -82,15 +83,37 @@ import { WorkbenchBottomBar } from './components/workbench/WorkbenchBottomBar';
 import { WorkbenchStageHud } from './components/workbench/WorkbenchStageHud';
 import { WorkbenchStageTopBar } from './components/workbench/WorkbenchStageTopBar';
 import {
-  FLOATING_HUD_CLEARANCE,
   WorkbenchPanelBody,
   WorkbenchWindowManager,
-  type FloatingWindowState,
 } from './components/workbench/WorkbenchWindowManager';
+import {
+  createInitialWindowState,
+  isPinDockOpen,
+  savePinnedHeights,
+  workbenchWindowReducer,
+} from './components/workbench/windowReducer';
 import { StageThemeModal } from './components/workbench/StageThemeModal';
 import { WorkbenchHelpModal } from './components/workbench/WorkbenchHelpModal';
 import { WorkbenchRolePreviewStrip } from './components/workbench/WorkbenchRolePreviewStrip';
 import { t as __t, useLocale, count , Rich } from './i18n';
+
+type ActiveModal =
+  | null
+  | { kind: 'wep' }
+  | { kind: 'modBrowser'; mode: 'replace' | 'append' }
+  | { kind: 'pxl' }
+  | { kind: 'theme' }
+  | { kind: 'help' }
+  | { kind: 'picker'; request: PxlPickerRequest };
+
+function zoomForPreset(preset: CameraPreset, fitZoom: number): number {
+  const z = Math.max(0.25, fitZoom);
+  if (preset === 'pixel') return 1.0;
+  if (preset === 'sky') return Math.max(0.25, Number((z * 0.94).toFixed(2)));
+  if (preset === 'targets') return Math.max(1.05, Number((z * 1.48).toFixed(2)));
+  if (preset === 'worm') return Math.max(2.0, Number((z * 2.55).toFixed(2)));
+  return Number(z.toFixed(2));
+}
 
 /**
  * A fresh project is WA's own Grenade.
@@ -209,17 +232,21 @@ export default function App() {
   }));
   const [activeIndex, setActiveIndex] = useState(0);
   const project = pack.weapons[activeIndex] ?? pack.weapons[0];
+  const weaponMode = useMemo(() => resolveWeaponMode(project), [project]);
 
-  // Modals & PXL library state
-  const [isWepModalOpen, setIsWepModalOpen] = useState(false);
-  const [isModBrowserOpen, setIsModBrowserOpen] = useState(false);
-  const [isPxlModalOpen, setIsPxlModalOpen] = useState(false);
-  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
+  const packRef = useRef(pack);
+  packRef.current = pack;
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+
+  // Explicit modal state machine + PXL library state
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const activeModalRef = useRef(activeModal);
+  activeModalRef.current = activeModal;
   const [pxlLibraries, setPxlLibraries] = useState<PxlLibrary[]>([]);
+  const pxlLibrariesRef = useRef(pxlLibraries);
+  pxlLibrariesRef.current = pxlLibraries;
   const [activePxlScope, setActivePxlScope] = useState<PxlActiveScope | undefined>(undefined);
-  const [pickerRequest, setPickerRequest] = useState<PxlPickerRequest | null>(null);
-  const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
 
   // Notifications & export status
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -236,6 +263,16 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const exportBadgeTimerRef = useRef<number | null>(null);
   const exportNoticeTimerRef = useRef<number | null>(null);
+  const copiedPathTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (exportBadgeTimerRef.current !== null) window.clearTimeout(exportBadgeTimerRef.current);
+      if (exportNoticeTimerRef.current !== null) window.clearTimeout(exportNoticeTimerRef.current);
+      if (copiedPathTimerRef.current !== null) window.clearTimeout(copiedPathTimerRef.current);
+    };
+  }, []);
 
   // Light mode default
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -278,6 +315,8 @@ export default function App() {
   }, []);
 
   const isDesktop = viewportDims.width >= 1024;
+  const isDesktopRef = useRef(isDesktop);
+  isDesktopRef.current = isDesktop;
   const isShortLandscape = !isDesktop && viewportDims.height <= 500 && viewportDims.width > viewportDims.height;
 
   const stageStatusBus = useMemo(
@@ -293,6 +332,8 @@ export default function App() {
 
   const fitZoomRef = useRef<number>(1.0);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>('stage');
+  const cameraPresetRef = useRef(cameraPreset);
+  cameraPresetRef.current = cameraPreset;
   const [cameraZoom, setCameraZoom] = useState<number>(1.0);
   const [cameraPan, setCameraPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [stageLayout, setStageLayout] = useState<StageLayout>(() => loadStageLayout());
@@ -300,6 +341,7 @@ export default function App() {
   useEffect(() => {
     saveStageLayout(stageLayout);
   }, [stageLayout]);
+
   const [posePreview, setPosePreview] = useState<PosePreviewMode>('auto');
   const [previewFlightRole, setPreviewFlightRole] = useState<FlightRoleMode>('auto');
   const [aimDeg, setAimDeg] = useState(18);
@@ -312,35 +354,35 @@ export default function App() {
   const [showGuides, setShowGuides] = useState(true);
   const [showWall, setShowWall] = useState(true);
 
-  const zoomForPreset = (preset: CameraPreset, fitZoom: number): number => {
-    const z = Math.max(0.25, fitZoom);
-    if (preset === 'pixel') return 1.0;
-    if (preset === 'sky') return Math.max(0.25, Number((z * 0.94).toFixed(2)));
-    if (preset === 'targets') return Math.max(1.05, Number((z * 1.48).toFixed(2)));
-    if (preset === 'worm') return Math.max(2.0, Number((z * 2.55).toFixed(2)));
-    return Number(z.toFixed(2));
-  };
-
-  const selectCameraPreset = (preset: CameraPreset) => {
+  const selectCameraPreset = useCallback((preset: CameraPreset) => {
     setCameraPreset(preset);
     setCameraZoom(zoomForPreset(preset, fitZoomRef.current));
     setCameraPan({ x: 0, y: 0 });
-  };
+  }, []);
 
-  const handleStageViewportMetrics = (metrics: StageViewportMetrics) => {
+  const clearCameraPreset = useCallback(() => {
+    setCameraPreset(null);
+  }, []);
+
+  const handleStageViewportMetrics = useCallback((metrics: StageViewportMetrics) => {
     fitZoomRef.current = metrics.fitZoom;
     setCameraZoom((prevZoom) => {
-      if (cameraPreset === 'stage' || cameraPreset === 'sky') {
-        return zoomForPreset(cameraPreset, metrics.fitZoom);
+      const curPreset = cameraPresetRef.current;
+      if (curPreset === 'stage' || curPreset === 'sky') {
+        return zoomForPreset(curPreset, metrics.fitZoom);
       }
       return prevZoom;
     });
-  };
+  }, []);
 
-  const adjustZoom = (delta: number) => {
+  const adjustZoom = useCallback((delta: number) => {
     setCameraPreset(null);
     setCameraZoom((z) => Math.max(0.25, Math.min(4.0, Number((z + delta).toFixed(2)))));
-  };
+  }, []);
+
+  const resetStageCamera = useCallback(() => {
+    selectCameraPreset('stage');
+  }, [selectCameraPreset]);
 
   // Stage Themes + Preview-Only WA Weapon Icons
   const [stageThemes, setStageThemes] = useState<StageTheme[]>(BUILTIN_STAGE_THEMES);
@@ -380,18 +422,17 @@ export default function App() {
     [stageThemes, activeThemeId],
   );
 
-  const selectStageTheme = (id: string) => {
+  const selectStageTheme = useCallback((id: string) => {
     setActiveThemeId(id);
     setSavedActiveThemeId(id);
-  };
+  }, []);
 
-  // Workbench Chrome & Floating Window State
+  // Workbench Chrome & Explicit Window/Dock Reducer State
   const [leftOpen, setLeftOpen] = useState(true);
   const [leftExpanded, setLeftExpanded] = useState(false);
   const [rightOpen, setRightOpen] = useState(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 1024,
   );
-  const [pinDockOpen, setPinDockOpen] = useState(false);
   const [pinDockWidth, setPinDockWidth] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('wf_pin_dock_width'));
@@ -400,6 +441,9 @@ export default function App() {
       return 420;
     }
   });
+  const pinDockWidthRef = useRef(pinDockWidth);
+  pinDockWidthRef.current = pinDockWidth;
+
   const [rightSidebarWidth, setRightSidebarWidth] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('wf_right_sidebar_width'));
@@ -408,53 +452,47 @@ export default function App() {
       return 276;
     }
   });
-  const [pinnedHeights, setPinnedHeights] = useState<
-    Partial<Record<WorkbenchWindowId, number>>
-  >(() => {
-    try {
-      const raw = localStorage.getItem('wf_pinned_heights');
-      if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-      const out: Partial<Record<WorkbenchWindowId, number>> = {};
-      for (const [k, v] of Object.entries(parsed)) {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 120 && v <= 900) {
-          out[k as WorkbenchWindowId] = Math.round(v);
-        }
-      }
-      return out;
-    } catch {
-      return {};
-    }
-  });
+  const rightSidebarWidthRef = useRef(rightSidebarWidth);
+  rightSidebarWidthRef.current = rightSidebarWidth;
+
+  const [winState, dispatchWin] = useReducer(
+    workbenchWindowReducer,
+    undefined,
+    createInitialWindowState,
+  );
+  const { windows, pinnedHeights, windowSubTabs, focusPinnedTarget } = winState;
+  const pinDockOpen = isPinDockOpen(winState);
+  const pinDockOpenRef = useRef(pinDockOpen);
+  pinDockOpenRef.current = pinDockOpen;
+  const windowsRef = useRef(windows);
+  windowsRef.current = windows;
+
+  const pinnedHeightsRef = useRef(pinnedHeights);
+  pinnedHeightsRef.current = pinnedHeights;
+  const [pinnedHeightCommitSeq, setPinnedHeightCommitSeq] = useState(0);
+  const commitPinnedHeights = useCallback(() => {
+    setPinnedHeightCommitSeq((n) => n + 1);
+  }, []);
   useEffect(() => {
-    try {
-      localStorage.setItem('wf_pinned_heights', JSON.stringify(pinnedHeights));
-    } catch {
-      // Ignore storage write failures (private mode / quota)
-    }
-  }, [pinnedHeights]);
+    if (pinnedHeightCommitSeq === 0) return;
+    savePinnedHeights(pinnedHeightsRef.current);
+  }, [pinnedHeightCommitSeq]);
+
   const pinDockResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const rightSidebarResizeRef = useRef<{ startX: number; origW: number } | null>(null);
   const pinDockRef = useRef<HTMLElement | null>(null);
-  const [focusPinnedTarget, setFocusPinnedTarget] = useState<{
-    id: WorkbenchWindowId;
-    seq: number;
-  } | null>(null);
   const [highlightedPinnedId, setHighlightedPinnedId] = useState<WorkbenchWindowId | null>(null);
-  const focusPinnedWindow = (id: WorkbenchWindowId) =>
-    setFocusPinnedTarget((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
   const [mobileTab, setMobileTab] = useState<'tools' | 'inspector' | 'bundle'>('inspector');
   const [mobileActiveTool, setMobileActiveTool] = useState<WorkbenchWindowId>('loadout');
-  const [windowSubTabs, setWindowSubTabs] = useState<Partial<Record<WorkbenchWindowId, string>>>({});
   const [mobileSearchSignal, setMobileSearchSignal] = useState(0);
 
-  const zCounterRef = useRef(30);
-  const [windows, setWindows] = useState<FloatingWindowState[]>([]);
-
   const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
+  const panelsRef = useRef(panels);
+  panelsRef.current = panels;
   const openWindowIds = useMemo(() => windows.map((w) => w.id), [windows]);
-  const pinnedCount = useMemo(() => windows.filter((w) => w.pinned).length, [windows]);
+  const pinnedWindows = useMemo(() => windows.filter((w) => w.pinned), [windows]);
+  const pinnedCount = pinnedWindows.length;
+  const floatCount = windows.length - pinnedCount;
 
   // Auto-scroll newly opened, revealed, or pinned panels into view inside the pinned dock
   useEffect(() => {
@@ -484,14 +522,15 @@ export default function App() {
     };
   }, [focusPinnedTarget, pinDockOpen]);
 
-  // Prune windows that no longer apply when fireType changes
+  // Prune windows and reset invalid preview role when panel set / weapon family changes
   useEffect(() => {
     const valid = new Set(panels.map((p) => p.id));
-    setWindows((prev) => prev.filter((w) => valid.has(w.id)));
-    if (!valid.has(mobileActiveTool)) {
-      setMobileActiveTool('loadout');
+    dispatchWin({ type: 'PRUNE', validIds: valid });
+    setMobileActiveTool((cur) => (valid.has(cur) ? cur : 'loadout'));
+    if (!valid.has('flight')) {
+      setPreviewFlightRole((cur) => (cur === 'auto' ? cur : 'auto'));
     }
-  }, [panels, mobileActiveTool]);
+  }, [panels]);
 
   // Auto-frame Sky corridor when switching to Air Strike / Worm on Melee
   const prevFireTypeRef = useRef(project.fireType);
@@ -506,297 +545,175 @@ export default function App() {
         selectCameraPreset('stage');
       }
     }
-  }, [project.fireType, project.teleport]);
+  }, [project.fireType, project.teleport, selectCameraPreset]);
 
-  const triggerFire = () => {
+  const triggerFire = useCallback(() => {
     setScrubFrame(null);
     setPosePreview('auto');
     setPlaying(true);
     setFireNonce((n) => n + 1);
-  };
+  }, []);
 
-  const clampWindowPos = (
-    x: number,
-    y: number,
-    wPx = 400,
-    bounds?: { width: number; height: number },
-  ) => {
-    const rect = bounds ?? viewportRef.current?.getBoundingClientRect();
-    const effW = rect ? Math.min(wPx, Math.max(240, rect.width - 24)) : wPx;
-    const maxX = rect ? Math.max(12, rect.width - effW - 12) : 640;
-    const maxY = rect
-      ? Math.max(12, rect.height - FLOATING_HUD_CLEARANCE - 180)
-      : 420;
-    return {
-      x: Math.max(12, Math.min(maxX, x)),
-      y: Math.max(12, Math.min(maxY, y)),
-    };
-  };
+  const triggerExplosion = useCallback(() => {
+    stageRef.current?.triggerExplosion();
+  }, []);
 
-  // Re-clamp floating windows whenever stage container resizes (viewport, sidebar, rail, dock)
+  // Re-clamp floating windows whenever stage container resizes (stable observer, never recreated on edits)
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const reclamp = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width < 100 || rect.height < 100) return;
-      setWindows((prev) => {
-        if (prev.length === 0) return prev;
-        let changed = false;
-        const next = prev.map((w) => {
-          if (w.pinned) return w;
-          const meta = panels.find((p) => p.id === w.id);
-          const defaultW = meta?.defaultSize === 'wide' ? 620 : 400;
-          const maxW = Math.max(340, rect.width - 24);
-          const nextW = w.width !== undefined ? Math.max(340, Math.min(maxW, w.width)) : w.width;
-          const effW = nextW ?? defaultW;
-          const pos = clampWindowPos(w.x, w.y, effW, rect);
-          const maxH = Math.max(200, rect.height - Math.round(pos.y) - FLOATING_HUD_CLEARANCE);
-          const nextH =
-            w.height !== undefined ? Math.max(180, Math.min(maxH, w.height)) : undefined;
-          if (pos.x !== w.x || pos.y !== w.y || nextW !== w.width || nextH !== w.height) {
-            changed = true;
-            return { ...w, x: pos.x, y: pos.y, width: nextW, height: nextH };
-          }
-          return w;
-        });
-        return changed ? next : prev;
+      dispatchWin({
+        type: 'RECLAMP',
+        panels: panelsRef.current,
+        bounds: { width: rect.width, height: rect.height },
       });
     };
     const ro = new ResizeObserver(reclamp);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [panels, isDesktop]);
+  }, [isDesktop]);
 
-  const defaultSpawnPos = (id: WorkbenchWindowId, count: number) => {
+  const getViewportBounds = () => {
     const rect = viewportRef.current?.getBoundingClientRect();
-    const meta = panels.find((p) => p.id === id);
-    const wPx = meta?.defaultSize === 'wide' ? 620 : 400;
-    const baseX = rect ? Math.max(12, rect.width - Math.min(wPx, rect.width - 24) - 16) : 420;
-    return clampWindowPos(baseX - (count % 6) * 24, 56 + (count % 5) * 22, wPx);
+    return rect ? { width: rect.width, height: rect.height } : undefined;
   };
 
-  // Tool windows pin into the side dock by default; Lua & Bundle Export ('code') floats unless pinned.
-  const defaultPinnedFor = (id: WorkbenchWindowId): boolean => id !== 'code';
-
-  const applySubTabSelection = (id: WorkbenchWindowId, subTab?: string) => {
+  const applySubTabSelection = useCallback((id: WorkbenchWindowId, subTab?: string) => {
     if (!subTab) return;
-    setWindowSubTabs((prev) => ({ ...prev, [id]: subTab }));
+    dispatchWin({ type: 'SET_SUB_TAB', id, subTab });
     if (
       id === 'flight' &&
       ['primary', 'homing', 'clusters', 'homing_bit', 'roam', 'dig'].includes(subTab)
     ) {
       setPreviewFlightRole(subTab as FlightRoleMode);
     }
-  };
+  }, []);
 
-  const openOrFocusWindow = (
-    id: WorkbenchWindowId,
-    opts?: { subTab?: string; focusCamera?: boolean },
-  ) => {
-    zCounterRef.current += 1;
-    const nextZ = zCounterRef.current;
-    const meta = panels.find((p) => p.id === id);
-    applySubTabSelection(id, opts?.subTab);
-    if (opts?.focusCamera && meta?.cameraPreset) {
-      selectCameraPreset(meta.cameraPreset);
-    }
-    if (!isDesktop) {
-      setMobileActiveTool(id);
-      setMobileTab('inspector');
-      return;
-    }
-    const existing = windows.find((w) => w.id === id);
-    if (existing) {
-      if (existing.pinned) {
-        setPinDockOpen(true);
-        focusPinnedWindow(id);
+  const openOrFocusWindow = useCallback(
+    (id: WorkbenchWindowId, opts?: { subTab?: string; focusCamera?: boolean }) => {
+      const meta = panelsRef.current.find((p) => p.id === id);
+      if (opts?.subTab) applySubTabSelection(id, opts.subTab);
+      if (opts?.focusCamera && meta?.cameraPreset) {
+        selectCameraPreset(meta.cameraPreset);
       }
-      setWindows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
-      );
-      return;
-    }
-    const pinned = defaultPinnedFor(id);
-    if (pinned) {
-      setPinDockOpen(true);
-      focusPinnedWindow(id);
-    }
-    const pos = defaultSpawnPos(id, windows.length);
-    setWindows((prev) => [
-      ...prev,
-      { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned, pinnedHeight: pinnedHeights[id] },
-    ]);
-  };
-
-  const toggleWindow = (id: WorkbenchWindowId) => {
-    if (!isDesktop) {
-      setMobileActiveTool(id);
-      setMobileTab('inspector');
-      return;
-    }
-    zCounterRef.current += 1;
-    const nextZ = zCounterRef.current;
-    const exists = windows.find((w) => w.id === id);
-    if (exists) {
-      if (exists.pinned && (!pinDockOpen || exists.collapsed)) {
-        setPinDockOpen(true);
-        focusPinnedWindow(id);
-        setWindows((prev) =>
-          prev.map((w) => (w.id === id ? { ...w, collapsed: false, z: nextZ } : w)),
-        );
+      if (!isDesktopRef.current) {
+        setMobileActiveTool(id);
+        setMobileTab('inspector');
         return;
       }
-      const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
-      setWindows((prev) => prev.filter((w) => w.id !== id));
-      if (exists.pinned && remainingPinned === 0) setPinDockOpen(false);
-      if (id === 'flight') setPreviewFlightRole('auto');
-      return;
-    }
-    const pinned = defaultPinnedFor(id);
-    if (pinned) {
-      setPinDockOpen(true);
-      focusPinnedWindow(id);
-    }
-    const pos = defaultSpawnPos(id, windows.length);
-    setWindows((prev) => [
-      ...prev,
-      { id, x: pos.x, y: pos.y, z: nextZ, collapsed: false, pinned, pinnedHeight: pinnedHeights[id] },
-    ]);
-  };
-
-  const focusWindow = (id: WorkbenchWindowId) => {
-    setWindows((prev) => {
-      const target = prev.find((w) => w.id === id);
-      if (!target) return prev;
-      const topZ = prev.reduce((m, w) => Math.max(m, w.z), 0);
-      const countAtTop = prev.filter((w) => w.z === topZ).length;
-      if (target.z === topZ && countAtTop === 1) return prev;
-      zCounterRef.current = Math.max(zCounterRef.current + 1, topZ + 1);
-      const nextZ = zCounterRef.current;
-      return prev.map((w) => (w.id === id ? { ...w, z: nextZ } : w));
-    });
-  };
-
-  const closeWindow = (id: WorkbenchWindowId) => {
-    const target = windows.find((w) => w.id === id);
-    const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
-    setWindows((prev) => prev.filter((w) => w.id !== id));
-    if (target?.pinned && remainingPinned === 0) setPinDockOpen(false);
-    if (id === 'flight') setPreviewFlightRole('auto');
-  };
-
-  const toggleCollapseWindow = (id: WorkbenchWindowId) => {
-    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, collapsed: !w.collapsed } : w)));
-  };
-
-  const togglePinWindow = (id: WorkbenchWindowId) => {
-    const target = windows.find((w) => w.id === id);
-    if (target && !target.pinned) {
-      setPinDockOpen(true);
-      focusPinnedWindow(id);
-    } else if (target && target.pinned) {
-      const remainingPinned = windows.filter((w) => w.id !== id && w.pinned).length;
-      if (remainingPinned === 0) setPinDockOpen(false);
-    }
-    setWindows((prev) =>
-      prev.map((w) =>
-        w.id === id
-          ? { ...w, pinned: !w.pinned, collapsed: false, pinnedHeight: w.pinnedHeight ?? pinnedHeights[id] }
-          : w,
-      ),
-    );
-  };
-
-  const moveWindow = (id: WorkbenchWindowId, x: number, y: number) => {
-    setWindows((prev) =>
-      prev.map((w) => {
-        if (w.id !== id) return w;
-        const meta = panels.find((p) => p.id === id);
-        const wPx = w.width ?? (meta?.defaultSize === 'wide' ? 620 : 400);
-        const pos = clampWindowPos(x, y, wPx);
-        return { ...w, x: pos.x, y: pos.y };
-      }),
-    );
-  };
-
-  const resizeWindow = (
-    id: WorkbenchWindowId,
-    patch: { width?: number; height?: number; x?: number; pinnedHeight?: number },
-  ) => {
-    if ('pinnedHeight' in patch) {
-      const nextPinnedH =
-        patch.pinnedHeight !== undefined
-          ? Math.max(120, Math.min(900, Math.round(patch.pinnedHeight)))
-          : undefined;
-      setPinnedHeights((prev) => {
-        if (nextPinnedH === undefined) {
-          if (!(id in prev)) return prev;
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        }
-        if (prev[id] === nextPinnedH) return prev;
-        return { ...prev, [id]: nextPinnedH };
+      dispatchWin({
+        type: 'OPEN_OR_FOCUS',
+        id,
+        subTab: opts?.subTab,
+        panels: panelsRef.current,
+        bounds: getViewportBounds(),
       });
-      setWindows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, pinnedHeight: nextPinnedH } : w)),
-      );
+    },
+    [applySubTabSelection, selectCameraPreset],
+  );
+
+  const toggleWindow = useCallback((id: WorkbenchWindowId) => {
+    if (!isDesktopRef.current) {
+      setMobileActiveTool(id);
+      setMobileTab('inspector');
       return;
     }
-    const rect = viewportRef.current?.getBoundingClientRect();
-    setWindows((prev) =>
-      prev.map((w) => {
-        if (w.id !== id) return w;
-        const meta = panels.find((p) => p.id === id);
-        const curW = w.width ?? (meta?.defaultSize === 'wide' ? 620 : 400);
-        const maxW = rect ? Math.max(360, rect.width - 24) : 1100;
-        const nextW =
-          patch.width !== undefined
-            ? Math.max(340, Math.min(maxW, Math.round(patch.width)))
-            : curW;
-        const maxH = rect
-          ? Math.max(200, rect.height - Math.round(w.y) - FLOATING_HUD_CLEARANCE)
-          : 640;
-        const nextH =
-          'height' in patch
-            ? patch.height !== undefined
-              ? Math.max(200, Math.min(maxH, Math.round(patch.height)))
-              : undefined
-            : w.height;
-        const pos = clampWindowPos(patch.x !== undefined ? patch.x : w.x, w.y, nextW);
-        return { ...w, width: nextW, height: nextH, x: pos.x, y: pos.y };
-      }),
-    );
-  };
+    const existing = windowsRef.current.find((w) => w.id === id);
+    const closingFlight =
+      id === 'flight' &&
+      !!existing &&
+      !(existing.pinned && (!pinDockOpenRef.current || existing.collapsed));
+    dispatchWin({
+      type: 'TOGGLE',
+      id,
+      panels: panelsRef.current,
+      bounds: getViewportBounds(),
+    });
+    if (closingFlight) setPreviewFlightRole('auto');
+  }, []);
 
-  const cascadeWindows = () => {
-    let floatIdx = 0;
-    zCounterRef.current = Math.max(zCounterRef.current, 30);
-    setWindows((prev) =>
-      prev.map((w) => {
-        if (w.pinned) return w;
-        const pos = defaultSpawnPos(w.id, floatIdx);
-        const z = 30 + floatIdx;
-        floatIdx += 1;
-        zCounterRef.current = Math.max(zCounterRef.current, z);
-        return { ...w, x: pos.x, y: pos.y, z, collapsed: false };
-      }),
-    );
-  };
+  const focusWindow = useCallback((id: WorkbenchWindowId) => {
+    dispatchWin({ type: 'FOCUS', id });
+  }, []);
 
-  // Lua check status for Left Rail badge & Right Sidebar telemetry
-  const luaFindings = useMemo(() => checkLua(generateLuaCode(project)), [project]);
-  const luaErrorCount = useMemo(
-    () => luaFindings.filter((f) => f.severity === 'error').length,
-    [luaFindings],
+  const closeWindow = useCallback((id: WorkbenchWindowId) => {
+    dispatchWin({ type: 'CLOSE', id });
+    if (id === 'flight') setPreviewFlightRole('auto');
+  }, []);
+
+  const hideAllFloatingWindows = useCallback(() => {
+    dispatchWin({ type: 'CLOSE_ALL_FLOATING' });
+  }, []);
+
+  const toggleCollapseWindow = useCallback((id: WorkbenchWindowId) => {
+    dispatchWin({ type: 'TOGGLE_COLLAPSE', id });
+  }, []);
+
+  const togglePinWindow = useCallback((id: WorkbenchWindowId) => {
+    dispatchWin({ type: 'TOGGLE_PIN', id });
+  }, []);
+
+  const moveWindow = useCallback((id: WorkbenchWindowId, x: number, y: number) => {
+    dispatchWin({
+      type: 'MOVE',
+      id,
+      x,
+      y,
+      panels: panelsRef.current,
+      bounds: getViewportBounds(),
+    });
+  }, []);
+
+  const resizeWindow = useCallback(
+    (
+      id: WorkbenchWindowId,
+      patch: { width?: number; height?: number; x?: number; pinnedHeight?: number },
+    ) => {
+      dispatchWin({
+        type: 'RESIZE',
+        id,
+        patch,
+        panels: panelsRef.current,
+        bounds: getViewportBounds(),
+      });
+    },
+    [],
   );
-  const luaWarningCount = useMemo(
-    () => luaFindings.filter((f) => f.severity !== 'error').length,
-    [luaFindings],
-  );
 
-  // Workbench keyboard shortcuts
+  const cascadeWindows = useCallback(() => {
+    dispatchWin({
+      type: 'CASCADE',
+      panels: panelsRef.current,
+      bounds: getViewportBounds(),
+    });
+  }, []);
+
+  // Debounced Lua check for Left Rail badge & Right Sidebar telemetry
+  // so typing / slider drags never synchronously run full codegen + parser on every tick.
+  const [luaCounts, setLuaCounts] = useState<{ errors: number; warnings: number }>(() => {
+    const initial = checkLua(generateLuaCode(INITIAL_PROJECT));
+    const errors = initial.filter((f) => f.severity === 'error').length;
+    return { errors, warnings: initial.length - errors };
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const findings = checkLua(generateLuaCode(project));
+      const errors = findings.filter((f) => f.severity === 'error').length;
+      setLuaCounts((prev) =>
+        prev.errors === errors && prev.warnings === findings.length - errors
+          ? prev
+          : { errors, warnings: findings.length - errors },
+      );
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [project]);
+  const luaErrorCount = luaCounts.errors;
+  const luaWarningCount = luaCounts.warnings;
+
+  // Stable global keyboard shortcuts (reads latest modal/windows/panels from refs)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -823,65 +740,78 @@ export default function App() {
       ) {
         return;
       }
-      if (e.key === ' ') {
-        e.preventDefault();
-        triggerFire();
-      } else if (e.key.toLowerCase() === 'p') {
-        setPlaying((p) => !p);
-      } else if (e.key === 'Escape') {
-        if (isHelpModalOpen) setIsHelpModalOpen(false);
-        else if (isThemeModalOpen) setIsThemeModalOpen(false);
-        else {
-          const floatingOnly = windows.filter((w) => !w.pinned);
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        if (activeModalRef.current !== null) {
+          setActiveModal(null);
+        } else {
+          const floatingOnly = windowsRef.current.filter((w) => !w.pinned);
           if (floatingOnly.length > 0) {
             const top = [...floatingOnly].sort((a, b) => b.z - a.z)[0];
             if (top) closeWindow(top.id);
           }
         }
+        return;
+      }
+      if (activeModalRef.current !== null) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        triggerFire();
+      } else if (e.key.toLowerCase() === 'p') {
+        setPlaying((p) => !p);
       } else if (/^[1-6]$/.test(e.key)) {
         const idx = Number(e.key) - 1;
-        const targetPanel = panels[idx];
+        const targetPanel = panelsRef.current[idx];
         if (targetPanel) toggleWindow(targetPanel.id);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isHelpModalOpen, isThemeModalOpen, windows, panels, isDesktop]);
+  }, [triggerFire, closeWindow, toggleWindow]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3500);
-  };
+  }, []);
 
-  const updateProject = (patch: Partial<WeaponProject>) => {
+  const updateProject = useCallback((patch: Partial<WeaponProject>) => {
     if (patch.burst !== undefined && patch.burst !== 'clusters') {
       setPreviewFlightRole((cur) => (cur === 'clusters' || cur === 'homing_bit' ? 'auto' : cur));
     }
+    if (patch.action !== undefined) {
+      setPreviewFlightRole((cur) => {
+        if (cur === 'homing' && patch.action !== 'homing') return 'auto';
+        if (cur === 'roam' && patch.action !== 'roam') return 'auto';
+        if (cur === 'dig' && patch.action !== 'dig') return 'auto';
+        return cur;
+      });
+    }
     setPack((prev) => {
-      const current = prev.weapons[activeIndex] ?? prev.weapons[0];
+      const idx = activeIndexRef.current;
+      const current = prev.weapons[idx] ?? prev.weapons[0];
       const donor =
         patch.based_on !== undefined && patch.based_on !== current.based_on
           ? patch.based_on
           : undefined;
       const next = { ...current, ...patch };
       const rebased = donor && !next.useWepFile ? rebaseToDonor(next, donor) : next;
-      return withWeapon(prev, activeIndex, rebased);
+      return withWeapon(prev, idx, rebased);
     });
-  };
+  }, []);
 
-  const updatePack = (patch: Partial<PackProject>) => {
+  const updatePack = useCallback((patch: Partial<PackProject>) => {
     setPack((prev) => syncPackToSoleWeapon({ ...prev, ...patch }));
-  };
+  }, []);
 
-  const selectWeapon = (index: number) => {
-    const next = Math.max(0, Math.min(pack.weapons.length - 1, index));
+  const selectWeapon = useCallback((index: number) => {
+    const next = Math.max(0, Math.min(packRef.current.weapons.length - 1, index));
     setActiveIndex(next);
     setPreviewFlightRole('auto');
-  };
+  }, []);
 
-  const addBlankWeapon = () => {
-    const result = addWeaponToPack(pack, {
+  const addBlankWeapon = useCallback(() => {
+    const result = addWeaponToPack(packRef.current, {
       ...INITIAL_PROJECT,
       id: '',
       name: 'New Weapon',
@@ -890,25 +820,29 @@ export default function App() {
     });
     setPack(result.pack);
     setActiveIndex(result.index);
-  };
+  }, []);
 
-  const duplicateWeapon = (index: number) => {
-    const result = duplicateWeaponInPack(pack, index);
+  const duplicateWeapon = useCallback((index: number) => {
+    const result = duplicateWeaponInPack(packRef.current, index);
     setPack(result.pack);
     setActiveIndex(result.index);
-  };
+  }, []);
 
-  const removeWeapon = (index: number) => {
-    const result = removeWeaponFromPack(pack, index);
+  const removeWeapon = useCallback((index: number) => {
+    const result = removeWeaponFromPack(packRef.current, index);
     setPack(result.pack);
     setActiveIndex(result.index);
-  };
+  }, []);
 
-  const moveWeapon = (index: number, delta: -1 | 1) => {
-    const result = moveWeaponInPack(pack, index, delta);
+  const moveWeapon = useCallback((index: number, delta: -1 | 1) => {
+    const result = moveWeaponInPack(packRef.current, index, delta);
     setPack(result.pack);
     setActiveIndex(result.index);
-  };
+  }, []);
+
+  const openAppendModBrowser = useCallback(() => {
+    setActiveModal({ kind: 'modBrowser', mode: 'append' });
+  }, []);
 
   const buildImportedWeapon = (
     prev: WeaponProject,
@@ -976,171 +910,187 @@ export default function App() {
     };
   };
 
-  const handleApplyWepImport = (
-    parsed: Partial<WeaponProject> & {
-      replaceProject?: boolean;
-      modIcon?: { file: File; preview?: string };
-    },
-  ) => {
-    const replace = !!parsed.replaceProject;
-    const importedIcon = replace && importMode === 'replace' ? parsed.modIcon : undefined;
-    if (replace && importMode === 'append') {
-      const incoming = buildImportedWeapon(INITIAL_PROJECT, parsed);
-      const result = addWeaponToPack(pack, incoming);
-      setPack(result.pack);
-      setActiveIndex(result.index);
-      setImportMode('replace');
-      showToast(`Added ${parsed.name || 'weapon'} to the bundle.`);
-      return;
-    }
-    setImportMode('replace');
-    setPack((prevPack) => {
-      const open = prevPack.weapons[activeIndex] ?? prevPack.weapons[0];
-      const prev = replace ? INITIAL_PROJECT : open;
-      const merged = buildImportedWeapon(prev, parsed);
-      const next = withWeapon(prevPack, activeIndex, merged);
-      return importedIcon
-        ? { ...next, iconFile: importedIcon.file, iconPreview: importedIcon.preview }
-        : next;
-    });
-    showToast(
-      parsed.useWepFile && parsed.wepFile
-        ? `Imported ${parsed.wepFileName || parsed.wepFile.name}; the bundle will use that .wep record.`
-        : `Imported ${parsed.name || 'weapon'} record into project.`,
-    );
-  };
-
-  const handleImportPack = (imported: PackProject, warnings: string[] = []) => {
-    setPack(imported);
-    setActiveIndex(0);
-    setImportMode('replace');
-    setImportWarnings(warnings);
-    showToast(
-      warnings.length > 0
-        ? __t('Read {weapons} into {bundle}, with {blockers}.', {
-            weapons: count(imported.weapons.length, 'weapon'),
-            bundle: imported.id,
-            blockers: count(warnings.length, 'blocker'),
-          })
-        : __t('Read {weapons} into {bundle}.', {
-            weapons: count(imported.weapons.length, 'weapon'),
-            bundle: imported.id,
-          }),
-    );
-  };
-
-  const addPxlFiles = async (
-    files: File[],
-  ): Promise<{ added: PxlLibrary[]; errors: string[] }> => {
-    const added: PxlLibrary[] = [];
-    const errors: string[] = [];
-    const existingKeys = new Set(pxlLibraries.map((l) => l.key));
-
-    for (const file of files) {
-      const key = `${file.name}:${file.size}`;
-      if (existingKeys.has(key)) {
-        const existing = pxlLibraries.find((l) => l.key === key);
-        if (existing) added.push(existing);
-        continue;
+  const handleApplyWepImport = useCallback(
+    (
+      parsed: Partial<WeaponProject> & {
+        replaceProject?: boolean;
+        modIcon?: { file: File; preview?: string };
+      },
+      mode: 'replace' | 'append' = 'replace',
+    ) => {
+      const replace = !!parsed.replaceProject;
+      const importedIcon = replace && mode === 'replace' ? parsed.modIcon : undefined;
+      if (replace && mode === 'append') {
+        const incoming = buildImportedWeapon(INITIAL_PROJECT, parsed);
+        const result = addWeaponToPack(packRef.current, incoming);
+        setPack(result.pack);
+        setActiveIndex(result.index);
+        showToast(`Added ${parsed.name || 'weapon'} to the bundle.`);
+        return;
       }
-      try {
-        const buf = await file.arrayBuffer();
-        const lib = parsePxlLibrary(buf, file.name);
-        existingKeys.add(lib.key);
-        added.push(lib);
-      } catch (err) {
-        errors.push((err as Error).message || `Failed to parse ${file.name}`);
-      }
-    }
-
-    if (added.length > 0) {
-      setPxlLibraries((prev) => {
-        const seen = new Set(prev.map((l) => l.key));
-        const fresh = added.filter((l) => !seen.has(l.key));
-        return fresh.length > 0 ? [...prev, ...fresh] : prev;
+      setPack((prevPack) => {
+        const idx = activeIndexRef.current;
+        const open = prevPack.weapons[idx] ?? prevPack.weapons[0];
+        const prev = replace ? INITIAL_PROJECT : open;
+        const merged = buildImportedWeapon(prev, parsed);
+        const next = withWeapon(prevPack, idx, merged);
+        return importedIcon
+          ? { ...next, iconFile: importedIcon.file, iconPreview: importedIcon.preview }
+          : next;
       });
-    }
-    return { added, errors };
-  };
+      showToast(
+        parsed.useWepFile && parsed.wepFile
+          ? `Imported ${parsed.wepFileName || parsed.wepFile.name}; the bundle will use that .wep record.`
+          : `Imported ${parsed.name || 'weapon'} record into project.`,
+      );
+    },
+    [showToast],
+  );
 
-  const removePxlLibrary = (key: string) => {
+  const handleImportPack = useCallback(
+    (imported: PackProject, warnings: string[] = []) => {
+      setPack(imported);
+      setActiveIndex(0);
+      setImportWarnings(warnings);
+      showToast(
+        warnings.length > 0
+          ? __t('Read {weapons} into {bundle}, with {blockers}.', {
+              weapons: count(imported.weapons.length, 'weapon'),
+              bundle: imported.id,
+              blockers: count(warnings.length, 'blocker'),
+            })
+          : __t('Read {weapons} into {bundle}.', {
+              weapons: count(imported.weapons.length, 'weapon'),
+              bundle: imported.id,
+            }),
+      );
+    },
+    [showToast],
+  );
+
+  const addPxlFiles = useCallback(
+    async (files: File[]): Promise<{ added: PxlLibrary[]; errors: string[] }> => {
+      const added: PxlLibrary[] = [];
+      const errors: string[] = [];
+      const curLibs = pxlLibrariesRef.current;
+      const existingKeys = new Set(curLibs.map((l) => l.key));
+
+      for (const file of files) {
+        const key = `${file.name}:${file.size}`;
+        if (existingKeys.has(key)) {
+          const existing = curLibs.find((l) => l.key === key);
+          if (existing) added.push(existing);
+          continue;
+        }
+        try {
+          const buf = await file.arrayBuffer();
+          const lib = parsePxlLibrary(buf, file.name);
+          existingKeys.add(lib.key);
+          added.push(lib);
+        } catch (err) {
+          errors.push((err as Error).message || `Failed to parse ${file.name}`);
+        }
+      }
+
+      if (added.length > 0) {
+        setPxlLibraries((prev) => {
+          const seen = new Set(prev.map((l) => l.key));
+          const fresh = added.filter((l) => !seen.has(l.key));
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+      }
+      return { added, errors };
+    },
+    [],
+  );
+
+  const removePxlLibrary = useCallback((key: string) => {
     setPxlLibraries((prev) => prev.filter((l) => l.key !== key));
     setActivePxlScope((prev) => (prev?.libraryKey === key ? undefined : prev));
-  };
+  }, []);
 
-  const handleOpenPxlWeapon = (
-    imported: Partial<WeaponProject> & { replaceProject: true },
-    scope: PxlActiveScope,
-    summary: string[],
-  ) => {
-    setImportMode('replace');
-    handleApplyWepImport(imported);
-    setActivePxlScope(scope);
-    const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
-    showToast(
-      notes.length > 0
-        ? `Opened ${imported.name || 'weapon'}: ${notes.slice(0, 3).join('; ')}`
-        : `Opened ${imported.name || 'weapon'} from .pxl library.`,
-    );
-  };
+  const handleOpenPxlWeapon = useCallback(
+    (
+      imported: Partial<WeaponProject> & { replaceProject: true },
+      scope: PxlActiveScope,
+      summary: string[],
+    ) => {
+      handleApplyWepImport(imported, 'replace');
+      setActivePxlScope(scope);
+      const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
+      showToast(
+        notes.length > 0
+          ? `Opened ${imported.name || 'weapon'}: ${notes.slice(0, 3).join('; ')}`
+          : `Opened ${imported.name || 'weapon'} from .pxl library.`,
+      );
+    },
+    [handleApplyWepImport, showToast],
+  );
 
-  const handleAddPxlWeaponToBundle = (
-    imported: Partial<WeaponProject> & { replaceProject: true },
-    scope: PxlActiveScope,
-    summary: string[],
-  ) => {
-    const incoming = buildImportedWeapon(INITIAL_PROJECT, imported);
-    const result = addWeaponToPack(pack, incoming);
-    setPack(result.pack);
-    setActiveIndex(result.index);
-    setActivePxlScope(scope);
-    const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
-    showToast(
-      notes.length > 0
-        ? `Added ${imported.name || 'weapon'} to bundle: ${notes.slice(0, 2).join('; ')}`
-        : `Added ${imported.name || 'weapon'} to the bundle.`,
-    );
-  };
+  const handleAddPxlWeaponToBundle = useCallback(
+    (
+      imported: Partial<WeaponProject> & { replaceProject: true },
+      scope: PxlActiveScope,
+      summary: string[],
+    ) => {
+      const incoming = buildImportedWeapon(INITIAL_PROJECT, imported);
+      const result = addWeaponToPack(packRef.current, incoming);
+      setPack(result.pack);
+      setActiveIndex(result.index);
+      setActivePxlScope(scope);
+      const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
+      showToast(
+        notes.length > 0
+          ? `Added ${imported.name || 'weapon'} to bundle: ${notes.slice(0, 2).join('; ')}`
+          : `Added ${imported.name || 'weapon'} to the bundle.`,
+      );
+    },
+    [showToast],
+  );
 
-  const handleAddAllPxlWeapons = (
-    items: {
-      project: Partial<WeaponProject> & { replaceProject: true };
-      scope: PxlActiveScope;
-    }[],
-    libName: string,
-    skipped: string[] = [],
-  ) => {
-    let nextPack = pack;
-    let firstAddedIndex = activeIndex;
-    items.forEach((item, idx) => {
-      const incoming = buildImportedWeapon(INITIAL_PROJECT, item.project);
-      const res = addWeaponToPack(nextPack, incoming);
-      nextPack = res.pack;
-      if (idx === 0) firstAddedIndex = res.index;
-    });
-    setPack(nextPack);
-    setActiveIndex(firstAddedIndex);
-    setActivePxlScope(items[0]?.scope);
-    const skipNote =
-      skipped.length > 0
-        ? __t(' (skipped {count}: {list})', {
-          count: count(skipped.length, 'blocker'),
-          list: skipped.slice(0, 2).join('; '),
-        })
-        : '';
-    showToast(
-      __t('Added {weapons} from {source} to the bundle{note}.', {
-        weapons: count(items.length, 'weapon'),
-        source: libName,
-        note: skipNote,
-      }),
-    );
-  };
+  const handleAddAllPxlWeapons = useCallback(
+    (
+      items: {
+        project: Partial<WeaponProject> & { replaceProject: true };
+        scope: PxlActiveScope;
+      }[],
+      libName: string,
+      skipped: string[] = [],
+    ) => {
+      let nextPack = packRef.current;
+      let firstAddedIndex = activeIndexRef.current;
+      items.forEach((item, idx) => {
+        const incoming = buildImportedWeapon(INITIAL_PROJECT, item.project);
+        const res = addWeaponToPack(nextPack, incoming);
+        nextPack = res.pack;
+        if (idx === 0) firstAddedIndex = res.index;
+      });
+      setPack(nextPack);
+      setActiveIndex(firstAddedIndex);
+      setActivePxlScope(items[0]?.scope);
+      const skipNote =
+        skipped.length > 0
+          ? __t(' (skipped {count}: {list})', {
+              count: count(skipped.length, 'blocker'),
+              list: skipped.slice(0, 2).join('; '),
+            })
+          : '';
+      showToast(
+        __t('Added {weapons} from {source} to the bundle{note}.', {
+          weapons: count(items.length, 'weapon'),
+          source: libName,
+          note: skipNote,
+        }),
+      );
+    },
+    [showToast],
+  );
 
-  const handleExportZip = async () => {
+  const handleExportZip = useCallback(async () => {
+    const curPack = packRef.current;
     setIsExporting(true);
     try {
-      const unresolved = pack.weapons
+      const unresolved = curPack.weapons
         .map((weapon) => ({
           label: weapon.name || weapon.id,
           names: [
@@ -1158,15 +1108,15 @@ export default function App() {
         .join('; ');
       const namedMore =
         unresolved.length > 3 ? ` and ${unresolved.length - 3} more weapon(s)` : '';
-      const blob = await exportPackZip(pack);
-      const modFolder = sanitizeModFolder(pack.id);
+      const blob = await exportPackZip(curPack);
+      const modFolder = sanitizeModFolder(curPack.id);
       const fileName = `${modFolder}.zip`;
       const saved = await saveExportBlob(blob, fileName);
       if (saved.cancelled) return;
       const savedName = saved.path?.split(/[\\/]/).pop() ?? fileName;
       const contents =
-        pack.weapons.length > 1
-          ? __t('{weapons}, one mod.toml & profile', { weapons: count(pack.weapons.length, 'weapon') })
+        curPack.weapons.length > 1
+          ? __t('{weapons}, one mod.toml & profile', { weapons: count(curPack.weapons.length, 'weapon') })
           : 'mod.toml & profile';
       const warning =
         unresolved.length > 0
@@ -1185,36 +1135,84 @@ export default function App() {
     } finally {
       setIsExporting(false);
     }
-  };
+  }, []);
 
-  const copyId = () => {
-    navigator.clipboard.writeText(project.id);
-    showToast(`Copied ${project.id} to clipboard.`);
-  };
+  const copyId = useCallback(() => {
+    const id = (packRef.current.weapons[activeIndexRef.current] ?? packRef.current.weapons[0]).id;
+    navigator.clipboard.writeText(id);
+    showToast(`Copied ${id} to clipboard.`);
+  }, [showToast]);
 
-  const handleImportStageThemeFiles = async (files: File[]) => {
-    const added = await importStageThemeFiles(files);
-    if (added.length === 0) {
-      showToast('No WA level.dir or PNG map found in dropped files.');
-      return;
-    }
-    setStageThemes((prev) => {
-      const ids = new Set(added.map((t) => t.id));
-      return [...prev.filter((t) => !ids.has(t.id)), ...added];
-    });
-    selectStageTheme(added[0].id);
-    showToast(`Loaded stage backdrop "${added[0].name}".`);
-  };
+  const handleImportStageThemeFiles = useCallback(
+    async (files: File[]) => {
+      const added = await importStageThemeFiles(files);
+      if (added.length === 0) {
+        showToast('No WA level.dir or PNG map found in dropped files.');
+        return;
+      }
+      setStageThemes((prev) => {
+        const ids = new Set(added.map((t) => t.id));
+        return [...prev.filter((t) => !ids.has(t.id)), ...added];
+      });
+      selectStageTheme(added[0].id);
+      showToast(`Loaded stage backdrop "${added[0].name}".`);
+    },
+    [selectStageTheme, showToast],
+  );
+
+  const handleSelectRoleAndFire = useCallback(
+    (role: FlightRoleMode) => {
+      setPreviewFlightRole(role);
+      triggerFire();
+    },
+    [triggerFire],
+  );
+
+  const handleTogglePlay = useCallback(() => {
+    setScrubFrame(null);
+    setPlaying((p) => !p);
+  }, []);
+
+  const handleStepFrame = useCallback(() => {
+    setPlaying(false);
+    setScrubFrame(null);
+    stageRef.current?.stepFrame(1);
+  }, []);
+
+  const handleToggleLoop = useCallback(() => {
+    setAutoLoop((v) => !v);
+  }, []);
+
+  const handleScrubFrame = useCallback((frame: number) => {
+    setPlaying(false);
+    setScrubFrame(frame);
+  }, []);
+
+  const handleToggleFacing = useCallback(() => {
+    setFacing((f) => (f === 1 ? -1 : 1));
+  }, []);
+
+  const handleToggleGrid = useCallback(() => setShowGrid((v) => !v), []);
+  const handleToggleGuides = useCallback(() => setShowGuides((v) => !v), []);
+  const handleToggleWall = useCallback(() => setShowWall((v) => !v), []);
+  const handleToggleLeftExpanded = useCallback(() => setLeftExpanded((v) => !v), []);
+  const handleTogglePinDock = useCallback(() => dispatchWin({ type: 'TOGGLE_PIN_DOCK' }), []);
+
+  const pxlContextValue = useMemo(
+    () => ({
+      libraries: pxlLibraries,
+      activeScope: activePxlScope,
+      openPicker: (request: PxlPickerRequest) => setActiveModal({ kind: 'picker', request }),
+      openLibraryModal: () => setActiveModal({ kind: 'pxl' }),
+    }),
+    [pxlLibraries, activePxlScope],
+  );
+
+  const activeToolMeta = panels.find((p) => p.id === mobileActiveTool) ?? panels[0];
+  const ActiveToolIcon = iconForWorkbenchWindow(activeToolMeta?.id ?? mobileActiveTool);
 
   return (
-    <PxlLibraryContext.Provider
-      value={{
-        libraries: pxlLibraries,
-        activeScope: activePxlScope,
-        openPicker: (req) => setPickerRequest(req),
-        openLibraryModal: () => setIsPxlModalOpen(true),
-      }}
-    >
+    <PxlLibraryContext.Provider value={pxlContextValue}>
       <div
         className="flex h-screen w-screen flex-col overflow-hidden text-stone-900 dark:text-stone-100"
         style={{ backgroundColor: 'var(--wb-bg)' }}
@@ -1227,7 +1225,7 @@ export default function App() {
           onOpenWindow={openOrFocusWindow}
           pinDockOpen={pinDockOpen}
           pinnedCount={pinnedCount}
-          onTogglePinDock={() => setPinDockOpen((v) => !v)}
+          onTogglePinDock={handleTogglePinDock}
           isDark={isDark}
           onToggleDark={() => setIsDark((d) => !d)}
           leftOpen={leftOpen}
@@ -1236,7 +1234,7 @@ export default function App() {
           onToggleRight={() => setRightOpen((v) => !v)}
           searchInputRef={searchInputRef}
           mobileSearchSignal={mobileSearchSignal}
-          onOpenHelp={() => setIsHelpModalOpen(true)}
+          onOpenHelp={() => setActiveModal({ kind: 'help' })}
         />
 
         {importWarnings.length > 0 && (
@@ -1266,12 +1264,7 @@ export default function App() {
 
         {/* Main Workbench Row */}
         {(() => {
-          const pinnedWindows = windows.filter((w) => w.pinned);
-          const floatCount = windows.filter((w) => !w.pinned).length;
-          const activeToolMeta = panels.find((p) => p.id === mobileActiveTool) ?? panels[0];
-          const ActiveToolIcon = iconForWorkbenchWindow(activeToolMeta?.id ?? mobileActiveTool);
-
-          const renderStageCanvas = (
+          const stageCanvasEl = (
             <UnifiedStageCanvas
               ref={stageRef}
               project={project}
@@ -1283,7 +1276,7 @@ export default function App() {
               onCameraZoomChange={setCameraZoom}
               cameraPan={cameraPan}
               onCameraPanChange={setCameraPan}
-              onManualCameraChange={() => setCameraPreset(null)}
+              onManualCameraChange={clearCameraPreset}
               onViewportMetrics={handleStageViewportMetrics}
               posePreview={posePreview}
               previewRole={previewFlightRole}
@@ -1303,68 +1296,52 @@ export default function App() {
             />
           );
 
-          const renderStageTopBar = (
+          const stageTopBarEl = (
             <WorkbenchStageTopBar
               cameraPreset={cameraPreset}
               onSelectCameraPreset={selectCameraPreset}
               cameraZoom={cameraZoom}
               onAdjustZoom={adjustZoom}
-              onResetCamera={() => selectCameraPreset('stage')}
+              onResetCamera={resetStageCamera}
               showGrid={showGrid}
-              onToggleGrid={() => setShowGrid((v) => !v)}
+              onToggleGrid={handleToggleGrid}
               showGuides={showGuides}
-              onToggleGuides={() => setShowGuides((v) => !v)}
+              onToggleGuides={handleToggleGuides}
               showWall={showWall}
-              onToggleWall={() => setShowWall((v) => !v)}
+              onToggleWall={handleToggleWall}
             />
           );
 
-          const renderRoleStrip = (
+          const roleStripEl = (
             <WorkbenchRolePreviewStrip
               project={project}
               previewRole={previewFlightRole}
-              onSelectRole={(role) => {
-                setPreviewFlightRole(role);
-                triggerFire();
-              }}
+              onSelectRole={handleSelectRoleAndFire}
             />
           );
 
           const renderHud = (compactDocked: boolean) => (
             <WorkbenchStageHud
               playing={playing}
-              onTogglePlay={() => {
-                setScrubFrame(null);
-                setPlaying((p) => !p);
-              }}
-              onStepFrame={() => {
-                setPlaying(false);
-                setScrubFrame(null);
-                stageRef.current?.stepFrame(1);
-              }}
+              onTogglePlay={handleTogglePlay}
+              onStepFrame={handleStepFrame}
               autoLoop={autoLoop}
-              onToggleLoop={() => setAutoLoop((v) => !v)}
+              onToggleLoop={handleToggleLoop}
               onFire={triggerFire}
               statusBus={stageStatusBus}
-              onScrubFrame={(frame) => {
-                setPlaying(false);
-                setScrubFrame(frame);
-              }}
+              onScrubFrame={handleScrubFrame}
               posePreview={posePreview}
               onChangePose={setPosePreview}
-              showRolePicker={project.fireType === 'power' || project.fireType === 'cursor'}
+              showRolePicker={weaponMode.supportsRolePicker}
               previewRole={previewFlightRole}
-              onChangePreviewRole={(r) => {
-                setPreviewFlightRole(r);
-                triggerFire();
-              }}
+              onChangePreviewRole={handleSelectRoleAndFire}
               aimDeg={aimDeg}
               onChangeAim={setAimDeg}
               facing={facing}
-              onToggleFacing={() => setFacing((f) => (f === 1 ? -1 : 1))}
+              onToggleFacing={handleToggleFacing}
               openWindowCount={floatCount}
               onCascadeWindows={cascadeWindows}
-              onHideAllWindows={() => setWindows((prev) => prev.filter((w) => w.pinned))}
+              onHideAllWindows={hideAllFloatingWindows}
               compactDocked={compactDocked}
               cameraZoom={cameraZoom}
               onAdjustZoom={adjustZoom}
@@ -1394,7 +1371,7 @@ export default function App() {
                   }`}
                 >
                   <Sliders className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{activeToolMeta?.short ?? __t('Edit')}</span>
+                  <span className="truncate">{activeToolMeta ? __t(activeToolMeta.short) : __t('Edit')}</span>
                 </button>
                 <button
                   type="button"
@@ -1470,7 +1447,7 @@ export default function App() {
                       onUpdateWeapon={updateProject}
                       onOpenWindow={openOrFocusWindow}
                       onFocusStage={selectCameraPreset}
-                      onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
+                      onTriggerExplosion={triggerExplosion}
                     />
                   </div>
                 ) : mobileTab === 'tools' ? (
@@ -1510,10 +1487,7 @@ export default function App() {
                     onUpdateWeapon={updateProject}
                     onSelectWeapon={selectWeapon}
                     onAddWeapon={addBlankWeapon}
-                    onImportWeapon={() => {
-                      setImportMode('append');
-                      setIsModBrowserOpen(true);
-                    }}
+                    onImportWeapon={openAppendModBrowser}
                     onDuplicateWeapon={duplicateWeapon}
                     onRemoveWeapon={removeWeapon}
                     onMoveWeapon={moveWeapon}
@@ -1533,7 +1507,7 @@ export default function App() {
                     panels={panels}
                     openIds={openWindowIds}
                     expanded={leftExpanded}
-                    onToggleExpanded={() => setLeftExpanded((v) => !v)}
+                    onToggleExpanded={handleToggleLeftExpanded}
                     onToggleWindow={toggleWindow}
                     luaErrorCount={luaErrorCount}
                     luaWarningCount={luaWarningCount}
@@ -1541,13 +1515,13 @@ export default function App() {
                 )}
 
                 <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-                  {renderStageCanvas}
-                  {renderStageTopBar}
-                  {renderRoleStrip}
+                  {stageCanvasEl}
+                  {stageTopBarEl}
+                  {roleStripEl}
                   {!pinDockOpen && pinnedWindows.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setPinDockOpen(true)}
+                      onClick={() => dispatchWin({ type: 'SET_PIN_DOCK_OPEN', open: true })}
                       title={`Expand pinned panels dock (${pinnedWindows.length})`}
                       aria-label={`Expand pinned panels dock (${pinnedWindows.length})`}
                       className="absolute right-0 top-1/2 z-30 flex h-24 w-7 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
@@ -1578,9 +1552,10 @@ export default function App() {
                     onTogglePin={togglePinWindow}
                     onMoveWindow={moveWindow}
                     onResizeWindow={resizeWindow}
+                    onCommitPinnedHeight={commitPinnedHeights}
                     onOpenWindow={openOrFocusWindow}
                     onFocusStage={selectCameraPreset}
-                    onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
+                    onTriggerExplosion={triggerExplosion}
                   />
                   {renderHud(false)}
                 </main>
@@ -1597,7 +1572,7 @@ export default function App() {
                       onPointerDown={(e) => {
                         if ((e.target as HTMLElement).closest('button')) return;
                         e.stopPropagation();
-                        pinDockResizeRef.current = { startX: e.clientX, origW: pinDockWidth };
+                        pinDockResizeRef.current = { startX: e.clientX, origW: pinDockWidthRef.current };
                         e.currentTarget.setPointerCapture(e.pointerId);
                       }}
                       onPointerMove={(e) => {
@@ -1610,7 +1585,7 @@ export default function App() {
                         if (!pinDockResizeRef.current) return;
                         pinDockResizeRef.current = null;
                         try {
-                          localStorage.setItem('wf_pin_dock_width', String(pinDockWidth));
+                          localStorage.setItem('wf_pin_dock_width', String(pinDockWidthRef.current));
                         } catch {
                           // ignore storage quota
                         }
@@ -1624,7 +1599,7 @@ export default function App() {
                     {/* Very visible edge collapse button */}
                     <button
                       type="button"
-                      onClick={() => setPinDockOpen(false)}
+                      onClick={() => dispatchWin({ type: 'SET_PIN_DOCK_OPEN', open: false })}
                       title={__t("Collapse pinned panels dock")}
                       aria-label={__t("Collapse pinned panels dock")}
                       className="absolute -left-6 top-1/2 z-30 flex h-24 w-6 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
@@ -1664,9 +1639,10 @@ export default function App() {
                           onTogglePin={togglePinWindow}
                           onMoveWindow={moveWindow}
                           onResizeWindow={resizeWindow}
+                          onCommitPinnedHeight={commitPinnedHeights}
                           onOpenWindow={openOrFocusWindow}
                           onFocusStage={selectCameraPreset}
-                          onTriggerExplosion={() => stageRef.current?.triggerExplosion()}
+                          onTriggerExplosion={triggerExplosion}
                         />
                       ) : (
                         <div
@@ -1691,7 +1667,7 @@ export default function App() {
                         e.stopPropagation();
                         rightSidebarResizeRef.current = {
                           startX: e.clientX,
-                          origW: rightSidebarWidth,
+                          origW: rightSidebarWidthRef.current,
                         };
                         e.currentTarget.setPointerCapture(e.pointerId);
                       }}
@@ -1705,7 +1681,7 @@ export default function App() {
                         if (!rightSidebarResizeRef.current) return;
                         rightSidebarResizeRef.current = null;
                         try {
-                          localStorage.setItem('wf_right_sidebar_width', String(rightSidebarWidth));
+                          localStorage.setItem('wf_right_sidebar_width', String(rightSidebarWidthRef.current));
                         } catch {
                           // ignore storage quota
                         }
@@ -1726,10 +1702,7 @@ export default function App() {
                       onUpdateWeapon={updateProject}
                       onSelectWeapon={selectWeapon}
                       onAddWeapon={addBlankWeapon}
-                      onImportWeapon={() => {
-                        setImportMode('append');
-                        setIsModBrowserOpen(true);
-                      }}
+                      onImportWeapon={openAppendModBrowser}
                       onDuplicateWeapon={duplicateWeapon}
                       onRemoveWeapon={removeWeapon}
                       onMoveWeapon={moveWeapon}
@@ -1748,9 +1721,9 @@ export default function App() {
               <div className="relative flex min-h-0 flex-1 flex-row">
                 <div className="flex min-h-0 w-[52%] min-w-[260px] flex-col">
                   <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-                    {renderStageCanvas}
-                    {renderStageTopBar}
-                    {renderRoleStrip}
+                    {stageCanvasEl}
+                    {stageTopBarEl}
+                    {roleStripEl}
                   </main>
                   {renderHud(true)}
                 </div>
@@ -1762,8 +1735,8 @@ export default function App() {
           return (
             <div className="relative flex min-h-0 flex-1 flex-col">
               <main ref={viewportRef} className="relative h-[42vh] min-h-[180px] shrink-0 overflow-hidden">
-                {renderStageCanvas}
-                {renderStageTopBar}
+                {stageCanvasEl}
+                {stageTopBarEl}
               </main>
               {renderHud(true)}
               {renderMobileDrawer('border-t')}
@@ -1776,25 +1749,25 @@ export default function App() {
           pxlLibraryCount={pxlLibraries.length}
           isExporting={isExporting}
           justExported={justExported}
-          onImportWep={() => setIsWepModalOpen(true)}
-          onBrowsePxl={() => setIsPxlModalOpen(true)}
-          onBrowseMods={() => setIsModBrowserOpen(true)}
+          onImportWep={() => setActiveModal({ kind: 'wep' })}
+          onBrowsePxl={() => setActiveModal({ kind: 'pxl' })}
+          onBrowseMods={() => setActiveModal({ kind: 'modBrowser', mode: 'replace' })}
           onExportZip={handleExportZip}
           activeTheme={activeTheme}
           themes={stageThemes}
           onSelectTheme={selectStageTheme}
-          onOpenThemeModal={() => setIsThemeModalOpen(true)}
+          onOpenThemeModal={() => setActiveModal({ kind: 'theme' })}
         />
 
-        {/* Modals */}
+        {/* Explicit Single-Modal Layer */}
         <WorkbenchHelpModal
-          open={isHelpModalOpen}
-          onClose={() => setIsHelpModalOpen(false)}
+          open={activeModal?.kind === 'help'}
+          onClose={() => setActiveModal(null)}
         />
 
         <StageThemeModal
-          open={isThemeModalOpen}
-          onClose={() => setIsThemeModalOpen(false)}
+          open={activeModal?.kind === 'theme'}
+          onClose={() => setActiveModal(null)}
           themes={stageThemes}
           activeThemeId={activeTheme.id}
           onSelectTheme={selectStageTheme}
@@ -1816,20 +1789,17 @@ export default function App() {
           waIconCount={Object.keys(waIconMap).length}
         />
 
-        {isModBrowserOpen && (
+        {activeModal?.kind === 'modBrowser' && (
           <ModBrowserModal
-            onClose={() => {
-              setIsModBrowserOpen(false);
-              setImportMode('replace');
-            }}
+            onClose={() => setActiveModal(null)}
             showToast={showToast}
-            onImport={handleApplyWepImport}
+            onImport={(parsed) => handleApplyWepImport(parsed, activeModal.mode)}
             onImportPack={handleImportPack}
-            appendToPack={importMode === 'append'}
+            appendToPack={activeModal.mode === 'append'}
           />
         )}
 
-        {isPxlModalOpen && (
+        {activeModal?.kind === 'pxl' && (
           <PxlLibraryModal
             libraries={pxlLibraries}
             onAddFiles={addPxlFiles}
@@ -1837,27 +1807,27 @@ export default function App() {
             onOpenWeapon={handleOpenPxlWeapon}
             onAddWeaponToBundle={handleAddPxlWeaponToBundle}
             onAddAllWeapons={handleAddAllPxlWeapons}
-            onClose={() => setIsPxlModalOpen(false)}
+            onClose={() => setActiveModal(null)}
           />
         )}
 
-        {pickerRequest && (
+        {activeModal?.kind === 'picker' && (
           <PxlPickerModal
-            request={pickerRequest}
+            request={activeModal.request}
             libraries={pxlLibraries}
             activeScope={activePxlScope}
             onAddFiles={async (list) => {
               const res = await addPxlFiles(Array.from(list));
               if (res.errors.length > 0) showToast(res.errors[0]);
             }}
-            onClose={() => setPickerRequest(null)}
+            onClose={() => setActiveModal(null)}
           />
         )}
 
         <WepImportModal
-          isOpen={isWepModalOpen}
-          onClose={() => setIsWepModalOpen(false)}
-          onApply={handleApplyWepImport}
+          isOpen={activeModal?.kind === 'wep'}
+          onClose={() => setActiveModal(null)}
+          onApply={(parsed) => handleApplyWepImport(parsed, 'replace')}
         />
 
         <TooltipTap />
@@ -1889,7 +1859,13 @@ export default function App() {
                         onClick={() => {
                           navigator.clipboard.writeText(exportNotice.path!);
                           setCopiedExportPath(true);
-                          window.setTimeout(() => setCopiedExportPath(false), 1500);
+                          if (copiedPathTimerRef.current !== null) {
+                            window.clearTimeout(copiedPathTimerRef.current);
+                          }
+                          copiedPathTimerRef.current = window.setTimeout(
+                            () => setCopiedExportPath(false),
+                            1500,
+                          );
                         }}
                         className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-sky-300 hover:bg-stone-800 dark:text-sky-700 dark:hover:bg-stone-100 cursor-pointer"
                       >

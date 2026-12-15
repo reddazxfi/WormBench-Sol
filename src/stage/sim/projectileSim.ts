@@ -410,7 +410,7 @@ function simulateIllustrativeArc(
   return { traj, impactIdx, impactSurface, hitWormId };
 }
 
-function attachClustersIfNeeded(
+export function attachClustersIfNeeded(
   round: SimulatedRound,
   project: WeaponProject,
   showWall: boolean,

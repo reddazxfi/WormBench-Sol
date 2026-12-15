@@ -130,7 +130,11 @@ const SoundSlotRow: React.FC<{
   onUpdate: (next: AirstrikeSoundSpec) => void;
 }> = ({ label, code, desc, spec, onUpdate }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const revokeIfBlob = (u?: string) => {
+    if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+  };
   const applyFile = (file: File) => {
+    revokeIfBlob(spec.file?.previewUrl);
     const previewUrl = URL.createObjectURL(file);
     onUpdate({
       id: spec.id,
@@ -166,7 +170,10 @@ const SoundSlotRow: React.FC<{
           {spec.file && (
             <button
               type="button"
-              onClick={() => onUpdate({ id: spec.id, file: undefined })}
+              onClick={() => {
+                revokeIfBlob(spec.file?.previewUrl);
+                onUpdate({ id: spec.id, file: undefined });
+              }}
               title={__t("Remove uploaded WAV")}
               className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/40 cursor-pointer"
             >

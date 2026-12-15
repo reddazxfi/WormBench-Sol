@@ -1,8 +1,13 @@
 import type { WeaponProject } from '../../types/weapon';
 import { nativeAirstrikeConfig } from '../../data/airstrike';
 import { simulateAirstrikePreview, type AirstrikeSimResult } from '../../utils/airstrikeSim';
-import { GROUND_Y, LEDGE, WALL_TOP_Y, WALL_X } from '../types';
-import type { SimulatedRound, TrajPoint } from './projectileSim';
+import { DEFAULT_STAGE_LAYOUT, GROUND_Y, LEDGE, WALL_TOP_Y, WALL_X, type StageLayout } from '../types';
+import {
+  attachClustersIfNeeded,
+  type FlightRoleMode,
+  type SimulatedRound,
+  type TrajPoint,
+} from './projectileSim';
 
 export interface UnifiedAirstrikeRound extends SimulatedRound {
   chute?: boolean;
@@ -24,10 +29,14 @@ export function buildUnifiedAirstrikePlan(
   cursorX: number,
   cursorY: number,
   showWall: boolean,
+  previewRole: FlightRoleMode = 'auto',
+  layout: StageLayout = DEFAULT_STAGE_LAYOUT,
 ): UnifiedAirstrikePlan {
   const air = project.airstrike?.enabled
     ? project.airstrike
     : nativeAirstrikeConfig(project);
+  const canBurstClusters =
+    !project.airstrike?.enabled || project.airstrike.payload.kind === 'missile';
 
   const sim = simulateAirstrikePreview(air, {
     targetX: cursorX,
@@ -85,14 +94,27 @@ export function buildUnifiedAirstrikePlan(
     }
 
     if (impactIdx < 0) impactIdx = traj.length - 1;
-    bombRounds.push({
+    const baseRound: UnifiedAirstrikeRound = {
       dispatchFrame: sample.spawnFrame,
       traj,
       impactIdx,
       impactSurface,
       chute: sample.chute,
-    });
-    maxEnd = Math.max(maxEnd, sample.spawnFrame + impactIdx + 44);
+    };
+    const round: UnifiedAirstrikeRound =
+      !sample.chute && canBurstClusters
+        ? {
+            ...attachClustersIfNeeded(baseRound, project, showWall, previewRole, layout),
+            chute: sample.chute,
+          }
+        : baseRound;
+    bombRounds.push(round);
+    const bitEnd =
+      round.clusterBits?.reduce(
+        (m, b) => Math.max(m, b.dispatchFrame + b.impactIdx + 36),
+        0,
+      ) ?? 0;
+    maxEnd = Math.max(maxEnd, sample.spawnFrame + impactIdx + 44, bitEnd);
   }
 
   return { sim, bombRounds, endFrame: maxEnd };

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Grid3X3, Maximize2, Minus, Plus, Shield, Target } from 'lucide-react';
 import type { CameraPreset } from '../../stage/types';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchStageTopBarProps {
   cameraPreset: CameraPreset | null;
@@ -25,7 +25,7 @@ const CAM_PRESETS: { id: CameraPreset; label: string; title: string }[] = [
   { id: 'pixel', label: '1:1', title: 'True 1:1 game pixel scale' },
 ];
 
-export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
+export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = React.memo(({
   cameraPreset,
   onSelectCameraPreset,
   cameraZoom,
@@ -38,6 +38,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
   showWall,
   onToggleWall,
 }) => {
+  useLocale();
   const zoomPct = Math.round(cameraZoom * 100);
 
   return (
@@ -181,4 +182,5 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = ({
       </div>
     </div>
   );
-};
+});
+WorkbenchStageTopBar.displayName = 'WorkbenchStageTopBar';

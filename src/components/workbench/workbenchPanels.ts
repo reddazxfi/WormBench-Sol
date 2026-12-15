@@ -26,7 +26,7 @@ import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
 import { supportsMineLaunch } from '../../data/mineLaunch';
-import { actorBaseActive } from '../../data/actorBase';
+import { resolveWeaponMode } from '../../utils/weaponMode';
 import { supportsTerrainStamp } from '../../data/terrainStamp';
 import {
   supportsExplosionEffect,
@@ -71,8 +71,7 @@ export interface WorkbenchPanelDef {
 const MINE_LAUNCH_HIDDEN_TABS = new Set<RecordTabId>(['missile', 'action', 'burst', 'sprite']);
 
 export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[] {
-  const mineLaunchActive = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
-  const actorBaseOn = actorBaseActive(project);
+  const { isThrownMine: mineLaunchActive, isActorBase: actorBaseOn } = resolveWeaponMode(project);
   const fireSeqMissile = fireSequenceMissileActive(project);
   const recordTabs = visibleRecordTabs(
     project.burst,

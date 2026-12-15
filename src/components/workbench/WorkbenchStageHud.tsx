@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { PosePreviewMode, StageStatus, StageStatusBus } from '../../stage/types';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
-import { t as __t, Rich } from '../../i18n';
+import { t as __t, Rich, useLocale } from '../../i18n';
 
 interface WorkbenchStageHudProps {
   playing: boolean;
@@ -69,7 +69,7 @@ const StageScrubber: React.FC<{
   );
 };
 
-export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
+export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = React.memo(({
   playing,
   onTogglePlay,
   onStepFrame,
@@ -94,6 +94,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
   cameraZoom,
   onAdjustZoom,
 }) => {
+  useLocale();
   const selectCls =
     'rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500/70 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer';
 
@@ -391,4 +392,5 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = ({
       </div>
     </div>
   );
-};
+});
+WorkbenchStageHud.displayName = 'WorkbenchStageHud';

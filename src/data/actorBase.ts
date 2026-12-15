@@ -22,6 +22,8 @@ import type {
   ActorStateKey,
   WeaponProject,
 } from '../types/weapon';
+import { stockDonor } from './stockDonors';
+import { DEFAULT_ROAM_TILT } from './spriteBuilder';
 
 export const DEFAULT_ACTOR_HITS: ActorHitsConfig = {
   land: true,
@@ -92,6 +94,8 @@ export const DEFAULT_ACTOR_AI: ActorAiConfig = {
   maxHomeDist: 400,
   maxChaseDist: 440,
   maxChaseTicks: 160,
+  chaseSpeed: 0,
+  chaseGain: 0,
   giveupCooldown: 140,
   rehomeAfterTicks: 250,
   engageMode: 'none',
@@ -481,7 +485,8 @@ const ACTOR_STATE_KEYS: ActorStateKey[] = ['idle', 'walk', 'jump', 'fly', 'chase
 
 export function mergeActorAiConfig(raw?: Partial<ActorAiConfig> | null): ActorAiConfig {
   const s = raw ?? {};
-  const mode: ActorAiMode = s.mode === 'walk' || s.mode === 'fly' ? s.mode : 'none';
+  const mode: ActorAiMode =
+    s.mode === 'walk' || s.mode === 'fly' || s.mode === 'walk_fly' ? s.mode : 'none';
   const dir: ActorAiDirMode =
     s.direction === 'left' || s.direction === 'right' || s.direction === 'random' ? s.direction : 'weighted';
   const dirY: ActorAiVertMode =
@@ -548,6 +553,8 @@ export function mergeActorAiConfig(raw?: Partial<ActorAiConfig> | null): ActorAi
     maxHomeDist: clampInt(Number(s.maxHomeDist ?? DEFAULT_ACTOR_AI.maxHomeDist), 0, 4000),
     maxChaseDist: clampInt(Number(s.maxChaseDist ?? DEFAULT_ACTOR_AI.maxChaseDist), 0, 4000),
     maxChaseTicks: clampInt(Number(s.maxChaseTicks ?? DEFAULT_ACTOR_AI.maxChaseTicks), 0, 5000),
+    chaseSpeed: clampNum(Number(s.chaseSpeed ?? DEFAULT_ACTOR_AI.chaseSpeed), 0, 30),
+    chaseGain: clampNum(Number(s.chaseGain ?? DEFAULT_ACTOR_AI.chaseGain), 0, 6),
     giveupCooldown: clampInt(Number(s.giveupCooldown ?? DEFAULT_ACTOR_AI.giveupCooldown), 0, 2000),
     rehomeAfterTicks: clampInt(Number(s.rehomeAfterTicks ?? DEFAULT_ACTOR_AI.rehomeAfterTicks), 0, 5000),
     engageMode,
@@ -695,5 +702,158 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
     ...(src.ai ? { ai: mergeActorAiConfig(src.ai) } : {}),
     ...(src.art ? { art: mergeActorArtConfig(src.art) } : {}),
     ...(src.sounds ? { sounds: mergeActorSoundsConfig(src.sounds) } : {}),
+  };
+}
+
+export const STOCK_ROAMING_ACTOR_SOURCES: { slot: string; label: string }[] = [
+  { slot: 'sheep', label: 'Sheep' },
+  { slot: 'super_sheep', label: 'Super Sheep' },
+  { slot: 'aqua_sheep', label: 'Aqua Sheep' },
+  { slot: 'old_woman', label: 'Old Woman' },
+  { slot: 'mad_cow', label: 'Mad Cow' },
+  { slot: 'salvation_army', label: 'Salvation Army' },
+  { slot: 'skunk', label: 'Skunk' },
+  { slot: 'mole_bomb', label: 'Mole Bomb' },
+];
+
+/**
+ * Copies a roaming weapon's movement physics, jump sound, damage/fuse, and
+ * sprite / Sprite Builder settings into an `ActorBaseConfig` patch. Pass
+ * `stockSlot` to copy a stock WA roaming animal, or omit it to copy the
+ * current weapon project's own roaming configuration (e.g. an imported `.wep`
+ * / `.pxl` weapon like Remote Roller).
+ */
+export function roamingToActorPatch(
+  project: WeaponProject,
+  stockSlot?: string,
+): Partial<ActorBaseConfig> {
+  const donor = stockSlot ? stockDonor(stockSlot) : undefined;
+  const roam: Partial<NonNullable<WeaponProject['roamConfig']>> =
+    (stockSlot
+      ? donor?.roamConfig
+      : project.roamConfig ?? project.donorBaseline?.roamConfig) ?? {};
+  const body = stockSlot ? donor?.body : project.body;
+  const baseAi = mergeActorAiConfig(project.actorBase?.ai);
+  const baseArt = mergeActorArtConfig(project.actorBase?.art);
+  const baseSounds = mergeActorSoundsConfig(project.actorBase?.sounds);
+
+  const hasRoamBuilderFlight =
+    !stockSlot &&
+    project.behaviorArt?.roam?.mode === 'builder' &&
+    !!project.behaviorArt.roam.sheetPreview;
+  const hasRoamFlightStrip = !stockSlot && !!project.roamSheets?.flight1?.preview;
+  const hasStockFlight = !roam.grounded && Number(roam.flight_1 ?? 0) > 0;
+  const hasFlightArt = hasRoamBuilderFlight || hasRoamFlightStrip || hasStockFlight;
+
+  const nextAi: ActorAiConfig = mergeActorAiConfig({
+    ...baseAi,
+    mode: hasFlightArt ? 'walk_fly' : 'walk',
+    walkSpeed: Number(roam.walk_speed ?? baseAi.walkSpeed) || baseAi.walkSpeed,
+    stepHeight: Number(roam.step_height ?? baseAi.stepHeight) || baseAi.stepHeight,
+    jumpAngleDeg: Number(roam.jump_angle_deg ?? baseAi.jumpAngleDeg),
+    jumpSpeed: Number(roam.jump_speed ?? baseAi.jumpSpeed),
+    edgeJumpAngleDeg: Number(roam.edge_jump_angle_deg ?? 0),
+    edgeJumpSpeed: Number(roam.edge_jump_speed ?? 0),
+    onWall: Number(roam.jump_speed ?? 0) > 0 ? 'jump' : 'turn',
+  });
+
+  const nextSounds: ActorSoundsConfig = {
+    ...baseSounds,
+    ...(Number(roam.jump_sound ?? 0) > 0 ? { jump: Number(roam.jump_sound) } : {}),
+  };
+
+  const nextStates: Partial<Record<ActorStateKey, ActorArtStateSpec>> = { ...baseArt.states };
+  if (hasRoamBuilderFlight && project.behaviorArt?.roam) {
+    const r = project.behaviorArt.roam;
+    const flyState: ActorArtStateSpec = {
+      sprite: '',
+      file: r.sheetFile,
+      previewUrl: r.sheetPreview,
+      frames: Math.max(1, Math.round(r.frames || 1)),
+      fps: Math.max(1, Math.round(r.fps || 15)),
+    };
+    nextStates.chase = flyState;
+    nextStates.fly = flyState;
+  } else if (hasRoamFlightStrip && project.roamSheets?.flight1) {
+    const f1 = project.roamSheets.flight1;
+    const flyState: ActorArtStateSpec = {
+      sprite: '',
+      file: f1.file,
+      previewUrl: f1.preview,
+      frames: Math.max(1, Math.round(f1.frames || 32)),
+      fps: 15,
+    };
+    nextStates.chase = flyState;
+    nextStates.fly = flyState;
+  } else if (hasStockFlight) {
+    const flyState: ActorArtStateSpec = {
+      sprite: String(roam.flight_1),
+      frames: 32,
+      fps: 15,
+    };
+    nextStates.chase = flyState;
+    nextStates.fly = flyState;
+  }
+
+  let spritePatch: Partial<ActorBaseConfig> = {};
+  let artPatch: Partial<ActorArtConfig> = { states: nextStates };
+
+  const ms = !stockSlot ? project.missileSprite : undefined;
+  const packBody = !stockSlot ? project.packArt?.strike_sprite : undefined;
+  const stockSpriteRaw = stockSlot
+    ? (donor?.recordOverrides?.['missile.sprite'] ?? donor?.body?.sprite)
+    : (project.recordOverrides?.['missile.sprite'] ?? project.body?.sprite);
+
+  if (ms?.enabled && (ms.sheetPreview || ms.sheetFile)) {
+    const rot: ActorArtRotMode =
+      ms.anim === 'track' ? 'direction' : ms.anim === 'roam' ? 'roam' : 'upright';
+    spritePatch = {
+      spriteMode: 'custom',
+      spriteFile: ms.sheetFile,
+      spritePreviewUrl: ms.sheetPreview,
+      spriteFrames: Math.max(1, Math.round(ms.frames || 1)),
+      spriteFps: Math.max(1, Math.round(ms.fps || 15)),
+      scale: ms.size ?? 1,
+    };
+    artPatch = {
+      ...artPatch,
+      rot,
+      tiltUp: Math.abs(ms.roamTilt?.up ?? DEFAULT_ROAM_TILT.up),
+      tiltDown: Math.abs(ms.roamTilt?.down ?? DEFAULT_ROAM_TILT.down),
+      tiltRest: ms.roamTilt?.rest ?? DEFAULT_ROAM_TILT.rest,
+    };
+  } else if (packBody?.previewUrl) {
+    spritePatch = {
+      spriteMode: 'custom',
+      spriteFile: packBody.file,
+      spritePreviewUrl: packBody.previewUrl,
+      spriteFrames: Math.max(1, Math.round(packBody.frames || 1)),
+      spriteFps: Math.max(1, Math.round(packBody.fps || 15)),
+    };
+  } else if (stockSpriteRaw !== undefined && String(stockSpriteRaw) !== '' && String(stockSpriteRaw) !== '0') {
+    const walkState: ActorArtStateSpec = { sprite: String(stockSpriteRaw) };
+    nextStates.idle = walkState;
+    nextStates.walk = walkState;
+    spritePatch = {
+      spriteMode: 'none',
+    };
+  }
+
+  const damageVal = Number(body?.damage ?? 0);
+  const fuseTicks =
+    body?.fuse && Number(body?.fuse_time_ms ?? 0) > 0
+      ? Math.round(Number(body.fuse_time_ms) / 20)
+      : undefined;
+
+  return {
+    physics: 'gravity',
+    gravity: 1,
+    origin: 'bottom',
+    ...spritePatch,
+    ...(damageVal > 0 ? { deathDamage: Math.round(damageVal) } : {}),
+    ...(fuseTicks !== undefined ? { lifetimeTicks: fuseTicks } : {}),
+    ai: nextAi,
+    art: mergeActorArtConfig({ ...baseArt, ...artPatch }),
+    sounds: nextSounds,
   };
 }

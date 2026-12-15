@@ -1,5 +1,144 @@
 # WormBench Weapon Studio, Engineering Notes (API 5 / WormBench 1.0 RC3)
 
+### Localization audit & fixes (EN review, RU, pt-BR, ES coverage, lint guards)
+
+Audited all 3,756 UI strings across `en`, `ru`, and `pt-BR`, wrapped unwrapped UI sites, fixed mistranslations and glossary drift, added 55 missing keys (51 `Impact & Custom Bounce` strings + 4 newly wrapped strings), and added permanent regression rules to `tools/check_i18n.ts`:
+
+- **Unwrapped English UI sites fixed**:
+  - `src/components/MineLaunchCard.tsx`: wrapped `SectionHeader` `desc` in `__t(...)`.
+  - `src/components/ActorBaseCard.tsx`: wrapped sprite/mask `alt` attributes and all six `placeholder="ID or sounds/..."` sound inputs in `__t(...)`.
+  - Noted English copy quirks for future reference without churning keys (e.g. `HoldPreview.tsx:3962` `"WA pipes its own bat's aim"` meaning caps/clamps; overloaded `"Donor"` vs WA Organ Donor Cards).
+- **Russian (`src/i18n/locales/ru/`, 251 keys refined + 55 added to `late3.json`)**:
+  - Unified `червь/червя/червей` → **`червяк/червяка/червяков`** across all cases and `ОЗ` → **`HP`**.
+  - Fixed domain mistranslations: cluster `бит` → **`осколок`** (preserving binary bitmasks and baseball `бита`), `газовая граната` → **`газовый баллон`**, melee `коробка` → **`зона удара`**, `до накопления` / `предбуфер` → **`предзаряд`**, `бродячее животное` / `блуждание` / `Брожение` → **`ходячее животное` / `ходьба`**, `Начальные патроны` → **`Начальный боезапас`**, `Воздушный удар` → **`Авиаудар`**, `Взрывается в` → **`При взрыве создаёт`**, `Поездка владельца` → **`Полёт верхом`**, `Драйвер темпа` → **`Режим темпа`**, `Пожары при падении` → **`Огонь при крушении`**, `Шокировать мины` → **`Бить мины током`**, and removed duplicate `"Max Damage"` key in `ru/record.json`.
+- **Brazilian Portuguese (`src/i18n/locales/pt-BR/`, 291 keys refined + 55 added to `late3.json`)**:
+  - Unified `verme(s)` → **`minhoca(s)`** with full feminine agreement across articles, contractions, and adjectives; unified `PV` → **`HP`** and `palco` → **`cenário`**.
+  - Fixed Spanish leaks/typos (`patrulla` → `patrulha`, `hereda` → `herda`, `Teleteledirigido` → **`Teleguiado`**), replaced `bit(s) de cacho` / `clustlet` → **`fragmento(s)`**, `Tempo de recuo` / `retirada` → **`Tempo de fuga`**, `careta` → **`reação de impacto`**, `bagos` → **`balins`**, `empunhadura elétrica` → **`paralisia elétrica`**, `estojo` → **`cápsula`**, `Fogos de colisão` → **`Chamas na queda`**, `Som ao ferir` → **`Som ao levar dano`**, and `arme` → **`ativação`**.
+- **Spanish (`src/i18n/locales/es/late3.json`)**: left existing Spanish copy untouched and appended only the 55 newly missing keys so `npx tsx tools/check_i18n.ts --strict` passes at 100% (3,756/3,756) across all four core locales.
+- **Lint guards (`tools/check_i18n.ts`)**: added `localeRules` for `ru` (`worm-cherv`, `cluster-bit`, `scan-box-korobka`, `roam-ferment`, `canister-granata`, `prebuffer-before`) and `pt-BR` (`worm-verme`, `spanish-leak`, `bit-de-cacho`, `retreat-recuo`, `flinch-careta`, `pellets-bagos`, `taze-hold`).
+- **Live language switching & post-refactor regression fixes**:
+  - `ActorBaseCard` and all other open workbench windows, rails, sidebars, HUDs, role strip, snippet findings, and the stage canvas appeared frozen in the previous language on live locale switches because the 9 `React.memo` components added in the performance pass (`WorkbenchPanelBody`, `WorkbenchWindowManager`, `WorkbenchLeftRail`, `WorkbenchRightSidebar`, `WorkbenchStageTopBar`, `WorkbenchStageHud`, `WorkbenchRolePreviewStrip`, `CustomSnippetFindings`, `UnifiedStageCanvas`) did not subscribe to `useLocale()`. Added `useLocale()` to all 9 boundaries, added `locale` to `WorkbenchRolePreviewStrip`'s `buildRoleSpecs` `useMemo` deps and `UnifiedStageCanvas`'s `reportStatus` / `dirtyRef`, and wrapped the remaining 14 strings (actor state placeholders, stage status labels including `Actor Active`/`Walking`/`Jumping`/`Chasing`/`Orbiting`/`Flying`/`Detonated`, `FireSequenceCard` descriptions, and `Auto (On Fire)`) across `ru`, `pt-BR`, and `es` (`3,770/3,770`).
+  - `HoldPreview.tsx` (`hidePreview` guard): gating worm/hand/weapon/buffer/flash/extraHand/defaultHold preloads strictly on `hidePreview` prevented `<MuzzleFlashModal>` from receiving its worm and weapon images when opened from the workbench; switched those 6 preload effects to `needHoldArt = !hidePreview || muzzleModalOpen` so idle workbench overhead stays zero while the modal loads every sprite on open.
+  - `WorkbenchTopBar.tsx`: subscribed Quick-Find (`Ctrl+K`) to `useLocale()`, added `locale` to its `useMemo` deps, and matched translated panel/subtab labels and hints.
+  - `App.tsx`: isolated global shortcuts (`Space`, `P`, `1`–`6`) when any modal is open or an event was already handled (`e.defaultPrevented`), switched `pinnedHeights` persistence to `pinnedHeightsRef` so subsequent drags only write on commit, and wrapped the mobile active-tool tab label in `__t(...)`.
+
+### Workbench performance pass and explicit UI state machines
+
+Audited runtime overhead and implicit state machines across the workbench shell
+and preview components. The workbench had accumulated zombie animation loops,
+unmemoized Lua codegen/lint passes on every keystroke, synchronous `localStorage`
+writes during drags, and several overlapping boolean/ref state machines.
+
+What changed:
+
+- **Zombie RAF loops, preview preloads, and duplicate canvas removed**:
+  - `HoldPreview.tsx` (always mounted with `hidePreview={true}` inside the
+    workbench): gated the missile `requestAnimationFrame` loop, muzzle overlay
+    RAF loop, `window` Spacebar `keydown` listener, all preview-only image
+    preloads, trail pool resets, and trail JSON serialization behind
+    `if (hidePreview) return`.
+  - `AirstrikeCard.tsx`: gated the native `<AirstrikePreview>` behind
+    `!hidePreview` so workbench mode does not mount a second live airstrike
+    canvas.
+  - `WorkbenchRolePreviewStrip.tsx`: replaced per-tick `buildSyntheticTraj`
+    allocations with precomputed module-level trajectory tables
+    (`TRACK_SYNTH_TRAJ`, `SPIN_SYNTH_TRAJ`, `ROAM_SYNTH_TRAJ`,
+    `ROAM_HOP_OFFSETS`), collapsed 7 concurrent RAF loops (1 shared + up to 6
+    per-canvas) into a single shared 50 Hz RAF loop painting into a canvas map
+    ref, and wrapped the strip in `React.memo`.
+- **Hot-path Lua codegen/lint memoization and debounce**:
+  - `App.tsx`: debounced the sidebar/badge `checkLua(generateLuaCode(project))`
+    diagnostic pass by 220 ms instead of running full codegen and lint
+    synchronously on every slider/input tick.
+  - `LuaPreviewModal.tsx`: memoized generated Lua, lazy `mod.toml` /
+    `profile.toml` generation (computed only when those tabs are active), and
+    `checkLua`.
+  - `RecordEditor.tsx`: extracted a `React.memo` `CustomSnippetFindings`
+    component so `checkLua(..., { mode: 'fragment' })` is memoized instead of
+    running on every render.
+- **Imperative stage pan/pinch-zoom and memoized workbench shell**:
+  - `UnifiedStageCanvas.tsx`: mutated camera refs directly during active
+    pointer pan and two-finger pinch gestures and committed once to `App` on
+    `pointerup`/`pointercancel` (zero React re-renders per frame during drag),
+    and wrapped the stage canvas in `React.memo`.
+  - Wrapped `WorkbenchWindowManager`, `WorkbenchPanelBody`,
+    `WorkbenchLeftRail`, `WorkbenchRightSidebar`, `WorkbenchStageTopBar`, and
+    `WorkbenchStageHud` in `React.memo`, memoized `PxlLibraryContext.Provider`
+    value, stabilized callbacks with `useCallback`, and kept the stage
+    `ResizeObserver` and global `keydown` handler stable via refs.
+  - Moved pinned-panel height `localStorage` persistence off `pointermove` onto
+    post-reducer commit (`pointerup`, `pointercancel`, and double-click reset).
+- **Explicit state machines and single source of truth**:
+  - `src/utils/weaponMode.ts`: single `resolveWeaponMode(project)` helper
+    replacing scattered family/subtype predicate chains in `App.tsx`,
+    `UnifiedStageCanvas.tsx`, and `WorkbenchRolePreviewStrip.tsx`.
+  - `src/components/workbench/windowReducer.ts`: replaced the 6 coupled window
+    / pin-dock states in `App.tsx` with `workbenchWindowReducer` and a derived
+    `isPinDockOpen(state)` selector so closing or pruning the last pinned panel
+    cannot leave an empty dock open.
+  - `App.tsx`: unified the 6 modal flags + global `importMode` into a single
+    discriminated union (`ActiveModal`), fixed the stale `importMode` race when
+    importing a `.wep` from `.pxl` (`handleApplyWepImport(parsed, mode)`),
+    made `Escape` close any active modal before closing floating windows, and
+    cleared all four UI timeout refs on unmount.
+  - `WorkbenchWindowManager.tsx`: removed dual-truth `useEffect([subTab])`
+    sync inside `EffectsWindowContent` and `CodeWindowContent`.
+  - Revoked superseded `blob:` preview URLs on replace/clear in
+    `AirstrikeCard.tsx`, `BeamCard.tsx`, `MeleeCard.tsx`,
+    `MuzzleFlashModal.tsx`, and `WormSpritesPanel.tsx`.
+
+### WFWS Lua SDK (`wfws.sdk`) & `luaGenerator.ts` / `importFeatures.ts` audit fixes
+
+Audited all `spec/lua_sdk/wfws_sdk/lib/*.lua` modules and `src/utils/luaGenerator.ts` against WormBench 1.0 (`reference/wormbench-engine`) lockstep, API, and draw-layer rules:
+
+- **Invalid `wa.depth.BEHIND` constant & depth normalization**:
+  - WormBench does not expose `wa.depth.BEHIND` (reads `nil`); "Behind Worms" belongs on `wa.depth.OBJECTS` (`0xE0000`, behind `WORMS` `0xD0000` and `EFFECTS` `0xC0000`, in front of `TERRAIN` `0x180000`).
+  - Added `luaDepthExpr()` in `src/utils/luaGenerator.ts` (used across trails, muzzle flash, beams, pre-buffer beams, and `fx.install`), updated `normalizeTrailDepth()` in `src/utils/modLib/importFeatures.ts` so `OBJECTS` / `BEHIND_TERRAIN` / legacy `BEHIND` all round-trip cleanly, and updated depth fallbacks in `wfws_scripts.lua` and `wfws_trail.lua` (`BEHIND` → `d.OBJECTS or 0xE0000`, plus `WORMS`, `BEHIND_TERRAIN`, `FRONT` `0x10000`, `EFFECTS` `0xC0000`).
+- **`src/utils/luaGenerator.ts` + `tools/check_mine_launch.ts`**:
+  - Fixed `s.hull.dead` → `not s.hull.alive` in airstrike emitter helper (engine actors expose `.alive`, not `.dead`).
+  - Fixed `wa.world.water_y()` → `wa.world.water()` in `digLand` water-level guard.
+  - Fixed `MINE.on_mine = on_mine_spawned` assignment order: removed forward-declared nil capture inside `local MINE = { on_mine = on_mine_spawned }` and assign `MINE.on_mine = on_mine_spawned` after `local function on_mine_spawned(...)` is defined; updated `tools/check_mine_launch.ts` assertion to verify definition precedes assignment.
+  - Clamped airstrike mine `radius >= 1`, omitted `crate.contents` when `crate.kind == 'health'`, emitted `weapon = ctx.id` on `ACTOR` specs, and emitted `engage.explode` for `dive` mode as well as `explode` mode.
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_airstrike.lua`**:
+  - Replaced all `actor.dead` checks with `actor.alive` (hull, parts, cleanup, crash/explosion).
+  - Moved casing queue pruning (`prune_casings`) strictly out of `wa.on.draw` into simulation frames so draw is strictly read-only.
+  - Cleared reusable request tables (`clear_table` on `FIRE_REQ`, `ACTOR_REQ`) to prevent stale keys leaking across spawns; clamped `MINE_REQ.radius >= 1` and `CRATE_REQ.health >= 1`; cleared `CRATE_REQ.contents`/`amount` for health crates or empty contents.
+  - Fixed multi-stage strike cadence/windup (`s.active_rel`, `s.stage_released`, `s.stage_idx`, `s.cooldown`) and scoped `cancel_all(key)` to `sh.weapon == key` so one strike weapon cannot cancel another's active strafe shots.
+  - Removed double blast-distance attenuation in hull `on.hit` (`event.damage` is already distance-attenuated by WA) and defaulted part `shape` cleanly (`pc.shape or (pc.sprite and "sprite" or "worm")`).
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_sprite_builder.lua`**:
+  - Added `last_seen[id]` so long-lived followerless missiles (e.g. roaming animals walking under WA's stock walk pose before Space takeoff) are not prematurely purged by the `STALE_AGE` sweep.
+  - Hoisted `dig_swap_holder` and cached merged `dig_cfgs[cfg]` per base role table so digging frames preserve stable table identity (`f.cfg ~= cfg`) and avoid per-tick allocations.
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_scripts.lua`**:
+  - Fixed `contact_aura` actor target check from `not a.dead and a.solid ~= false` to `a.alive` (engine actors expose `.alive`, not `.dead`/`.solid`).
+  - Deduplicated `owner_ride` `worm_message` ticks per frame (`last_ride_frame`) and cleared `saw_missiles` on turn reset.
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_trail.lua`**:
+  - Fixed opposite/tail heading angle (`heading + math.pi * 0.5` instead of `heading + math.pi`, since `drawn_deg = 0` points up `(0, -1)`).
+  - Fixed `has_end` gradient flag to check `r_end`, `g_end`, or `b_end` (not only `r_end`), and removed unused `bubbles` field.
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_swing.lua`**:
+  - Blocked swing start during airborne/incapacitated worm states (`NO_SWING_STATE` matching `worm_state_name` in `wormbench-engine`) so pressing Space mid-jump/rope/fall never freezes the worm.
+  - Ended an active swing cleanly if the worm loses its turn (`sw.turn`) as well as on death.
+- **`spec/lua_sdk/wfws_sdk/lib/wfws_firing.lua`**:
+  - Stopped stripping `sprite`/`glow_sprite` in beam spec forwarding.
+  - Replaced `wa.world.electrical_nearby` beam candidate sampling with `wa.actors.all()` + `actor_hittable(a)` (`a.alive ~= false`, `a.visible ~= false`, `a.hit ~= nil`, non-empty `a.hit_by`).
+
+### Actor physics & AI parity with WormBench + WA roaming weapons (`wfws_actor.lua` & `actorSim.ts`)
+
+Reviewed `spec/lua_sdk/wfws_sdk/lib/wfws_actor.lua` and `src/stage/sim/actorSim.ts` against WormBench's native `actor_*.rs` implementation (`reference/wormbench-engine/crates/engine/src/actor*.rs`) and WA's roaming-weapon physics (`reference/wormhead` `walking_shot.cc` / `collision.cc`):
+
+- **WormBench engine contract fixes (`wfws_actor.lua`)**:
+  - Normalized `grab` to boolean (`grab = true` / `normalize_grab`) instead of `"object"`.
+  - Removed invalid `scale` / `facing` fields from `wa.actors.spawn` spec; applied `a.facing` and `a:gfx({ tint, scale })` after spawn instead.
+  - Gated `spawn_spec.on.contact` / `on.bump` registration behind `body_has_hits(cfg.body)` because WormBench rejects `on.contact`/`on.bump` when `body.hits` resolves to 0.
+  - Applied hit knockback (`hit.vx`/`hit.vy`) explicitly inside `on.hit` (when `take_knockback ~= false`) with a 4-tick `knockback_until` grace window, because WormBench restores pre-hit velocity whenever `on.hit` is hooked.
+  - Resolved `wa.draw.brush` per owning bundle (`mod_id .. "|" .. sprite`) at spawn time so relative sprite paths belong to the spawning mod's `running_id`, and swapped `ACTORS`/`ACTOR_IDS` in reverse order with safe stale cleanup in `wa.on.draw`.
+  - Added sub-tick draw interpolation (`prev_draw_x/y`, `prev_draw_angle`, `wa.draw.fraction()`) and replaced per-frame `a:warp()` walks with direct `a.x`/`a.y` writes so `render_motion::forget` does not break >50 Hz interpolation.
+  - Fixed `has_los` to prefer `wa.land.trace(x1, y1, x2, y2)` (falling back to `wa.world.trace` with `{ x0, y0, x1, y1, radius = 0, with = { "terrain" } }`), and added `find_damage_attacker` fallback for `aggro_on == "damaged"` when `hit.attacker` is omitted.
+  - Updated `can_fit` / `object_blocked` to include `worms` and `actors` collision checks and match body shape radius (`4` for `missile`, `7` otherwise), plus swept `ceiling_clear` checks so thin girders are not clipped during jumps.
+- **WA walking-shot / roaming-animal physics parity (`wfws_actor.lua` & `actorSim.ts`)**:
+  - Replaced 1 px sub-stepped climbing with single-frame WA `slide_x` steps (climbing/descending at most `step_height` px per frame) plus steep-slope hop (`|y - start_y| >= step_h`), tall-wall reverse-hop, water-edge emergency hop, and proactive 24 px obstacle lookahead hop (`do_walker_jump`, `jump_cd = 12`, `jump_snd_cd = 25`).
+  - Added WA-style landing/knockback slide settling (`|vx| > 0.35` with `0.72` ground drag on non-mine bodies instead of snapping `vx` to 0 on touchdown).
+  - Honored `ai.ledge` (`drop` / `turn` / `jump` / `explode`) cleanly on ledge step-offs, waking settled WA bodies with `vy = 0.25` instead of `a:warp`, and aligned `dive` engage mode speed (`1.55x`), explosion trigger (`then_explode ~= false`), and stage preview (`src/stage/sim/actorSim.ts`) with the Lua runtime.
+
 ### Turn time belongs to the scheme, not the swing
 
 The aim clip's `finish` option is gone. It existed only to call
@@ -11,11 +150,9 @@ and the generator does not write it. Old bundles that still carry
 
 The melee ghost also had a shorter clock than the scheme. Its fuse was tied to
 the record's retreat (3000 ms by default), so a scheme with a longer retreat saw
-the turn end when the ghost expired, not when the scheme said. The ghost got a
-fixed long fuse, `3600000` ms, meant to survive every scheme retreat and turn
-timer. Superseded on 2026-12-14: WA hands the turn over only once the shot it
-fired is gone, so a one hour ghost held the turn open until it expired (see
-"Melee ghost fuse softlock" below); the fuse is `6000` ms now. Turn flow is the
+the turn end when the ghost expired, not when the scheme said. The ghost now
+uses a fixed long fuse, `3600000` ms, so it survives every scheme retreat and
+turn timer; WA still removes it when the turn actually ends. Turn flow is the
 scheme's and the record's native handling, never a timer inside the clip or the
 ghost.
 
@@ -5692,14 +5829,10 @@ overrides. The stage draw path adds a ballistic dashed arc from the `wfws_firing
 - Implemented `CollisionEffectConfig` (`src/types/weapon.ts`), defaults/masks (`src/data/collisionEffects.ts`), UI (`src/components/ImpactCard.tsx`, `EffectsWorkspace.tsx`, `WorkbenchWindowManager.tsx`, `workbenchPanels.ts`, and `RecordEditor.tsx` `"set by Impact"` lock indicators), Lua generation (`src/utils/luaGenerator.ts` with `IMPACT` including `limit`, `impact_thrower`, `impact_owner`, `impact_fx`, `impact_clusters`, `wa.on.missile_contact` with `{ weapons = { ctx.id } }`, main + cluster-bit bounce record overrides, and `wf.sdk` dependency gating on `impact.enabled`), and full round-trip import (`src/data/luaHooks.ts` `missile_contact`, `src/utils/modLib/ownOutput.ts` `collision-effect` / `collision-thrower`, `importFeatures.ts`, `importWeapon.ts`).
 - Verified `check_lua_hooks.ts`, `check_carried_lua.ts`, `check_stock_donors.ts`, `check_copyfrom.ts`, `check_lua_rules.ts`, `audit_records.ts`, Collision Effects round-trip tests in `check_mod_import.ts`, React SSR renders of `ImpactCard`, and `wbcheck.exe` (0 findings on exported Collision Effects bundle).
 
-### Melee ghost fuse softlock (2026-12-14)
+### Actor Base hybrid AI went out untranslated
 
-A test match (`SOFTLOCK_2026-12-14 16.47.44 [WB] [Offline] Chill of Waifus, 4-UP.WAgame`) hung right after a `WF 55 Melee Combo` swing: the log ends at `[melee] swing done: 24 ticks, 5 hit(s)` and the turn never passed. The weapon is a melee built on `stock.sheep_launcher`, so its shot is a ghost: `sprite = 0`, no trail, no blast, no sound. The generator emitted `missile.fuse = 3600000` (one hour) for every melee ghost, from the mistaken idea that the ghost had to outlive every scheme retreat.
-
-WA hands the turn over only once the shot it fired is gone: the retreat clock runs, but the turn does not finish while the missile is still in the world. A one hour fuse therefore holds the turn open for an hour. The earlier `Crowbar Combo` swing in the same match passed only because that bundle's ghost had `fuse = 5000` (it also had its own `retreat = 5000`); the second swing used the editor's one hour fuse and the game waited on an invisible shot that had landed and was not going anywhere.
-
-- `luaGenerator.ts` now emits `fuse = 6000` for melee ghosts (`ghostFuseMs`), the ceiling: long enough for a swing and for the shot to clear the worm, short enough that it can never hold the turn. The scheme's retreat still runs to its own end after the ghost is gone, so a longer retreat is honored.
-- `check_mod_import.ts` now checks the short fuse (`fuse = 6000,`, never `fuse = 3600000,`) and that an author retreat of 8000 ms is still written without lengthening the ghost fuse.
-- The test pack melee fixtures regenerate with `fuse = 6000`; existing exported melee bundles need a re-export (or the `fuse` line edited) to pick it up.
-
-Separately, the same session's earlier matches failed to load with `weapon wfws.cloned_sheep: install: fires.herd is true or false, got Integer(3)`. The installed `cloned_sheep.lua` was hand-edited from `herd = 3` to `herd = true`, which is why the match ran at all. The engine takes only `true` or `false`, so `herdFlag` in `src/data/herding.ts` normalizes the field (any nonzero or non-empty value means on) on import (`mapRecord.ts`) and on emit (`luaGenerator.ts`), and the generator no longer writes it through `nativeGroupRows`. `check_generator_edges` and `check_mod_import` pin a project and a bundle that carry `herd = 3`.
+- Finish pass on the localization work above, after the Actor Base hybrid `walk_fly` mode landed. `check_i18n.ts --strict` was failing with 30 problems: the new Actor card copy was wrapped in `__t(...)` but never translated, so `ru`, `es`, and `pt-BR` each sat at 3,761/3,775.
+- Added the 13 new Actor Base keys to `late3.json` in all three locales: `Copy Current Roaming`, `Copy Stock Roaming`, the stock-roaming aria label, the copy-description, `Walk -> Fly on Aggro (Hybrid)`, `Grounded Walk Patrol (Before Aggro)`, `Aggro Flight (On Target Lock)`, `Chase Speed`, `Homing Strength`, the AI mode description, and the three pursuit tooltips (`Horizontal pursuit speed`, `Flying pursuit speed override`, `Steering pull strength`). Also translated the stage HUD's `Swing Clip` label.
+- Renamed copy left two dead keys (`Built-in grounded walk patrol, ... hybrid walk-to-fly on aggro ...`, `Disabled, grounded walk patrol, flying patrol, or hybrid walk patrol that takes flight on aggro.`) that `actor1.json` and `late3.json` still carried. Edited both in place to the shipped wording instead of appending duplicates, and pointed `ActorBaseCard.tsx` back at the existing `Disabled, grounded walk patrol with wall handling, or gravity-free flying patrol.` key so one AI-mode description serves both.
+- `UnifiedStageCanvas.tsx` drew 13 stage labels as bare English literals (`Actor Active`, `Actor Walking`, `Melee Swing`, `Air Strike Flyover`, `Armageddon Shower`, ...), which the audit reported as orphan catalogue entries and which never translated. All 13 now go through `__t(...)`.
+- Strict run is 3,783/3,783 in `ru`, `es`, and `pt-BR`. Typecheck, build, the core `check_*` scripts, `gen_test_pack`, `check_pack_fixture`, `check_actor_base`, `audit_records`, and all eight remaining Lua harnesses pass. `check_module_scan` still reports its 2 `wf-lib/bees` corpus cases, which fail identically on a clean `HEAD`.

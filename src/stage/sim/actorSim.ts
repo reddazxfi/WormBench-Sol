@@ -143,7 +143,11 @@ export function simulateActorPlan(
   };
 
   let aiState: ActorSimState =
-    ai.mode === 'fly' ? 'fly' : ai.mode === 'walk' && grav > 0 ? 'jump' : 'idle';
+    ai.mode === 'fly'
+      ? 'fly'
+      : (ai.mode === 'walk' || ai.mode === 'walk_fly') && grav > 0
+        ? 'jump'
+        : 'idle';
   let stateStartTick = 0;
   let angleDeg = 0;
 
@@ -154,6 +158,7 @@ export function simulateActorPlan(
   let groundedTicks = 0;
   let showcaseJumpDone = false;
   let targetId: number | null = null;
+  let aggroFlying = false;
   let orbitTicksLeft = 0;
   let orbitAngle = 0;
   let explodeTick = -1;
@@ -170,20 +175,26 @@ export function simulateActorPlan(
     }
   };
 
-  const applyJump = (dir: 1 | -1, isEdge: boolean, tick: number) => {
+  const applyJump = (
+    dir: 1 | -1,
+    isEdge: boolean,
+    tick: number,
+    speedMult = 1,
+    nextState: ActorSimState = 'jump',
+  ) => {
     const spd = isEdge && ai.edgeJumpSpeed > 0 ? ai.edgeJumpSpeed : ai.jumpSpeed;
     const deg = isEdge && ai.edgeJumpSpeed > 0 ? ai.edgeJumpAngleDeg : ai.jumpAngleDeg;
     if (spd > 0) {
       const rad = (deg * Math.PI) / 180;
-      vx = Math.sin(rad) * spd * dir;
-      vy = -Math.cos(rad) * spd;
+      vx = Math.sin(rad) * spd * speedMult * dir;
+      vy = -Math.cos(rad) * spd * speedMult;
     } else {
-      vx = 2.0 * dir;
-      vy = -4.8;
+      vx = 2.0 * speedMult * dir;
+      vy = -4.8 * speedMult;
     }
     curFacing = dir;
-    jumpCd = 35;
-    setState('jump', tick);
+    jumpCd = 12;
+    setState(nextState, tick);
   };
 
   for (let tick = 0; tick < totalFrames; tick += 1) {
@@ -230,7 +241,8 @@ export function simulateActorPlan(
     }
 
     // 2. Grounding & basic physics integration
-    if (ai.mode !== 'fly' && grav > 0) {
+    const currentlyFlying = ai.mode === 'fly' || (ai.mode === 'walk_fly' && aggroFlying);
+    if (!currentlyFlying && grav > 0) {
       vy += grav;
     }
 
@@ -239,7 +251,7 @@ export function simulateActorPlan(
 
     // Check ledge / wall / floor
     let grounded = false;
-    if (ai.mode !== 'fly') {
+    if (!currentlyFlying) {
       if (nextX <= leftBound) {
         nextX = leftBound;
         if (ai.mode === 'none') vx = cfg.physics === 'mine' ? -vx * 0.45 : 0;
@@ -247,6 +259,7 @@ export function simulateActorPlan(
         nextX = rightBound;
         if (ai.mode === 'none') vx = cfg.physics === 'mine' ? -vx * 0.45 : 0;
       }
+      let supported = false;
       if (
         nextX >= LEDGE.x &&
         nextX <= LEDGE.x + LEDGE.w &&
@@ -257,15 +270,13 @@ export function simulateActorPlan(
         nextY = LEDGE.y - 10;
         vy = cfg.physics === 'mine' && Math.abs(vy) > 2.2 && ai.mode === 'none' ? -vy * 0.35 : 0;
         if (vy === 0) {
-          vx *= ai.mode === 'none' ? 0.8 : 0;
-          grounded = true;
+          supported = true;
         }
       } else if (nextY >= floorY) {
         nextY = floorY;
         vy = cfg.physics === 'mine' && Math.abs(vy) > 2.2 && ai.mode === 'none' ? -vy * 0.35 : 0;
         if (vy === 0) {
-          vx *= ai.mode === 'none' ? 0.8 : 0;
-          grounded = true;
+          supported = true;
         }
       }
       if (
@@ -275,7 +286,20 @@ export function simulateActorPlan(
             nextX <= LEDGE.x + LEDGE.w &&
             Math.abs(nextY - (LEDGE.y - 10)) <= 2))
       ) {
-        grounded = true;
+        supported = true;
+      }
+      if (supported) {
+        if (ai.mode === 'none') {
+          vx *= 0.8;
+          grounded = true;
+        } else if (Math.abs(vx) > 0.35) {
+          // Wait for landing/knockback slide to settle before resuming walk steps
+          vx *= 0.72;
+          grounded = false;
+        } else {
+          vx = 0;
+          grounded = true;
+        }
       }
     } else {
       nextX = clamp(nextX, leftBound, rightBound);
@@ -323,28 +347,57 @@ export function simulateActorPlan(
         else if (vx < -0.12) curFacing = -1;
       }
       setState('idle', tick);
-    } else if (ai.mode === 'walk') {
+    } else if (ai.mode === 'walk' || (ai.mode === 'walk_fly' && !lockedTarget)) {
+      if (ai.mode === 'walk_fly') aggroFlying = false;
+      const onLedge =
+        x >= LEDGE.x && x <= LEDGE.x + LEDGE.w && Math.abs(y - (LEDGE.y - 10)) <= 2;
       if (!grounded) {
-        setState('jump', tick);
+        setState(lockedTarget && ai.engageMode === 'dive' ? 'dive' : 'jump', tick);
       } else if (lockedTarget) {
         const tdx = lockedTarget.x - x;
         const tdy = lockedTarget.y - y;
         const dist = Math.hypot(tdx, tdy);
-        if (ai.engageMode === 'explode' && dist <= Math.max(12, ai.triggerRadius)) {
+        if (
+          (ai.engageMode === 'explode' || ai.engageMode === 'dive') &&
+          dist <= Math.max(12, ai.triggerRadius)
+        ) {
           explodeTick = tick;
           explodeX = x;
           explodeY = y;
         } else {
           const dir: 1 | -1 = tdx >= 0 ? 1 : -1;
           curFacing = dir;
-          if (tdy < -24 && jumpCd <= 0) {
+          if (ai.engageMode === 'dive' && dist <= 160 && jumpCd <= 0 && ai.jumpSpeed > 0) {
+            applyJump(dir, false, tick, 1.2, 'dive');
+          } else if (tdy < -26 && Math.abs(tdx) <= 140 && jumpCd <= 0 && ai.jumpSpeed > 0) {
             applyJump(dir, false, tick);
           } else {
-            const spd = ai.walkSpeed * 1.35;
+            const spd =
+              ai.chaseSpeed > 0
+                ? ai.chaseSpeed
+                : ai.walkSpeed * (ai.engageMode === 'dive' ? 1.55 : 1.35);
             const probeX = x + dir * clamp(spd, 0.4, 6);
-            if (probeX <= leftBound || probeX >= rightBound || (showWall && Math.abs(probeX - WALL_X) <= 18)) {
-              if (jumpCd <= 0 && ai.jumpSpeed > 0) {
+            const steppedOffLedge = onLedge && (probeX < LEDGE.x || probeX > LEDGE.x + LEDGE.w);
+            const hitWall =
+              probeX <= leftBound || probeX >= rightBound || (showWall && Math.abs(probeX - WALL_X) <= 18);
+            if (steppedOffLedge) {
+              const shouldEdgeJump =
+                ai.edgeJumpSpeed > 0 || (tdy <= 12 && ai.jumpSpeed > 0);
+              if (shouldEdgeJump && jumpCd <= 0) {
+                x = probeX;
+                applyJump(dir, ai.edgeJumpSpeed > 0, tick);
+              } else {
+                x = probeX;
+                vx = dir * clamp(spd, 0.4, 6);
+                vy = 0.25;
+                setState('jump', tick);
+              }
+            } else if (hitWall) {
+              const wallClearable = !sampleSolidAt(probeX + dir * 20, y - 22, showWall);
+              if (jumpCd <= 0 && ai.jumpSpeed > 0 && wallClearable) {
                 applyJump(dir, false, tick);
+              } else if (jumpCd <= 0 && ai.jumpSpeed > 0 && ai.onWall === 'jump') {
+                applyJump((dir === 1 ? -1 : 1) as 1 | -1, false, tick);
               } else {
                 curFacing = (dir === 1 ? -1 : 1) as 1 | -1;
                 vx = 0;
@@ -353,7 +406,7 @@ export function simulateActorPlan(
             } else {
               x = probeX;
               vx = 0;
-              setState('chase', tick);
+              setState(ai.engageMode === 'dive' ? 'dive' : 'chase', tick);
             }
           }
         }
@@ -391,6 +444,7 @@ export function simulateActorPlan(
           } else {
             const spd = clamp(ai.walkSpeed, 0.25, 6);
             const probeX = x + curFacing * spd;
+            const steppedOffLedge = onLedge && (probeX < LEDGE.x || probeX > LEDGE.x + LEDGE.w);
             const hitBound =
               probeX <= leftBound ||
               probeX >= rightBound ||
@@ -399,9 +453,26 @@ export function simulateActorPlan(
             const ledgeAhead =
               sampleSolidAt(probeX + curFacing * 18, wallProbeY, showWall) &&
               !sampleSolidAt(probeX + curFacing * 18, wallProbeY - 22, showWall);
-            if (hitBound || (ledgeAhead && ai.onWall === 'jump')) {
+            if (steppedOffLedge) {
+              // Edge jump only when edgeJumpSpeed > 0 (not forced by onWall === 'jump')
+              if (ai.edgeJumpSpeed > 0 && jumpCd <= 0) {
+                x = probeX;
+                applyJump(curFacing, true, tick);
+              } else {
+                x = probeX;
+                vx = curFacing * spd;
+                vy = 0.25;
+                setState('jump', tick);
+              }
+            } else if (hitBound || (ledgeAhead && ai.onWall === 'jump')) {
+              const wallClearable = !sampleSolidAt(probeX + curFacing * 20, y - 22, showWall);
               if (ai.onWall === 'jump' && jumpCd <= 0 && ai.jumpSpeed > 0) {
-                applyJump(curFacing, false, tick);
+                if (wallClearable) {
+                  applyJump(curFacing, false, tick);
+                } else {
+                  // Tall wall: reverse and hop away like WA Sheep
+                  applyJump((curFacing === 1 ? -1 : 1) as 1 | -1, false, tick);
+                }
               } else if (ai.onWall === 'stop') {
                 patrolPhase = 'pause';
                 patrolLeft = patrolWalkPause;
@@ -430,7 +501,11 @@ export function simulateActorPlan(
           }
         }
       }
-    } else if (ai.mode === 'fly') {
+    } else if (ai.mode === 'fly' || (ai.mode === 'walk_fly' && lockedTarget)) {
+      if (ai.mode === 'walk_fly' && !aggroFlying) {
+        aggroFlying = true;
+        vy = Math.min(vy, -2.5);
+      }
       const upW = ai.upWeight || 0.72;
       const dnW = ai.downWeight || 1.15;
       const damp = clamp(ai.damping || 0.94, 0.5, 0.99);
@@ -439,7 +514,10 @@ export function simulateActorPlan(
         const tdx = lockedTarget.x - x;
         const tdy = lockedTarget.y - y;
         const dist = Math.hypot(tdx, tdy);
-        if (ai.engageMode === 'explode' && dist <= Math.max(12, ai.triggerRadius)) {
+        if (
+          (ai.engageMode === 'explode' || ai.engageMode === 'dive') &&
+          dist <= Math.max(12, ai.triggerRadius)
+        ) {
           explodeTick = tick;
           explodeX = x;
           explodeY = y;
@@ -467,14 +545,15 @@ export function simulateActorPlan(
             }
           } else {
             setState('chase', tick);
-            const spx = ai.speedX * 1.35;
-            const spy = ai.speedY * 1.35;
+            const spx = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedX * 1.35;
+            const spy = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedY * 1.35;
+            const gain = ai.chaseGain > 0 ? ai.chaseGain : 1.6;
             const inv = dist > 0.001 ? 1 / dist : 0;
             const wantVx = tdx * inv * spx;
             const wantVy = tdy * inv * spy;
             const yW = wantVy < 0 ? upW : dnW;
-            vx = vx * damp + wantVx * (1 - damp) * 1.6;
-            vy = vy * damp + wantVy * (1 - damp) * 1.6 * yW;
+            vx = vx * damp + wantVx * (1 - damp) * gain;
+            vy = vy * damp + wantVy * (1 - damp) * gain * yW;
           }
         } else if (ai.engageMode === 'standoff') {
           setState('chase', tick);
@@ -485,25 +564,38 @@ export function simulateActorPlan(
             vy *= 0.88;
           } else {
             const sign = dist < smin ? -1 : 1;
-            const spx = ai.speedX * 1.2;
-            const spy = ai.speedY * 1.2;
+            const spx = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedX * 1.2;
+            const spy = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedY * 1.2;
+            const gain = ai.chaseGain > 0 ? ai.chaseGain : 1.6;
             const inv = dist > 0.001 ? 1 / dist : 0;
             const wantVx = tdx * sign * inv * spx;
             const wantVy = tdy * sign * inv * spy;
             const yW = wantVy < 0 ? upW : dnW;
-            vx = vx * damp + wantVx * (1 - damp) * 1.6;
-            vy = vy * damp + wantVy * (1 - damp) * 1.6 * yW;
+            vx = vx * damp + wantVx * (1 - damp) * gain;
+            vy = vy * damp + wantVy * (1 - damp) * gain * yW;
           }
+        } else if (ai.engageMode === 'dive') {
+          setState('dive', tick);
+          const spx = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedX * 1.85;
+          const spy = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedY * 1.85;
+          const gain = ai.chaseGain > 0 ? ai.chaseGain : 2.2;
+          const inv = dist > 0.001 ? 1 / dist : 0;
+          const wantVx = tdx * inv * spx;
+          const wantVy = tdy * inv * spy;
+          const yW = wantVy > 0 ? Math.max(1.25, dnW) : upW;
+          vx = vx * damp + wantVx * (1 - damp) * gain;
+          vy = vy * damp + wantVy * (1 - damp) * gain * yW;
         } else {
           setState('chase', tick);
-          const spx = ai.speedX * 1.35;
-          const spy = ai.speedY * 1.35;
+          const spx = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedX * 1.35;
+          const spy = ai.chaseSpeed > 0 ? ai.chaseSpeed : ai.speedY * 1.35;
+          const gain = ai.chaseGain > 0 ? ai.chaseGain : 1.6;
           const inv = dist > 0.001 ? 1 / dist : 0;
           const wantVx = tdx * inv * spx;
           const wantVy = tdy * inv * spy;
           const yW = wantVy < 0 ? upW : dnW;
-          vx = vx * damp + wantVx * (1 - damp) * 1.6;
-          vy = vy * damp + wantVy * (1 - damp) * 1.6 * yW;
+          vx = vx * damp + wantVx * (1 - damp) * gain;
+          vy = vy * damp + wantVy * (1 - damp) * gain * yW;
         }
       } else {
         patrolLeft -= 1;

@@ -460,6 +460,30 @@ function M.melee_step(entry, w, st, tick)
   return landed
 end
 
+-- Airborne or incapacitated worm states where Space must not freeze the worm
+-- into a melee swing (matches `worm_state_name` in wormbench-engine).
+local NO_SWING_STATE = {
+  falling = true,
+  jumping = true,
+  jump_prepare = true,
+  jump_falling = true,
+  tumbling = true,
+  roping = true,
+  bungee = true,
+  after_rope = true,
+  jetpacking = true,
+  parachuting = true,
+  blasted = true,
+  hit = true,
+  skimming = true,
+  dying = true,
+  drowning = true,
+  dead = true,
+  frozen = true,
+  teleporting = true,
+  getting_up = true,
+}
+
 -- The simulation half of the swing: one handler for every layer, run per worm
 -- message, gated to the first call of each 50 Hz frame so the entries and the
 -- worm list are walked once. `wa.world.keys().space` is the turn player's
@@ -511,10 +535,9 @@ function M.ensure(hold_entries, clamp_aim)
         end
         local holds = w and w.weapon == entry.weapon
         local sw = st.worm
-        -- Once the swing owns its worm, only that worm dying ends it early: WA
-        -- has no say in the clip, and a selection that drifts mid-clip must not
-        -- cut the animation short.
-        local live = sw and (sw.hp or 0) > 0
+        -- Once the swing owns its worm, that worm dying or losing the turn ends
+        -- it early so a swing never strikes or releases on the next turn.
+        local live = sw and sw.turn and (sw.hp or 0) > 0
         if st.start and not live then
           if st.taken and sw then pcall(sw.release, sw, 0, 0) end
           st.taken, st.worm, st.worm_id, st.start = nil, nil, nil, nil
@@ -539,7 +562,7 @@ function M.ensure(hold_entries, clamp_aim)
             -- The clip ends here. The scheme and the weapon's native handling
             -- own turn flow, so nothing in the swing changes the turn clock.
           end
-        elseif holds and space and not st.space then
+        elseif holds and space and not st.space and not NO_SWING_STATE[w.state] then
           -- One press, one swing: the edge is the turn player's synchronised
           -- keyboard, so every peer starts on the same frame. No aiming state
           -- test: a clip-only claim eats WA's fire, and a melee claim fires the

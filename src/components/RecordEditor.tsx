@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   WeaponProject,
   CollisionMask,
@@ -51,7 +51,7 @@ import { LuaFindings } from './LuaFindings';
 import { checkLua, fixLockstepRng } from '../utils/luaCheck';
 import { recordField } from '../utils/recordField';
 import { supportsHerding } from '../data/herding';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich, useLocale } from '../i18n';
 
 type CollisionTargetKey = Exclude<keyof CollisionMask, 'extra_bits'>;
 
@@ -3594,12 +3594,9 @@ end,`,
               {/* The rules the engine and the compiler both enforce, read off
                   the text as written. `wa` and the generated helpers count as
                   declared, so a body that talks to them is not flagged. */}
-              <LuaFindings
-                findings={checkLua(project.customLuaSnippet || '', { mode: 'fragment' })}
-                onFix={(finding) => {
-                  if (!finding.fix) return;
-                  onChange({ customLuaSnippet: fixLockstepRng(project.customLuaSnippet || '') });
-                }}
+              <CustomSnippetFindings
+                snippet={project.customLuaSnippet || ''}
+                onFix={() => onChange({ customLuaSnippet: fixLockstepRng(project.customLuaSnippet || '') })}
               />
             </div>
           )}
@@ -3608,3 +3605,24 @@ end,`,
     </section>
   );
 };
+
+const CustomSnippetFindings: React.FC<{
+  snippet: string;
+  onFix: () => void;
+}> = React.memo(({ snippet, onFix }) => {
+  useLocale();
+  const findings = useMemo(
+    () => checkLua(snippet, { mode: 'fragment' }),
+    [snippet],
+  );
+  return (
+    <LuaFindings
+      findings={findings}
+      onFix={(finding) => {
+        if (!finding.fix) return;
+        onFix();
+      }}
+    />
+  );
+});
+CustomSnippetFindings.displayName = 'CustomSnippetFindings';

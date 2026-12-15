@@ -17,7 +17,7 @@ import { weaponKindLabel } from '../PackRail';
 import { WeaponIconThumb } from './WeaponIconThumb';
 import { LanguagePicker } from '../LanguagePicker';
 import type { WorkbenchPanelDef, WorkbenchSubTabDef, WorkbenchWindowId } from './workbenchPanels';
-import { t as __t } from '../../i18n';
+import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchTopBarProps {
   project: WeaponProject;
@@ -69,6 +69,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
   mobileSearchSignal = 0,
   onOpenHelp,
 }) => {
+  const locale = useLocale();
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = searchInputRef ?? localInputRef;
   const mobileInputRef = useRef<HTMLInputElement>(null);
@@ -89,10 +90,13 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
     const q = query.trim().toLowerCase();
     const out: QuickFindEntry[] = [];
     for (const p of panels) {
+      const tPanelLabel = __t(p.label);
+      const tPanelHint = __t(p.hint);
       const matchedSubs = q && p.subTabs
         ? p.subTabs.filter(
             (sub) =>
               sub.label.toLowerCase().includes(q) ||
+              __t(sub.label).toLowerCase().includes(q) ||
               sub.id.toLowerCase().includes(q) ||
               sub.keywords.some((k) => k.includes(q)),
           )
@@ -102,29 +106,36 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           key: `${p.id}:${sub.id}`,
           panel: p,
           subTab: sub,
-          label: `${__t(p.label)} -> ${__t(sub.label)}`,
+          label: `${tPanelLabel} -> ${__t(sub.label)}`,
           hint: __t('Jump directly to {sub} inside {panel}', {
             sub: __t(sub.label),
-            panel: __t(p.label),
+            panel: tPanelLabel,
           }),
         });
       }
       const directMatch =
         !q ||
         p.label.toLowerCase().includes(q) ||
+        tPanelLabel.toLowerCase().includes(q) ||
         p.hint.toLowerCase().includes(q) ||
+        tPanelHint.toLowerCase().includes(q) ||
         p.keywords.some((k) => k.includes(q));
-      if (directMatch && (matchedSubs.length === 0 || p.label.toLowerCase().includes(q))) {
+      if (
+        directMatch &&
+        (matchedSubs.length === 0 ||
+          p.label.toLowerCase().includes(q) ||
+          tPanelLabel.toLowerCase().includes(q))
+      ) {
         out.push({
           key: p.id,
           panel: p,
-          label: p.label,
-          hint: p.hint,
+          label: tPanelLabel,
+          hint: tPanelHint,
         });
       }
     }
     return out;
-  }, [panels, query]);
+  }, [panels, query, locale]);
 
   const safeActiveIdx = results.length > 0 ? Math.min(activeIdx, results.length - 1) : -1;
 

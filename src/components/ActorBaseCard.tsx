@@ -26,6 +26,7 @@ import type {
 } from '../types/weapon';
 import {
   ACTOR_BASE_PRESETS,
+  STOCK_ROAMING_ACTOR_SOURCES,
   bodyShapeAllowsStampMask,
   DEFAULT_ACTOR_AI,
   DEFAULT_ACTOR_ART,
@@ -33,6 +34,7 @@ import {
   DEFAULT_ACTOR_SOUNDS,
   mergeActorAiConfig,
   mergeActorArtConfig,
+  roamingToActorPatch,
   mergeActorBaseConfig,
   mergeActorSoundsConfig,
   supportsActorBase,
@@ -474,7 +476,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                     {cfg.spritePreviewUrl ? (
                       <img
                         src={cfg.spritePreviewUrl}
-                        alt="Actor sprite preview"
+                        alt={__t('Actor sprite preview')}
                         className="h-12 w-12 rounded-lg border border-stone-200 bg-stone-900/10 object-contain p-1 dark:border-stone-700"
                         style={{ imageRendering: 'pixelated' }}
                       />
@@ -720,7 +722,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                   {cfg.maskPreviewUrl ? (
                     <img
                       src={cfg.maskPreviewUrl}
-                      alt="Actor collision mask preview"
+                      alt={__t('Actor collision mask preview')}
                       className="h-10 w-10 rounded-md border border-stone-200 bg-stone-900/10 object-contain p-0.5 dark:border-stone-700"
                       style={{ imageRendering: 'pixelated' }}
                     />
@@ -1022,11 +1024,44 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
 
           {/* 6. AI Patrol & Target Lock-On */}
           <div className="space-y-3 border-t border-stone-200/80 pt-4 dark:border-stone-800">
-            <SubSectionTitle
-              title={__t('AI Patrol & Target Lock-On')}
-              code="ACTOR.ai / wfws_actor"
-              desc={__t('Built-in grounded walk patrol, asymmetric flying patrol, range limits, worm-state aggro, and orbit/explode engagement.')}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SubSectionTitle
+                title={__t('AI Patrol & Target Lock-On')}
+                code="ACTOR.ai / wfws_actor"
+                desc={__t('Built-in grounded walk patrol, asymmetric flying patrol, range limits, worm-state aggro, and orbit/explode engagement.')}
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(project.action === 'roam' ||
+                  !!project.roamConfig ||
+                  !!project.donorBaseline?.roamConfig ||
+                  !!project.missileSprite?.enabled) && (
+                  <button
+                    type="button"
+                    onClick={() => update(roamingToActorPatch(project))}
+                    title={__t('Copy walk speed, step height, jump angles, jump sound, and sprites/builder settings from the current weapon.')}
+                    className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-900/50 cursor-pointer"
+                  >
+                    {__t('Copy Current Roaming')}
+                  </button>
+                )}
+                <select
+                  aria-label={__t('Copy Stock Roaming')}
+                  value=""
+                  onChange={(e) => {
+                    const slot = e.target.value;
+                    if (slot) update(roamingToActorPatch(project, slot));
+                  }}
+                  className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:border-forge-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer"
+                >
+                  <option value="">{__t('Copy Stock Roaming...')}</option>
+                  {STOCK_ROAMING_ACTOR_SOURCES.map((src) => (
+                    <option key={src.slot} value={src.slot}>
+                      {src.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <TooltipLabel
@@ -1047,6 +1082,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                   <option value="none">{__t('None (Stationary / Custom Lua)')}</option>
                   <option value="walk">{__t('Walk Patrol (Grounded)')}</option>
                   <option value="fly">{__t('Fly Patrol (Bee-Style)')}</option>
+                  <option value="walk_fly">{__t('Walk -> Fly on Aggro (Hybrid)')}</option>
                 </select>
               </div>
               {aiCfg.mode !== 'none' && (
@@ -1113,10 +1149,12 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
               )}
             </div>
 
-            {aiCfg.mode === 'walk' && (
+            {(aiCfg.mode === 'walk' || aiCfg.mode === 'walk_fly') && (
               <div className="space-y-3 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/30">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-                  {__t('Grounded Walk Patrol')}
+                  {aiCfg.mode === 'walk_fly'
+                    ? __t('Grounded Walk Patrol (Before Aggro)')
+                    : __t('Grounded Walk Patrol')}
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                   {aiNum('actor-walk-every-min', 'Walk Every Min', 'walk_every[1]', 'Minimum 50 Hz pause ticks between walks.', 'walkEveryMin', { min: 0, max: 1000, unit: 't' })}
@@ -1124,6 +1162,8 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                   {aiNum('actor-walk-dur-min', 'Duration Min', 'walk_amount[1]', 'Minimum walk duration in 50 Hz ticks.', 'walkDurationMin', { min: 1, max: 1000, unit: 't' })}
                   {aiNum('actor-walk-dur-max', 'Duration Max', 'walk_amount[2]', 'Maximum walk duration in 50 Hz ticks.', 'walkDurationMax', { min: 1, max: 1000, unit: 't' })}
                   {aiNum('actor-walk-speed', 'Walk Speed', 'walk_speed', 'Horizontal walking speed in px/tick.', 'walkSpeed', { min: 0.1, max: 20, step: 0.1 })}
+                  {aiCfg.mode === 'walk' &&
+                    aiNum('actor-walk-chase-speed', 'Chase Speed', 'chase_speed', 'Horizontal pursuit speed in px/tick (0 = auto 1.35x walk speed, 1.55x on dive).', 'chaseSpeed', { min: 0, max: 30, step: 0.1 })}
                   <div>
                     <TooltipLabel label={__t('Direction')} code="direction" desc={__t('Initial horizontal patrol bias.')} htmlFor="actor-walk-dir" />
                     <select
@@ -1162,55 +1202,65 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
               </div>
             )}
 
-            {aiCfg.mode === 'fly' && (
+            {(aiCfg.mode === 'fly' || aiCfg.mode === 'walk_fly') && (
               <div className="space-y-3 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/30">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-                  {__t('Bee-Style Flying Patrol')}
+                  {aiCfg.mode === 'walk_fly'
+                    ? __t('Aggro Flight (On Target Lock)')
+                    : __t('Bee-Style Flying Patrol')}
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                  {aiNum('actor-fly-every-min', 'Move Every Min', 'move_every[1]', 'Minimum 50 Hz ticks between flight bursts.', 'moveEveryMin', { min: 0, max: 1000, unit: 't' })}
-                  {aiNum('actor-fly-every-max', 'Move Every Max', 'move_every[2]', 'Maximum 50 Hz ticks between flight bursts.', 'moveEveryMax', { min: 0, max: 1000, unit: 't' })}
-                  {aiNum('actor-fly-dur-min', 'Duration Min', 'move_amount[1]', 'Minimum burst length in 50 Hz ticks.', 'moveDurationMin', { min: 1, max: 1000, unit: 't' })}
-                  {aiNum('actor-fly-dur-max', 'Duration Max', 'move_amount[2]', 'Maximum burst length in 50 Hz ticks.', 'moveDurationMax', { min: 1, max: 1000, unit: 't' })}
+                  {aiCfg.mode === 'fly' && aiNum('actor-fly-every-min', 'Move Every Min', 'move_every[1]', 'Minimum 50 Hz ticks between flight bursts.', 'moveEveryMin', { min: 0, max: 1000, unit: 't' })}
+                  {aiCfg.mode === 'fly' && aiNum('actor-fly-every-max', 'Move Every Max', 'move_every[2]', 'Maximum 50 Hz ticks between flight bursts.', 'moveEveryMax', { min: 0, max: 1000, unit: 't' })}
+                  {aiCfg.mode === 'fly' && aiNum('actor-fly-dur-min', 'Duration Min', 'move_amount[1]', 'Minimum burst length in 50 Hz ticks.', 'moveDurationMin', { min: 1, max: 1000, unit: 't' })}
+                  {aiCfg.mode === 'fly' && aiNum('actor-fly-dur-max', 'Duration Max', 'move_amount[2]', 'Maximum burst length in 50 Hz ticks.', 'moveDurationMax', { min: 1, max: 1000, unit: 't' })}
                   {aiNum('actor-fly-sx', 'Horiz Speed', 'speed_x', 'Horizontal thrust/cruise speed.', 'speedX', { min: 0.1, max: 30, step: 0.1 })}
                   {aiNum('actor-fly-sy', 'Vert Speed', 'speed_y', 'Vertical cruise speed before asymmetric up/down lift weights.', 'speedY', { min: 0.1, max: 30, step: 0.1 })}
-                  <div>
-                    <TooltipLabel label={__t('Horiz Bias')} code="direction" desc={__t('Horizontal patrol choice.')} htmlFor="actor-fly-dirx" />
-                    <select
-                      id="actor-fly-dirx"
-                      value={aiCfg.direction}
-                      onChange={(e) => updateAi({ direction: e.target.value as ActorAiDirMode })}
-                      className={selectClass}
-                    >
-                      <option value="weighted">{__t('Weighted Bias')}</option>
-                      <option value="random">{__t('Random (50/50)')}</option>
-                      <option value="left">{__t('Always Left')}</option>
-                      <option value="right">{__t('Always Right')}</option>
-                    </select>
-                  </div>
-                  {aiCfg.direction === 'weighted' &&
+                  {aiNum('actor-fly-chase-speed', 'Chase Speed', 'chase_speed', 'Flying pursuit speed override in px/tick (0 = auto 1.35x speed, 1.85x on dive).', 'chaseSpeed', { min: 0, max: 30, step: 0.1 })}
+                  {aiNum('actor-fly-chase-gain', 'Homing Strength', 'chase_gain', 'Steering pull strength during pursuit (0 = auto 1.6 chase, 2.2 dive).', 'chaseGain', { min: 0, max: 6, step: 0.1 })}
+                  {aiCfg.mode === 'fly' && (
+                    <div>
+                      <TooltipLabel label={__t('Horiz Bias')} code="direction" desc={__t('Horizontal patrol choice.')} htmlFor="actor-fly-dirx" />
+                      <select
+                        id="actor-fly-dirx"
+                        value={aiCfg.direction}
+                        onChange={(e) => updateAi({ direction: e.target.value as ActorAiDirMode })}
+                        className={selectClass}
+                      >
+                        <option value="weighted">{__t('Weighted Bias')}</option>
+                        <option value="random">{__t('Random (50/50)')}</option>
+                        <option value="left">{__t('Always Left')}</option>
+                        <option value="right">{__t('Always Right')}</option>
+                      </select>
+                    </div>
+                  )}
+                  {aiCfg.mode === 'fly' &&
+                    aiCfg.direction === 'weighted' &&
                     aiNum('actor-fly-rbias', 'Right Bias %', 'right_bias', 'Percentage chance to fly right.', 'rightBias', { min: 0, max: 100, unit: '%' })}
-                  <div>
-                    <TooltipLabel label={__t('Vert Bias')} code="dir_y" desc={__t('Vertical patrol direction selection.')} htmlFor="actor-fly-diry" />
-                    <select
-                      id="actor-fly-diry"
-                      value={aiCfg.dirY}
-                      onChange={(e) => updateAi({ dirY: e.target.value as ActorAiVertMode })}
-                      className={selectClass}
-                    >
-                      <option value="weighted">{__t('Weighted Bias')}</option>
-                      <option value="hover">{__t('Hover Level')}</option>
-                      <option value="random">{__t('Random Up/Down')}</option>
-                      <option value="up">{__t('Always Up')}</option>
-                      <option value="down">{__t('Always Down')}</option>
-                    </select>
-                  </div>
-                  {aiCfg.dirY === 'weighted' &&
+                  {aiCfg.mode === 'fly' && (
+                    <div>
+                      <TooltipLabel label={__t('Vert Bias')} code="dir_y" desc={__t('Vertical patrol direction selection.')} htmlFor="actor-fly-diry" />
+                      <select
+                        id="actor-fly-diry"
+                        value={aiCfg.dirY}
+                        onChange={(e) => updateAi({ dirY: e.target.value as ActorAiVertMode })}
+                        className={selectClass}
+                      >
+                        <option value="weighted">{__t('Weighted Bias')}</option>
+                        <option value="hover">{__t('Hover Level')}</option>
+                        <option value="random">{__t('Random Up/Down')}</option>
+                        <option value="up">{__t('Always Up')}</option>
+                        <option value="down">{__t('Always Down')}</option>
+                      </select>
+                    </div>
+                  )}
+                  {aiCfg.mode === 'fly' &&
+                    aiCfg.dirY === 'weighted' &&
                     aiNum('actor-fly-ubias', 'Up Bias %', 'up_bias', 'Percentage chance to climb vs descend.', 'upBias', { min: 0, max: 100, unit: '%' })}
                   {aiNum('actor-fly-upw', 'Up Lift Weight', 'up_weight', 'Asymmetric upward lift multiplier (< 1 makes climbing heavier than diving).', 'upWeight', { min: 0.1, max: 3, step: 0.05 })}
                   {aiNum('actor-fly-dnw', 'Down Lift Weight', 'down_weight', 'Asymmetric downward multiplier.', 'downWeight', { min: 0.1, max: 3, step: 0.05 })}
                   {aiNum('actor-fly-damp', 'Air Damping', 'damping', 'Velocity damping per tick (closer to 1 glides farther).', 'damping', { min: 0.5, max: 0.999, step: 0.01 })}
-                  {aiNum('actor-fly-bob', 'Hover Bob', 'hover_bob', 'Gentle idle vertical bob amplitude.', 'hoverBob', { min: 0, max: 5, step: 0.05 })}
+                  {aiCfg.mode === 'fly' && aiNum('actor-fly-bob', 'Hover Bob', 'hover_bob', 'Gentle idle vertical bob amplitude.', 'hoverBob', { min: 0, max: 5, step: 0.05 })}
                   {aiNum('actor-fly-water', 'Water Margin', 'water_clearance', 'Pixels above wa.world.water() before climbing up.', 'waterClearance', { min: 0, max: 400, unit: 'px' })}
                 </div>
               </div>
@@ -1230,7 +1280,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                   {aiNum('actor-chase-ticks', 'Max Chase Time', 'max_chase_ticks', 'Maximum chase duration before returning home (0 = unlimited).', 'maxChaseTicks', { min: 0, max: 3000, unit: 't' })}
                   {aiNum('actor-giveup-cd', 'Give-Up Cooldown', 'giveup_cooldown', 'Cooldown ticks after abandoning a chase.', 'giveupCooldown', { min: 0, max: 1000, unit: 't' })}
                   {aiNum('actor-rehome-ticks', 'Re-Home After', 'rehome_after_ticks', 'If unable to return home for this many ticks, adopts current spot as new home.', 'rehomeAfterTicks', { min: 0, max: 5000, unit: 't' })}
-                  {(aiCfg.engageMode === 'explode' || aiCfg.engageMode === 'orbit') &&
+                  {(aiCfg.engageMode === 'explode' || aiCfg.engageMode === 'orbit' || aiCfg.engageMode === 'dive') &&
                     aiNum('actor-trig-r', 'Trigger Radius', 'trigger_radius', 'Distance to enter orbit or detonate.', 'triggerRadius', { min: 6, max: 300, unit: 'px' })}
                   {aiCfg.engageMode === 'orbit' && (
                     <>
@@ -1388,7 +1438,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                         <input
                           id={`actor-art-state-${row.key}`}
                           type="text"
-                          placeholder={row.key === 'idle' ? 'wbrth1 or sprites/...' : row.key === 'walk' ? 'wwalk' : row.key === 'jump' ? 'wflylnk' : 'optional'}
+                          placeholder={row.key === 'idle' ? __t('wbrth1 or sprites/...') : row.key === 'walk' ? 'wwalk' : row.key === 'jump' ? 'wflylnk' : __t('optional')}
                           value={spec?.sprite ?? ''}
                           onChange={(e) => updateArtState(row.key, { sprite: e.target.value })}
                           className={`${selectClass} min-w-0 flex-1 font-mono`}
@@ -1476,7 +1526,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-detect"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.detect !== undefined ? String(soundsCfg.detect) : ''}
                   onChange={(e) => updateSounds({ detect: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}
@@ -1487,7 +1537,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-chase"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.chase !== undefined ? String(soundsCfg.chase) : ''}
                   onChange={(e) => updateSounds({ chase: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}
@@ -1511,7 +1561,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-walk"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.walk !== undefined ? String(soundsCfg.walk) : ''}
                   onChange={(e) => updateSounds({ walk: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}
@@ -1535,7 +1585,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-jump"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.jump !== undefined ? String(soundsCfg.jump) : ''}
                   onChange={(e) => updateSounds({ jump: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}
@@ -1546,7 +1596,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-hurt"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.hurt !== undefined ? String(soundsCfg.hurt) : ''}
                   onChange={(e) => updateSounds({ hurt: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}
@@ -1557,7 +1607,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 <input
                   id="actor-snd-die"
                   type="text"
-                  placeholder="ID or sounds/..."
+                  placeholder={__t('ID or sounds/...')}
                   value={soundsCfg.die !== undefined ? String(soundsCfg.die) : ''}
                   onChange={(e) => updateSounds({ die: parseSoundValue(e.target.value) })}
                   className={`${selectClass} font-mono`}

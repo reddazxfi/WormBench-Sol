@@ -35,7 +35,7 @@ src/
    ├─ modLib/{scan,loadFiles,modToml,luaTable,luaStrings,mapRecord,importFeatures,importWeapon,importPack,splitModule,ownOutput,carryClosure}.ts
    └─ pxl/{readPxl,readWepManifest,readSpriteScripts,loadPxl,importPxlWeapon}.ts
 spec/lua_sdk/
-├─ wfws_sdk/               # wfws.sdk 1.2.1: sprite_builder, trail, swing, airstrike, firing (sync -> wf-lib/wfws_sdk/)
+├─ wfws_sdk/               # wfws.sdk 1.3.0: sprite_builder, trail, swing, airstrike, firing, scripts, actor (sync -> wf-lib/wfws_sdk/)
 ├─ wf_sdk/                 # wf.sdk 0.4.0+ effects/ + sprites/px_effects/ overlay + harness target (sync -> mods/sdk/)
 └─ reference/              # non-synced local API/sample docs (verbs.md, px_sprite_builder.lua, px_fire_seq/)
 src-tauri/                 # Tauri v2 desktop app (native Save As)

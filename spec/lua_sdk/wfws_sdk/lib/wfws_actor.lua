@@ -48,7 +48,7 @@ local PRESETS = {
     gravity = 1,
     persist = true,
     drown = true,
-    grab = "object",
+    grab = true,
     origin = "bottom",
     hp = 50,
     team_tint = true,
@@ -59,7 +59,7 @@ local PRESETS = {
     gravity = 1,
     persist = true,
     drown = true,
-    grab = "object",
+    grab = true,
     origin = "center",
     hp = 40,
     team_tint = true,
@@ -135,7 +135,7 @@ local PRESETS = {
     gravity = 1,
     persist = true,
     drown = false,
-    grab = "object",
+    grab = true,
     origin = "center",
     hp = 0,
     planter_ignore_ticks = 20,
@@ -176,7 +176,7 @@ local PRESETS = {
     gravity = 1,
     persist = true,
     drown = false,
-    grab = "object",
+    grab = true,
     origin = "center",
     hp = 0,
     fuse_ms = 0,
@@ -200,7 +200,7 @@ local PRESETS = {
     gravity = 1,
     persist = true,
     drown = false,
-    grab = "object",
+    grab = true,
     origin = "center",
     hp = 0,
     armed = false,
@@ -357,13 +357,20 @@ local function art_uses_lua_draw(spec)
   return false
 end
 
-local function get_brush(sprite)
-  local b = BRUSHES[sprite]
+-- Resolve a brush under the current running mod so relative sprite paths
+-- belong to the spawning bundle (wa.draw.brush captures running_id).
+local function get_brush(sprite, owner_key)
+  if type(sprite) ~= "string" or sprite == "" then return nil end
+  local key = (owner_key or (wa and wa._mod) or "") .. "|" .. sprite
+  local b = BRUSHES[key]
   if b ~= nil then return b end
   if not wa or not wa.draw or not wa.draw.brush then return nil end
-  b = wa.draw.brush({ sprite = sprite })
-  BRUSHES[sprite] = b
-  return b
+  local ok, created = pcall(wa.draw.brush, { sprite = sprite })
+  if ok and created then
+    BRUSHES[key] = created
+    return created
+  end
+  return nil
 end
 
 local function ensure_draw_hook()
@@ -371,10 +378,15 @@ local function ensure_draw_hook()
   DRAW_HOOKED = true
   wa.on.draw(function()
     local now = (wa.world and wa.world.frame and wa.world.frame()) or 0
-    for i = 1, #ACTOR_IDS do
+    local frac = (wa.draw and wa.draw.fraction and wa.draw.fraction()) or 0
+    for i = #ACTOR_IDS, 1, -1 do
       local id = ACTOR_IDS[i]
       local st = ACTORS[id]
-      if st and not st.done and st.draw_art and st.actor and st.actor.alive ~= false then
+      if not st or st.done or not st.actor or st.actor.alive == false then
+        ACTORS[id] = nil
+        ACTOR_IDS[i] = ACTOR_IDS[#ACTOR_IDS]
+        ACTOR_IDS[#ACTOR_IDS] = nil
+      elseif st.draw_art then
         local a = st.actor
         local da = st.draw_art
         local mode = st.ai_state or "idle"
@@ -394,7 +406,7 @@ local function ensure_draw_hook()
         end
         ast = ast or da.fallback
         if ast and type(ast.sprite) == "string" and ast.sprite ~= "" then
-          local brush = get_brush(ast.sprite)
+          local brush = ast.brush or get_brush(ast.sprite, st.mod_id)
           if brush then
             local frames = math.max(1, ast.frames or 1)
             local fps = math.max(1, ast.fps or 12)
@@ -422,7 +434,10 @@ local function ensure_draw_hook()
             if st.tint then
               col = 0xFF000000 + st.tint
             end
-            local drawn_deg = st.angle or 0
+            local cur_ang = st.angle or 0
+            local prev_ang = st.prev_draw_angle
+            local interp_ang = prev_ang ~= nil and (prev_ang + short_arc(prev_ang, cur_ang) * frac) or cur_ang
+            local drawn_deg = interp_ang
             if da.rot == "roam" and facing < 0 then
               drawn_deg = -drawn_deg
             elseif da.rot == "direction" and facing < 0 then
@@ -432,7 +447,14 @@ local function ensure_draw_hook()
             if oy == 0 and da.origin == "bottom" and not is_stock_sprite_name(ast.sprite) then
               oy = -(bh * 0.5)
             end
-            brush:box(a.x or 0, (a.y or 0) + oy, bw * draw_sign, bh, drawn_deg * DEG_TO_RAD, frame, col)
+            local ax, ay = a.x or 0, a.y or 0
+            local px, py = st.prev_draw_x, st.prev_draw_y
+            local draw_x, draw_y = ax, ay
+            if px ~= nil and py ~= nil and math.abs(ax - px) <= 48 and math.abs(ay - py) <= 48 then
+              draw_x = px + (ax - px) * frac
+              draw_y = py + (ay - py) * frac
+            end
+            brush:box(draw_x, draw_y + oy, bw * draw_sign, bh, drawn_deg * DEG_TO_RAD, frame, col)
           end
         end
       end
@@ -508,9 +530,56 @@ local function worm_by_id(id)
 end
 
 local function has_los(x1, y1, x2, y2)
-  if not wa.world or not wa.world.trace then return true end
-  local hit = wa.world.trace({ x1 = x1, y1 = y1, x2 = x2, y2 = y2, land = true })
-  return not (hit and hit.hit)
+  if wa and wa.land and wa.land.trace then
+    return wa.land.trace(x1, y1, x2, y2) == nil
+  end
+  if not wa or not wa.world or not wa.world.trace then return true end
+  local hit = wa.world.trace({ x0 = x1, y0 = y1, x1 = x2, y1 = y2, radius = 0, with = { "terrain" } })
+  return not (hit and hit.hit ~= false)
+end
+
+local function find_damage_attacker(ax, ay, hit, st, agg)
+  if hit and hit.attacker and hit.attacker.id ~= nil then
+    return hit.attacker.id
+  end
+  if not wa or not wa.worms or not wa.worms.all then return nil end
+  local worms = wa.worms.all()
+  local allow_friend = agg and agg.friendly_fire == true
+  local ref_x = (hit and tonumber(hit.x)) or ax
+  local ref_y = (hit and tonumber(hit.y)) or ay
+  local hit_team = hit and tonumber(hit.team)
+  local best_team_id, best_team_d2 = nil, math.huge
+  local turn_enemy_id = nil
+  local best_any_id, best_any_d2 = nil, math.huge
+
+  for i = 1, #worms do
+    local w = worms[i]
+    if w and (w.hp or 0) > 0 and w.visible ~= false then
+      local enemy = allow_friend or (st.alliance == nil or st.alliance < 0 or w.alliance ~= st.alliance)
+      if enemy then
+        local dx, dy = (w.x or 0) - ref_x, (w.y or 0) - ref_y
+        local d2 = dx * dx + dy * dy
+        if hit_team ~= nil and hit_team >= 0 and w.team == hit_team then
+          if w.turn == true then
+            return w.id
+          end
+          if d2 < best_team_d2 then
+            best_team_d2 = d2
+            best_team_id = w.id
+          end
+        end
+        if w.turn == true then
+          turn_enemy_id = w.id
+        end
+        if d2 < best_any_d2 then
+          best_any_d2 = d2
+          best_any_id = w.id
+        end
+      end
+    end
+  end
+
+  return best_team_id or turn_enemy_id or best_any_id
 end
 
 local function worm_moved(w, st)
@@ -586,11 +655,14 @@ local function object_blocked(a, st, x, y)
   if hits.objects then with_list[#with_list + 1] = "oil" end
   if hits.crates then with_list[#with_list + 1] = "crates" end
   if hits.mines then with_list[#with_list + 1] = "mines" end
+  if hits.worms then with_list[#with_list + 1] = "worms" end
+  if hits.actors then with_list[#with_list + 1] = "actors" end
   if #with_list == 0 then return false end
+  local rad = (body.shape == "missile") and 4 or 7
   local ok, hit = pcall(wa.world.collides, {
     x = x,
     y = y,
-    radius = 7,
+    radius = rad,
     with = with_list,
     ignore = a and { a } or nil,
   })
@@ -609,38 +681,64 @@ local function can_fit(a, x, y, st)
   return true
 end
 
+-- Swept overhead clearance check so thin girders between y and y-height are caught.
+local function ceiling_clear(a, cx, cy, height, st)
+  local h = height or 44
+  if wa and wa.land and wa.land.trace then
+    if wa.land.trace(cx, cy - 4, cx, cy - h) ~= nil then
+      return false
+    end
+  end
+  if not can_fit(a, cx, cy - math.floor(h * 0.5), st) then
+    return false
+  end
+  return can_fit(a, cx, cy - h, st)
+end
+
 local function is_grounded(a, ax, ay, st, now)
+  if st and st.knockback_until and now ~= nil and now < st.knockback_until then
+    return false
+  end
   if math.abs(a.vy or 0) > 0.5 then
     return false
   end
+  local supported = false
   if a.fits and not a:fits(ax, ay + 2) then
-    return true
+    supported = true
+  elseif a.on_feet and a:on_feet() == true then
+    supported = true
+  elseif st and st.contact_support_frame and now ~= nil and (now - st.contact_support_frame) <= 2 then
+    supported = true
+  elseif st and object_blocked(a, st, ax, ay + 4) then
+    supported = true
+  elseif not a.fits and wa and wa.land and wa.land.solid and wa.land.solid(ax, ay + 12) == true then
+    supported = true
   end
-  if a.on_feet and a:on_feet() == true then
-    return true
+  if not supported then
+    return false
   end
-  if st and st.contact_support_frame and now ~= nil and (now - st.contact_support_frame) <= 2 then
-    return true
+  -- Match WA's walking_shot physically_active wait: let landing/knockback slides
+  -- settle instead of snapping vx to 0 immediately. Apply gentle ground drag for
+  -- non-mine bodies (which have no native ground friction in WA).
+  local vx = a.vx or 0
+  if math.abs(vx) > 0.35 then
+    local body = st and st.spec and st.spec.body
+    if not (type(body) == "table" and body.physics == "mine") then
+      a.vx = vx * 0.72
+    end
+    return false
   end
-  if st and object_blocked(a, st, ax, ay + 4) then
-    return true
-  end
-  if not a.fits and wa and wa.land and wa.land.solid then
-    return wa.land.solid(ax, ay + 12) == true
-  end
-  return false
+  return true
 end
 
+-- Direct position write avoids calling a:warp() every walk frame (which calls
+-- render_motion::forget and breaks >50 Hz sub-tick interpolation).
 local function move_actor_to(a, nx, ny, dir)
-  if a.warp then
-    a:warp({ x = nx, y = ny, vx = 0, vy = 0, facing = dir })
-  else
-    a.x = nx
-    a.y = ny
-    a.vx = 0
-    a.vy = 0
-    a.facing = dir
-  end
+  a.x = nx
+  a.y = ny
+  a.vx = 0
+  a.vy = 0
+  a.facing = dir
 end
 
 local function jump_vel(ai, dir, is_edge)
@@ -656,113 +754,152 @@ local function jump_vel(ai, dir, is_edge)
   return (tonumber(ai.jump_vx) or 2.0) * dir, tonumber(ai.jump_vy) or -4.8
 end
 
+local function do_walker_jump(a, st, ai, sounds, dir, is_edge, now, nx, ny, speed_mult, state_name)
+  local jvx, jvy = jump_vel(ai, dir, is_edge)
+  if speed_mult and speed_mult ~= 1 then
+    jvx = jvx * speed_mult
+    jvy = jvy * speed_mult
+  end
+  if nx ~= nil then a.x = nx end
+  if ny ~= nil then a.y = ny end
+  a.vx = jvx
+  a.vy = jvy
+  a.facing = dir
+  st.facing = dir
+  st.jump_cd = 12
+  set_ai_state(st, state_name or "jump", now)
+  if (st.jump_snd_cd or 0) <= 0 then
+    play_sound(a, sounds.jump, 7)
+    st.jump_snd_cd = 25
+  end
+end
+
+-- WA-aligned single-frame slide_x step (matches wormhead collision.cc & walking_shot.cc):
+-- climbs or descends at most `step_height` px per frame rather than per 1 px sub-step.
 local function step_walk(a, st, dir, spd, ai, sounds, now, chasing, target_dy)
   local cx, cy = a.x or 0, a.y or 0
   local step_dx = clamp(tonumber(spd) or 2.0, 0.25, 6)
   local step_h = math.max(1, math.floor(tonumber(ai.step_height) or 4))
-  local sub = math.max(1, math.ceil(step_dx))
-  local sub_dx = (dir * step_dx) / sub
   local water_y = (wa.world and wa.world.water and wa.world.water()) or 99999
+  local on_wall = ai.on_wall or "turn"
+  local j_spd = tonumber(ai.jump_speed) or 0
+  local start_y = cy
+  local nx = cx + dir * step_dx
 
-  for _ = 1, sub do
-    local nx = cx + sub_dx
-    if not can_fit(a, nx, cy, st) then
-      local found_y = nil
-      for dy = -1, -step_h, -1 do
-        if can_fit(a, nx, cy + dy, st) then
-          found_y = cy + dy
-          break
-        end
+  if not can_fit(a, nx, cy, st) then
+    local found_y = nil
+    for dy = -1, -step_h, -1 do
+      if can_fit(a, nx, cy + dy, st) then
+        found_y = cy + dy
+        break
       end
-      if found_y ~= nil then
-        cx, cy = nx, found_y
-      else
-        if cx ~= (a.x or 0) or cy ~= (a.y or 0) then
-          move_actor_to(a, cx, cy, dir)
-        end
-        local on_wall = ai.on_wall or "turn"
-        local ceiling_ok = can_fit(a, cx, cy - 48, st)
-        if (on_wall == "jump" or chasing) and (st.jump_cd or 0) <= 0 and ceiling_ok and can_fit(a, nx, cy - 20, st) then
-          local jvx, jvy = jump_vel(ai, dir, false)
-          a.vx = jvx
-          a.vy = jvy
-          st.jump_cd = 35
-          set_ai_state(st, "jump", now)
-          play_sound(a, sounds.jump, 7)
-        elseif on_wall == "stop" and not chasing then
-          st.patrol_phase = "idle"
-          st.patrol_left = rand_range(ai.walk_every, 40, 110)
-          a.vx = 0
-          set_ai_state(st, "idle", now)
-        else
-          st.facing = -dir
-          a.facing = st.facing
-        end
+    end
+    if found_y ~= nil then
+      cx, cy = nx, found_y
+      move_actor_to(a, cx, cy, dir)
+      -- Steep-slope hop (matches WA walking_shot |y - start_y| >= climb_pixels)
+      if math.abs(cy - start_y) >= step_h
+        and (on_wall == "jump" or chasing)
+        and j_spd > 0
+        and (st.jump_cd or 0) <= 0
+        and ceiling_clear(a, cx, cy, 44, st)
+        and can_fit(a, cx + dir * 10, cy - 16, st) then
+        do_walker_jump(a, st, ai, sounds, dir, false, now)
         return false
       end
     else
-      local grounded_y = nil
-      for dy = 1, step_h do
-        if not can_fit(a, nx, cy + dy, st) then
-          grounded_y = cy + dy - 1
-          break
-        end
-      end
-      if grounded_y ~= nil then
-        cx, cy = nx, grounded_y
-      else
-        if not chasing and (cy + 40) >= water_y then
-          if cx ~= (a.x or 0) or cy ~= (a.y or 0) then
-            move_actor_to(a, cx, cy, dir)
-          end
-          st.facing = -dir
-          a.facing = st.facing
-          return false
-        end
-        local on_wall = ai.on_wall or "turn"
-        local ej_spd = tonumber(ai.edge_jump_speed) or 0
-        local j_spd = tonumber(ai.jump_speed) or 0
-        local ceiling_ok = can_fit(a, cx, cy - 48, st)
-        local should_edge_jump = ej_spd > 0
-          or (chasing and (target_dy or 0) <= 12)
-          or (on_wall == "jump" and j_spd > 0)
-        if should_edge_jump and (st.jump_cd or 0) <= 0 and ceiling_ok then
-          local use_edge = ej_spd > 0
-          local jvx, jvy = jump_vel(ai, dir, use_edge)
-          if a.warp then
-            a:warp({ x = nx, y = cy, vx = jvx, vy = jvy, facing = dir })
-          else
-            a.x, a.y, a.vx, a.vy, a.facing = nx, cy, jvx, jvy, dir
-          end
-          st.jump_cd = 35
-          set_ai_state(st, "jump", now)
-          play_sound(a, sounds.jump, 7)
-          return false
-        end
-        if a.warp then
-          a:warp({ x = nx, y = cy, vx = dir * step_dx, vy = 0, facing = dir })
-        else
-          a.x, a.y, a.vx, a.vy, a.facing = nx, cy, dir * step_dx, 0, dir
-        end
-        set_ai_state(st, "jump", now)
+      if on_wall == "explode" then
+        actor_die(a, st)
         return false
+      elseif (on_wall == "jump" or chasing) and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, cx, cy, 44, st) then
+        if can_fit(a, cx + dir * 20, cy - 22, st) then
+          do_walker_jump(a, st, ai, sounds, dir, false, now)
+        else
+          -- Tall wall ahead: reverse and hop away like WA Sheep instead of ramming it
+          local rev = -dir
+          st.facing = rev
+          a.facing = rev
+          if on_wall == "jump" then
+            do_walker_jump(a, st, ai, sounds, rev, false, now)
+          end
+        end
+      elseif on_wall == "stop" and not chasing then
+        st.patrol_phase = "idle"
+        st.patrol_left = rand_range(ai.walk_every, 40, 110)
+        a.vx = 0
+        set_ai_state(st, "idle", now)
+      else
+        st.facing = -dir
+        a.facing = st.facing
+      end
+      return false
+    end
+  else
+    local grounded_y = nil
+    for dy = 1, step_h do
+      if not can_fit(a, nx, cy + dy, st) then
+        grounded_y = cy + dy - 1
+        break
       end
     end
-  end
-
-  move_actor_to(a, cx, cy, dir)
-  local on_wall = ai.on_wall or "turn"
-  if (chasing or on_wall == "jump") and (st.jump_cd or 0) <= 0 then
-    if not can_fit(a, cx + dir * 24, cy, st) and can_fit(a, cx + dir * 24, cy - 22, st) and can_fit(a, cx, cy - 48, st) then
-      local jvx, jvy = jump_vel(ai, dir, false)
-      a.vx = jvx
-      a.vy = jvy
-      st.jump_cd = 35
+    if grounded_y ~= nil then
+      cx, cy = nx, grounded_y
+      move_actor_to(a, cx, cy, dir)
+    else
+      -- Stepped off a ledge (Slide::FALLING)
+      if not chasing and (cy + 40) >= water_y then
+        st.facing = -dir
+        a.facing = st.facing
+        return false
+      end
+      local ledge_mode = ai.ledge or "drop"
+      if ledge_mode == "explode" then
+        actor_die(a, st)
+        return false
+      elseif ledge_mode == "turn" and not chasing then
+        st.facing = -dir
+        a.facing = st.facing
+        return false
+      end
+      local ej_spd = tonumber(ai.edge_jump_speed) or 0
+      local should_edge_jump = ej_spd > 0
+        or (ledge_mode == "jump" and j_spd > 0)
+        or (chasing and (target_dy or 0) <= 12 and j_spd > 0)
+      if should_edge_jump and (st.jump_cd or 0) <= 0 and ceiling_clear(a, cx, cy, 44, st) then
+        do_walker_jump(a, st, ai, sounds, dir, ej_spd > 0, now, nx, cy)
+        return false
+      end
+      -- Drop off ledge cleanly; non-zero vy wakes settled WA bodies without a:warp
+      a.x = nx
+      a.y = cy
+      a.vx = dir * step_dx
+      a.vy = 0.25
+      a.facing = dir
       set_ai_state(st, "jump", now)
-      play_sound(a, sounds.jump, 7)
       return false
     end
   end
+
+  -- Water-edge emergency hop (matches WA walking_shot water_y check)
+  if cy >= water_y - 4
+    and (on_wall == "jump" or chasing)
+    and j_spd > 0
+    and (st.jump_cd or 0) <= 0
+    and ceiling_clear(a, cx, cy, 44, st) then
+    do_walker_jump(a, st, ai, sounds, dir, false, now)
+    return false
+  end
+
+  -- Proactive obstacle lookahead (matches WA walking_shot lookahead hop)
+  if (chasing or on_wall == "jump") and j_spd > 0 and (st.jump_cd or 0) <= 0 then
+    if not can_fit(a, cx + dir * 24, cy, st)
+      and can_fit(a, cx + dir * 24, cy - 22, st)
+      and ceiling_clear(a, cx, cy, 44, st) then
+      do_walker_jump(a, st, ai, sounds, dir, false, now)
+      return false
+    end
+  end
+
   return true
 end
 
@@ -777,12 +914,13 @@ local function update_visual_angle(a, st)
     st.facing = -1
   end
   local target_deg = 0
+  local is_walk_mode = st.ai and (st.ai.mode == "walk" or (st.ai.mode == "walk_fly" and not st.aggro_flying))
   if da.rot == "direction" then
     if vx ~= 0 or vy ~= 0 then
       target_deg = wa.math.atan(vy, math.abs(vx) + 0.001) * RAD_TO_DEG
     end
   elseif da.rot == "roam" then
-    if st.ai_state == "idle" or (st.ai and st.ai.mode == "walk" and st.ai_state ~= "jump") then
+    if st.ai_state == "idle" or (is_walk_mode and st.ai_state ~= "jump") then
       target_deg = 0
     elseif vx ~= 0 or vy ~= 0 then
       local raw = wa.math.atan(vy, math.abs(vx) + 0.001) * RAD_TO_DEG
@@ -800,6 +938,22 @@ local function update_visual_angle(a, st)
   end
 end
 
+local function set_aggro_flight(a, st, active)
+  if active then
+    if not st.aggro_flying then
+      st.aggro_flying = true
+      st.settled = false
+      pcall(function() a.gravity = 0 end)
+      a.vy = math.min(a.vy or 0, -2.5)
+    end
+  else
+    if st.aggro_flying then
+      st.aggro_flying = false
+      pcall(function() a.gravity = st.base_gravity or 1 end)
+    end
+  end
+end
+
 local function step_ai(a, st, now)
   local ai = st.ai
   if not ai or not ai_active(st) then
@@ -814,6 +968,12 @@ local function step_ai(a, st, now)
 
   if (st.lookout_cd or 0) > 0 then
     st.lookout_cd = st.lookout_cd - 1
+  end
+  if (st.jump_cd or 0) > 0 then
+    st.jump_cd = st.jump_cd - 1
+  end
+  if (st.jump_snd_cd or 0) > 0 then
+    st.jump_snd_cd = st.jump_snd_cd - 1
   end
 
   local max_home = tonumber(aggro.max_home_dist) or 0
@@ -929,7 +1089,7 @@ local function step_ai(a, st, now)
     local dist = math.sqrt(dx * dx + dy * dy)
     local emode = engage.mode or "none"
 
-    if emode == "explode" then
+    if emode == "explode" or (emode == "dive" and engage.then_explode ~= false) then
       local trig = tonumber(engage.trigger_radius) or 26
       if dist <= trig then
         actor_die(a, st)
@@ -962,7 +1122,8 @@ local function step_ai(a, st, now)
       local nx, ny = dx * inv, dy * inv
       local txv, tyv = -ny, nx
       local radial = clamp((dist - orb_r) * 0.08, -1.5, 1.5)
-      if ai.mode == "fly" then
+      if ai.mode == "fly" or ai.mode == "walk_fly" then
+        if ai.mode == "walk_fly" then set_aggro_flight(a, st, true) end
         local up_w = tonumber(ai.up_weight) or 0.72
         local dn_w = tonumber(ai.down_weight) or 1.15
         local want_vx = txv * orb_spd + nx * radial * orb_spd
@@ -978,39 +1139,34 @@ local function step_ai(a, st, now)
     end
 
     if ai.mode == "walk" then
+      local j_spd = tonumber(ai.jump_speed) or 0
       if not is_grounded(a, ax, ay, st, now) then
         if st.prev_x ~= nil and math.abs(ax - st.prev_x) < 0.35 and math.abs(ay - st.prev_y) < 0.35 and math.abs(a.vy or 0) < 0.35 then
           st.air_stall_ticks = (st.air_stall_ticks or 0) + 1
-          if st.air_stall_ticks >= 4 and (st.jump_cd or 0) <= 0 then
-            local jvx, jvy = jump_vel(ai, dx >= 0 and 1 or -1, false)
-            a.vx, a.vy = jvx, jvy
-            st.jump_cd = 25
+          if st.air_stall_ticks >= 6 and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, ax, ay, 44, st) then
+            do_walker_jump(a, st, ai, sounds, dx >= 0 and 1 or -1, false, now)
             st.air_stall_ticks = 0
-            set_ai_state(st, "jump", now)
-            play_sound(a, sounds.jump, 7)
           end
         else
           st.air_stall_ticks = 0
-          set_ai_state(st, "jump", now)
+          set_ai_state(st, emode == "dive" and "dive" or "jump", now)
         end
         st.prev_x, st.prev_y = ax, ay
       else
         st.air_stall_ticks = 0
         st.prev_x, st.prev_y = ax, ay
-        local spd = tonumber(ai.chase_speed) or ((tonumber(ai.walk_speed) or 1.2) * 1.35)
+        local cs = tonumber(ai.chase_speed)
+        local spd = (cs and cs > 0 and cs) or ((tonumber(ai.walk_speed) or 1.2) * (emode == "dive" and 1.55 or 1.35))
         local dir = dx >= 0 and 1 or -1
         st.facing = dir
-        if dy < -26 and (st.jump_cd or 0) <= 0 and can_fit(a, ax, ay - 48, st) then
-          local jvx, jvy = jump_vel(ai, dir, false)
-          a.vx = jvx
-          a.vy = jvy
-          st.jump_cd = 35
-          set_ai_state(st, "jump", now)
-          play_sound(a, sounds.jump, 7)
+        if emode == "dive" and dist <= 160 and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, ax, ay, 44, st) then
+          do_walker_jump(a, st, ai, sounds, dir, false, now, nil, nil, 1.2, "dive")
+        elseif dy < -26 and math.abs(dx) <= 140 and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, ax, ay, 44, st) then
+          do_walker_jump(a, st, ai, sounds, dir, false, now)
         else
           local stepped = step_walk(a, st, dir, spd, ai, sounds, now, true, dy)
           if stepped then
-            set_ai_state(st, "chase", now)
+            set_ai_state(st, emode == "dive" and "dive" or "chase", now)
             local walk_snd_every = math.max(1, math.floor(tonumber(sounds.walk_every) or 14))
             if sounds.walk and (now % walk_snd_every == 0) then
               play_sound(a, sounds.walk, 6)
@@ -1018,50 +1174,58 @@ local function step_ai(a, st, now)
           end
         end
       end
-    elseif ai.mode == "fly" then
-      local spx = tonumber(ai.chase_speed) or (tonumber(ai.speed_x) or 2.8) * 1.35
-      local spy = tonumber(ai.chase_speed) or (tonumber(ai.speed_y) or 2.2) * 1.35
+    elseif ai.mode == "fly" or ai.mode == "walk_fly" then
+      if ai.mode == "walk_fly" then set_aggro_flight(a, st, true) end
+      local is_dive = emode == "dive"
+      local mult = is_dive and 1.85 or 1.35
+      local cs = tonumber(ai.chase_speed)
+      local spx = (cs and cs > 0 and cs) or (tonumber(ai.speed_x) or 2.8) * mult
+      local spy = (cs and cs > 0 and cs) or (tonumber(ai.speed_y) or 2.2) * mult
       if emode == "standoff" then
         local smin = tonumber(engage.standoff_min) or 90
         local smax = tonumber(engage.standoff_max) or 160
         if dist >= smin and dist <= smax then
           a.vx = (a.vx or 0) * 0.88
           a.vy = (a.vy or 0) * 0.88
+          set_ai_state(st, "chase", now)
           return
         elseif dist < smin then
           dx, dy = -dx, -dy
         end
       end
+      set_ai_state(st, is_dive and "dive" or "chase", now)
       local inv = dist > 0.001 and (1 / dist) or 0
       local want_vx = dx * inv * spx
       local want_vy = dy * inv * spy
       local up_w = tonumber(ai.up_weight) or 0.72
       local dn_w = tonumber(ai.down_weight) or 1.15
       local damp = clamp(tonumber(ai.damping) or 0.94, 0.5, 1.0)
-      local accel_y = want_vy < 0 and up_w or dn_w
-      a.vx = (a.vx or 0) * damp + want_vx * (1 - damp) * 1.6
-      a.vy = (a.vy or 0) * damp + want_vy * (1 - damp) * 1.6 * accel_y
+      local cg = tonumber(ai.chase_gain)
+      local gain = (cg and cg > 0 and cg) or (is_dive and 2.2 or 1.6)
+      local accel_y = (is_dive and want_vy > 0) and math.max(1.25, dn_w) or (want_vy < 0 and up_w or dn_w)
+      a.vx = (a.vx or 0) * damp + want_vx * (1 - damp) * gain
+      a.vy = (a.vy or 0) * damp + want_vy * (1 - damp) * gain * accel_y
       if dx ~= 0 then st.facing = dx >= 0 and 1 or -1 end
+      local wy = wa.world and wa.world.water and wa.world.water()
+      local clear = tonumber(ai.water_clearance) or 28
+      if wy and ay > wy - clear and (a.vy or 0) > -0.5 then
+        a.vy = math.min(a.vy or 0, -math.abs(spy) * 0.65)
+      end
     end
-    if (st.jump_cd or 0) > 0 then st.jump_cd = st.jump_cd - 1 end
     return
   end
 
-  if (st.jump_cd or 0) > 0 then st.jump_cd = st.jump_cd - 1 end
-
   -- Patrol mode (no target)
-  if ai.mode == "walk" then
+  if ai.mode == "walk" or ai.mode == "walk_fly" then
+    if ai.mode == "walk_fly" then set_aggro_flight(a, st, false) end
     st.patrol_left = (st.patrol_left or 0) - 1
     if not is_grounded(a, ax, ay, st, now) then
+      local j_spd = tonumber(ai.jump_speed) or 0
       if st.prev_x ~= nil and math.abs(ax - st.prev_x) < 0.35 and math.abs(ay - st.prev_y) < 0.35 and math.abs(a.vy or 0) < 0.35 then
         st.air_stall_ticks = (st.air_stall_ticks or 0) + 1
-        if st.air_stall_ticks >= 4 and (st.jump_cd or 0) <= 0 then
-          local jvx, jvy = jump_vel(ai, st.facing or 1, false)
-          a.vx, a.vy = jvx, jvy
-          st.jump_cd = 25
+        if st.air_stall_ticks >= 6 and (ai.on_wall or "turn") == "jump" and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, ax, ay, 44, st) then
+          do_walker_jump(a, st, ai, sounds, st.facing or 1, false, now)
           st.air_stall_ticks = 0
-          set_ai_state(st, "jump", now)
-          play_sound(a, sounds.jump, 7)
         end
       else
         st.air_stall_ticks = 0
@@ -1228,12 +1392,31 @@ function M.check_spawn_point(a, spawn_x, spawn_y, origin_x, origin_y, step_radiu
   return false, sx, sy
 end
 
+local function normalize_grab(g)
+  if g == nil or g == "object" then return true end
+  if g == "none" then return false end
+  return g
+end
+
+local function body_has_hits(body)
+  if type(body) ~= "table" then return false end
+  if body.shape == nil or body.shape == "none" or body.shape == false then return false end
+  if type(body.hits) == "table" then
+    for _, v in next, body.hits do
+      if v == true then return true end
+    end
+    return false
+  end
+  return body.physics == "mine"
+end
+
 function M.spawn(spec, ev)
   if type(spec) ~= "table" then return nil end
   local cfg = spec.preset and M.extend(spec.preset, spec) or clone_val(spec)
   ev = ev or {}
   local w = ev.worm or (cfg.owner ~= "none" and cfg.owner) or nil
   local now = (wa.world and wa.world.frame and wa.world.frame()) or 0
+  local mod_id = (wa and wa._mod) or ""
 
   local dx, dy = unit_dir_from_ev(ev)
   local off = type(cfg.offset) == "table" and cfg.offset or {}
@@ -1259,10 +1442,17 @@ function M.spawn(spec, ev)
       scale = tonumber(cfg.scale) or 1,
       loop = cfg.loop ~= false,
     }
+    if type(base_fb.sprite) == "string" and base_fb.sprite ~= "" then
+      base_fb.brush = get_brush(base_fb.sprite, mod_id)
+    end
     local mapped_states = {}
     if type(cfg.art.states) == "table" then
       for k, sspec in next, cfg.art.states do
-        mapped_states[k] = normalize_art_state(sspec, base_fb)
+        local norm = normalize_art_state(sspec, base_fb)
+        if norm and type(norm.sprite) == "string" and norm.sprite ~= "" then
+          norm.brush = get_brush(norm.sprite, mod_id)
+        end
+        mapped_states[k] = norm
       end
     end
     draw_art = {
@@ -1281,6 +1471,7 @@ function M.spawn(spec, ev)
 
   local st = {
     spec = cfg,
+    mod_id = mod_id,
     owner = w or "none",
     alliance = (w and w.alliance ~= nil) and w.alliance or -1,
     hp = math.max(0, math.floor(tonumber(cfg.hp) or 0)),
@@ -1289,11 +1480,18 @@ function M.spawn(spec, ev)
     spawn_frame = now,
     home_x = sx,
     home_y = sy,
+    prev_draw_x = sx,
+    prev_draw_y = sy,
+    last_frame_x = sx,
+    last_frame_y = sy,
+    prev_draw_angle = 0,
     facing = (w and w.facing) or (dx < 0 and -1 or 1),
     angle = 0,
     target_angle = 0,
     ai = type(cfg.ai) == "table" and cfg.ai or nil,
     ai_state = "idle",
+    aggro_flying = false,
+    base_gravity = cfg.gravity ~= nil and cfg.gravity or 1,
     patrol_phase = "idle",
     patrol_left = rand_range(cfg.ai and (cfg.ai.walk_every or cfg.ai.move_every), 15, 45),
     anim_start = now,
@@ -1323,12 +1521,10 @@ function M.spawn(spec, ev)
     fps = cfg.fps,
     loop = cfg.loop,
     origin = cfg.origin or "center",
-    scale = cfg.scale,
-    facing = st.facing,
     gravity = cfg.gravity ~= nil and cfg.gravity or 1,
     persist = cfg.persist == true,
     drown = cfg.drown ~= false,
-    grab = cfg.grab ~= nil and cfg.grab or "object",
+    grab = normalize_grab(cfg.grab),
     owner = w or "none",
     body = cfg.body,
     on = {},
@@ -1342,11 +1538,28 @@ function M.spawn(spec, ev)
 
   spawn_spec.on.hit = function(a, hit)
     if st.done then return end
+    local cur = (wa.world and wa.world.frame and wa.world.frame()) or now
     play_sound(a, sounds.hurt, 8)
+    -- WormBench restores pre-hit vx/vy when on.hit is hooked, passing impulse on
+    -- hit.vx / hit.vy for Lua to apply. Apply knockback unless disabled.
+    if cfg.take_knockback ~= false and hit then
+      local hvx = tonumber(hit.vx) or 0
+      local hvy = tonumber(hit.vy) or 0
+      if hvx ~= 0 or hvy ~= 0 then
+        a.vx = (a.vx or 0) + hvx
+        a.vy = (a.vy or 0) + hvy
+        st.knockback_until = cur + 4
+      end
+    end
     if st.ai then
       local agg = st.ai.aggro or st.ai
-      if agg.aggro_on == "damaged" and hit and hit.attacker then
-        st.target_id = hit.attacker.id
+      if agg.aggro_on == "damaged" then
+        local attacker_id = find_damage_attacker(a.x or 0, a.y or 0, hit, st, agg)
+        if attacker_id ~= nil then
+          st.target_id = attacker_id
+          st.chase_ticks = 0
+          st.orbit_ticks = 0
+        end
       end
     end
     if st.max_hp > 0 and hit and (tonumber(hit.damage) or 0) > 0 then
@@ -1369,73 +1582,90 @@ function M.spawn(spec, ev)
     end
   end
 
-  spawn_spec.on.contact = function(a, cev)
-    if st.done then return end
-    if cev and (cev.ny or 0) < -0.25 then
-      st.contact_support_frame = (wa.world and wa.world.frame and wa.world.frame()) or now
-    end
-    if st.ai and st.ai.mode == "walk" and math.abs((cev and cev.nx) or 0) > 0.5 then
-      if st.ai.on_wall == "jump" and (st.jump_cd or 0) <= 0 and can_fit(a, a.x or 0, (a.y or 0) - 48, st) then
-        local jvx, jvy = jump_vel(st.ai, st.facing, false)
-        a.vx = jvx
-        a.vy = jvy
-        st.jump_cd = 35
-        set_ai_state(st, "jump", (wa.world and wa.world.frame and wa.world.frame()) or now)
-        play_sound(a, sounds.jump, 7)
-      elseif st.ai.on_wall == "stop" then
-        st.patrol_phase = "idle"
-        st.patrol_left = rand_range(st.ai.walk_every, 40, 110)
-        a.vx = 0
-      else
-        st.facing = -st.facing
-        a.vx = (tonumber(st.ai.walk_speed) or 1.6) * st.facing
+  -- Only register on.contact when the body actually collides with something
+  -- (WormBench rejects on.contact/on.bump if body.hits resolves to 0).
+  if body_has_hits(cfg.body) then
+    spawn_spec.on.contact = function(a, cev)
+      if st.done then return end
+      local cur = (wa.world and wa.world.frame and wa.world.frame()) or now
+      if cev and (cev.ny or 0) < -0.25 then
+        st.contact_support_frame = cur
       end
-    elseif st.ai and st.ai.mode == "fly" and cev then
-      if math.abs(cev.nx or 0) > 0.3 then
-        st.fly_dir_x = -(st.fly_dir_x or st.facing)
-        a.vx = -(cev.vx or 0) * 0.5
+      if st.ai and (st.ai.mode == "walk" or (st.ai.mode == "walk_fly" and not st.aggro_flying)) and math.abs((cev and cev.nx) or 0) > 0.5
+        and not (st.knockback_until and cur < st.knockback_until) then
+        local on_wall = st.ai.on_wall or "turn"
+        local j_spd = tonumber(st.ai.jump_speed) or 0
+        local ax, ay = a.x or 0, a.y or 0
+        if on_wall == "explode" then
+          actor_die(a, st)
+          return
+        elseif on_wall == "jump" and j_spd > 0 and (st.jump_cd or 0) <= 0 and ceiling_clear(a, ax, ay, 44, st) then
+          if can_fit(a, ax + st.facing * 20, ay - 22, st) then
+            do_walker_jump(a, st, st.ai, sounds, st.facing, false, cur)
+          else
+            local rev = -st.facing
+            do_walker_jump(a, st, st.ai, sounds, rev, false, cur)
+          end
+        elseif on_wall == "stop" then
+          st.patrol_phase = "idle"
+          st.patrol_left = rand_range(st.ai.walk_every, 40, 110)
+          a.vx = 0
+        else
+          st.facing = -st.facing
+          a.facing = st.facing
+          a.vx = (tonumber(st.ai.walk_speed) or 1.6) * st.facing
+        end
+      elseif st.ai and (st.ai.mode == "fly" or (st.ai.mode == "walk_fly" and st.aggro_flying)) and cev then
+        if math.abs(cev.nx or 0) > 0.3 then
+          st.fly_dir_x = -(st.fly_dir_x or st.facing)
+          a.vx = -(cev.vx or 0) * 0.5
+        end
+        if math.abs(cev.ny or 0) > 0.3 then
+          st.fly_dir_y = cev.ny < 0 and -1 or 1
+          a.vy = -(cev.vy or 0) * 0.5
+        end
       end
-      if math.abs(cev.ny or 0) > 0.3 then
-        st.fly_dir_y = cev.ny < 0 and -1 or 1
-        a.vy = -(cev.vy or 0) * 0.5
-      end
-    end
 
-    local bspec = cfg.bounce
-    local did_default = false
-    local function do_default_bounce()
-      if did_default or not bspec then return end
-      did_default = true
-      if cev and cev.first then st.bounces = (st.bounces or 0) + 1 end
-      local max_b = tonumber(bspec.max) or 0
-      if max_b > 0 and (st.bounces or 0) >= max_b and type(cfg.explode) == "table" then
-        actor_die(a, st)
-        return
+      local bspec = cfg.bounce
+      local did_default = false
+      local function do_default_bounce()
+        if did_default or not bspec then return end
+        did_default = true
+        if cev and cev.first then st.bounces = (st.bounces or 0) + 1 end
+        local max_b = tonumber(bspec.max) or 0
+        if max_b > 0 and (st.bounces or 0) >= max_b and type(cfg.explode) == "table" then
+          actor_die(a, st)
+          return
+        end
+        local r = tonumber(bspec.restitution) or 0.65
+        local f = tonumber(bspec.friction) or 0.93
+        if cev and (cev.nx or 0) ~= 0 then
+          a.vx = -(cev.vx or 0) * r
+          a.vy = (cev.vy or 0) * f
+        elseif cev and (cev.ny or 0) ~= 0 then
+          a.vy = -(cev.vy or 0) * r
+          a.vx = (cev.vx or 0) * f
+        end
       end
-      local r = tonumber(bspec.restitution) or 0.65
-      local f = tonumber(bspec.friction) or 0.93
-      if cev and (cev.nx or 0) ~= 0 then
-        a.vx = -(cev.vx or 0) * r
-        a.vy = (cev.vy or 0) * f
-      elseif cev and (cev.ny or 0) ~= 0 then
-        a.vy = -(cev.vy or 0) * r
-        a.vx = (cev.vx or 0) * f
-      end
-    end
 
-    if type(cfg.on_contact) == "function" then
-      cfg.on_contact(a, cev, do_default_bounce, st)
-      if bspec and not did_default and not st.done then
+      if type(cfg.on_contact) == "function" then
+        cfg.on_contact(a, cev, do_default_bounce, st)
+        if bspec and not did_default and not st.done then
+          do_default_bounce()
+        end
+      elseif bspec then
         do_default_bounce()
       end
-    elseif bspec then
-      do_default_bounce()
     end
   end
 
   spawn_spec.on.frame = function(a)
     if st.done then return end
     local cur = (wa.world and wa.world.frame and wa.world.frame()) or now
+    local prev_x = st.last_frame_x
+    local prev_y = st.last_frame_y
+    local prev_ang = st.angle or 0
+
     if st.ignore_until and cur >= st.ignore_until and a.collision_ignore then
       if type(a.collision_ignore) == "function" and st.owner and st.owner ~= "none" then
         pcall(a.collision_ignore, a, st.owner, false)
@@ -1472,11 +1702,23 @@ function M.spawn(spec, ev)
     if type(cfg.on_frame) == "function" and not st.done then
       cfg.on_frame(a, st, cur)
     end
+    if not st.done then
+      local fx, fy = a.x or 0, a.y or 0
+      st.prev_draw_x = prev_x ~= nil and prev_x or fx
+      st.prev_draw_y = prev_y ~= nil and prev_y or fy
+      st.last_frame_x = fx
+      st.last_frame_y = fy
+      st.prev_draw_angle = prev_ang
+    end
   end
 
   if type(cfg.on) == "table" then
     for k, fn in next, cfg.on do
-      if spawn_spec.on[k] == nil then spawn_spec.on[k] = fn end
+      if spawn_spec.on[k] == nil then
+        if (k ~= "contact" and k ~= "bump") or body_has_hits(cfg.body) then
+          spawn_spec.on[k] = fn
+        end
+      end
     end
   end
 
@@ -1512,6 +1754,10 @@ function M.spawn(spec, ev)
       end
       st.home_x = rx
       st.home_y = ry
+      st.prev_draw_x = rx
+      st.prev_draw_y = ry
+      st.last_frame_x = rx
+      st.last_frame_y = ry
     end
   end
 
@@ -1523,8 +1769,23 @@ function M.spawn(spec, ev)
     end
     st.ignore_until = ignore_until
   end
-  if st.tint and a.gfx then
-    a:gfx({ tint = st.tint })
+  if a.facing ~= nil then
+    a.facing = st.facing
+  end
+  if a.gfx then
+    local gfx_opts = nil
+    if st.tint then
+      gfx_opts = gfx_opts or {}
+      gfx_opts.tint = st.tint
+    end
+    local cfg_scale = tonumber(cfg.scale) or 1
+    if not draw_art and math.abs(cfg_scale - 1) > 0.001 then
+      gfx_opts = gfx_opts or {}
+      gfx_opts.scale = cfg_scale
+    end
+    if gfx_opts then
+      a:gfx(gfx_opts)
+    end
   end
   st.actor = a
   ACTORS[a.id] = st

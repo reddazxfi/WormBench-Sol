@@ -507,6 +507,12 @@ const TRAIL_ROTATE: readonly FlightTrailRotateMode[] = ['none', 'random', 'align
 const TRAIL_DEPTH: readonly FlightTrailDepth[] = ['BEHIND', 'EFFECTS', 'FRONT'];
 const pick = <T extends string>(value: LuaValue | undefined, allowed: readonly T[], fallback: T): T =>
   typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+const normalizeTrailDepth = (raw: string | undefined): FlightTrailDepth | undefined => {
+  if (!raw) return undefined;
+  if (raw === 'BEHIND' || raw === 'OBJECTS' || raw === 'BEHIND_TERRAIN') return 'BEHIND';
+  if (raw === 'EFFECTS' || raw === 'FRONT') return raw;
+  return undefined;
+};
 
 type MaskedBlock = { open: number; close: number };
 
@@ -585,8 +591,7 @@ function trailDepthFromText(
     if (body.includes(sheetPath)) {
       const expression = /\bdepth\s*=\s*(?:wa\.)?depth\.([A-Z_]+)/.exec(body);
       const literal = /\bdepth\s*=\s*["']([A-Z_]+)["']/.exec(body);
-      const band = (expression?.[1] ?? literal?.[1]) as FlightTrailDepth | undefined;
-      return band && TRAIL_DEPTH.includes(band) ? band : undefined;
+      return normalizeTrailDepth(expression?.[1] ?? literal?.[1]);
     }
     from = trail.close + 1;
   }
@@ -1980,6 +1985,13 @@ export async function readBundleFeatures(args: {
           'homing_bit',
           'homing_bit',
         );
+      } else if (project.burst === 'clusters' && project.body?.clustlet?.bit_action === 'homing') {
+        const bitHomingSprite = project.body?.clustlet?.homing_sprite;
+        const bitHomingZeroed = !bitHomingSprite;
+        behaviorArt.homing_bit = {
+          ...DEFAULT_ROLE_ART,
+          mode: bitHomingZeroed ? 'inherit' : 'native',
+        };
       }
       // When the generator expanded `bits = "inherit"` only to carry a swap,
       // trail, or homing_bit, `bits.sheet` equals the primary flight sheet.
@@ -2011,6 +2023,14 @@ export async function readBundleFeatures(args: {
         'homing',
         'homing',
       );
+    } else if (project.action === 'homing') {
+      const homingSprite = project.recordOverrides?.['missile.homing.sprite'];
+      const homingZeroed =
+        homingSprite === 0 || homingSprite === '0' || homingSprite === '' || homingSprite === undefined;
+      behaviorArt.homing = {
+        ...DEFAULT_ROLE_ART,
+        mode: homingZeroed ? 'inherit' : 'native',
+      };
     }
     // Digging is a probe, not a state: `dig = true` or `dig = { ... }` means
     // the builder owns the animation and the record's four dig indexes were
@@ -2969,7 +2989,8 @@ export async function readBundleFeatures(args: {
       const moveDurTbl = isTable(aiTbl.move_duration) ? aiTbl.move_duration : undefined;
       const engageTbl = isTable(aiTbl.engage) ? aiTbl.engage : undefined;
       const rawMode = str(aiTbl.mode);
-      const mode: ActorAiMode = rawMode === 'walk' || rawMode === 'fly' ? rawMode : 'none';
+      const mode: ActorAiMode =
+        rawMode === 'walk' || rawMode === 'fly' || rawMode === 'walk_fly' ? rawMode : 'none';
       const rawDir = str(aiTbl.dir_x) ?? str(aiTbl.direction);
       const direction: ActorAiDirMode =
         rawDir === 'left' || rawDir === 'right' || rawDir === 'random' ? rawDir : 'weighted';
@@ -3040,6 +3061,8 @@ export async function readBundleFeatures(args: {
         maxHomeDist: num(aiTbl.max_home_dist) ?? 0,
         maxChaseDist: num(aiTbl.max_chase_dist) ?? 0,
         maxChaseTicks: num(aiTbl.max_chase_ticks) ?? 0,
+        chaseSpeed: num(aiTbl.chase_speed) ?? 0,
+        chaseGain: num(aiTbl.chase_gain) ?? 0,
         giveupCooldown: num(aiTbl.giveup_cooldown) ?? 0,
         rehomeAfterTicks: num(aiTbl.rehome_after_ticks) ?? 0,
         engageMode,
@@ -4489,10 +4512,7 @@ export async function readBundleFeatures(args: {
         /\bfx\.install\s*\{[^}]*\bdepth\s*=\s*\{\s*burst\s*=\s*(?:wa\.)?depth\.([A-Z_]+)/.exec(
           maskedMod,
         )?.[1];
-      const depthBand: FlightTrailDepth =
-        fxInstallDepth === 'BEHIND' || fxInstallDepth === 'EFFECTS' || fxInstallDepth === 'FRONT'
-          ? fxInstallDepth
-          : 'FRONT';
+      const depthBand: FlightTrailDepth = normalizeTrailDepth(fxInstallDepth) ?? 'FRONT';
       const burstCfg: MuzzleBurstConfig = mergeMuzzleBurstConfig({
         ...DEFAULT_MUZZLE_BURST,
         preset: 'custom',
@@ -4560,7 +4580,7 @@ export async function readBundleFeatures(args: {
       const endB = num(pt.b_end);
       const hasEnd = endR !== undefined && endG !== undefined && endB !== undefined;
       const depthTok = /\bdepth\s*=\s*(?:wa\.)?depth\.([A-Z_]+)/.exec(createSlice)?.[1];
-      const depthBand = pick(depthTok ?? str(pt.depth), TRAIL_DEPTH, 'FRONT');
+      const depthBand = normalizeTrailDepth(depthTok ?? str(pt.depth)) ?? 'FRONT';
       const frames = Math.max(1, Math.round(num(pt.frames) ?? declFrames ?? 1));
       project.muzzleFlash = mergeMuzzleFlashConfig({
         ...baseOpts,

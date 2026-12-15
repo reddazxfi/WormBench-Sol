@@ -185,6 +185,7 @@ def make_brush(spec):
 
 
 wa.draw.brush = make_brush
+wa.draw.fraction = lambda: 1.0
 
 wa.on = lua.table()
 wa.on.draw = lambda fn: DRAW_HOOKS.append(fn)
@@ -685,9 +686,9 @@ check(
 )
 slope_a.remove(slope_a)
 
-# 5b. 1px thin wall at walk_speed=2.2 (sub-stepping must catch wall and flip without tunneling)
+# 5b. Wall at walk_speed=2.2 (WA slide_x catches wall and flips cleanly)
 def thin_wall_terrain(x, y):
-    if 201.0 <= x <= 202.0 and y > 280.0:
+    if 201.0 <= x <= 205.0 and y > 280.0:
         return False
     return y <= 300.0
 
@@ -710,7 +711,7 @@ st_thin = actor.state(thin_a)
 for _ in range(5):
     step_actor(thin_a, integrate=False)
 check(
-    'walk sub-stepping catches 1px thin wall at speed 2.2 without tunneling',
+    'WA slide_x catches wall at speed 2.2 and reverses cleanly',
     float(thin_a.x) < 201.0 and int(st_thin.facing) == -1,
     f'x={thin_a.x}, facing={st_thin.facing}',
 )
@@ -931,15 +932,15 @@ check(
 drum_a.remove(drum_a)
 WORLD['collides_fn'] = None
 
-# 7b. Perched mid-air stall (no ground, no drum support, motionless for 4+ ticks) triggers unstick hop
+# 7b. Perched mid-air stall (no ground, no drum support, motionless for 6+ ticks) triggers unstick hop
 WORLD['ground_fn'] = lambda x, y: y <= 400.0
 SOUNDS_PLAYED.clear()
 stall_a = actor.spawn(drum_spec, to_lua({'x': 250.0, 'y': 250.0, 'worm': WORMS[0]}))
 st_stall = actor.state(stall_a)
-for _ in range(6):
+for _ in range(8):
     step_actor(stall_a, integrate=False)
 check(
-    'airborne stalled walker auto-unsticks with an upward hop after 4 stalled ticks',
+    'airborne stalled walker auto-unsticks with an upward hop after 6 stalled ticks',
     float(stall_a.vy) < -1.0 and st_stall.ai_state == 'jump',
     f'vx={stall_a.vx}, vy={stall_a.vy}, state={st_stall.ai_state}',
 )

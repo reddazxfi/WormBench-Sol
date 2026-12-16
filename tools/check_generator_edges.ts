@@ -20,7 +20,6 @@ import {
   autoDependenciesForProject,
   generateLuaCode,
   generateModToml,
-  generateProfileToml,
   customSoundPath,
   meleeSoundPath,
   flightTrailSheetPath,
@@ -80,12 +79,13 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
   } as WeaponProject;
 };
 
-// ---- ctx.option settings: declared in the manifest, valued in the profile --
+// ---- ctx.option settings: declared in the manifest, valued in the manifest ---
 {
   // `ctx.option` is a load contract: an undeclared key raises `"<id> has no
-  // option <key>"`, so the declarations are written back verbatim and only a
-  // value that differs from the declared default reaches the profile (the
-  // engine's own editor stores the default as *no* value).
+  // option <key>"`, so the declarations are written back verbatim. An export
+  // ships no profile, so the author's value is written as the declared
+  // `default`: that is what `ctx.option` returns until a player's own profile
+  // sets something else.
   const project = makeProject({
     customSprites: {},
     options: [
@@ -127,10 +127,6 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
     toml.includes('type = "bool"\ndefault = true'),
     toml.slice(toml.lastIndexOf('[[components.options]]')),
   );
-  check(
-    'and no value is written while every option is at its default',
-    !generateProfileToml(project).includes('[options.'),
-  );
   const changed = makeProject({
     customSprites: {},
     options: [
@@ -138,20 +134,27 @@ const makeProject = (patch: Partial<WeaponProject> = {}): WeaponProject => {
       { key: 'trail', kind: 'bool', default: true, value: false },
     ],
   });
-  const profile = generateProfileToml(changed);
+  const changedToml = generateModToml(changed);
   check(
-    'a changed value lands in the profile under the component id',
-    profile.includes('[options."wfws.check.edges"]') && profile.includes('"direction" = "opposite"') && profile.includes('"trail" = false'),
-    profile,
+    'an edited value becomes the declared default',
+    changedToml.includes('choices = ["straight", "opposite"]') &&
+      changedToml.includes('default = "opposite"') &&
+      !changedToml.includes('default = "straight"'),
+    changedToml.slice(changedToml.indexOf('[[components.options]]')),
   );
   check(
-    'and a value equal to the default writes nothing',
-    !generateProfileToml(
+    'and a bool edit is a TOML boolean default',
+    changedToml.includes('type = "bool"\ndefault = false'),
+    changedToml.slice(changedToml.lastIndexOf('[[components.options]]')),
+  );
+  check(
+    'a value equal to the default declares it once, unchanged',
+    generateModToml(
       makeProject({
         customSprites: {},
         options: [{ key: 'trail', kind: 'bool', default: true, value: true }],
       }),
-    ).includes('[options.'),
+    ).includes('type = "bool"\ndefault = true'),
   );
 }
 

@@ -77,7 +77,7 @@ const MANUAL_DATA_TABLE_KEYS = new Set([
   'FX Libraries', 'Fire Sequential', 'Flame Stream', 'Flight Sprites & Trail',
   'Focus target worms, craters, blast rings & stamps',
   'Frame sky corridor for Air Strikes & Armageddon', 'Full unified range overview',
-  'Generated Lua, mod.toml, profile, custom callbacks, carried Lua & dependencies',
+  'Generated Lua, mod.toml, custom callbacks, carried Lua & dependencies',
   'Held art grip, buffer/fire pose strips, worm_sprites, swing clip & muzzle flash',
   'Hold', 'Hold & Worm Poses', 'Inspecting Aim Pose', 'Inspecting Buffer Pose',
   'Inspecting Firing Pose', 'Loadout', 'Lua', 'Lua & Bundle Export', 'Melee Swing',

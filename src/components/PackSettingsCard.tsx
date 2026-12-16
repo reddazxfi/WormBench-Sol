@@ -238,7 +238,6 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
                 <input
                   className={inputClass}
                   value={pack.name}
-                  title={__t("What the mod loader lists, and the default profile file name.")}
                   onChange={(event) => onChange({ name: event.target.value })}
                 />
               </label>
@@ -268,17 +267,6 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
           )}
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Name")}</span>
-            <input
-              className={inputClass}
-              value={pack.profileName ?? ''}
-              placeholder={pack.name}
-              title={__t("The one profile file every weapon of this bundle is placed in. Empty uses the bundle name.")}
-              onChange={(event) => onChange({ profileName: event.target.value })}
-            />
-          </label>
-
-          <label className="block">
             <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Replaces Bundles")}</span>
             <input
               className={`${inputClass} font-mono`}
@@ -292,20 +280,10 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
               onBlur={() => setReplacesDraft(null)}
             />
           </label>
-          <label className="block sm:col-span-2">
-            <span className="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Profile Description")}</span>
-            <input
-              className={inputClass}
-              value={pack.description ?? ''}
-              placeholder={`${pack.name} test profile.`}
-              title={__t("The profile's own description, written to profiles/<name>.toml: it is what the mod loader shows for the profile that places these weapons, not a manifest field.")}
-              onChange={(event) => onChange({ description: event.target.value })}
-            />
-          </label>
         </div>
 
         <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-{__t("Every weapon keeps its own component block, its own Lua module and its own art folder, so editing one weapon never moves another's files. Renaming the bundle re-namespaces matching weapon ids underneath it while keeping each weapon's art folder intact. The dependencies are the union of what the weapons need, and one profile places all of them.")}
+{__t("Every weapon keeps its own component block, its own Lua module and its own art folder, so editing one weapon never moves another's files. Renaming the bundle re-namespaces matching weapon ids underneath it while keeping each weapon's art folder intact; the dependencies are the union of what the weapons need.")}
         </p>
 
         {onRemoveWeapon && many && (

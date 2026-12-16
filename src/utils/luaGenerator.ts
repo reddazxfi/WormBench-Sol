@@ -23,7 +23,6 @@ import {
   PackArtSlot,
   PackProject,
   RoamActionConfig,
-  WeaponOptionConfig,
   WeaponProject,
   WormSpritePoseAsset,
   WormSpritePoseKey,
@@ -8786,12 +8785,12 @@ export function autoDependenciesForProject(
 /**
  * The stock slot a weapon replaces on the panel.
  *
- * The slot drives two things that must agree: the component's `default_position`
- * and the profile's `stock.<slot>` line. An empty slot placed the component on
- * `F1` (the first position, the Bazooka) while the profile said `stock.`, so the
- * two halves of one export disagreed and a re-import moved the weapon to the
- * Bazooka. The record the weapon copies is the honest fallback, because a weapon
- * always replaces something; `grenade` only when nothing else is known.
+ * It is where the component's `default_position` points. An empty slot placed the
+ * component on `F1` (the first position, the Bazooka), so an export without a
+ * slot disagreed with the record the weapon copies and a re-import moved the
+ * weapon to the Bazooka. The record the weapon copies is the honest fallback,
+ * because a weapon always replaces something; `grenade` only when nothing else is
+ * known.
  */
 export function effectiveSlot(project: WeaponProject): string {
   return project.slot || project.based_on || 'grenade';
@@ -8846,20 +8845,24 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
     lines.push(`type = ${luaQuote(option.kind || 'bool')}`);
     if (option.label) lines.push(`label = ${luaQuote(option.label)}`);
     if (option.description) lines.push(`description = ${luaQuote(option.description)}`);
+    // An export ships no profile, so the only place the author's value can go is
+    // the declaration. That is also what `ctx.option` returns when a player's
+    // profile sets nothing, so the weapon plays as authored out of the box.
+    const declared = option.value !== undefined ? option.value : option.default;
     if (option.kind === 'choice') {
       const choices = option.choices ?? [];
       if (choices.length > 0) lines.push(`choices = [${choices.map(luaQuote).join(', ')}]`);
-      // `default` is what the profile falls back to, so it has to be one of the
-      // choices; an import that lost it falls back to the first.
-      const fallback = typeof option.default === 'string' ? option.default : (choices[0] ?? '');
+      // `default` has to be one of the choices; an import that lost it falls back
+      // to the first.
+      const fallback = typeof declared === 'string' ? declared : (choices[0] ?? '');
       lines.push(`default = ${luaQuote(fallback)}`);
       if (option.fromBool) lines.push(`from_bool = [${option.fromBool.map(luaQuote).join(', ')}]`);
     } else if (option.kind === 'int') {
       lines.push(`min = ${option.min ?? 0}`);
       lines.push(`max = ${option.max ?? 1}`);
-      lines.push(`default = ${typeof option.default === 'number' ? option.default : (option.min ?? 0)}`);
+      lines.push(`default = ${typeof declared === 'number' ? declared : (option.min ?? 0)}`);
     } else {
-      lines.push(`default = ${option.default === true ? 'true' : 'false'}`);
+      lines.push(`default = ${declared === true ? 'true' : 'false'}`);
     }
     if (option.data) lines.push('data = true');
   }
@@ -9224,90 +9227,10 @@ export function singleWeaponPack(project: WeaponProject): PackProject {
     name: project.name,
     author: project.author,
     version: project.version,
-    description: project.description,
     weapons: [project],
   };
 }
 
 export function generateModToml(project: WeaponProject): string {
   return generatePackToml(singleWeaponPack(project));
-}
-
-/** The option values a profile has to carry: only the ones the player changed. */
-function changedOptions(project: WeaponProject): WeaponOptionConfig[] {
-  return (project.options ?? []).filter(
-    (option) => option.key && option.value !== undefined && option.value !== option.default,
-  );
-}
-
-export function generateProfileToml(project: WeaponProject): string {
-  return generatePackProfile(singleWeaponPack(project));
-}
-
-/**
- * The one profile a pack places: a line per weapon, a line per stock slot they
- * replace, infinite ammo where a weapon asked for it, and the option values that
- * differ from their declared defaults (the engine stores a default as no value,
- * so writing it back would freeze what a manifest change should still own).
- *
- * The engine puts each weapon on the first free position after its
- * `default_position` and leaves a weapon that does not fit **off the panel** while
- * still installing it, so a pack larger than the 70 slots is legal and nothing is
- * silently dropped here.
- */
-export function generatePackProfile(pack: PackProject): string {
-  // A profile of one weapon describes that weapon, which is what
-  // `generateProfileToml` always wrote; a bundle of several describes itself.
-  const description =
-    pack.description ||
-    (pack.weapons.length === 1 ? pack.weapons[0].description : '') ||
-    `${pack.name} test profile.`;
-  const lines: string[] = [
-    `description = ${luaQuote(description)}`,
-    '',
-    '[weapons]',
-  ];
-  // One key per line: a weapon id is unique by construction, but two weapons can
-  // replace the **same stock slot** (two projectiles both on the Grenade), and a
-  // repeated key is not a table entry, it is a TOML error.
-  const placed = new Set<string>();
-  for (const project of pack.weapons) {
-    // The same slot the manifest names (`effectiveSlot`), so the two halves of
-    // one export cannot disagree about where the weapon is.
-    for (const key of [project.id, `stock.${effectiveSlot(project)}`]) {
-      if (placed.has(key)) continue;
-      placed.add(key);
-      lines.push(`${luaQuote(key)} = true`);
-    }
-  }
-  for (const key of ['stock.ninja_rope', 'stock.skip_go']) {
-    if (placed.has(key)) continue;
-    placed.add(key);
-    lines.push(`${luaQuote(key)} = true`);
-  }
-  lines.push('');
-
-  for (const project of pack.weapons) {
-    if (project.defaults.ammo !== -1) continue;
-    lines.push(`[weapon_settings.${luaQuote(project.id)}]`);
-    lines.push('ammo = -1');
-    lines.push('');
-  }
-
-  for (const project of pack.weapons) {
-    const changed = changedOptions(project);
-    if (changed.length === 0) continue;
-    lines.push(`[options.${luaQuote(project.id)}]`);
-    for (const option of changed) {
-      const value = option.value;
-      lines.push(
-        `${luaQuote(option.key)} = ${
-          typeof value === 'boolean' ? (value ? 'true' : 'false') : typeof value === 'number' ? String(value) : luaQuote(String(value))
-        }`,
-      );
-    }
-    lines.push('');
-  }
-
-  return lines.join('\n');
 }

@@ -7,12 +7,12 @@
  * Three things are asserted here, because they are the three that break quietly:
  *
  *  - **One emitter.** A single-weapon export is `emitPack` of a pack of one, so
- *    the pack path cannot drift from what an export writes. The manifest and the
- *    profile are compared against the single-weapon generators file for file.
+ *    the pack path cannot drift from what an export writes. The manifest is
+ *    compared against the single-weapon generator file for file.
  *  - **A pack's manifest.** One `[[components]]` per weapon, ids and entries
  *    distinct, the dependency list the **union** of what the weapons need (no
- *    repeats: a library installs once per bundle), one profile placing every
- *    weapon.
+ *    repeats: a library installs once per bundle), and no `profiles/` file (the
+ *    bundle ships its components, not a selection).
  *  - **The round trip.** The emitted file map is read back with the bundle
  *    reader: N components, N weapons, the same ids, and every declared path
  *    present in the map. A declared sprite without its file fails the whole
@@ -30,10 +30,9 @@ import {
 } from '../src/utils/packExporter';
 import { emitPack as emitAppPack } from '../src/utils/modExporter';
 import {
+  generateLuaCode,
   generateModToml,
-  generatePackProfile,
   generatePackToml,
-  generateProfileToml,
   sanitizeModFolder,
   singleWeaponPack,
   wepBundlePath,
@@ -127,7 +126,6 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
   name: 'Pack',
   author: 'Pack Author',
   version: '1.0.0',
-  description: 'Two weapons in one bundle.',
   weapons,
 });
 
@@ -137,10 +135,6 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
   ok(
     'a single weapon is a pack of one, manifest for manifest',
     generateModToml(project) === generatePackToml(singleWeaponPack(project)),
-  );
-  ok(
-    'and profile for profile',
-    generateProfileToml(project) === generatePackProfile(singleWeaponPack(project)),
   );
   const single = singleWeaponPack(project);
   ok('the pack of one takes the weapon id and name', single.id === project.id && single.name === project.name);
@@ -202,25 +196,17 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
     toml.indexOf('id = "wfws.pack.delta"') < toml.indexOf('key = "direction"'),
   );
 
-  const profile = generatePackProfile(pack([alpha, beta, delta]));
   ok(
-    'one profile places every weapon and every slot it replaces',
-    profile.includes('"wfws.pack.alpha" = true') &&
-      profile.includes('"wfws.pack.beta" = true') &&
-      profile.includes('"wfws.pack.delta" = true') &&
-      profile.includes('"stock.bazooka" = true'),
-    profile,
+    'an edited option value is declared as its default, because the bundle ships no profile',
+    toml.includes('key = "direction"') &&
+      toml.includes('choices = ["straight", "opposite"]') &&
+      toml.includes('default = "opposite"'),
+    toml.slice(toml.indexOf('key = "direction"')),
   );
   ok(
-    'and writes infinite ammo only for the weapon that asked for it',
-    (profile.match(/\[weapon_settings\./g) ?? []).length === 1 &&
-      profile.includes('[weapon_settings."wfws.pack.delta"]'),
-    profile,
-  );
-  ok(
-    'and the changed option value under that weapon’s id',
-    profile.includes('[options."wfws.pack.delta"]') && profile.includes('"direction" = "opposite"'),
-    profile,
+    'and a weapon that asked for infinite ammo declares it in its own Lua',
+    generateLuaCode(delta).includes('ammo = { round_start = -1 }'),
+    generateLuaCode(delta).split('\n').filter((line) => line.includes('ammo')).join(' | '),
   );
 }
 
@@ -350,11 +336,15 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
     names.join(', '),
   );
   ok(
-    'one manifest, one profile, one module per weapon',
+    'one manifest and one module per weapon',
     files.has('pack/mod.toml') &&
-      files.has('pack/profiles/Pack.toml') &&
       files.has('pack/weapons/alpha.lua') &&
       files.has('pack/weapons/beta.lua'),
+    names.join(', '),
+  );
+  ok(
+    'and no profile file',
+    !files.has('pack/profiles/Pack.toml') && !names.some((name) => name.includes('/profiles/')),
     names.join(', '),
   );
   ok(
@@ -409,8 +399,9 @@ const pack = (weapons: WeaponProject[]): PackProject => ({
     entries.join(', '),
   );
   ok(
-    'the profile is one file the loader will find',
-    [...files.keys()].filter((name) => name.endsWith('.toml') && name.includes('/profiles/')).length === 1,
+    'and the export writes no profile for the loader to list',
+    [...files.keys()].filter((name) => name.endsWith('.toml') && name.includes('/profiles/')).length === 0,
+    names.join(', '),
   );
 
   // Importing what we emitted must come back as the same two weapons.
@@ -645,12 +636,11 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     imported.pack.weapons.map((weapon) => weapon.id).join(','),
   );
   ok(
-    'and the names, slots and profile its own manifest wrote',
+    'and the names, slots and version its own manifest wrote',
     imported.pack.weapons[0].name === 'Alpha' &&
       imported.pack.weapons[1].slot === 'bazooka' &&
-      imported.pack.profileName === 'Pack' &&
       imported.pack.version === '1.0.0',
-    `${imported.pack.weapons[0].name}/${imported.pack.weapons[1].slot}/${imported.pack.profileName}`,
+    `${imported.pack.weapons[0].name}/${imported.pack.weapons[1].slot}/${imported.pack.version}`,
   );
   // Re-exporting what was read must be the same bundle, not a renamed copy.
   const again = await emitPack(imported.pack);
@@ -1136,20 +1126,6 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     'an undeclared SDK require refuses the export',
     message.includes('undeclared-require'),
     message || 'no error',
-  );
-
-  // Replacing Ninja Rope or Skip Go must not emit a duplicate TOML key in the profile.
-  const ropeProfile = generatePackProfile(
-    pack([
-      bareProject({ id: 'wfws.pack.rope_mod', slot: 'ninja_rope', based_on: 'ninja_rope' }),
-      bareProject({ id: 'wfws.pack.skip_mod', slot: 'skip_go', based_on: 'skip_go' }),
-    ]),
-  );
-  ok(
-    'profile does not emit duplicate stock.ninja_rope or stock.skip_go keys',
-    (ropeProfile.match(/"stock\.ninja_rope"\s*=\s*true/g) || []).length === 1 &&
-      (ropeProfile.match(/"stock\.skip_go"\s*=\s*true/g) || []).length === 1,
-    ropeProfile,
   );
 
   // Air strike with missileSprite.mode === 'custom' does not declare an unwritten missile.png.

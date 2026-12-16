@@ -21,18 +21,9 @@ function effective(option: WeaponOptionConfig): boolean | number | string {
   return false;
 }
 
-function describeDefault(option: WeaponOptionConfig): string {
-  // The *declared* default, not the current value: the control beside it already
-  // shows the choice, and a row that said "default opposite" while the manifest
-  // says `default = "straight"` was reading the wrong one.
-  const value =
-    option.default !== undefined
-      ? option.default
-      : option.kind === 'int'
-        ? (option.min ?? 0)
-        : option.kind === 'choice'
-          ? (option.choices?.[0] ?? '')
-          : false;
+/** What the manifest will declare for the option, and the kind it declares. */
+function describeValue(option: WeaponOptionConfig): string {
+  const value = effective(option);
   const shown = typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value);
   const kind =
     option.kind === 'int'
@@ -40,7 +31,7 @@ function describeDefault(option: WeaponOptionConfig): string {
       : option.kind === 'choice'
         ? 'one of ' + (option.choices ?? []).join(' / ')
         : 'on / off';
-  return `default ${shown} (${kind})`;
+  return `ships as ${shown} (${kind})`;
 }
 
 /**
@@ -48,13 +39,12 @@ function describeDefault(option: WeaponOptionConfig): string {
  *
  * They are the weapon's own settings, not a library's: `ctx.option("k")` on a
  * key the manifest does not declare is a load error, so an imported weapon's
- * declarations are kept in order and only their *values* are edited here. A
- * value equal to the declared default writes nothing to the profile, which is
- * what the engine's own editor stores (the default is stored as no value).
+ * declarations are kept in order and edited here. An export ships no profile,
+ * so the value is written into the declaration as the option's `default`: that
+ * is what `ctx.option` returns until a player's own profile sets something else.
  *
  * `data = true` marks an option that is also the weapon data field of the same
- * key (PX's `placement_range`), so the panel says so rather than pretending the
- * setting lives only in the profile.
+ * key (PX's `placement_range`), so the panel says so.
  */
 export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project, onChange }) => {
   const [open, setOpen] = useState(true);
@@ -89,8 +79,8 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
         </button>
         <span className="text-[11px] text-stone-400">
           {changed === 0
-            ? 'all at their defaults, nothing written to the profile'
-            : `${changed} changed, written to the profile as [options."${project.id}"]`}
+            ? 'all at their defaults'
+            : `${changed} changed, written as the declared default in mod.toml`}
         </span>
       </div>
 
@@ -118,7 +108,7 @@ export const WeaponOptionsPanel: React.FC<WeaponOptionsPanelProps> = ({ project,
                     )}
                   </label>
                   <span className="block truncate font-mono text-[10px] text-stone-400">
-                    ctx.option(&quot;{option.key}&quot;) · {describeDefault(option)}
+                    ctx.option(&quot;{option.key}&quot;) · {describeValue(option)}
                   </span>
                   {option.description && (
                     <span className="block text-[11px] text-stone-500 dark:text-stone-400">

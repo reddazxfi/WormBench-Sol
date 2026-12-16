@@ -2555,9 +2555,12 @@ export interface WeaponProject {
 }
 
 /**
- * One `[[components.options]]` entry (`components.rs`, `OptionDecl`). `value` is
- * the player's choice; the manifest carries `default`, so a value equal to the
- * default is not written to the profile at all.
+ * One `[[components.options]]` entry (`components.rs`, `OptionDecl`).
+ *
+ * `value` is the author's choice. An export ships no profile, so the value is
+ * written as the manifest's `default`: that is the only place a component can
+ * carry it, and the declared default is what `ctx.option` returns when a
+ * player's profile sets nothing.
  */
 export interface WeaponOptionConfig {
   key: string;
@@ -2599,11 +2602,8 @@ export interface PackProject {
   name: string;
   author: string;
   version: string;
-  description?: string;
   /** Bundle ids this pack takes over. */
   replaces?: string[];
-  /** The one profile the export writes; defaults to the pack name. */
-  profileName?: string;
   /**
    * The bundle icon, uploaded (or carried from an imported bundle). One per
    * bundle: `mod_icon` in `mod.toml` names a single file the mod loader shows,

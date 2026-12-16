@@ -189,20 +189,9 @@ export async function importBundlePack(
     notes.push(`mod_icon ${bundle.modIcon} is declared but not in the bundle`);
   }
 
-  // The bundle's own profile file name, when it has exactly one: a re-export
-  // should not rename the profile the author ships.
-  const profileFiles = (bundle.files ?? []).filter((path) =>
-    /(^|\/)profiles\/[^/]+\.toml$/i.test(path),
-  );
-  const profileName =
-    profileFiles.length === 1
-      ? (profileFiles[0].split('/').pop() || '').replace(/\.toml$/i, '')
-      : undefined;
-
   return {
     pack: {
       ...pack,
-      profileName,
       ...(modIconAsset
         ? { iconFile: modIconAsset.file, iconPreview: modIconAsset.preview }
         : {}),

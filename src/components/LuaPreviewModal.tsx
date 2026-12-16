@@ -4,13 +4,11 @@ import {
   availableRequiresForCheck,
   generateLuaCode,
   generateModToml,
-  generatePackProfile,
   generatePackToml,
-  generateProfileToml,
   sanitizeModFolder,
   weaponManifestPart,
 } from '../utils/luaGenerator';
-import { Copy, Check, FileCode2, Settings, UserCheck, X } from 'lucide-react';
+import { Copy, Check, FileCode2, Settings, X } from 'lucide-react';
 import { checkLua } from '../utils/luaCheck';
 import { LuaFindings } from './LuaFindings';
 import { WeaponSwitcher } from './PackRail';
@@ -19,9 +17,9 @@ import { t as __t } from '../i18n';
 interface LuaPreviewModalProps {
   project: WeaponProject;
   /**
-   * The whole bundle. A pack of more than one weapon has **one** `mod.toml` and
-   * **one** profile, so those two tabs come from the pack generators while the Lua
-   * tab shows one weapon at a time (the selector above the tabs).
+   * The whole bundle. A pack of more than one weapon has **one** `mod.toml`, so
+   * that tab comes from the pack generator while the Lua tab shows one weapon at
+   * a time (the selector above the tabs). No profile is exported.
    */
   pack?: PackProject;
   activeWeaponIndex?: number;
@@ -40,7 +38,7 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
   onClose,
   inline = false,
 }) => {
-  const [activeFile, setActiveFile] = useState<'lua' | 'mod_toml' | 'profile_toml'>('lua');
+  const [activeFile, setActiveFile] = useState<'lua' | 'mod_toml'>('lua');
   const [copied, setCopied] = useState(false);
 
   const many = !!pack && pack.weapons.length > 1;
@@ -51,20 +49,13 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
     () => (visible ? generateLuaCode(shown) : ''),
     [visible, shown],
   );
-  // One manifest and one profile per bundle: for a pack of one the pack
-  // generators write the same file the single-weapon ones do (checked by
+  // One manifest per bundle: for a pack of one the pack generator writes the same
+  // file the single-weapon one does (checked by
   // `tools/check_pack_roundtrip.ts`), so both paths are the same text.
   const modToml = useMemo(
     () => (visible && activeFile === 'mod_toml' ? (many ? generatePackToml(pack!) : generateModToml(shown)) : ''),
     [visible, activeFile, many, pack, shown],
   );
-  const profileToml = useMemo(
-    () => (visible && activeFile === 'profile_toml' ? (many ? generatePackProfile(pack!) : generateProfileToml(shown)) : ''),
-    [visible, activeFile, many, pack, shown],
-  );
-  const profileName = many
-    ? (pack!.profileName || pack!.name || 'Profile').replace(/[\/:*?"<>|]/g, '_')
-    : (shown.name || 'Profile');
 
   // The generated Lua is a complete file, so the editor can say whether it
   // would run: custom code (or a hook an imported bundle carried in) that reads a
@@ -85,8 +76,7 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
 
   const getActiveContent = () => {
     if (activeFile === 'lua') return luaCode;
-    if (activeFile === 'mod_toml') return modToml;
-    return profileToml;
+    return modToml;
   };
 
   const copyToClipboard = () => {
@@ -130,19 +120,6 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
             <Settings className={`w-3.5 h-3.5 ${activeFile === 'mod_toml' ? 'text-forge-500' : ''}`} />
             mod.toml
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFile('profile_toml')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md transition-colors cursor-pointer ${
-              activeFile === 'profile_toml'
-                ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-white font-semibold shadow-xs ring-1 ring-forge-500/35'
-                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-            }`}
-          >
-            <UserCheck className={`w-3.5 h-3.5 ${activeFile === 'profile_toml' ? 'text-forge-500' : ''}`} />
-            profiles/{profileName}.toml
-          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -183,7 +160,6 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
         <span>
           {activeFile === 'lua' && 'Component definition file executed when match loads.'}
           {activeFile === 'mod_toml' && 'Mod manifest declaring components, dependencies & sprite animations.'}
-          {activeFile === 'profile_toml' && 'Profile scheme placing the weapon alongside stock weapons for testing.'}
         </span>
         <span className="font-mono text-stone-600 dark:text-stone-400 shrink-0">{__t("WormBench bundle")}</span>
       </div>

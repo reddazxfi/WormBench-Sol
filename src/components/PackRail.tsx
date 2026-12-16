@@ -43,7 +43,7 @@ interface PackRailProps {
 }
 
 /**
- * The weapons a bundle holds, in the order the manifest and the profile see them.
+ * The weapons a bundle holds, in the order the manifest sees them.
  *
  * One weapon is the ordinary case and the rail says nothing extra: that bundle is
  * that weapon (see `syncPackToSoleWeapon`). The list only becomes a list when a

@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
-  ChevronUp,
   Copy,
   FolderPlus,
   Plus,
@@ -67,7 +65,6 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React
 }) => {
   useLocale();
   const many = pack.weapons.length > 1;
-  const [profileExpanded, setProfileExpanded] = useState(false);
   const [replacesDraft, setReplacesDraft] = useState<string | null>(null);
   const [bundleIdDraft, setBundleIdDraft] = useState<string | null>(null);
   const parseReplaces = (text: string) =>
@@ -235,53 +232,20 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setProfileExpanded((v) => !v)}
-            className="flex w-full items-center justify-between rounded-md border border-stone-200/80 bg-stone-50/70 px-2 py-1 text-[10px] font-semibold text-stone-600 hover:text-stone-900 dark:border-stone-800 dark:bg-stone-950/50 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
-          >
-            <span>{__t("Profile, Replaces & Meta")}</span>
-            {profileExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          </button>
-
-          {profileExpanded && (
-            <div className="space-y-2 rounded-lg border border-stone-200/80 bg-stone-50/60 p-2 dark:border-stone-800 dark:bg-stone-950/40">
-              <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Name")}</label>
-                <input
-                  type="text"
-                  value={pack.profileName ?? ''}
-                  placeholder={pack.name || project.name}
-                  onChange={(e) => onUpdatePack({ profileName: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Replaces Bundles")}</label>
-                <input
-                  type="text"
-                  value={replacesText}
-                  placeholder={"px.ports, other.bundle"}
-                  onChange={(e) => {
-                    setReplacesDraft(e.target.value);
-                    onUpdatePack({ replaces: parseReplaces(e.target.value) });
-                  }}
-                  onBlur={() => setReplacesDraft(null)}
-                  className={`${inputCls} font-mono`}
-                />
-              </div>
-              <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Profile Description")}</label>
-                <input
-                  type="text"
-                  value={pack.description ?? ''}
-                  placeholder={`${pack.name} test profile.`}
-                  onChange={(e) => onUpdatePack({ description: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-            </div>
-          )}
+          <div>
+            <label className="mb-0.5 block text-[10px] font-semibold text-stone-500 dark:text-stone-400">{__t("Replaces Bundles")}</label>
+            <input
+              type="text"
+              value={replacesText}
+              placeholder={"px.ports, other.bundle"}
+              onChange={(e) => {
+                setReplacesDraft(e.target.value);
+                onUpdatePack({ replaces: parseReplaces(e.target.value) });
+              }}
+              onBlur={() => setReplacesDraft(null)}
+              className={`${inputCls} font-mono`}
+            />
+          </div>
         </section>
 
         {/* 2. WEAPON LIST WITH PREVIEW ICONS */}

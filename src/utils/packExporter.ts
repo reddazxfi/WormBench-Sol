@@ -20,7 +20,6 @@ import {
   roamSheetPath,
   roamSheetsOwnFlight,
   generateLuaCode,
-  generatePackProfile,
   generatePackToml,
   singleWeaponPack,
   availableRequiresForCheck,
@@ -441,7 +440,7 @@ export interface PackLibraries {
  *
  * **This is the one emitter.** A single-weapon export is `emitPackFiles` of a pack
  * of one (`singleWeaponPack`), so the pack path cannot drift from what an export
- * writes: the manifest and the profile are the same functions either way, and
+ * writes: the manifest is the same function either way, and
  * `tools/check_pack_roundtrip.ts` compares them file for file.
  *
  * The libraries are optional arguments rather than imports so this module stays
@@ -449,8 +448,11 @@ export interface PackLibraries {
  * `wf-lib/`; fixture tools may pass a library when testing a legacy round trip.
  *
  * The order is the layout the engine expects: the bundle folder, one module per
- * component under `weapons/`, the shared `mod.toml` and one profile, then any
- * library bundle the caller supplied.
+ * component under `weapons/` and the shared `mod.toml`, then any library bundle
+ * the caller supplied. **No `profiles/` file is written.** A bundle's profile
+ * only adds a separate selection of its own to the mod loader's Bundled profiles
+ * list; it never places the weapons in the player's profile, and the author's own
+ * test profile already lists them.
  */
 export async function emitPackFiles(
   pack: PackProject,
@@ -458,7 +460,6 @@ export async function emitPackFiles(
   fetchBytes: (url: string) => Promise<Uint8Array | null> = async () => null,
 ): Promise<Map<string, string | Uint8Array>> {
   const packFolder = sanitizeModFolder(pack.id);
-  const profileName = (pack.profileName || pack.name || packFolder).replace(/[\\/:*?"<>|]/g, '_');
   const files = new Map<string, string | Uint8Array>();
   const put = async (path: string, content: BundleFileContent) => {
     const safe = safeBundlePath(path);
@@ -481,7 +482,6 @@ export async function emitPackFiles(
   for (const project of emitted.weapons) parts.push(await weaponBundlePart(project));
 
   const modToml = generatePackToml(emitted);
-  const profileToml = generatePackProfile(emitted);
 
   // One file per picture, over the **whole pack**: four weapons left on the
   // fallback art are one sheet, not four, and the bytes have to match before the
@@ -523,7 +523,6 @@ export async function emitPackFiles(
       withAliases(parts[index].lua),
     );
   }
-  await put(`${packFolder}/profiles/${profileName}.toml`, profileToml);
 
   // Optional library emission for fixture tools. The app passes `{}`, so normal
   // exports never write `wf-lib/` and cannot overwrite an installed SDK. The

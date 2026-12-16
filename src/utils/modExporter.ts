@@ -40,7 +40,7 @@ export async function exportModZip(project: WeaponProject): Promise<Blob> {
   return exportZip(singleWeaponPack(project));
 }
 
-/** The ZIP for a whole pack: one bundle, N weapons, one profile. */
+/** The ZIP for a whole pack: one bundle, N weapons, one manifest. */
 export async function exportPackZip(pack: PackProject): Promise<Blob> {
   return exportZip(pack);
 }

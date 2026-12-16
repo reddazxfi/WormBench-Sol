@@ -252,7 +252,7 @@ const CodeWindowContent: React.FC<{
       >
         {(
           [
-            { id: 'files', label: 'Lua / TOML / Profile' },
+            { id: 'files', label: 'Lua / TOML' },
             { id: 'callbacks', label: 'Custom Hooks' },
             { id: 'carried', label: 'Carried Lua' },
             { id: 'deps', label: 'Dependencies' },

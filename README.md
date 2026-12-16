@@ -14,7 +14,7 @@
 
 - **Current WormBench bundle format**:
   - Automatically exports modern `wa.weapons.replace{ ... }` component specifications.
-  - Generates complete bundle layout with `mod.toml`, `weapons/<mod_name>.lua`, and `profiles/<Profile Name>.toml`.
+  - Generates complete bundle layout with `mod.toml` and `weapons/<mod_name>.lua`.
   - Automatically declares `dependencies = ["wf.sdk"]` for holds and `["wfws.sdk"]` for the flight sprite builder.
 - **Read installed mods**:
   - Opens a `Mods/` folder or `.zip`, lists every bundle and weapon, and reads records kept in Lua (including `copy_from`, bundled `.wep` files and the native record groups).
@@ -125,7 +125,6 @@ When clicking **Export Mod (.zip)**, the archive contains:
 <mod_name>/
   mod.toml
   weapons/<mod_name>.lua
-  profiles/<Weapon Name>.toml
   weps/<file>.wep (only when "Use .wep weapon file" is enabled)
   sprites/<mod_name>/
     icon.png (if custom)
@@ -133,7 +132,7 @@ When clicking **Export Mod (.zip)**, the archive contains:
     missile.png (when custom flight art is enabled; the hand-drawn fallback is written until you upload a sheet)
     trail.png / bit.png / bit_homing.png / bit_trail.png / body.png (only for the pack-art slots you uploaded)
 ```
-Drop the extracted folder into `WormBench/Mods/` next to `wf-lib/` and launch Worms Armageddon! Exports never ship `wf-lib/`; keep the flight SDK (`wf-lib/wfws_sdk/`) and, when a weapon uses effects, `wf.sdk` 0.4.0+ (`wf-lib/sdk/`) installed under `WormBench/Mods/`. Keep one copy of each mod, because the engine refuses a mod installed twice.
+Drop the extracted folder into `WormBench/Mods/` next to `wf-lib/` and launch Worms Armageddon! The export ships no profile: add the weapons to your own profile in the mod loader's Weapons tab. Exports never ship `wf-lib/`; keep the flight SDK (`wf-lib/wfws_sdk/`) and, when a weapon uses effects, `wf.sdk` 0.4.0+ (`wf-lib/sdk/`) installed under `WormBench/Mods/`. Keep one copy of each mod, because the engine refuses a mod installed twice.
 
 ## Credits and disclaimer
 

@@ -1116,8 +1116,8 @@ export default function App() {
       const savedName = saved.path?.split(/[\\/]/).pop() ?? fileName;
       const contents =
         curPack.weapons.length > 1
-          ? __t('{weapons}, one mod.toml & profile', { weapons: count(curPack.weapons.length, 'weapon') })
-          : 'mod.toml & profile';
+          ? __t('{weapons}, one mod.toml', { weapons: count(curPack.weapons.length, 'weapon') })
+          : 'mod.toml';
       const warning =
         unresolved.length > 0
           ? `Carried code in ${named}${namedMore} reads names nothing declares: those hooks fail at load (Lua & Bundle Export).`

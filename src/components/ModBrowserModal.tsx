@@ -378,7 +378,7 @@ export function ModBrowserModal({
                         bundleWeapons.some((weapon) => weapon.record) && (
                         <div className="space-y-1.5 rounded-lg border border-stone-200 p-2 dark:border-stone-700">
                           <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-{__t("Or read the whole bundle as one pack: every weapon it holds, with the ids it declares, in one mod.toml and one profile.")}
+{__t("Or read the whole bundle as one pack: every weapon it holds, with the ids it declares, in one mod.toml.")}
                           </p>
                           <button
                             type="button"

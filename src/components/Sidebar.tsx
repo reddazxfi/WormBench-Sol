@@ -44,7 +44,7 @@ const WORKSPACE: { id: WorkspaceTab; label: string; hint: string; icon: React.El
   { id: 'editor', label: 'Weapon Record', hint: 'Identity, physics & payload', icon: Layers, key: '1' },
   { id: 'hold', label: 'Hold & Sprites', hint: 'Worm aiming & projectile animation', icon: Sparkles, key: '2' },
   { id: 'effects', label: 'Lua Libraries', hint: 'Ribbon trail, blast & WAVs', icon: Wand2, key: '3' },
-  { id: 'code', label: 'Bundle & Export', hint: 'Lua, mod.toml & profile', icon: FileCode2, key: '4' },
+  { id: 'code', label: 'Bundle & Export', hint: 'Lua & mod.toml', icon: FileCode2, key: '4' },
 ];
 
 const ARCHETYPE_BADGE: Record<string, string> = {

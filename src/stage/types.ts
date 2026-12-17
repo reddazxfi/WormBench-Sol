@@ -58,13 +58,30 @@ export interface StageHandle {
 export interface StagePropAsset {
   name: string;
   canvas: HTMLCanvasElement;
+  /**
+   * WA object metadata from `<name>.inf`:
+   * `[weight, in_front, soil, collision, no_stack, location]`.
+   * `location` is 0 left, 1 right, 2 ceiling, 3 floor.
+   */
+  inf?: [number, number, number, number, number, number];
+  /** Whether this prop is the horizontally mirrored copy WA loads. */
+  mirrored?: boolean;
 }
 
 export interface StageSpriteFrame {
+  /** Source rect inside the packed sheet. */
   x: number;
   y: number;
   w: number;
   h: number;
+  /** Signed frame box inside the logical sprite cell. */
+  left?: number;
+  top?: number;
+  right?: number;
+  bottom?: number;
+  /** Logical sprite cell dimensions. */
+  cellW?: number;
+  cellH?: number;
 }
 
 export interface StageTheme {
@@ -81,19 +98,31 @@ export interface StageTheme {
   /** Source rects for each backdrop frame inside `backdropSheet`. */
   backdropFrames?: StageSpriteFrame[];
   backdropFps?: number;
+  backdropFlags?: number;
+  backdropCellW?: number;
+  backdropCellH?: number;
   /** Animated rear layer (WA `back2.spr`) drawn behind the terrain. */
   back2Sheet?: HTMLCanvasElement;
   back2Frames?: StageSpriteFrame[];
   back2Fps?: number;
+  back2Flags?: number;
+  back2CellW?: number;
+  back2CellH?: number;
   /** Animated foreground layer (WA `front.spr`) drawn in front of the terrain. */
   frontSheet?: HTMLCanvasElement;
   frontFrames?: StageSpriteFrame[];
   frontFps?: number;
+  frontFlags?: number;
+  frontCellW?: number;
+  frontCellH?: number;
   /** Dropping particle art (WA `debris.spr`) packed into one horizontal strip. */
   debrisSheet?: HTMLCanvasElement;
   /** Source rects for each debris animation frame inside `debrisSheet`. */
   debrisFrames?: StageSpriteFrame[];
   debrisFps?: number;
+  debrisFlags?: number;
+  debrisCellW?: number;
+  debrisCellH?: number;
   isNight?: boolean;
   terrainColor?: string;
   terrainCrustColor?: string;
@@ -115,7 +144,7 @@ export const WORLD_H = 640;
 
 // Unified scenario layout in 1280 x 640 world units
 export const GROUND_Y = 436;
-export const WATER_Y = 584;
+export const WATER_Y = GROUND_Y + 16;
 export const WALL_X = 1040;
 export const WALL_TOP_Y = 188;
 export const LEDGE = { x: 560, y: 364, w: 148, h: 20 };

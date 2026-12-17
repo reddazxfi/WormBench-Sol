@@ -350,7 +350,7 @@ export default function App() {
   const [playing, setPlaying] = useState(true);
   const [fireNonce, setFireNonce] = useState(0);
   const [scrubFrame, setScrubFrame] = useState<number | null>(null);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [showWall, setShowWall] = useState(true);
 

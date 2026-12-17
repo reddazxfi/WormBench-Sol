@@ -1,7 +1,7 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { readDir as tauriReadDir, readFile as tauriReadFile } from '@tauri-apps/plugin-fs';
-import type { StageSpriteFrame, StageTheme } from '../../stage/types';
+import type { StagePropAsset, StageSpriteFrame, StageTheme } from '../../stage/types';
 import { assetUrl } from '../assetUrl';
 import { loadWaLevelTheme } from './readLevelTheme';
 import { loadWaMapPng } from './readMapPng';
@@ -61,15 +61,27 @@ interface SerializedThemeRecord {
   backdropPng?: Blob;
   backdropFrames?: StageSpriteFrame[];
   backdropFps?: number;
+  backdropFlags?: number;
+  backdropCellW?: number;
+  backdropCellH?: number;
   back2Png?: Blob;
   back2Frames?: StageSpriteFrame[];
   back2Fps?: number;
+  back2Flags?: number;
+  back2CellW?: number;
+  back2CellH?: number;
   frontPng?: Blob;
   frontFrames?: StageSpriteFrame[];
   frontFps?: number;
+  frontFlags?: number;
+  frontCellW?: number;
+  frontCellH?: number;
   debrisPng?: Blob;
   debrisFrames?: StageSpriteFrame[];
   debrisFps?: number;
+  debrisFlags?: number;
+  debrisCellW?: number;
+  debrisCellH?: number;
   terrainPng?: Blob;
   soilPng?: Blob;
   grassPng?: Blob;
@@ -77,7 +89,12 @@ interface SerializedThemeRecord {
   bridgeMidPng?: Blob;
   bridgeRightPng?: Blob;
   mapPng?: Blob;
-  props?: { name: string; png: Blob }[];
+  props?: {
+    name: string;
+    png: Blob;
+    inf?: [number, number, number, number, number, number];
+    mirrored?: boolean;
+  }[];
 }
 
 function openThemeDb(): Promise<IDBDatabase> {
@@ -189,15 +206,27 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       backdropPng: await canvasToBlob(theme.backdropSheet),
       backdropFrames: theme.backdropFrames,
       backdropFps: theme.backdropFps,
+      backdropFlags: theme.backdropFlags,
+      backdropCellW: theme.backdropCellW,
+      backdropCellH: theme.backdropCellH,
       back2Png: await canvasToBlob(theme.back2Sheet),
       back2Frames: theme.back2Frames,
       back2Fps: theme.back2Fps,
+      back2Flags: theme.back2Flags,
+      back2CellW: theme.back2CellW,
+      back2CellH: theme.back2CellH,
       frontPng: await canvasToBlob(theme.frontSheet),
       frontFrames: theme.frontFrames,
       frontFps: theme.frontFps,
+      frontFlags: theme.frontFlags,
+      frontCellW: theme.frontCellW,
+      frontCellH: theme.frontCellH,
       debrisPng: await canvasToBlob(theme.debrisSheet),
       debrisFrames: theme.debrisFrames,
       debrisFps: theme.debrisFps,
+      debrisFlags: theme.debrisFlags,
+      debrisCellW: theme.debrisCellW,
+      debrisCellH: theme.debrisCellH,
       terrainPng: await canvasToBlob(theme.terrainTile),
       soilPng: await canvasToBlob(theme.soilTile),
       grassPng: await canvasToBlob(theme.grassStrip),
@@ -205,16 +234,21 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       bridgeMidPng: await canvasToBlob(theme.bridgeMid),
       bridgeRightPng: await canvasToBlob(theme.bridgeRight),
       mapPng: await canvasToBlob(theme.mapCanvas),
-      props: theme.props
-        ? (
-            await Promise.all(
-              theme.props.map(async (p) => {
-                const png = await canvasToBlob(p.canvas);
-                return png ? { name: p.name, png } : null;
-              }),
-            )
-          ).filter((x): x is { name: string; png: Blob } => x !== null)
-        : undefined,
+      props: await (async () => {
+        const props = theme.props;
+        if (!props) return undefined;
+        const out: {
+          name: string;
+          png: Blob;
+          inf?: [number, number, number, number, number, number];
+          mirrored?: boolean;
+        }[] = [];
+        for (const p of props) {
+          const png = await canvasToBlob(p.canvas);
+          if (png) out.push({ name: p.name, png, inf: p.inf, mirrored: p.mirrored });
+        }
+        return out;
+      })(),
     };
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -253,15 +287,27 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
         backdropSheet: await blobToCanvas(r.backdropPng),
         backdropFrames: r.backdropFrames,
         backdropFps: r.backdropFps,
+        backdropFlags: r.backdropFlags,
+        backdropCellW: r.backdropCellW,
+        backdropCellH: r.backdropCellH,
         back2Sheet: await blobToCanvas(r.back2Png),
         back2Frames: r.back2Frames,
         back2Fps: r.back2Fps,
+        back2Flags: r.back2Flags,
+        back2CellW: r.back2CellW,
+        back2CellH: r.back2CellH,
         frontSheet: await blobToCanvas(r.frontPng),
         frontFrames: r.frontFrames,
         frontFps: r.frontFps,
+        frontFlags: r.frontFlags,
+        frontCellW: r.frontCellW,
+        frontCellH: r.frontCellH,
         debrisSheet: await blobToCanvas(r.debrisPng),
         debrisFrames: r.debrisFrames,
         debrisFps: r.debrisFps,
+        debrisFlags: r.debrisFlags,
+        debrisCellW: r.debrisCellW,
+        debrisCellH: r.debrisCellH,
         terrainTile: await blobToCanvas(r.terrainPng),
         soilTile: await blobToCanvas(r.soilPng),
         grassStrip: await blobToCanvas(r.grassPng),
@@ -269,16 +315,16 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
         bridgeMid: await blobToCanvas(r.bridgeMidPng),
         bridgeRight: await blobToCanvas(r.bridgeRightPng),
         mapCanvas: await blobToCanvas(r.mapPng),
-        props: r.props
-          ? (
-              await Promise.all(
-                r.props.map(async (p) => {
-                  const canvas = await blobToCanvas(p.png);
-                  return canvas ? { name: p.name, canvas } : null;
-                }),
-              )
-            ).filter((x): x is { name: string; canvas: HTMLCanvasElement } => x !== null)
-          : undefined,
+        props: await (async () => {
+          const props = r.props;
+          if (!props) return undefined;
+          const out: StagePropAsset[] = [];
+          for (const p of props) {
+            const canvas = await blobToCanvas(p.png);
+            if (canvas) out.push({ name: p.name, canvas, inf: p.inf, mirrored: p.mirrored });
+          }
+          return out;
+        })(),
       })),
     );
   } catch {

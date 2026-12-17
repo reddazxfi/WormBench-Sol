@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FolderOpen, Image as ImageIcon, Layers, Trash2, Upload, X } from 'lucide-react';
 import type { StageTheme } from '../../stage/types';
 import { isDesktopBuild } from '../../utils/modExporter';
-import { sliceWaGrassCanvas } from '../../utils/waAssets/sliceGrass';
-import { paintThemeSky } from '../../stage/render/backdropRenderer';
+import { renderStageBackdrop } from '../../stage/render/backdropRenderer';
 import {
   browseDesktopWaLevelFolder,
   loadDesktopWaLevel,
@@ -24,6 +23,9 @@ interface StageThemeModalProps {
   waIconCount: number;
 }
 
+const SWATCH_W = 180;
+const SWATCH_H = 96;
+
 const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const hasRealArt = !!(
@@ -33,11 +35,13 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
     theme.frontSheet ||
     theme.mapCanvas ||
     theme.terrainTile ||
-    theme.grassStrip
+    theme.grassStrip ||
+    (theme.props && theme.props.length > 0)
   );
+  const isBuiltin = theme.source === 'builtin';
 
   useEffect(() => {
-    if (!hasRealArt) return;
+    if (isBuiltin || !hasRealArt) return;
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -46,64 +50,31 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
     const H = canvas.height;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
+    // Render the actual stage backdrop into an offscreen buffer, then scale it
+    // down to the swatch. This keeps the swatch faithful to the live stage:
+    // same layer order, cell dimensions, prop placement, curved ceiling and
+    // WA grass fringe, without duplicating any of that logic here.
+    const off = document.createElement('canvas');
+    off.width = W;
+    off.height = H;
+    const offCtx = off.getContext('2d');
+    if (!offCtx) return;
+    const thumb = { cx: 640, cy: 320, zoom: W / 1280 };
+    renderStageBackdrop(offCtx, theme, {
+      showWall: false,
+      ambientTick: 0,
+      craters: [],
+      cam: thumb,
+      viewW: W,
+      viewH: H,
+    });
+    ctx.drawImage(off, 0, 0);
+  }, [hasRealArt, isBuiltin, theme]);
 
-    paintThemeSky(ctx, theme, W, H);
-
-    const layerBottom = Math.round(H * 0.9);
-    for (const layer of [
-      { sheet: theme.backdropSheet, frames: theme.backdropFrames },
-      { sheet: theme.back2Sheet, frames: theme.back2Frames },
-      { sheet: theme.frontSheet, frames: theme.frontFrames },
-    ]) {
-      if (!layer.sheet || !layer.frames || layer.frames.length === 0) continue;
-      const frame = layer.frames[0];
-      const fit = W / 640;
-      const dw = frame.w * fit;
-      const dh = frame.h * fit;
-      const top = layerBottom - dh;
-      for (let bx = 0; bx < W; bx += dw) {
-        ctx.drawImage(layer.sheet, frame.x, frame.y, frame.w, frame.h, bx, top, dw, dh);
-      }
-    }
-
-    if (theme.mapCanvas && theme.mapCanvas.width > 0) {
-      const fit = Math.min(W / theme.mapCanvas.width, H / theme.mapCanvas.height);
-      const dw = theme.mapCanvas.width * fit;
-      const dh = theme.mapCanvas.height * fit;
-      ctx.drawImage(theme.mapCanvas, (W - dw) / 2, H - dh, dw, dh);
-      return;
-    }
-
-    const landY = Math.round(H * 0.62);
-    if (theme.terrainTile && theme.terrainTile.width > 0) {
-      const pat = ctx.createPattern(theme.terrainTile, 'repeat');
-      if (pat) {
-        ctx.fillStyle = pat;
-        ctx.fillRect(0, landY, W, H - landY);
-      }
-    } else {
-      ctx.fillStyle = theme.terrainColor ?? '#1f375c';
-      ctx.fillRect(0, landY, W, H - landY);
-    }
-
-    if (theme.grassStrip) {
-      const sliced = sliceWaGrassCanvas(theme.grassStrip);
-      const tile = sliced.top;
-      const drawY = Math.round(landY - sliced.topOffset);
-      for (let gx = 0; gx < W; gx += tile.width) {
-        const dw = Math.min(tile.width, W - gx);
-        ctx.drawImage(tile, 0, 0, dw, tile.height, gx, drawY, dw, tile.height);
-      }
-    } else if (theme.terrainCrustColor) {
-      ctx.fillStyle = theme.terrainCrustColor;
-      ctx.fillRect(0, landY, W, 3);
-    }
-  }, [hasRealArt, theme]);
-
-  if (!hasRealArt) {
+  if (isBuiltin || !hasRealArt) {
     return (
       <div
-        className="relative h-16 w-full overflow-hidden"
+        className={`relative w-full overflow-hidden ${isBuiltin ? 'h-16' : 'h-[96px]'}`}
         style={{
           background: `linear-gradient(to bottom, ${theme.skyTop ?? '#071222'}, ${theme.skyBottom ?? '#152c4e'})`,
         }}
@@ -123,9 +94,9 @@ const ThemeSwatchCanvas: React.FC<{ theme: StageTheme }> = ({ theme }) => {
   return (
     <canvas
       ref={ref}
-      width={180}
-      height={64}
-      className="block h-16 w-full object-cover"
+      width={SWATCH_W}
+      height={SWATCH_H}
+      className="block h-[96px] w-full object-cover"
       style={{ imageRendering: 'pixelated' }}
     />
   );

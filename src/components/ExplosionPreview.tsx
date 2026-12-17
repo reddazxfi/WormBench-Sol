@@ -133,9 +133,17 @@ function parseHex(color: string): { r: number; g: number; b: number } {
 
 interface ExplosionPreviewProps {
   config: ExplosionEffectConfig;
+  /** The weapon bursts into clusters, so the preview can show the split. */
+  hasClusters?: boolean;
+  /** Beam impact: one burst at the impact point, never a cluster split. */
+  isBeam?: boolean;
 }
 
-export function ExplosionPreview({ config }: ExplosionPreviewProps) {
+export function ExplosionPreview({
+  config,
+  hasClusters = false,
+  isBeam = false,
+}: ExplosionPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
@@ -147,8 +155,12 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
   const [sheets, setSheets] = useState<Record<string, HTMLImageElement>>({});
   const [frozenWormImg, setFrozenWormImg] = useState<HTMLImageElement | null>(null);
   const configKey = JSON.stringify(config);
+  const target = isBeam ? 'main' : (config.target ?? 'all');
+  const showSplit = !isBeam && hasClusters;
   const live = Math.max(1, Math.round(config.live));
-  const total = live + 14;
+  // Cluster bits fan out for 22 frames, then each bit plays the full burst.
+  const activeSpan = showSplit ? 22 + live : live;
+  const total = activeSpan + 14;
 
   // The SDK's own art, loaded once.
   useEffect(() => {
@@ -182,7 +194,7 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
   // envelope and its smoke have finished.
   useEffect(() => {
     setFrame(0);
-  }, [configKey, replay]);
+  }, [configKey, replay, hasClusters, isBeam]);
 
   useEffect(() => {
     if (!playing) return;
@@ -256,44 +268,23 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
     const cx = width / 2;
     const cy = height / 2;
     const seed = 1337 + replay * 7919;
-    const age = Math.min(frame, live + 1);
     const fade = burstFade(config);
     const duration = Math.max(1, Math.round(config.duration));
     const rbMode = config.rebuffer ? (config.rebufferMode ?? 'px') : 'none';
     const rebufferAt = Math.max(2, Math.round(config.rebufferAt ?? 16));
-    const rebuffered = rbMode !== 'none' && age >= rebufferAt;
-    const noise = rebuffered ? Math.max(1.8, config.noise * 1.6) : config.noise;
-    const activeHex = config.rainbow ? rainbowHex(age) : config.color;
-    const color = parseHex(activeHex);
-    const getTinted = (key: keyof typeof SHEETS, hex = activeHex): HTMLCanvasElement | undefined => {
- if (hex === config.color) return tinted[key];
- const raw = sheets[key];
- if (!raw) return tinted[key];
- const norm = quantizeTintHex(hex);
- const cacheKey = `${key}|${norm}`;
- const cache = dynamicTintCacheRef.current;
- let hit = getCachedCanvas(cache, cacheKey);
- if (!hit) {
- hit = setCachedCanvas(cache, cacheKey, tintedSheet(raw, norm));
- }
- return hit;
-};
-    let timer = age * fade;
-    let flashBoost = 0;
-    if (rebuffered) {
-      if (rbMode === 'pulse') {
-        timer = (age - rebufferAt) * Math.max(0.1, Math.abs(fade) || 0.65);
-        flashBoost = Math.max(0, 0.45 - (age - rebufferAt) * 0.1);
-      } else if (rbMode === 'flash') {
-        timer = age * fade;
-        flashBoost = Math.max(0, 0.65 - (age - rebufferAt) * 0.1);
-      } else {
-        timer = rebufferAt * fade + (age - rebufferAt) * -0.85;
+    const getTinted = (key: keyof typeof SHEETS, hex: string): HTMLCanvasElement | undefined => {
+      if (hex === config.color) return tinted[key];
+      const raw = sheets[key];
+      if (!raw) return tinted[key];
+      const norm = quantizeTintHex(hex);
+      const cacheKey = `${key}|${norm}`;
+      const cache = dynamicTintCacheRef.current;
+      let hit = getCachedCanvas(cache, cacheKey);
+      if (!hit) {
+        hit = setCachedCanvas(cache, cacheKey, tintedSheet(raw, norm));
       }
-    }
-    const progress = clamp01(timer / duration);
-    const env = 1 - progress;
-    const envDraw = clamp01(env + flashBoost);
+      return hit;
+    };
 
     /** One ribbon pass: a textured quad per polygon edge, additive. */
     const ribbon = (
@@ -351,143 +342,225 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
       ctx.restore();
     }
 
-    // Smoke lives under the ring, as the SDK draws it first.
-    if (config.smoke && age <= live) {
-      const particles = smokeParticles(seed, color.r, color.g, color.b);
-      const drag = 0.1;
-      const cloud = getTinted('cloud');
-      for (const particle of particles) {
-        if (age >= particle.life) continue;
-        const travel = (1 - Math.pow(1 - drag, age)) / drag;
-        const px = cx + (particle.x + particle.vx * travel) * scale;
-        const py = cy + (particle.y + particle.vy * travel) * scale;
-        const alpha = 1 - age / particle.life;
-        const size = Math.max(2, particle.size * scale);
-        if (cloud) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = alpha * 0.55;
-          ctx.drawImage(cloud, px - size / 2, py - size / 2, size, size);
-          ctx.globalAlpha = 1;
+    /** The split pop: a quick grey ring where a part bursts without the effect. */
+    const drawSplitPopAt = (px: number, py: number, popFrame: number) => {
+      if (popFrame < 0 || popFrame > 10) return;
+      const p = popFrame / 10;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = `rgba(203, 213, 225, ${(1 - p) * 0.55})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, (5 + p * 14) * Math.max(0.5, scale), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    /** Draws one complete burst (smoke, ring, lens, centre glow) at (bx, by). */
+    const drawBurstAt = (bx: number, by: number, burstFrame: number, burstSeed: number) => {
+      if (burstFrame < 0) return;
+      const age = Math.min(burstFrame, live + 1);
+      const rebuffered = rbMode !== 'none' && age >= rebufferAt;
+      const noise = rebuffered ? Math.max(1.8, config.noise * 1.6) : config.noise;
+      const activeHex = config.rainbow ? rainbowHex(age) : config.color;
+      const color = parseHex(activeHex);
+      let timer = age * fade;
+      let flashBoost = 0;
+      if (rebuffered) {
+        if (rbMode === 'pulse') {
+          timer = (age - rebufferAt) * Math.max(0.1, Math.abs(fade) || 0.65);
+          flashBoost = Math.max(0, 0.45 - (age - rebufferAt) * 0.1);
+        } else if (rbMode === 'flash') {
+          timer = age * fade;
+          flashBoost = Math.max(0, 0.65 - (age - rebufferAt) * 0.1);
         } else {
-          const gradient = ctx.createRadialGradient(px, py, 1, px, py, size / 2);
-          gradient.addColorStop(0, rgba(particle.r, particle.g, particle.b, alpha * 0.5));
-          gradient.addColorStop(1, rgba(particle.r, particle.g, particle.b, 0));
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = gradient;
-          ctx.beginPath();
-          ctx.arc(px, py, size / 2, 0, Math.PI * 2);
-          ctx.fill();
+          timer = rebufferAt * fade + (age - rebufferAt) * -0.85;
         }
       }
-    }
+      const progress = clamp01(timer / duration);
+      const env = 1 - progress;
+      const envDraw = clamp01(env + flashBoost);
 
-    if (frame <= live && env > 0) {
-      const currentRadius = radius * (1 + grow * progress);
-      const shape = config.shape ?? 'ring';
-      const isStar = shape === 'star' || shape === 'spin_star';
-      const starPts = Math.max(3, Math.min(12, Math.round(config.starPoints ?? 5)));
-      const spin = config.spin ?? 0.16;
-      const rot = shape === 'spin_star' ? age * spin : 0;
-      let segments = segCount(config.segments, radius, rebuffered ? 1.3 : 1.2);
-      if (isStar && segments < starPts * 4) segments = Math.min(255, starPts * 4);
-      const epoch = rebuffered ? rebufferAt + Math.floor((age - rebufferAt) / 3) : Math.floor(age / 3);
-      const noiseValues: number[] = [];
-      for (let i = 0; i <= segments; i += 1) {
-        noiseValues.push(randRange(seed, epoch, i, -1, 1));
+      // Smoke lives under the ring, as the SDK draws it first.
+      if (config.smoke && age <= live) {
+        const particles = smokeParticles(burstSeed, color.r, color.g, color.b);
+        const drag = 0.1;
+        const cloud = getTinted('cloud', activeHex);
+        for (const particle of particles) {
+          if (age >= particle.life) continue;
+          const travel = (1 - Math.pow(1 - drag, age)) / drag;
+          const px = bx + (particle.x + particle.vx * travel) * scale;
+          const py = by + (particle.y + particle.vy * travel) * scale;
+          const alpha = 1 - age / particle.life;
+          const size = Math.max(2, particle.size * scale);
+          if (cloud) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = alpha * 0.55;
+            ctx.drawImage(cloud, px - size / 2, py - size / 2, size, size);
+            ctx.globalAlpha = 1;
+          } else {
+            const gradient = ctx.createRadialGradient(px, py, 1, px, py, size / 2);
+            gradient.addColorStop(0, rgba(particle.r, particle.g, particle.b, alpha * 0.5));
+            gradient.addColorStop(1, rgba(particle.r, particle.g, particle.b, 0));
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(px, py, size / 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
 
-      const ring = (lens: boolean): { x: number; y: number }[] => {
-        const points: { x: number; y: number }[] = [];
-        const rRot = lens ? -rot : rot;
+      if (burstFrame <= live && env > 0) {
+        const currentRadius = radius * (1 + grow * progress);
+        const shape = config.shape ?? 'ring';
+        const isStar = shape === 'star' || shape === 'spin_star';
+        const starPts = Math.max(3, Math.min(12, Math.round(config.starPoints ?? 5)));
+        const spin = config.spin ?? 0.16;
+        const rot = shape === 'spin_star' ? age * spin : 0;
+        let segments = segCount(config.segments, radius, rebuffered ? 1.3 : 1.2);
+        if (isStar && segments < starPts * 4) segments = Math.min(255, starPts * 4);
+        const epoch = rebuffered ? rebufferAt + Math.floor((age - rebufferAt) / 3) : Math.floor(age / 3);
+        const noiseValues: number[] = [];
         for (let i = 0; i <= segments; i += 1) {
-          const angle = (i / segments) * Math.PI * 2;
-          const jitter = (noiseValues[i % noiseValues.length] ?? 0) * currentRadius * 0.08 * noise;
-          const starMul = isStar ? 1 + 0.38 * Math.cos(angle * starPts) : 1;
-          const rx = lens
-            ? isStar
-              ? currentRadius * 0.68 * starMul + jitter
-              : currentRadius * ellipseX + jitter
-            : currentRadius * starMul + jitter;
-          const ry = lens
-            ? isStar
-              ? currentRadius * 0.68 * starMul + jitter
-              : currentRadius * ellipseY + jitter
-            : currentRadius * starMul + jitter;
-          const aa = angle + rRot;
-          points.push({ x: cx + Math.cos(aa) * rx * scale, y: cy + Math.sin(aa) * ry * scale });
+          noiseValues.push(randRange(burstSeed, epoch, i, -1, 1));
         }
-        return points;
-      };
 
-      const style = config.style ?? 'classic';
-      if (shape !== 'none') {
-        const beamSheet =
-          style === 'soft'
-            ? getTinted('beam_soft') ?? getTinted('beam')
-            : style === 'plasma'
-              ? getTinted('beam_plasma') ?? getTinted('beam')
-              : getTinted('beam');
-        const glowSheet =
-          style === 'soft'
-            ? getTinted('glow_soft') ?? getTinted('glow')
-            : style === 'plasma'
-              ? getTinted('glow_plasma') ?? getTinted('glow')
-              : getTinted('glow');
+        const ring = (lens: boolean): { x: number; y: number }[] => {
+          const points: { x: number; y: number }[] = [];
+          const rRot = lens ? -rot : rot;
+          for (let i = 0; i <= segments; i += 1) {
+            const angle = (i / segments) * Math.PI * 2;
+            const jitter = (noiseValues[i % noiseValues.length] ?? 0) * currentRadius * 0.08 * noise;
+            const starMul = isStar ? 1 + 0.38 * Math.cos(angle * starPts) : 1;
+            const rx = lens
+              ? isStar
+                ? currentRadius * 0.68 * starMul + jitter
+                : currentRadius * ellipseX + jitter
+              : currentRadius * starMul + jitter;
+            const ry = lens
+              ? isStar
+                ? currentRadius * 0.68 * starMul + jitter
+                : currentRadius * ellipseY + jitter
+              : currentRadius * starMul + jitter;
+            const aa = angle + rRot;
+            points.push({ x: bx + Math.cos(aa) * rx * scale, y: by + Math.sin(aa) * ry * scale });
+          }
+          return points;
+        };
 
-        const thickness = Math.max(0.5, config.thickness);
-        const core = config.core && config.core > 0 ? Math.max(2.5, config.core) : 0;
-        const half = core > 0 ? Math.max(core * env, 1.25) : Math.max(0.9 * thickness * env, 1.8);
-        const lensHalf = core > 0 ? Math.max(core * env, 1.25) : Math.max(thickness * env, 1.4);
-        const ringPoints = ring(false);
-        const lensPoints = ring(true);
-        ribbon(ringPoints, beamSheet, 2 * half * scale, envDraw);
-        ribbon(ringPoints, glowSheet, 2 * thickness * env * scale, envDraw);
-        ribbon(lensPoints, beamSheet, 2 * lensHalf * scale, envDraw);
-        ribbon(lensPoints, glowSheet, 2 * thickness * env * scale, envDraw);
-      }
+        const style = config.style ?? 'classic';
+        if (shape !== 'none') {
+          const beamSheet =
+            style === 'soft'
+              ? getTinted('beam_soft', activeHex) ?? getTinted('beam', activeHex)
+              : style === 'plasma'
+                ? getTinted('beam_plasma', activeHex) ?? getTinted('beam', activeHex)
+                : getTinted('beam', activeHex);
+          const glowSheet =
+            style === 'soft'
+              ? getTinted('glow_soft', activeHex) ?? getTinted('glow', activeHex)
+              : style === 'plasma'
+                ? getTinted('glow_plasma', activeHex) ?? getTinted('glow', activeHex)
+                : getTinted('glow', activeHex);
 
-      const glowCfg = config.centerGlow
-        ? config.centerGlow
-        : isStar
-          ? {
-              shape: shape as 'star' | 'spin_star',
-              scale: 2.1,
-              expand: 1.0,
-              spin,
-              inner: true,
-            }
-          : undefined;
-      if (glowCfg && glowCfg.shape !== 'none') {
-        const glowKey = glowCfg.shape === 'orb' ? 'orb' : 'star';
-        const rawGlow = sheets[glowKey];
-        const glowColor = glowCfg.color && glowCfg.color.trim() ? glowCfg.color.trim() : activeHex;
-        const tintedGlow = getTinted(glowKey, glowColor);
-        if (tintedGlow && rawGlow) {
-          const glowScale = Math.max(0.1, glowCfg.scale ?? 2.1);
-          const glowExpand = Math.max(0, glowCfg.expand ?? 1.0);
-          const glowRadius = radius * (1 + grow * progress * glowExpand);
-          const glowSz = glowRadius * glowScale * scale;
-          const glowSpin = glowCfg.spin ?? spin;
-          const glowRot = glowCfg.shape === 'spin_star' ? age * glowSpin : 0;
+          const thickness = Math.max(0.5, config.thickness);
+          const core = config.core && config.core > 0 ? Math.max(2.5, config.core) : 0;
+          const half = core > 0 ? Math.max(core * env, 1.25) : Math.max(0.9 * thickness * env, 1.8);
+          const lensHalf = core > 0 ? Math.max(core * env, 1.25) : Math.max(thickness * env, 1.4);
+          const ringPoints = ring(false);
+          const lensPoints = ring(true);
+          ribbon(ringPoints, beamSheet, 2 * half * scale, envDraw);
+          ribbon(ringPoints, glowSheet, 2 * thickness * env * scale, envDraw);
+          ribbon(lensPoints, beamSheet, 2 * lensHalf * scale, envDraw);
+          ribbon(lensPoints, glowSheet, 2 * thickness * env * scale, envDraw);
+        }
 
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.translate(cx, cy);
-          ctx.rotate(glowRot);
-          ctx.globalAlpha = Math.min(1, envDraw * 0.9);
-          ctx.drawImage(tintedGlow, -glowSz / 2, -glowSz / 2, glowSz, glowSz);
-          ctx.restore();
+        const glowCfg = config.centerGlow
+          ? config.centerGlow
+          : isStar
+            ? {
+                shape: shape as 'star' | 'spin_star',
+                scale: 2.1,
+                expand: 1.0,
+                spin,
+                inner: true,
+              }
+            : undefined;
+        if (glowCfg && glowCfg.shape !== 'none') {
+          const glowKey = glowCfg.shape === 'orb' ? 'orb' : 'star';
+          const rawGlow = sheets[glowKey];
+          const glowColor = glowCfg.color && glowCfg.color.trim() ? glowCfg.color.trim() : activeHex;
+          const tintedGlow = getTinted(glowKey, glowColor);
+          if (tintedGlow && rawGlow) {
+            const glowScale = Math.max(0.1, glowCfg.scale ?? 2.1);
+            const glowExpand = Math.max(0, glowCfg.expand ?? 1.0);
+            const glowRadius = radius * (1 + grow * progress * glowExpand);
+            const glowSz = glowRadius * glowScale * scale;
+            const glowSpin = glowCfg.spin ?? spin;
+            const glowRot = glowCfg.shape === 'spin_star' ? age * glowSpin : 0;
 
-          if (glowCfg.inner ?? true) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            ctx.translate(cx, cy);
-            ctx.rotate(-glowRot * 1.3);
-            ctx.globalAlpha = Math.min(1, envDraw * 0.8);
-            const innerSz = glowSz * 0.5;
-            ctx.drawImage(rawGlow, -innerSz / 2, -innerSz / 2, innerSz, innerSz);
+            ctx.translate(bx, by);
+            ctx.rotate(glowRot);
+            ctx.globalAlpha = Math.min(1, envDraw * 0.9);
+            ctx.drawImage(tintedGlow, -glowSz / 2, -glowSz / 2, glowSz, glowSz);
             ctx.restore();
+
+            if (glowCfg.inner ?? true) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.translate(bx, by);
+              ctx.rotate(-glowRot * 1.3);
+              ctx.globalAlpha = Math.min(1, envDraw * 0.8);
+              const innerSz = glowSz * 0.5;
+              ctx.drawImage(rawGlow, -innerSz / 2, -innerSz / 2, innerSz, innerSz);
+              ctx.restore();
+            }
           }
+        }
+      }
+    };
+
+    if (!showSplit) {
+      drawBurstAt(cx, cy, frame, seed);
+    } else {
+      // `target === 'bit'` leaves the round untouched (just the split pop) and
+      // bursts only the fragments; `main` is the other way round; `all` does both.
+      if (target !== 'bit') {
+        drawBurstAt(cx, cy, frame, seed);
+      } else {
+        drawSplitPopAt(cx, cy, frame);
+      }
+      const bitSpecs = [
+        { dx: -Math.min(130, width * 0.25), dy: Math.min(54, height * 0.23), arcH: 34, landFrame: 14 },
+        { dx: Math.min(125, width * 0.24), dy: Math.min(48, height * 0.21), arcH: 42, landFrame: 18 },
+        { dx: Math.min(28, width * 0.06), dy: -Math.min(52, height * 0.22), arcH: 26, landFrame: 22 },
+        { dx: -Math.min(86, width * 0.17), dy: -Math.min(42, height * 0.18), arcH: 30, landFrame: 20 },
+      ];
+      for (let i = 0; i < bitSpecs.length; i += 1) {
+        const spec = bitSpecs[i];
+        const bx = Math.max(38, Math.min(width - 38, cx + spec.dx));
+        const by = Math.max(38, Math.min(height - 34, cy + spec.dy));
+        if (frame < spec.landFrame) {
+          const u = frame / spec.landFrame;
+          const px = cx + (bx - cx) * u;
+          const py = cy + (by - cy) * u - Math.sin(u * Math.PI) * spec.arcH;
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = target !== 'main' ? '#ffffff' : 'rgba(226, 232, 240, 0.75)';
+          ctx.beginPath();
+          ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = target !== 'main' ? config.color || '#ffffff' : 'rgba(148, 163, 184, 0.7)';
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.restore();
+        } else if (target !== 'main') {
+          drawBurstAt(bx, by, frame - spec.landFrame, seed + (i + 1) * 101);
+        } else {
+          drawSplitPopAt(bx, by, frame - spec.landFrame);
         }
       }
     }
@@ -508,7 +581,19 @@ export function ExplosionPreview({ config }: ExplosionPreviewProps) {
     if (zoom === 'fit') {
       ctx.fillText(`${scale.toFixed(2)}×`, 10, height - 24);
     }
-  }, [frame, configKey, replay, live, config, total, tinted, zoom, showWormRef, frozenWormImg]);
+    if (showSplit) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
+      ctx.fillText(
+        target === 'bit'
+          ? 'cluster bits only'
+          : target === 'main'
+            ? 'main round only'
+            : 'main + cluster bits',
+        10,
+        18,
+      );
+    }
+  }, [frame, configKey, replay, live, config, total, tinted, zoom, showWormRef, frozenWormImg, hasClusters, isBeam, target, showSplit]);
 
   return (
     <div className="space-y-2">

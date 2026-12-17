@@ -24,6 +24,56 @@ function trailNoiseAt(idx: number): number {
 
 interface RibbonTrailPreviewProps {
   config: RibbonTrailConfig;
+  /** The weapon bursts into clusters, so the preview can show the split. */
+  hasClusters?: boolean;
+  /** The flight builder gives its fragments the `bit` role (`sb.role`). */
+  bitIdentity?: boolean;
+}
+
+interface Pos {
+  nx: number;
+  ny: number;
+}
+
+const SINGLE_FLIGHT = 72;
+const SPLIT_TICK = 34;
+const CLUSTER_BITS = [
+  { endX: 0.24, endY: 0.80, arcH: 0.14, flight: 38 },
+  { endX: 0.58, endY: 0.82, arcH: 0.19, flight: 42 },
+  { endX: 0.76, endY: 0.77, arcH: 0.22, flight: 46 },
+  { endX: 0.89, endY: 0.68, arcH: 0.17, flight: 50 },
+] as const;
+
+function singlePosAt(f: number): Pos {
+  const u = Math.min(1, Math.max(0, f / SINGLE_FLIGHT));
+  // Smooth ballistic arc from bottom-left launch to mid-right impact
+  return {
+    nx: 0.1 + u * 0.8,
+    ny: 0.78 - Math.sin(u * Math.PI) * 0.56 - u * 0.08,
+  };
+}
+
+function splitMainPosAt(f: number): Pos {
+  const u = Math.min(1, Math.max(0, f / SPLIT_TICK));
+  return {
+    nx: 0.1 + u * 0.36,
+    ny: 0.78 - 0.48 * u - Math.sin(u * Math.PI) * 0.18,
+  };
+}
+
+function splitBitPosAt(bit: (typeof CLUSTER_BITS)[number], bf: number): Pos {
+  const u = Math.min(1, Math.max(0, bf / bit.flight));
+  return {
+    nx: 0.46 + (bit.endX - 0.46) * u,
+    ny: 0.30 + (bit.endY - 0.30) * u - Math.sin(u * Math.PI) * bit.arcH,
+  };
+}
+
+interface BitState {
+  points: Pos[];
+  headPos: Pos;
+  inFlight: boolean;
+  postLandingTick: number;
 }
 
 /**
@@ -36,8 +86,19 @@ interface RibbonTrailPreviewProps {
  * lands standing still does: it gets no further missile frame, so the tail is
  * all that is left to animate. It posts one point every `vanish` frames so the
  * retract follows the module's own `trail.remaining`.
+ *
+ * A cluster weapon splits at `SPLIT_TICK` into four bits that fan out from the
+ * split point. The `target` choice decides which parts actually get a ribbon:
+ * bits need the flight builder's bit role to be recognised (`bitIdentity`);
+ * `Every Part` trails both, `Main Round` only the round, and `Cluster Bits`
+ * only the fragments. Without the builder and `Cluster Bits` nothing is
+ * trailed, which is what the generator emits.
  */
-export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
+export function RibbonTrailPreview({
+  config,
+  hasClusters = false,
+  bitIdentity = false,
+}: RibbonTrailPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [showWormRef, setShowWormRef] = useState(true);
@@ -49,10 +110,18 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
   const maxPts = Math.max(2, Math.min(64, Math.round(config.max || 12)));
   const every = Math.max(1, Math.min(10, Math.round(config.every || 2)));
   const vanish = Math.max(1, Math.min(10, Math.round(config.vanish || 2)));
+  const target = config.target ?? 'main';
+  const showSplit = hasClusters;
+  const mainTrailed = target !== 'bit';
+  // `Every Part` trails any missile (no role check); `Cluster Bits` only runs
+  // when the builder can tell a frag from the round.
+  const bitsTrailed = showSplit && (target === 'all' || (target === 'bit' && bitIdentity));
+  const anyTrail = showSplit ? mainTrailed || bitsTrailed : mainTrailed;
 
   // Flight runs 72 ticks (~1.44s at 50 Hz), then the tail sheds point by point.
+  // With clusters it is the split plus the longest bit flight (84 ticks).
   // A number box can hold `0.5`, and rounding that up would shed at half speed.
-  const flightTicks = 72;
+  const flightTicks = showSplit ? SPLIT_TICK + 50 : SINGLE_FLIGHT;
   const totalTicks = flightTicks + Math.ceil(maxPts * Math.max(1, vanish)) + 18;
 
   useEffect(() => {
@@ -84,7 +153,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
 
   useEffect(() => {
     setTick(0);
-  }, [config.max, config.every, config.vanish, replay]);
+  }, [config.max, config.every, config.vanish, config.target, hasClusters, bitIdentity, replay]);
 
   useEffect(() => {
     if (!playing) return;
@@ -103,42 +172,65 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
   }, [sheets, config.color]);
 
   // Precompute current live/fading point list from 0..tick using exact trail.lua cadence.
-  const { points, headPos, inFlight } = useMemo(() => {
-    const pts: { nx: number; ny: number }[] = [];
-    const posAt = (f: number) => {
-      const u = Math.min(1, Math.max(0, f / flightTicks));
-      // Smooth ballistic arc from bottom-left launch to mid-right impact
+  const { mainPoints, mainHeadPos, mainInFlight, bitStates } = useMemo<{
+    mainPoints: Pos[];
+    mainHeadPos: Pos;
+    mainInFlight: boolean;
+    bitStates: BitState[];
+  }>(() => {
+    const sampleTrail = (
+      localTick: number,
+      endTick: number,
+      enabled: boolean,
+      posAt: (f: number) => Pos,
+    ): Pos[] => {
+      const pts: Pos[] = [];
+      if (!enabled || localTick <= 0) return pts;
+      const simEnd = Math.min(localTick, endTick);
+      for (let f = 1; f <= simEnd; f += 1) {
+        if (f % every === 0) {
+          pts.push(posAt(f));
+          if (pts.length > maxPts) pts.shift();
+        }
+      }
+      if (localTick > endTick) {
+        const shed = Math.floor((localTick - endTick) / Math.max(1, vanish));
+        for (let s = 0; s < shed && pts.length > 0; s += 1) {
+          pts.shift();
+        }
+      }
+      return pts;
+    };
+
+    if (!showSplit) {
+      const pts = sampleTrail(tick, SINGLE_FLIGHT, mainTrailed, singlePosAt);
       return {
-        nx: 0.1 + u * 0.8,
-        ny: 0.78 - Math.sin(u * Math.PI) * 0.56 - u * 0.08,
+        mainPoints: pts,
+        mainHeadPos: tick <= SINGLE_FLIGHT ? singlePosAt(tick) : singlePosAt(SINGLE_FLIGHT),
+        mainInFlight: tick <= SINGLE_FLIGHT,
+        bitStates: [],
       };
-    };
-
-    const simEnd = Math.min(tick, flightTicks);
-    for (let f = 1; f <= simEnd; f += 1) {
-      if (f % every === 0) {
-        pts.push(posAt(f));
-        if (pts.length > maxPts) pts.shift();
-      }
     }
 
-    if (tick > flightTicks) {
-      // The same arithmetic as `trail.remaining(t, now)`: one point per
-      // `vanish` frames from the oldest end, and a fractional `vanish` counts
-      // up rather than down, so the tail never retracts faster than asked.
-      const post = tick - flightTicks;
-      const shed = Math.floor(post / Math.max(1, vanish));
-      for (let s = 0; s < shed && pts.length > 0; s += 1) {
-        pts.shift();
-      }
-    }
-
+    const mPts = sampleTrail(tick, SPLIT_TICK, mainTrailed, splitMainPosAt);
+    const bf = tick - SPLIT_TICK;
+    const bits: BitState[] = CLUSTER_BITS.map((bit) => {
+      const bPts =
+        bf > 0 ? sampleTrail(bf, bit.flight, bitsTrailed, (f) => splitBitPosAt(bit, f)) : [];
+      return {
+        points: bPts,
+        headPos: splitBitPosAt(bit, Math.max(0, Math.min(bf, bit.flight))),
+        inFlight: bf > 0 && bf <= bit.flight,
+        postLandingTick: bf - bit.flight,
+      };
+    });
     return {
-      points: pts,
-      headPos: tick <= flightTicks ? posAt(tick) : posAt(flightTicks),
-      inFlight: tick <= flightTicks,
+      mainPoints: mPts,
+      mainHeadPos: splitMainPosAt(Math.min(tick, SPLIT_TICK)),
+      mainInFlight: tick <= SPLIT_TICK,
+      bitStates: bits,
     };
-  }, [tick, maxPts, every, vanish]);
+  }, [tick, maxPts, every, vanish, showSplit, mainTrailed, bitsTrailed]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -179,20 +271,44 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
       ctx.stroke();
     }
 
-    // Subtle trajectory guide dotted arc
+    // Subtle trajectory guide dotted arc(s)
     ctx.save();
     ctx.setLineDash([3, 5]);
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i += 1) {
-      const u = i / 40;
-      const gx = (0.1 + u * 0.8) * width;
-      const gy = (0.78 - Math.sin(u * Math.PI) * 0.56 - u * 0.08) * height;
-      if (i === 0) ctx.moveTo(gx, gy);
-      else ctx.lineTo(gx, gy);
+    if (!showSplit) {
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i += 1) {
+        const pt = singlePosAt((i / 40) * SINGLE_FLIGHT);
+        const gx = pt.nx * width;
+        const gy = pt.ny * height;
+        if (i === 0) ctx.moveTo(gx, gy);
+        else ctx.lineTo(gx, gy);
+      }
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i += 1) {
+        const pt = splitMainPosAt((i / 24) * SPLIT_TICK);
+        const gx = pt.nx * width;
+        const gy = pt.ny * height;
+        if (i === 0) ctx.moveTo(gx, gy);
+        else ctx.lineTo(gx, gy);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      for (const bit of CLUSTER_BITS) {
+        ctx.beginPath();
+        for (let i = 0; i <= 20; i += 1) {
+          const pt = splitBitPosAt(bit, (i / 20) * bit.flight);
+          const gx = pt.nx * width;
+          const gy = pt.ny * height;
+          if (i === 0) ctx.moveTo(gx, gy);
+          else ctx.lineTo(gx, gy);
+        }
+        ctx.stroke();
+      }
     }
-    ctx.stroke();
     ctx.restore();
 
     // Scale reference worm in bottom-right corner
@@ -210,20 +326,19 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
       ctx.restore();
     }
 
-    const rawPts = points.map((p) => ({ x: p.nx * width, y: p.ny * height }));
     const mode = config.mode ?? 'electric';
     const noiseAmp = Math.max(0, Number(config.noise) || 0);
 
-    const displaced = (sign: number) =>
+    const displaced = (rawPts: { x: number; y: number }[], sign: number, phaseOffset: number) =>
       rawPts.map((pt, i) => {
         const n = rawPts.length;
         const f = Math.max(0.1, (i + 1) / (n + 1));
         let disp = 0;
         if (mode === 'wavy' || mode === 'helix') {
           const amp = noiseAmp > 0 ? noiseAmp : 6;
-          disp = Math.sin(f * 2.2 * Math.PI * 2 - tick * 0.28) * amp * sign * f;
+          disp = Math.sin(f * 2.2 * Math.PI * 2 - tick * 0.28 + phaseOffset) * amp * sign * f;
         } else if (mode !== 'straight' && noiseAmp > 0) {
-          disp = trailNoiseAt(i + Math.floor(tick / 2) * 7) * noiseAmp;
+          disp = trailNoiseAt(i + Math.floor(tick / 2) * 7 + phaseOffset * 13) * noiseAmp;
         }
         if (disp === 0) return pt;
         const a = rawPts[i - 1] ?? pt;
@@ -280,41 +395,90 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
           ? tinted.glow_plasma ?? tinted.glow
           : tinted.glow;
 
-    const strandA = displaced(1);
-    drawRibbonPass(strandA, beamSheet, coreW);
-    if (glowW > 0) drawRibbonPass(strandA, glowSheet, glowW);
-    if (mode === 'helix') {
-      const strandB = displaced(-1);
-      drawRibbonPass(strandB, beamSheet, coreW * 0.85);
-      if (glowW > 0) drawRibbonPass(strandB, glowSheet, glowW * 0.85);
+    const drawEntityTrail = (pts: Pos[], phaseOffset: number) => {
+      if (pts.length < 2) return;
+      const rawPts = pts.map((p) => ({ x: p.nx * width, y: p.ny * height }));
+      const strandA = displaced(rawPts, 1, phaseOffset);
+      drawRibbonPass(strandA, beamSheet, coreW);
+      if (glowW > 0) drawRibbonPass(strandA, glowSheet, glowW);
+      if (mode === 'helix') {
+        const strandB = displaced(rawPts, -1, phaseOffset);
+        drawRibbonPass(strandB, beamSheet, coreW * 0.85);
+        if (glowW > 0) drawRibbonPass(strandB, glowSheet, glowW * 0.85);
+      }
+    };
+
+    drawEntityTrail(mainPoints, 0);
+    for (let i = 0; i < bitStates.length; i += 1) {
+      drawEntityTrail(bitStates[i].points, i + 1);
     }
 
-    // Active projectile marker / impact flash
-    const hx = headPos.nx * width;
-    const hy = headPos.ny * height;
+    // Active projectile markers / impact flashes
+    const hx = mainHeadPos.nx * width;
+    const hy = mainHeadPos.ny * height;
     ctx.globalCompositeOperation = 'source-over';
-    if (inFlight) {
-      ctx.fillStyle = '#ffffff';
+    const mainEndTick = showSplit ? SPLIT_TICK : SINGLE_FLIGHT;
+    if (mainInFlight) {
+      ctx.fillStyle = mainTrailed ? '#ffffff' : 'rgba(226, 232, 240, 0.75)';
       ctx.beginPath();
-      ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+      ctx.arc(hx, hy, mainTrailed ? 3 : 2.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = config.color || '#ffffff';
+      ctx.strokeStyle = mainTrailed ? config.color || '#ffffff' : 'rgba(148, 163, 184, 0.7)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
-    } else if (tick <= flightTicks + 12) {
-      const p = (tick - flightTicks) / 12;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - p) * 0.7})`;
+    } else if (tick <= mainEndTick + 10) {
+      const p = (tick - mainEndTick) / 10;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - p) * (showSplit ? 0.55 : 0.7)})`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(hx, hy, 4 + p * 16, 0, Math.PI * 2);
+      ctx.arc(hx, hy, 4 + p * (showSplit ? 12 : 16), 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    for (const bit of bitStates) {
+      const bx = bit.headPos.nx * width;
+      const by = bit.headPos.ny * height;
+      if (bit.inFlight) {
+        ctx.fillStyle = bitsTrailed ? '#ffffff' : 'rgba(226, 232, 240, 0.75)';
+        ctx.beginPath();
+        ctx.arc(bx, by, bitsTrailed ? 2.5 : 2.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = bitsTrailed ? config.color || '#ffffff' : 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      } else if (bit.postLandingTick > 0 && bit.postLandingTick <= 10) {
+        const p = bit.postLandingTick / 10;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - p) * 0.65})`;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3 + p * 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    let statusLabel: string;
+    if (!showSplit) {
+      statusLabel = !mainTrailed ? 'no trail (needs clusters)' : mainInFlight ? 'in flight' : 'fading tail';
+    } else if (mainInFlight) {
+      statusLabel = mainTrailed ? 'main round trailed' : 'main round (no trail)';
+    } else if (tick <= flightTicks) {
+      if (bitsTrailed && mainTrailed) statusLabel = 'main + bits trailed';
+      else if (bitsTrailed) statusLabel = 'cluster bits trailed';
+      else if (mainTrailed) statusLabel = 'bits (no trail)';
+      else statusLabel = 'no trail (needs bit role)';
+    } else {
+      statusLabel = anyTrail ? 'fading tail' : 'no trail';
     }
 
     ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
     ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = 'left';
-    ctx.fillText(inFlight ? 'in flight' : 'fading tail', 10, height - 10);
-  }, [points, headPos, inFlight, tick, tinted, config.coreWidth, config.glowWidth, config.color, config.style, config.mode, config.noise, showWormRef, frozenWormImg]);
+    ctx.fillText(statusLabel, 10, height - 10);
+  }, [mainPoints, mainHeadPos, mainInFlight, bitStates, tick, showSplit, mainTrailed, bitsTrailed, anyTrail, target, flightTicks, tinted, config.coreWidth, config.glowWidth, config.color, config.style, config.mode, config.noise, showWormRef, frozenWormImg]);
+
+  const shownPts = showSplit
+    ? Math.max(mainPoints.length, ...bitStates.map((b) => b.points.length))
+    : mainPoints.length;
 
   return (
     <div className="space-y-2">
@@ -358,7 +522,7 @@ export function RibbonTrailPreview({ config }: RibbonTrailPreviewProps) {
         </div>
 
         <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 tabular-nums">
-          <Rich text="{points}/{max} pts · 50 Hz" vars={{ points: points.length, max: maxPts }} />
+          <Rich text="{points}/{max} pts · 50 Hz" vars={{ points: shownPts, max: maxPts }} />
         </span>
       </div>
     </div>

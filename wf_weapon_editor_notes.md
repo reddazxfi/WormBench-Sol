@@ -5847,3 +5847,10 @@ overrides. The stage draw path adds a ballistic dashed arc from the `wfws_firing
 - `importPack` no longer carries a bundled profile's file name into the pack, since a re-export would have no profile to name.
 - The test pack generator still writes its own profile: it is a fixture whose whole purpose is placing 97 tests in one match, not an app export.
 - Validated with `check_pack_roundtrip` (94 cases), `check_generator_edges`, `check_pack_fixture` (23 cases, byte identical), `check_mod_import` (97 weapons), `check_i18n --strict`, typecheck and build.
+
+### Cluster-bit preview parity
+
+- The generator half of cluster-bit targeting (`BIT_BOOM` tracking, `target` guards, `bit-explosion` own-output, import patterns) shipped in `54e3efd` and later work, but the preview half never landed; a Dec 2 GitHub Desktop stash still held it. Reimplemented on the reworked previews instead of applying the stash directly.
+- `RibbonTrailPreview` now reads `config.target` and takes `hasClusters` plus `bitIdentity` from `RibbonTrailCard`. A cluster weapon flies to a split point at tick 34 and fans out four bits over the next 38 to 50 ticks; `Main Round`, `Cluster Bits`, and `Every Part` trail only the parts the generated Lua would trail. `Cluster Bits` without the builder bit role draws no ribbon, matching the generator and the card warning. Each entity has its own tail sampling, landing pop, and phase-shifted noise.
+- `ExplosionPreview` now takes `hasClusters` and `isBeam`. The burst draw moved into `drawBurstAt(x, y, frame, seed)` so the split can burst bits at offset positions with their own seeds. `Applies To` maps to parity: `Main Round` bursts the centre and pops the bits, `Cluster Bits` pops the centre and bursts only the bits, `Every Part` bursts both; a beam impact stays a single burst at the centre. The current zoom, 1x pixel scale, worm reference and dynamic tint cache are unchanged.
+- `EffectsCards` derives `hasClusters` with the same `effectiveBurst` rule the generator uses (melee ghost excluded; `body.cluster` fallback for old saves).

@@ -94,6 +94,15 @@ export function supportsLaunchSound(project: WeaponProject): boolean {
   return project.fireType !== 'melee';
 }
 
+/**
+ * Mirrors `effectiveBurst === 'clusters'` in luaGenerator: the previews show
+ * the split only when the weapon actually bursts into cluster bits.
+ */
+function burstsIntoClusters(project: WeaponProject): boolean {
+  if (project.melee?.enabled) return false;
+  return (project.burst || (project.body.cluster ? 'clusters' : 'nothing')) === 'clusters';
+}
+
 /** Only a round WA flies has `wa.on.missile_frame` samples to tick against. */
 export function supportsIntervalSound(project: WeaponProject): boolean {
   if (project.canister) return false;
@@ -446,7 +455,7 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
             {(ribbon.target ?? 'main') === 'bit' && !bitIdentity && (
               <p className="mt-1.5 flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                {project.burst === 'clusters' ? (
+                {burstsIntoClusters(project) ? (
                   <>
 {__t("The flight builder is off, or it owns no cluster-bit art, so nothing can tell a frag from the round: this choice draws no ribbon. Choose Main Round or Every Part.")}
                     Part, or give the builder its bit role.
@@ -463,7 +472,11 @@ export function RibbonTrailCard({ project, onChange, hidePreview = false, onFocu
 
         {/* Live Action Canvas Column */}
         {!hidePreview ? (
-          <RibbonTrailPreview config={ribbon} />
+          <RibbonTrailPreview
+            config={ribbon}
+            hasClusters={burstsIntoClusters(project)}
+            bitIdentity={bitIdentity}
+          />
         ) : onFocusStage ? (
           <div>
             <button
@@ -1161,7 +1174,11 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
         {/* Right column: Live 50 Hz Preview + Hit, Poison & Fire controls directly beneath */}
         <div className="space-y-4">
           {!hidePreview ? (
-            <ExplosionPreview config={fx} />
+            <ExplosionPreview
+              config={fx}
+              hasClusters={burstsIntoClusters(project)}
+              isBeam={isBeam}
+            />
           ) : onFocusStage ? (
             <button
               type="button"

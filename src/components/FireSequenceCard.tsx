@@ -548,7 +548,7 @@ export const FireSequenceCard: React.FC<Props> = ({ project, onChange, compact =
               <p className="mt-1 text-[11px] leading-snug text-stone-600 dark:text-stone-400">
                 {compact
                   ? __t('Lockstep buffer windup, cooldown ramps & speed.')
-                  : "Full lockstep timeline: initial animation buffer before shot 1 (plays Sprite Builder's While Buffering art), custom per-shot cooldown ramps, and power-bar velocity scaling."}
+                  : __t("Full lockstep timeline: initial animation buffer before shot 1 (plays Sprite Builder's While Buffering art), custom per-shot cooldown ramps, and power-bar velocity scaling.")}
               </p>
             </button>
           </div>

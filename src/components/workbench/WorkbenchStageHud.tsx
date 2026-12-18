@@ -198,7 +198,7 @@ export const WorkbenchStageHud: React.FC<WorkbenchStageHudProps> = React.memo(({
           type="button"
           onClick={onToggleFacing}
           aria-pressed={facing === -1}
-          aria-label={`Flip shooter facing (currently ${facing === 1 ? __t('Right') : __t('Left')})`}
+          aria-label={__t("Flip shooter facing (currently {dir})", { dir: facing === 1 ? __t('Right') : __t('Left') })}
           className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 cursor-pointer whitespace-nowrap"
         >
           <ArrowLeftRight className="h-3 w-3" />

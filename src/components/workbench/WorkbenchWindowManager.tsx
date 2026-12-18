@@ -403,6 +403,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
       activeSubTab={id as RecordTabId}
       onSelectSubTab={(tab) => onOpenWindow(tab)}
       onOpenHoldBuilder={() => onOpenWindow('hold')}
+      onOpenFlightBuilder={(role) => onOpenWindow('flight', role ? { subTab: role } : undefined)}
       hideToolbar
       hidePreview
       onFocusStage={(preset) => onFocusStage(preset ?? 'stage')}
@@ -619,7 +620,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                   type="button"
                   onClick={() => onTogglePin(win.id)}
                   title={__t("Pin window to side dock (never covers stage)")}
-                  aria-label={`Pin ${__t(meta?.label ?? win.id)} to side dock`}
+                  aria-label={__t("Pin {label} to side dock", { label: __t(meta?.label ?? win.id) })}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-forge-600 dark:hover:bg-stone-800 dark:hover:text-forge-300 cursor-pointer"
                 >
                   <Pin className="h-3 w-3" />
@@ -637,7 +638,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                   type="button"
                   onClick={() => onCloseWindow(win.id)}
                   title={__t("Close window")}
-                  aria-label={`Close ${__t(meta?.label ?? win.id)}`}
+                  aria-label={__t("Close {label}", { label: __t(meta?.label ?? win.id) })}
                   className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -725,7 +726,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
           <section
             key={win.id}
             data-pinned-window={win.id}
-            aria-label={`Docked ${__t(meta?.label ?? win.id)}`}
+            aria-label={__t("Docked {label}", { label: __t(meta?.label ?? win.id) })}
             className={`flex shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm transition-shadow ${
               isHighlighted ? 'ring-2 ring-forge-500/75 dark:ring-forge-400/75' : ''
             }`}
@@ -758,7 +759,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                   type="button"
                   onClick={() => onToggleCollapse(win.id)}
                   title={isCollapsed ? __t('Expand pinned panel') : __t('Collapse pinned panel')}
-                  aria-label={isCollapsed ? `Expand ${__t(meta?.label ?? win.id)}` : `Collapse ${__t(meta?.label ?? win.id)}`}
+                  aria-label={isCollapsed ? __t("Expand {label}", { label: __t(meta?.label ?? win.id) }) : __t("Collapse {label}", { label: __t(meta?.label ?? win.id) })}
                   className="rounded p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-white cursor-pointer"
                 >
                   {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
@@ -767,7 +768,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                   type="button"
                   onClick={() => onTogglePin(win.id)}
                   title={__t("Unpin back to floating window")}
-                  aria-label={`Unpin ${__t(meta?.label ?? win.id)}`}
+                  aria-label={__t("Unpin {label}", { label: __t(meta?.label ?? win.id) })}
                   className="rounded p-1 text-forge-600 hover:bg-stone-200/70 dark:text-forge-300 dark:hover:bg-stone-800 cursor-pointer"
                 >
                   <PinOff className="h-3 w-3" />
@@ -776,7 +777,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                   type="button"
                   onClick={() => onCloseWindow(win.id)}
                   title={__t("Close window")}
-                  aria-label={`Close docked ${__t(meta?.label ?? win.id)}`}
+                  aria-label={__t("Close docked {label}", { label: __t(meta?.label ?? win.id) })}
                   className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -817,7 +818,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                 <div
                   role="separator"
                   aria-orientation="horizontal"
-                  aria-label={`Resize ${__t(meta?.label ?? win.id)} height`}
+                  aria-label={__t("Resize {label} height", { label: __t(meta?.label ?? win.id) })}
                   title={__t("Drag to resize panel height (double-click to reset)")}
                   onDoubleClick={() => {
                     onResizeWindow(win.id, { pinnedHeight: undefined });

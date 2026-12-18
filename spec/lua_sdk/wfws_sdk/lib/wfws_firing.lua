@@ -1119,6 +1119,7 @@ local BEAM_KEYS = {
   width0 = true,
   cone_deg = true,
   hit_cooldown = true,
+  hit_limit = true,
   range = true,
   stop_on_terrain = true,
   damage = true,
@@ -1131,6 +1132,7 @@ local BEAM_KEYS = {
   spare_shooter = true,
   taze_mines = true,
   on_taze_mine = true,
+  trigger_mines = true,
   cut = true,
   cut_shape = true,
   cut_interval = true,
@@ -1225,7 +1227,7 @@ local function actor_hittable(a)
   return false
 end
 
-local function beam_target_allowed(body, targets_mode)
+local function beam_target_allowed(body, targets_mode, mines_enabled)
   if not body or body.id == nil then return false end
   local k = body.kind
   if k == "grave" then return false end
@@ -1238,7 +1240,14 @@ local function beam_target_allowed(body, targets_mode)
   if k == "actor" then
     return actor_hittable(body)
   end
-  return k == "mine" or k == "crate" or k == "oil"
+  if k == "mine" then
+    return mines_enabled ~= false
+  end
+  return k == "crate" or k == "oil"
+end
+
+local function beam_mines_enabled(b)
+  return b.trigger_mines == true or (b.taze_mines == true and b.on_taze_mine ~= nil)
 end
 
 local function beam_roll_damage(dmg_spec)
@@ -1467,7 +1476,14 @@ local function beam_damage_body(b, body, along)
   if b.interact == "burn" and body.kind == "worm" then
     local active_age = math.max(0, (b.age or 0) - b.buffer)
     local active_total = b.grow + b.hold
-    local is_final = active_total <= 0 or b.hit_cooldown <= 0 or (active_age + b.hit_cooldown) >= active_total
+    local limit_final = false
+    if b.hit_limit > 0 then
+      limit_final = (b.hit_count[beam_body_key(body)] or 0) >= b.hit_limit
+    end
+    local is_final = active_total <= 0
+      or limit_final
+      or (b.hit_limit <= 0 and b.hit_cooldown <= 0)
+      or (b.hit_cooldown > 0 and (active_age + b.hit_cooldown) >= active_total)
     if is_final and b.push > 0 then
       local ok = pcall(function()
         body:hit({
@@ -1499,7 +1515,7 @@ local function beam_damage_body(b, body, along)
     if b.taze_mines and b.on_taze_mine then
       local ok = pcall(b.on_taze_mine, body, b.owner_handle, b)
       hit_ok = ok
-    else
+    elseif b.trigger_mines then
       local ok = pcall(function()
         body:arm(400)
       end)
@@ -1527,7 +1543,7 @@ local function beam_damage_body(b, body, along)
       if b.taze_mines and b.on_taze_mine then
         local ok = pcall(b.on_taze_mine, body, b.owner_handle, b)
         hit_ok = ok
-      else
+      elseif b.trigger_mines then
         local ok = pcall(function()
           body:arm(400)
         end)
@@ -1579,15 +1595,34 @@ local function beam_damage_body(b, body, along)
   end
 end
 
+local function beam_hits_exhausted(b, key)
+  if b.hit_ignore[key] then return true end
+  return b.hit_limit > 0 and (b.hit_count[key] or 0) >= b.hit_limit
+end
+
 local function beam_can_hit(b, key, frame)
+  if beam_hits_exhausted(b, key) then return false end
   local prev = b.hit[key]
   if prev == nil then return true end
+  if b.hit_limit > 0 then
+    if b.hit_cooldown <= 0 then return true end
+    return (frame - prev) >= b.hit_cooldown
+  end
   if b.hit_cooldown <= 0 then return false end
   return (frame - prev) >= b.hit_cooldown
 end
 
 local function beam_mark_hit(b, key, frame)
+  local n = (b.hit_count[key] or 0) + 1
+  b.hit_count[key] = n
   b.hit[key] = (b.hit_cooldown > 0) and frame or true
+  if b.hit_limit > 0 then
+    if n >= b.hit_limit then
+      b.hit_ignore[key] = true
+    end
+  elseif b.hit_cooldown <= 0 then
+    b.hit_ignore[key] = true
+  end
 end
 
 local function beam_stamp_cut_at(b, cx, cy)
@@ -1684,11 +1719,11 @@ local function beam_update_live_aim(b, owner)
   b.x0, b.y0 = mx, my
 end
 
-local function beam_add_candidate(list, seen, body, targets_mode, spare_shooter, owner_id)
-  if not beam_target_allowed(body, targets_mode) then return end
-  if spare_shooter and body.kind == "worm" and body.id == owner_id then return end
+local function beam_add_candidate(list, seen, b, body)
+  if not beam_target_allowed(body, b.targets, beam_mines_enabled(b)) then return end
+  if b.spare_shooter and body.kind == "worm" and body.id == b.owner_id then return end
   local key = beam_body_key(body)
-  if seen[key] then return end
+  if seen[key] or b.hit_ignore[key] then return end
   seen[key] = true
   list[#list + 1] = body
 end
@@ -1699,7 +1734,7 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
     local worms = wa.worms.all()
     if worms then
       for i = 1, #worms do
-        beam_add_candidate(list, seen, worms[i], b.targets, b.spare_shooter, b.owner_id)
+        beam_add_candidate(list, seen, b, worms[i])
       end
     end
   end
@@ -1708,7 +1743,7 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
       local mines = wa.mines.all()
       if mines then
         for i = 1, #mines do
-          beam_add_candidate(list, seen, mines[i], b.targets, b.spare_shooter, b.owner_id)
+          beam_add_candidate(list, seen, b, mines[i])
         end
       end
     end
@@ -1716,7 +1751,7 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
       local crates = wa.crates.all()
       if crates then
         for i = 1, #crates do
-          beam_add_candidate(list, seen, crates[i], b.targets, b.spare_shooter, b.owner_id)
+          beam_add_candidate(list, seen, b, crates[i])
         end
       end
     end
@@ -1724,7 +1759,7 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
       local oils = wa.oil.all()
       if oils then
         for i = 1, #oils do
-          beam_add_candidate(list, seen, oils[i], b.targets, b.spare_shooter, b.owner_id)
+          beam_add_candidate(list, seen, b, oils[i])
         end
       end
     end
@@ -1732,7 +1767,7 @@ local function beam_collect_candidates(b, head, is_arc, anx, any)
       local actors = wa.actors.all()
       if actors then
         for i = 1, #actors do
-          beam_add_candidate(list, seen, actors[i], b.targets, b.spare_shooter, b.owner_id)
+          beam_add_candidate(list, seen, b, actors[i])
         end
       end
     end
@@ -1793,9 +1828,52 @@ local function beam_curve_dist(b, body, head, is_arc, anx, any)
   return false, best_s
 end
 
+local function beam_find_overlap_target(b)
+  local mines_enabled = beam_mines_enabled(b)
+  local with_list
+  if b.targets == "worms" then
+    with_list = { "worms" }
+  elseif mines_enabled then
+    with_list = { "worms", "mines", "crates", "oil" }
+  else
+    with_list = { "worms", "crates", "oil" }
+  end
+  local trace_r = math.max(0, math.min(64, b.width))
+  local ignore_list = (b.spare_shooter and b.owner_handle) and { b.owner_handle } or nil
+  if wa.world and wa.world.collides then
+    local ok_c, hit_c, ov_obj = pcall(wa.world.collides, {
+      x = b.x0,
+      y = b.y0,
+      radius = trace_r,
+      with = with_list,
+      ignore = ignore_list,
+    })
+    if ok_c and hit_c and ov_obj ~= nil and ov_obj.id ~= nil then
+      if beam_target_allowed(ov_obj, b.targets, mines_enabled)
+          and not (b.spare_shooter and ov_obj.kind == "worm" and ov_obj.id == b.owner_id) then
+        return ov_obj
+      end
+    end
+  end
+  local candidates = beam_collect_candidates(b, 0, false, 0, 0)
+  local best, best_d = nil, nil
+  for i = 1, #candidates do
+    local body = candidates[i]
+    local hit = beam_curve_dist(b, body, 0, false, 0, 0)
+    if hit then
+      local ddx, ddy = body.x - b.x0, body.y - b.y0
+      local d = ddx * ddx + ddy * ddy
+      if best == nil or d < best_d then
+        best = body
+        best_d = d
+      end
+    end
+  end
+  return best
+end
+
 local function beam_run_hits(b, frame)
   if b.hits == "none" then return end
-  if b.len <= 0 then return end
   if b.phase == "end" then return end
 
   local is_arc = (b.path == "arc" and b.bulge ~= 0 and b.len > 0)
@@ -1827,7 +1905,7 @@ local function beam_run_hits(b, frame)
           beam_mark_hit(b, key, frame)
           beam_damage_body(b, best_body, best_along)
         end
-        if b.hit_cooldown <= 0 then
+        if b.hit_ignore[key] then
           b.first_done = true
         end
       end
@@ -1836,7 +1914,7 @@ local function beam_run_hits(b, frame)
     if not b.first_target then return end
     if b.reach == "progressive" and b.head + 4 < b.first_dist then return end
     local obj = b.first_target
-    if not beam_target_allowed(obj, b.targets) then
+    if not beam_target_allowed(obj, b.targets, beam_mines_enabled(b)) then
       b.first_done = true
       return
     end
@@ -1849,15 +1927,17 @@ local function beam_run_hits(b, frame)
       beam_mark_hit(b, key, frame)
       beam_damage_body(b, obj, b.first_dist)
     end
-    if b.hit_cooldown <= 0 then
+    if b.hit_ignore[key] then
       b.first_done = true
     end
     return
   end
 
-  -- corridor or cone: scan all deterministic candidates along exposed beam
+  -- corridor or cone: scan all deterministic candidates along exposed beam.
+  -- A beam cut off at the muzzle (`len == 0`) still tests bodies overlapping
+  -- that point: point-blank shots must hurt what the muzzle is already inside.
   local head = b.head
-  if head <= 0 then return end
+  if head <= 0 and b.len > 0 then return end
   local candidates = beam_collect_candidates(b, head, is_arc, anx, any)
   for i = 1, #candidates do
     local body = candidates[i]
@@ -1916,9 +1996,10 @@ local function beam_resolve_endpoint(b)
     b.x0, b.y0 = hx, hy
     b.ex, b.ey = hx, hy
     b.len = 0
+    b.head = 0
     b.hit_terrain = true
-    b.first_target = nil
     b.first_dist = 0
+    b.first_target = b.hits == "first" and beam_find_overlap_target(b) or nil
     return
   end
   b.x0, b.y0 = x0, y0
@@ -1948,16 +2029,35 @@ local function beam_resolve_endpoint(b)
       end
     end
 
+    if in_land then
+      b.x0, b.y0 = x0, y0
+      b.ex, b.ey = x0, y0
+      b.len = 0
+      b.head = 0
+      first_target = beam_find_overlap_target(b)
+    end
+
     if not in_land and wa.world and wa.world.trace then
       local with_list
+      local mines_on = beam_mines_enabled(b)
       if has_land_trace then
-        with_list = (b.targets == "worms") and { "worms" } or { "worms", "mines", "crates", "oil" }
+        if b.targets == "worms" then
+          with_list = { "worms" }
+        elseif mines_on then
+          with_list = { "worms", "mines", "crates", "oil" }
+        else
+          with_list = { "worms", "crates", "oil" }
+        end
       elseif b.targets == "worms" then
         with_list = b.stop_on_terrain and { "terrain", "worms" } or { "worms" }
-      else
+      elseif mines_on then
         with_list = b.stop_on_terrain
           and { "terrain", "worms", "mines", "crates", "oil" }
           or { "worms", "mines", "crates", "oil" }
+      else
+        with_list = b.stop_on_terrain
+          and { "terrain", "worms", "crates", "oil" }
+          or { "worms", "crates", "oil" }
       end
       local trace_r = math.max(0, math.min(64, b.width))
       local ignore_list = (b.spare_shooter and b.owner_handle) and { b.owner_handle } or nil
@@ -2794,6 +2894,7 @@ function M.beam(ev, spec)
   local range = spec.range ~= nil and math.max(1, tonumber(spec.range) or 350) or 350
   local stop_on_terrain = spec.stop_on_terrain ~= false
   local hit_cooldown = math.max(0, math.floor(tonumber(spec.hit_cooldown) or 0))
+  local hit_limit = math.max(0, math.floor(tonumber(spec.hit_limit) or 0))
 
   local off_x = tonumber(spec.offset_x or (spec.offset and spec.offset.x)) or 0
   local off_y = tonumber(spec.offset_y or (spec.offset and spec.offset.y)) or 0
@@ -2887,6 +2988,9 @@ function M.beam(ev, spec)
     width0 = width0,
     cone_tan = cone_tan,
     hit_cooldown = hit_cooldown,
+    hit_limit = hit_limit,
+    hit_count = {},
+    hit_ignore = {},
     range = range,
     stop_on_terrain = stop_on_terrain,
     damage_spec = spec.damage ~= nil and spec.damage or { 20, 30 },
@@ -2898,6 +3002,7 @@ function M.beam(ev, spec)
     kind = spec.kind or (interact == "hit" and "taze" or "fire"),
     targets = spec.targets == "worms" and "worms" or "all",
     spare_shooter = spec.spare_shooter ~= false,
+    trigger_mines = spec.trigger_mines == true,
     taze_mines = spec.taze_mines == true,
     on_taze_mine = type(spec.on_taze_mine) == "function" and spec.on_taze_mine or nil,
     cut = cut_rad,

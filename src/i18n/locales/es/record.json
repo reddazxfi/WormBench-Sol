@@ -197,6 +197,8 @@
   "Subtle knockback impulse nudging worms on each burn tick (0 keeps worms in place until final hit).": "Impulso de empuje suave que mueve a los gusanos en cada tick de quemadura (0 los deja quietos hasta el impacto final).",
   "Targets": "Objetivos",
   "Taze Mines Instead of Detonating": "Electrizar minas en vez de detonarlas",
+  "Trigger Mines": "Activar minas",
+  "Arm mines the beam hits. Off by default: mines are ignored and the beam passes through them.": "Activar las minas que toca el rayo. Desactivado por defecto: las minas se ignoran y el rayo pasa a través de ellas.",
   "Texture Set": "Conjunto de texturas",
   "Timing, Reach & Burst Sync": "Ritmo, alcance y sincronía de ráfaga",
   "Tip velocity curve while advancing.": "Curva de velocidad de la punta al avanzar.",

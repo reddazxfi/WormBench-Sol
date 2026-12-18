@@ -31,7 +31,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich, useLocale } from '../i18n';
 
 interface BeamPreviewProps {
   project: WeaponProject;
@@ -193,6 +193,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
   const [tick, setTick] = useState(0);
   const [ambientTick, setAmbientTick] = useState(0);
   const [aimDeg, setAimDeg] = useState(0); // -40 (down) .. +40 (up)
+  const locale = useLocale();
   const [showHurtZone, setShowHurtZone] = useState(true);
   const [showWall, setShowWall] = useState(true);
 
@@ -1771,32 +1772,44 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     }
 
     // 7. Minimal HUD Phase Badge inside top-left of canvas
-    let hudLabel = 'AIM';
+    let hudLabel = __t('AIM');
     let hudColor = '#94a3b8';
     if (simState.isReady) {
-      hudLabel = 'AIM';
+      hudLabel = __t('AIM');
       hudColor = '#94a3b8';
     } else if (simState.isBuffering) {
-      hudLabel = `BUFFER ${simState.bf + 1}/${schedule.firstWaitFrames}f`;
+      hudLabel = __t('BUFFER {frame}/{total}f', { frame: simState.bf + 1, total: schedule.firstWaitFrames });
       hudColor = '#fbbf24';
     } else if (simState.isDone) {
-      hudLabel = 'COOLDOWN';
+      hudLabel = __t('COOLDOWN');
       hudColor = '#64748b';
     } else if (schedule.isSequenced) {
-      hudLabel = `SHOT ${Math.max(1, simState.shotsDispatched)}/${schedule.shotCount}${
-        simState.activeBeams.length > 1 ? ` · ${simState.activeBeams.length} LIVE` : ''
-      }`;
+      const liveText =
+        simState.activeBeams.length > 1
+          ? __t(' · {count} LIVE', { count: simState.activeBeams.length })
+          : '';
+      hudLabel = __t('SHOT {done}/{total}{live}', {
+        done: Math.max(1, simState.shotsDispatched),
+        total: schedule.shotCount,
+        live: liveText,
+      });
       hudColor = '#fb7185';
     } else if (simState.activeBeams.length > 0) {
       const b0 = simState.activeBeams[0];
       if (b0.phase === 'grow') {
-        hudLabel = `ADVANCE ${b0.localFrame + 1}/${beam.growFrames}f`;
+        hudLabel = __t('ADVANCE {frame}/{total}f', { frame: b0.localFrame + 1, total: beam.growFrames });
         hudColor = '#38bdf8';
       } else if (b0.phase === 'hold') {
-        hudLabel = `ACTIVE ${b0.localFrame + 1}/${beam.holdFrames}f`;
+        hudLabel = __t('ACTIVE {frame}/{total}f', { frame: b0.localFrame + 1, total: beam.holdFrames });
         hudColor = '#fb7185';
       } else {
-        hudLabel = `${beam.fadeMode.toUpperCase()} ${b0.localFrame + 1}/${beam.fadeFrames}f`;
+        const fadeTag =
+          beam.fadeMode === 'retract'
+            ? __t('RETRACT')
+            : beam.fadeMode === 'dissolve'
+              ? __t('DISSOLVE')
+              : __t('FADE');
+        hudLabel = `${fadeTag} ${b0.localFrame + 1}/${beam.fadeFrames}f`;
         hudColor = '#c084fc';
       }
     }
@@ -1820,12 +1833,12 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     ctx.fillStyle = '#cbd5e1';
     const modeTag =
       beam.hurtMode === 'cone'
-        ? `CONE ${beam.muzzleWidth}px + ${beam.coneAngleDeg}°`
+        ? __t('CONE {width}px + {angle}°', { width: beam.muzzleWidth, angle: beam.coneAngleDeg })
         : beam.hurtMode === 'corridor'
-          ? `CORRIDOR ±${beam.width}px`
+          ? __t('CORRIDOR ±{width}px', { width: beam.width })
           : beam.hurtMode === 'first'
-            ? `FIRST-HIT r${beam.width}px`
-            : 'VISUAL ONLY';
+            ? __t('FIRST-HIT r{width}px', { width: beam.width })
+            : __t('VISUAL ONLY');
     ctx.fillText(modeTag, CANVAS_W - 12, 24);
     ctx.restore();
   }, [
@@ -1842,6 +1855,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     showHurtZone,
     showWall,
     assetEpoch,
+    locale,
   ]);
 
   return (

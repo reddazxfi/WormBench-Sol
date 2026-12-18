@@ -25,14 +25,17 @@ export const StockSpriteThumb: React.FC<{ value: unknown }> = ({ value }) => {
         className="pt-1 text-[10px] text-stone-500 dark:text-stone-400"
         title={__t("Stock previews come from this install's Gfx.dir. Some sprites are not stored there.")}
       >
-        No Gfx.dir preview for {missing}; the editor falls back to its placeholder art.
+        <Rich
+          text="No Gfx.dir preview for {name}; the editor falls back to its placeholder art."
+          vars={{ name: missing }}
+        />
       </p>
     );
   }
   return (
     <div className="flex items-center gap-2 pt-1">
       <div
-        aria-label={`${preview.name} vanilla sprite`}
+        aria-label={__t("{name} vanilla sprite", { name: preview.name })}
         title={__t('Vanilla preview from Gfx.dir. {count}.', { count: count(preview.frames, 'frame') })}
         className="h-12 w-12 shrink-0 rounded border border-stone-200 bg-stone-100 bg-no-repeat dark:border-stone-700 dark:bg-stone-800"
         style={{

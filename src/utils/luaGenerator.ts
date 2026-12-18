@@ -54,11 +54,16 @@ import {
   supportsMineLaunch,
 } from '../data/mineLaunch';
 import {
+  ACTOR_MAP_TEAMS,
   actorArtNeedsAssets,
   actorBaseActive,
+  actorMapDefaultHealth,
+  actorMapKindId,
+  actorMapPlacementActive,
   mergeActorAiConfig,
   mergeActorArtConfig,
   mergeActorBaseConfig,
+  mergeActorMapConfig,
   mergeActorSoundsConfig,
   supportsActorBase,
 } from '../data/actorBase';
@@ -2445,7 +2450,7 @@ function homingWindowRow(
 function roleArtRows(
   cfg: Pick<
     FlightRoleArt,
-    'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
+    'anim' | 'frames' | 'pingpong' | 'playToCompletion' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
   >,
   indent: string,
 ): string[] {
@@ -2454,6 +2459,7 @@ function roleArtRows(
   // One frame has nothing to play backwards, so `pingpong` is only meaningful
   // with a real strip.
   if (cfg.pingpong && cfg.frames > 1) rows.push(`${indent}pingpong = true,`);
+  if (cfg.playToCompletion && cfg.frames > 1) rows.push(`${indent}play_to_completion = true,`);
   if (cfg.animSpeed !== undefined && cfg.animSpeed !== 1) {
     rows.push(`${indent}anim_speed = ${formatNumber(cfg.animSpeed)},`);
   }
@@ -2527,6 +2533,7 @@ export function digArtOverrideRows(cfg: FlightRoleArt | undefined, indent: strin
   }
   if (cfg.frames > 1) rows.push(`${indent}cyclical = ${cfg.frames},`);
   if (cfg.pingpong && cfg.frames > 1) rows.push(`${indent}pingpong = true,`);
+  if (cfg.playToCompletion && cfg.frames > 1) rows.push(`${indent}play_to_completion = true,`);
   if (cfg.animSpeed !== undefined && cfg.animSpeed !== 1) {
     rows.push(`${indent}anim_speed = ${formatNumber(cfg.animSpeed)},`);
   }
@@ -3049,7 +3056,12 @@ export function wepBundlePath(project: WeaponProject): string | null {
   return `weps/${slug}${file}`;
 }
 
-export function generateLuaCode(project: WeaponProject): string {
+export interface GenerateLuaOptions {
+  /** Emit a feature entry that only places the actor from map objects. */
+  mapOnly?: boolean;
+}
+
+export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOptions): string {
   /**
    * A melee claim is a real weapon now, and Space fires it.
    *
@@ -3539,6 +3551,9 @@ export function generateLuaCode(project: WeaponProject): string {
   }
   if (usesActorBase) {
     lines.push('local actor = require("wf-lib/wfws_actor")');
+  }
+  if (opts?.mapOnly && usesActorBase) {
+    lines.push('local map_actor = require("wf-lib/map_actor")');
   }
   if (usesZap) {
     // Declared here, before the stamp helpers below: `stamp_hit` is a `local
@@ -4436,6 +4451,7 @@ export function generateLuaCode(project: WeaponProject): string {
       }
       if (targetsStr === 'worms') lines.push('      targets = "worms",');
       if (!b.spareShooter) lines.push('      spare_shooter = false,');
+      if (b.triggerMines) lines.push('      trigger_mines = true,');
       if (usesElectricBeam && usesTazeMine) {
         lines.push('      taze_mines = true,');
         lines.push('      on_taze_mine = function(m, w) taze_mine.taze(m, { owner = w }) end,');
@@ -5008,6 +5024,40 @@ export function generateLuaCode(project: WeaponProject): string {
       explosionSoundPath: usesExplosionSound ? explosionSoundPath : null,
       explosionSoundPriority: Math.max(0, Math.round(customSounds?.explosionPriority ?? 10)),
     });
+  }
+  if (opts?.mapOnly && usesActorBase && actorBaseCfg) {
+    const mapCfg = mergeActorMapConfig(actorBaseCfg.map);
+    const returnIdx = lines.lastIndexOf('return {');
+    const installIdx = lines.lastIndexOf('  install = function(ctx)');
+    if (returnIdx < 0 || installIdx < 0) {
+      throw new Error('map actor module could not find its install function');
+    }
+    const preamble = lines.slice(0, returnIdx);
+    const body = lines.slice(installIdx + 1);
+    body.push('    map_actor.install{');
+    body.push(`      kind = ${luaQuote(actorMapKindId(project))},`);
+    body.push(`      label = ${luaQuote(mapCfg.label.trim() || project.name || project.id)},`);
+    if (mapCfg.clearWith) body.push(`      clear_with = ${luaQuote(mapCfg.clearWith)},`);
+    body.push(`      default_health = ${actorMapDefaultHealth(project)},`);
+    body.push(`      default_team = ${luaQuote(mapCfg.team)},`);
+    body.push(`      default_facing = ${luaQuote(mapCfg.facing)},`);
+    body.push('      spawn = function(inst)');
+    body.push('        return actor.spawn(ACTOR, {');
+    body.push('          map = true,');
+    body.push('          x = inst.x, y = inst.y, vx = 0, vy = 0,');
+    body.push('          facing = inst.facing,');
+    body.push('          worm = inst.owner,');
+    body.push('          owner = inst.owner or "none",');
+    body.push('          alliance = inst.alliance,');
+    body.push('          team = inst.team,');
+    body.push('          hp = inst.health,');
+    body.push('        })');
+    body.push('      end,');
+    body.push('    }');
+    body.push('  end,');
+    body.push('}');
+    body.push('');
+    return [...preamble, 'return {', '  install = function(ctx)', ...body].join('\n');
   }
   lines.push(extraAssignments.length > 0 ? '    local rec = {' : '    wa.weapons.replace{');
   lines.push(`      name = ${luaQuote(project.name)},`);
@@ -7928,6 +7978,9 @@ export function generateLuaCode(project: WeaponProject): string {
     if (m.pingpong && m.frames > 1) {
       lines.push('      pingpong = true,');
     }
+    if (m.playToCompletion && m.frames > 1) {
+      lines.push('      play_to_completion = true,');
+    }
     if (m.animSpeed !== undefined && m.animSpeed !== 1.0) {
       lines.push(`      anim_speed = ${formatNumber(m.animSpeed)},`);
     }
@@ -8116,12 +8169,6 @@ export function generateLuaCode(project: WeaponProject): string {
     // tightly spaced multi-bomb drops cleanly without relying on spawn timing.
     if (usesAirstrikeMissile) {
       lines.push('      is_bit = air.is_bit,');
-    }
-
-    // Identity debugging: one log line per missile's first frames, so the
-    // zero-means-bit convention can be confirmed from the game log.
-    if (m.logIdentity) {
-      lines.push('      log = true,');
     }
 
     // Per-behaviour art, only for the states the action/burst really has. The
@@ -9161,6 +9208,105 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
   return { dependencies, modIcon, block: lines.join('\n') };
 }
 
+/**
+ * The bundle-level feature declaration for Actor Base map placement. Returns
+ * null when no actor has placement enabled, so a bundle without placement
+ * emits exactly the same manifest as before.
+ */
+export function actorMapManifestPart(pack: PackProject): WeaponManifestPart | null {
+  const placeable = pack.weapons.filter(actorMapPlacementActive);
+  if (placeable.length === 0) return null;
+  const packFolder = sanitizeModFolder(pack.id);
+  const entry = `weapons/${packFolder}_map.lua`;
+  const featureId = `${pack.id}.map`;
+  const main: string[] = ['', '[[components]]'];
+  main.push(`id = ${luaQuote(featureId)}`);
+  main.push('type = "feature"');
+  main.push(`name = ${luaQuote('Map actors')}`);
+  main.push(
+    `description = ${luaQuote("Places this bundle's actors on maps that use them, at the first turn start.")}`,
+  );
+  main.push(`entry = ${luaQuote(entry)}`);
+
+  const blocks: string[] = [];
+  for (const project of placeable) {
+    const base = mergeActorBaseConfig(project.actorBase);
+    const mapCfg = mergeActorMapConfig(base.map);
+    const kindId = actorMapKindId(project);
+    const label = mapCfg.label.trim() || project.name || project.id;
+    const description = mapCfg.description.trim() || project.description || '';
+    const category = mapCfg.category.trim() || 'Actors';
+    const modFolder = sanitizeModFolder(project.id);
+    const spritePath = base.spriteMode === 'custom' ? actorSpritePath(project) : '';
+    const icon = spritePath || (project.customIconFile ? `sprites/${modFolder}/icon.png` : '');
+    const block: string[] = [];
+    block.push('[[components.map_objects]]');
+    block.push(`id = ${luaQuote(kindId)}`);
+    block.push(`label = ${luaQuote(label)}`);
+    if (category) block.push(`category = ${luaQuote(category)}`);
+    if (description) block.push(`description = ${luaQuote(description)}`);
+    if (icon) block.push(`icon = ${luaQuote(icon)}`);
+    block.push('params = [');
+    block.push(
+      `  { key = "health", type = "int", label = "Health", min = 0, max = 10000, default = ${actorMapDefaultHealth(project)}, description = "How much damage it takes before it dies. 0 disables its health." },`,
+    );
+    block.push(
+      `  { key = "team", type = "choice", label = "Team", choices = [${ACTOR_MAP_TEAMS.map(luaQuote).join(', ')}], default = ${luaQuote(mapCfg.team)}, description = "The team it belongs to. Neutral is ownerless and has no team tint." },`,
+    );
+    block.push(
+      `  { key = "facing", type = "choice", label = "Facing", choices = ["auto", "left", "right"], default = ${luaQuote(mapCfg.facing)}, description = "Which way it starts facing. Auto looks toward the middle of the map." },`,
+    );
+    block.push(']');
+    if (spritePath) {
+      block.push('');
+      block.push('[components.map_objects.preview]');
+      block.push(`layers = [{ sprite = ${luaQuote(spritePath)} }]`);
+    }
+    blocks.push(block.join('\n'));
+  }
+  const block = main.join('\n') + '\n\n' + blocks.join('\n\n') + '\n';
+  return { dependencies: ['wf.sdk', 'wfws.sdk'], block };
+}
+
+/**
+ * The generated map feature entry and one bundle-local actor module per
+ * placeable actor. Each module is the same actor definition the weapon entry
+ * uses, with only the map placement call instead of the weapon claim.
+ */
+export function generateActorMapEntry(pack: PackProject): {
+  entryPath: string;
+  entryLua: string;
+  modules: { path: string; lua: string }[];
+} | null {
+  const placeable = pack.weapons.filter(actorMapPlacementActive);
+  if (placeable.length === 0) return null;
+  const packFolder = sanitizeModFolder(pack.id);
+  const entryPath = `weapons/${packFolder}_map.lua`;
+  const modules: { path: string; lua: string }[] = [];
+  const requires: string[] = [];
+  for (const project of placeable) {
+    const slug = sanitizeModFolder(project.id);
+    const modPath = `lib/${packFolder}_map/${slug}.lua`;
+    const requirePath = modPath.slice(0, -4);
+    modules.push({ path: modPath, lua: generateLuaCode(project, { mapOnly: true }) });
+    requires.push(requirePath);
+  }
+  const lines: string[] = [];
+  lines.push('local ACTORS = {');
+  for (const req of requires) lines.push(`  require(${luaQuote(req)}),`);
+  lines.push('}');
+  lines.push('');
+  lines.push('return {');
+  lines.push('  install = function(ctx)');
+  lines.push('    for _, mod in ipairs(ACTORS) do');
+  lines.push('      mod.install(ctx)');
+  lines.push('    end');
+  lines.push('  end,');
+  lines.push('}');
+  lines.push('');
+  return { entryPath, entryLua: lines.join('\n'), modules };
+}
+
 /** Path of the bundle's own icon inside the pack, avoiding weapon icon collisions. */
 export function packIconBundlePath(pack: PackProject): string | undefined {
   if (!pack.iconFile) return undefined;
@@ -9176,6 +9322,8 @@ export function packIconBundlePath(pack: PackProject): string | undefined {
 /** The bundle header and every weapon's block: one file, N components. */
 export function generatePackToml(pack: PackProject): string {
   const parts = pack.weapons.map(weaponManifestPart);
+  const mapPart = actorMapManifestPart(pack);
+  if (mapPart) parts.push(mapPart);
   const lines: string[] = [
     `id = ${luaQuote(pack.id)}`,
     `name = ${luaQuote(pack.name)}`,

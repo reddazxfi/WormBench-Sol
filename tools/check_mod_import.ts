@@ -2104,12 +2104,15 @@ return {
         anim = "track",
         cyclical = 4,
         pingpong = true,
+        play_to_completion = true,
         anim_speed = 1.5,
         spin = 2,
         scale = 1.25,
         mirror = false,
         z = 7,
       },
+      play_to_completion = true,
+      cyclical = 4,
     })
     wa.weapons.replace{
       name = "Swap Shot",
@@ -2129,7 +2132,7 @@ return {
     const imp = await importBundleWeapon(swW, swapFiles);
     const sw = imp.project.missileSprite?.swap;
     check(
-      'sb.flight swap round-trips trigger, afterMs, frames, fps, pingpong, and sheet',
+      'sb.flight swap round-trips trigger, afterMs, frames, fps, pingpong, play_to_completion, and sheet without carriedLua leakage',
       !!sw?.enabled &&
         sw.trigger === 'either' &&
         sw.afterMs === 480 &&
@@ -2137,11 +2140,14 @@ return {
         sw.frames === 4 &&
         sw.fps === 22 &&
         sw.pingpong === true &&
+        sw.playToCompletion === true &&
+        imp.project.missileSprite?.playToCompletion === true &&
         sw.animSpeed === 1.5 &&
         sw.spinRate === 2 &&
         sw.scale === 1.25 &&
         sw.mirror === false &&
         sw.z === 7 &&
+        !(imp.project.carriedLua?.preamble?.length || imp.project.carriedLua?.prologue?.length || imp.project.carriedLua?.hooks?.length) &&
         !!sw.sheetFile,
       JSON.stringify(sw),
     );

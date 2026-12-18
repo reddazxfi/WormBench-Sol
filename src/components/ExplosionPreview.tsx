@@ -4,7 +4,7 @@ import { assetUrl } from '../utils/assetUrl';
 import { getCachedCanvas, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import { burstFade } from '../utils/previewSettings';
 import frozenWormSrc from '../../spec/wicestnd.png';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich, useLocale } from '../i18n';
 
 /**
  * 50 Hz playback of the effects SDK's `px_effects` burst, which is what the
@@ -144,6 +144,7 @@ export function ExplosionPreview({
   hasClusters = false,
   isBeam = false,
 }: ExplosionPreviewProps) {
+  const locale = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
@@ -338,7 +339,7 @@ export function ExplosionPreview({
       ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
       ctx.font = "10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = 'right';
-      ctx.fillText('worm ref', width - 10, height - 5);
+      ctx.fillText(__t('worm ref'), width - 10, height - 5);
       ctx.restore();
     }
 
@@ -585,15 +586,15 @@ export function ExplosionPreview({
       ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
       ctx.fillText(
         target === 'bit'
-          ? 'cluster bits only'
+          ? __t('cluster bits only')
           : target === 'main'
-            ? 'main round only'
-            : 'main + cluster bits',
+            ? __t('main round only')
+            : __t('main + cluster bits'),
         10,
         18,
       );
     }
-  }, [frame, configKey, replay, live, config, total, tinted, zoom, showWormRef, frozenWormImg, hasClusters, isBeam, target, showSplit]);
+  }, [frame, configKey, replay, live, config, total, tinted, zoom, showWormRef, frozenWormImg, hasClusters, isBeam, target, showSplit, locale]);
 
   return (
     <div className="space-y-2">

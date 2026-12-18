@@ -19,9 +19,11 @@ export interface StageActorImages {
   wormPoseAim: HTMLImageElement | null;
   wormPoseThrow: HTMLImageElement | null;
   wormPoseFire: HTMLImageElement | null;
-  /** Stock WA aim/fire strips for the record firing subtype. */
+  /** Stock WA aim/fire/throw/link strips for the record firing subtype. */
   stockWormAim: HTMLImageElement | null;
   stockWormFire: HTMLImageElement | null;
+  stockWormThrow?: HTMLImageElement | null;
+  stockWormLink?: HTMLImageElement | null;
 }
 
 const OFF_SIZE = 160;
@@ -38,6 +40,9 @@ export function renderShooterWorm(
     roleFrame: number;
     ambientTick: number;
     swingPoseOverride?: ClipPose | null;
+    thrownPhase?: 'throw' | 'pick' | 'aim_return' | null;
+    thrownPickProgress?: number;
+    putAwayShrink?: number;
     shooter?: { x: number; y: number };
     images: StageActorImages;
   },
@@ -49,6 +54,9 @@ export function renderShooterWorm(
     roleFrame,
     ambientTick,
     swingPoseOverride,
+    thrownPhase = null,
+    thrownPickProgress = 0,
+    putAwayShrink = 1,
     shooter = SHOOTER_POS,
     images,
   } = opts;
@@ -64,14 +72,25 @@ export function renderShooterWorm(
   const aimT = Math.max(0, Math.min(1, 0.5 + aimDeg / 180));
   const wormSpritesEnabled = !!project.wormSprites?.enabled;
   const usesBuilderHold = !!project.hold?.enabled || project.fireType === 'melee';
+  const stockWormThrowSheet =
+    !wormSpritesEnabled && thrownPhase === 'throw'
+      ? (images.stockWormThrow ?? images.stockWormFire ?? images.wormAim)
+      : null;
+  const stockWormLinkSheet =
+    !wormSpritesEnabled && !usesBuilderHold && thrownPhase === 'pick'
+      ? images.stockWormLink ?? null
+      : null;
   const stockWormFireSheet =
     !wormSpritesEnabled && !usesBuilderHold && role === 'firing' ? images.stockWormFire : null;
   const stockWormSheet =
-    stockWormFireSheet ?? (!wormSpritesEnabled && !usesBuilderHold ? images.stockWormAim : null);
+    stockWormThrowSheet ??
+    stockWormLinkSheet ??
+    stockWormFireSheet ??
+    (!wormSpritesEnabled && !usesBuilderHold ? images.stockWormAim : null);
   const activeWormSheet =
     wormSpritesEnabled && role === 'firing' && images.wormPoseFire
       ? images.wormPoseFire
-      : wormSpritesEnabled && role === 'buffer' && images.wormPoseThrow
+      : wormSpritesEnabled && (role === 'buffer' || thrownPhase === 'pick') && images.wormPoseThrow
         ? images.wormPoseThrow
         : wormSpritesEnabled && images.wormPoseAim
           ? images.wormPoseAim
@@ -81,7 +100,7 @@ export function renderShooterWorm(
     const poseKey =
       wormSpritesEnabled && role === 'firing' && images.wormPoseFire
         ? 'weaponfire'
-        : wormSpritesEnabled && role === 'buffer' && images.wormPoseThrow
+        : wormSpritesEnabled && (role === 'buffer' || thrownPhase === 'pick') && images.wormPoseThrow
           ? 'wthrow'
           : 'weaponlnk';
     const configuredFrames = wormSpritesEnabled
@@ -103,15 +122,17 @@ export function renderShooterWorm(
     // different direction for the length of its firing window.
     const directionalFrame =
       frames >= 32 ? Math.min(31, Math.max(0, Math.round(aimT * 31))) : -1;
-    const aimFrame = stockWormFireSheet
-      ? directionalFrame >= 0
-        ? directionalFrame
-        : Math.min(frames - 1, Math.floor(ambientTick / 6) % frames)
-      : animateAim
-        ? Math.min(frames - 1, Math.floor(ambientTick / 2) % frames)
-        : directionalFrame >= 0
+    const aimFrame = stockWormLinkSheet
+      ? Math.min(frames - 1, Math.max(0, Math.floor(thrownPickProgress * frames)))
+      : stockWormThrowSheet || stockWormFireSheet
+        ? directionalFrame >= 0
           ? directionalFrame
-          : Math.min(frames - 1, Math.floor((ambientTick / 6) % frames));
+          : Math.min(frames - 1, Math.floor(ambientTick / 6) % frames)
+        : animateAim
+          ? Math.min(frames - 1, Math.floor(ambientTick / 2) % frames)
+          : directionalFrame >= 0
+            ? directionalFrame
+            : Math.min(frames - 1, Math.floor((ambientTick / 6) % frames));
     const sx = strip.orientation === 'horizontal' ? aimFrame * strip.cellW : 0;
     const sy = strip.orientation === 'vertical' ? aimFrame * strip.cellH : 0;
 
@@ -177,6 +198,7 @@ export function renderShooterWorm(
       cx: OFF_CENTER,
       cy: OFF_CENTER,
       aimT,
+      putAwayShrink,
       poseRole: role,
       firingView: role === 'firing',
       currentFrame: currentHoldFrame,

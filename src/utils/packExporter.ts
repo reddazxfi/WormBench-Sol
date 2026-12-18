@@ -20,6 +20,7 @@ import {
   roamSheetPath,
   roamSheetsOwnFlight,
   generateLuaCode,
+  generateActorMapEntry,
   generatePackToml,
   singleWeaponPack,
   availableRequiresForCheck,
@@ -53,7 +54,12 @@ import { activeFlightTrails } from '../data/flightTrail';
 import { muzzleFlashUsesCustomSheet } from '../data/muzzleFlash';
 import { meleeStrikes } from '../data/melee';
 import { airstrikeActive, mergeAirstrikeConfig } from '../data/airstrike';
-import { actorBaseActive, mergeActorBaseConfig } from '../data/actorBase';
+import {
+  actorBaseActive,
+  actorMapKindId,
+  actorMapPlacementActive,
+  mergeActorBaseConfig,
+} from '../data/actorBase';
 import { beamActive, mergeBeamConfig } from '../data/beam';
 import {
   bitBuilderMode,
@@ -482,6 +488,7 @@ export async function emitPackFiles(
   for (const project of emitted.weapons) parts.push(await weaponBundlePart(project));
 
   const modToml = generatePackToml(emitted);
+  const mapEntry = generateActorMapEntry(emitted);
 
   // One file per picture, over the **whole pack**: four weapons left on the
   // fallback art are one sheet, not four, and the bytes have to match before the
@@ -522,6 +529,12 @@ export async function emitPackFiles(
       `${packFolder}/weapons/${sanitizeModFolder(project.id)}.lua`,
       withAliases(parts[index].lua),
     );
+  }
+  if (mapEntry) {
+    await put(`${packFolder}/${mapEntry.entryPath}`, withAliases(mapEntry.entryLua));
+    for (const mod of mapEntry.modules) {
+      await put(`${packFolder}/${mod.path}`, withAliases(mod.lua));
+    }
   }
 
   // Optional library emission for fixture tools. The app passes `{}`, so normal
@@ -588,6 +601,43 @@ export function validateBundle(
   const present = (path: string) => files.has(`${folder}/${safeBundlePath(path) ?? path}`);
   const seen = new Set<string>();
   const seenFolders = new Map<string, string>();
+  const placeable = pack.weapons.filter(actorMapPlacementActive);
+  if (placeable.length > 0) {
+    const featureId = `${pack.id}.map`;
+    if (placeable.some((project) => project.id === featureId)) {
+      problems.push(__t('`{id}` is used by both a weapon and the map feature', { id: featureId }));
+    }
+    seen.add(featureId);
+    if (!isUnderNamespace(featureId, pack.id)) {
+      problems.push(
+        __t("{id} isn't under the bundle id ({bundle}), so an installed bundle could already claim it", {
+          id: featureId,
+          bundle: pack.id,
+        }),
+      );
+    }
+    const kindSeen = new Set<string>();
+    for (const project of placeable) {
+      const kind = actorMapKindId(project);
+      if (!isUnderNamespace(kind, pack.id)) {
+        problems.push(
+          __t("{id} isn't under the bundle id ({bundle}), so another installed bundle could claim the map kind", {
+            id: kind,
+            bundle: pack.id,
+          }),
+        );
+      }
+      if (kindSeen.has(kind)) {
+        problems.push(__t('map kind {id} is declared twice', { id: kind }));
+      }
+      kindSeen.add(kind);
+      if (!new RegExp(`\\[\\[components\\.map_objects\\]\\][\\s\\S]*?\\bid = "${kind.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(modToml)) {
+        problems.push(__t('map kind {id} is missing from mod.toml', { id: kind }));
+      }
+    }
+  } else if (modToml.includes('[[components.map_objects]]')) {
+    problems.push(__t('map objects are declared without an enabled actor map placement'));
+  }
   for (const project of pack.weapons) {
     if (seen.has(project.id)) problems.push(__t('{id} is declared twice', { id: project.id }));
     seen.add(project.id);
@@ -629,7 +679,7 @@ export function validateBundle(
   if (modIconMatch && !present(modIconMatch[1])) {
     problems.push(__t("declared mod_icon `{path}` isn't in the bundle", { path: modIconMatch[1] }));
   }
-  for (const match of modToml.matchAll(/^icon = "([^"]+)"/gm)) {
+  for (const match of modToml.matchAll(/^[ \t]*icon = "([^"]+)"/gm)) {
     const path = match[1];
     if (path.includes('/') && !present(path)) {
       problems.push(__t("declared icon `{path}` isn't in the bundle", { path }));
@@ -722,6 +772,44 @@ export function validateBundle(
             rules,
           }),
       );
+    }
+  }
+  if (placeable.length > 0) {
+    const featureBlock = /\[\[components\]\]\s*\nid = "([^"]+)"\s*\ntype = "([^"]+)"/g;
+    let hasMapFeature = false;
+    for (const match of modToml.matchAll(featureBlock)) {
+      if (match[1] === `${pack.id}.map` && match[2] === 'feature') hasMapFeature = true;
+    }
+    if (!hasMapFeature) {
+      problems.push(__t('the map actor feature component is missing or is not a feature'));
+    }
+    const mapPart = generateActorMapEntry(pack);
+    if (mapPart) {
+      const paths = [mapPart.entryPath, ...mapPart.modules.map((mod) => mod.path)];
+      for (const path of paths) {
+        const filePath = `${folder}/${path}`;
+        const source = files.get(filePath);
+        if (typeof source !== 'string') {
+          problems.push(__t('`{path}` was not generated', { path }));
+          continue;
+        }
+        const availableRequires = availableRequiresForCheck(source, manifestDeps, localLuaModules);
+        const blocking = checkLua(source, { mode: 'module', availableRequires }).filter(
+          (finding) => finding.severity === 'error',
+        );
+        if (blocking.length > 0) {
+          const lines = [...new Set(blocking.map((finding) => finding.line))].join(', ');
+          const rules = [...new Set(blocking.map((finding) => finding.rule))].join(', ');
+          problems.push(
+            __t('{name}: {count} blocking finding(s) at line {lines} ({rules})', {
+              name: path,
+              count: blocking.length,
+              lines,
+              rules,
+            }),
+          );
+        }
+      }
     }
   }
   if (problems.length > 0) {

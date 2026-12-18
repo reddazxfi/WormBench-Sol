@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { WeaponProject } from '../types/weapon';
 import { Boxes, Plus, X } from 'lucide-react';
 import { autoDependenciesForProject } from '../utils/luaGenerator';
-import { t as __t } from '../i18n';
+import { t as __t, Rich } from '../i18n';
 
 interface BundleDependenciesProps {
   project: WeaponProject;
@@ -32,11 +32,11 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
     const id = raw.trim();
     if (!id) return;
     if (!/^[A-Za-z0-9_.-]+$/.test(id)) {
-      setError('Use letters, digits, dots, dashes or underscores.');
+      setError(__t('Use letters, digits, dots, dashes or underscores.'));
       return;
     }
     if (autoById.has(id) || manual.includes(id)) {
-      setError(`${id} is already in the bundle.`);
+      setError(__t('{id} is already in the bundle.', { id }));
       return;
     }
     setError(null);
@@ -61,10 +61,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
 
       <div className="p-4 space-y-4">
         <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-          Libraries are resolved by id from <code className="font-mono">WormBench/Mods/</code> when the match loads; the export only
-          declares them, it doesn't copy their files. The features above add their own entries
-          automatically, so this list is for a bundle the custom Lua uses, or one this editor doesn't
-          model.
+          <Rich text="Libraries are resolved by id from <code>WormBench/Mods/</code> when the match loads; the export only declares them, it doesn't copy their files. The features above add their own entries automatically, so this list is for a bundle the custom Lua uses, or one this editor doesn't model." />
         </p>
 
         <div className="space-y-2">
@@ -79,7 +76,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
                 <span
                   key={id}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-forge-50/70 dark:bg-forge-950/35 border border-forge-200/80 dark:border-forge-900/60 text-[11px] text-forge-900 dark:text-forge-200"
-                  title={`Added by: ${reasons.join(', ')}`}
+                  title={__t("Added by: {reasons}", { reasons: reasons.join(', ') })}
                 >
                   <span className="font-mono font-semibold">{id}</span>
                   <span className="text-forge-700/80 dark:text-forge-300/80">
@@ -105,7 +102,7 @@ export function BundleDependencies({ project, onChange }: BundleDependenciesProp
                   <span className="font-mono font-semibold">{id}</span>
                   <button
                     type="button"
-                    aria-label={`Remove dependency ${id}`}
+                    aria-label={__t("Remove dependency {id}", { id })}
                     onClick={() => remove(id)}
                     className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-500 hover:text-stone-800 dark:hover:text-stone-100 cursor-pointer"
                   >

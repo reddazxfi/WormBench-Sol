@@ -15,6 +15,7 @@ import {
   FlightSwapKey,
   FlightSwapRole,
   FlightSwapTrigger,
+  PackArtAsset,
 } from '../types/weapon';
 import {
   bitFlightSheetPath,
@@ -35,6 +36,7 @@ import { NumberInput, UnitNumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
 import { FlightTrailModal } from './FlightTrailModal';
+import { CloseInFlightPreview } from './FlightCloseInPreview';
 import { MuzzleFlashModal } from './MuzzleFlashModal';
 import { WormSpritesPanel } from './WormSpritesPanel';
 import {
@@ -67,11 +69,24 @@ import { stockSpriteName } from '../data/stockSprites';
 import { assetUrl } from '../utils/assetUrl';
 import { getCachedCanvas, quantizeTintHex, setCachedCanvas } from '../utils/sheetTint';
 import { recordField } from '../utils/recordField';
+import {
+  drawNativeTrail,
+  emptyNativeTrailPool,
+  nativeRecordTrail,
+  resetNativeTrailPool,
+  stepNativeTrail,
+  type NativeTrailPool,
+} from '../utils/nativeTrail';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
+import {
+  evalThrownFireSequence,
+  thrownSequenceTotalTicks,
+} from '../utils/thrownFireAnim';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
 import { defaultArtFor } from '../utils/defaultArt';
 import { MAX_SHEET_FRAMES, resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import {
+  completionFrame,
   nativeDirectionFrame,
   recordAnimationFrameIdx,
   stepRecordAnimationRot,
@@ -130,8 +145,9 @@ import {
   Palette,
   Sparkles,
   Crosshair,
+  ChevronDown,
 } from 'lucide-react';
-import { t as __t, count , Rich } from '../i18n';
+import { t as __t, tc as __tc, count, Rich, useLocale } from '../i18n';
 
 export type FlightSlotRole = 'primary' | 'homing' | 'clusters' | 'homing_bit' | 'roam' | 'dig';
 
@@ -287,7 +303,7 @@ const RoamSheetField: React.FC<{
         </button>
         <SpritePickButton
           accept="image"
-          label={`Pick ${label}`}
+          label={__t("Pick {label}", { label })}
           onPick={(file, framesHint) => handleUpload(file, framesHint)}
         />
         {asset?.file && (
@@ -307,7 +323,7 @@ const RoamSheetField: React.FC<{
       {asset?.file && !isGif && (
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label={`${label} rotation frame count`}
+            aria-label={__t("{label} rotation frame count", { label })}
             value={rotateFrames}
             onChange={(e) => setRotateFrames(Number(e.target.value))}
             className="text-[11px] px-2 py-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-white"
@@ -323,8 +339,8 @@ const RoamSheetField: React.FC<{
             className="px-2.5 py-1.5 text-[11px] font-semibold bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-300 dark:border-stone-700 rounded-lg flex items-center gap-1.5 disabled:opacity-50"
             title={
               frames > 1
-                ? 'Already a strip: remove it and upload the single frame again to rebuild.'
-                : 'Bake a full 360° strip, frame 0 pointing up, clockwise.'
+                ? __t('Already a strip: remove it and upload the single frame again to rebuild.')
+                : __t('Bake a full 360° strip, frame 0 pointing up, clockwise.')
             }
           >
             {rotating ? (
@@ -332,7 +348,7 @@ const RoamSheetField: React.FC<{
             ) : (
               <RotateCw className="w-3 h-3 text-forge-600 dark:text-forge-400" />
             )}
-            <span>{frames > 1 ? `Strip (${frames} frames)` : 'Rotate into strip'}</span>
+            <span>{frames > 1 ? __t('Strip ({frames} frames)', { frames }) : __t('Rotate into strip')}</span>
           </button>
           {asset.rotationFrames && (
             <button
@@ -355,7 +371,7 @@ const RoamSheetField: React.FC<{
             disabled={isGif || !!asset.rotationFrames}
             title={
               asset.rotationFrames
-                ? 'Baked strip: remove the sheet and upload the single frame again to change its frame count.'
+                ? __t('Baked strip: remove the sheet and upload the single frame again to change its frame count.')
                 : undefined
             }
             onChange={(e) => {
@@ -369,7 +385,7 @@ const RoamSheetField: React.FC<{
           <span className="text-[10px] text-stone-400">
             {asset.rotationFrames
               ? __t('Baked strip: one cell per direction.')
-              : 'WA picks the frame from the flight direction; 32 = a full turn.'}
+              : __t('WA picks the frame from the flight direction; 32 = a full turn.')}
           </span>
         </div>
       )}
@@ -443,7 +459,7 @@ const HoldDial: React.FC<{
         </label>
         <UnitNumberInput
           id={`${id}-value`}
-          aria-label={`${label} exact value`}
+          aria-label={__t("{label} exact value", { label })}
           value={value}
           step={step}
           unit={unit}
@@ -469,7 +485,7 @@ const HoldDial: React.FC<{
         <div className="w-[92px] shrink-0">
           <UnitNumberInput
             id={`${id}-value`}
-            aria-label={`${label} exact value`}
+            aria-label={__t("{label} exact value", { label })}
             value={value}
             step={step}
             unit={unit}
@@ -517,6 +533,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const [facingRight, setFacingRight] = useState(true);
 
   const aimImgRef = useRef<HTMLImageElement | null>(null);
+  const wormThrowImgRef = useRef<HTMLImageElement | null>(null);
   const handMidImgRef = useRef<HTMLImageElement | null>(null);
   const handLowerImgRef = useRef<HTMLImageElement | null>(null);
   const handUpperImgRef = useRef<HTMLImageElement | null>(null);
@@ -663,6 +680,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     return () => clearTimeout(timer);
   }, [putAwayCounter]);
 
+  const locale = useLocale();
   const EMPTY_HOLD: HoldConfig = {
     enabled: false,
     sheet: '',
@@ -743,10 +761,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   // One whole strip cycle is the default window, the same number the generator
   // falls back to: WA's own two firing frames are too short to see a strip.
   const fireTickDefault = Math.max(2, Math.ceil((fireStripFrames * 50) / fireFps));
+  const targetAimDegForFire = (aimAngleIndex / 31 - 0.5) * 180;
   const fireDemoDuration =
-    hold.enabled && (hold.fireTicks || hold.flashFile)
-      ? Math.max(4, Math.min(120, Math.round(hold.fireTicks || fireTickDefault)))
-      : 4;
+    hold.enabled && hold.thrown
+      ? thrownSequenceTotalTicks(targetAimDegForFire)
+      : hold.enabled && (hold.fireTicks || hold.flashFile)
+        ? Math.max(4, Math.min(120, Math.round(hold.fireTicks || fireTickDefault)))
+        : 4;
 
   // 50 Hz Preview Fire burst (~4 WA frames for weaponfire*, plus Sprite Builder fire ticks).
   useEffect(() => {
@@ -868,7 +889,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   const currentHandType = hold.handType || 'mid';
   const currentHandTypeLabel =
-    currentHandType === 'lower' ? __t('Lower') : currentHandType === 'upper' ? __t('Upper') : __t('Mid');
+    currentHandType === 'lower'
+      ? __tc('hold.handType', 'Lower')
+      : currentHandType === 'upper'
+        ? __tc('hold.handType', 'Upper')
+        : __tc('hold.handType', 'Mid');
 
   const cycleHandType = () => {
     const order: HandType[] = ['lower', 'mid', 'upper'];
@@ -1062,6 +1087,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   // Missile interactive simulation state
   const [isMissilePlaying, setIsMissilePlaying] = useState(true);
+  const [animMenuOpen, setAnimMenuOpen] = useState(false);
   // `missileZoom / 4` is drawn at WA's own pixel size, so 4 is 1:1 and the
   // readout below is a percentage of that. The step is 0.5 (12.5%).
   const [missileZoom, setMissileZoom] = useState<number>(MISSILE_ZOOM_1X);
@@ -1381,6 +1407,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const nativeDigUrlKey = nativeDigPreviews.map((preview) => preview.url).join('|');
   const [stockDigLoaded, setStockDigLoaded] = useState<(HTMLImageElement | null)[]>([]);
   const [trailLoadedImg, setTrailLoadedImg] = useState<HTMLImageElement | null>(null);
+  const [nativeTrailLoadedImg, setNativeTrailLoadedImg] = useState<HTMLImageElement | null>(null);
   const trailPoolRef = useRef<PreviewTrailPool>({
     n: 0,
     x: [],
@@ -1397,6 +1424,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     lastStep: -1,
     seed: 0x9e3779b9,
   });
+  const nativeTrailPoolRef = useRef<NativeTrailPool>(emptyNativeTrailPool());
   const roleFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -1431,6 +1459,13 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     aimImg.onload = checkAllLoaded;
     aimImg.src = WORM_AIM_SRC;
     aimImgRef.current = aimImg;
+
+    const throwUrl = stockSpritePreviewFor('wthrow')?.url;
+    if (throwUrl) {
+      const throwImg = new Image();
+      throwImg.src = throwUrl;
+      wormThrowImgRef.current = throwImg;
+    }
 
     const handMid = new Image();
     handMid.onload = checkAllLoaded;
@@ -1717,10 +1752,15 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     const cx = SIZE / 2;
     const cy = SIZE / 2;
 
-    // Put-away pose calculation (worm_hold.rs `put_pose`)
+    // Put-away pose calculation (worm_hold.rs `put_pose`) and thrown sequence
     let aimT = aimAngleIndex / 31;
     let putAwayShrink = 1.0;
-    if (putAwayCounter !== null) {
+    let thrownSeq: ReturnType<typeof evalThrownFireSequence> | null = null;
+    if (fireDemoTick !== null && hold.enabled && hold.thrown) {
+      thrownSeq = evalThrownFireSequence(fireDemoTick, (aimAngleIndex / 31 - 0.5) * 180);
+      aimT = Math.max(0, Math.min(1, 0.5 + thrownSeq.aimDeg / 180));
+      putAwayShrink = thrownSeq.putAwayShrink;
+    } else if (putAwayCounter !== null) {
       const tPut = 1.0 - (putAwayCounter / 20.0);
       if (tPut < 0.5) {
         aimT = aimT + (0.5 - aimT) * (tPut * 2.0);
@@ -1734,11 +1774,17 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     // The layer's aim clamp (`aim_clamp`): the pose stops that many degrees
     // short of straight up/down, the same numbers the Lua clamps with. The
     // worm's own posture strip still follows the real aim, exactly as in game.
-    const firingView = aimTab === 'firing' || fireDemoTick !== null;
+    const firingView =
+      aimTab === 'firing' ||
+      (thrownSeq ? thrownSeq.role === 'firing' : fireDemoTick !== null);
     const bufferView = !firingView && aimTab === 'buffer';
     const poseRole = firingView ? 'firing' : bufferView ? 'buffer' : 'aim';
     const useWeaponFirePose =
-      aimTab === 'firing' || (fireDemoTick !== null && fireDemoTick < 4);
+      aimTab === 'firing' ||
+      (thrownSeq ? thrownSeq.phase === 'throw' : fireDemoTick !== null && fireDemoTick < 4);
+    const activeWormAngleIndex = thrownSeq
+      ? Math.min(31, Math.max(0, Math.round(aimT * 31)))
+      : aimAngleIndex;
 
     // 1. Base Worm aiming/firing/draw posture.
     // When `worm_sprites` is enabled, composite the author's custom full-worm
@@ -1746,7 +1792,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     const wormPoses = project.wormSprites?.poses;
     const requestedPoseKey: WormSpritePoseKey = useWeaponFirePose
       ? 'weaponfire'
-      : putAwayCounter !== null
+      : putAwayCounter !== null || thrownSeq?.phase === 'pick'
         ? 'wthrow'
         : 'weaponlnk';
     const customPoseKey: WormSpritePoseKey =
@@ -1764,13 +1810,15 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       const cellW = customWormImg.naturalWidth;
       const cellH = Math.max(1, Math.floor(customWormImg.naturalHeight / wf));
       let frameIdx: number;
-      if (customPoseKey === 'wthrow') {
+      if (customPoseKey === 'wthrow' && thrownSeq?.phase === 'pick') {
+        frameIdx = Math.min(wf - 1, Math.max(0, Math.floor(thrownSeq.pickProgress * (wf - 1))));
+      } else if (customPoseKey === 'wthrow') {
         const tPut = putAwayCounter !== null ? 1.0 - putAwayCounter / 20.0 : 0;
         frameIdx = Math.min(wf - 1, Math.max(0, Math.round((1 - tPut) * (wf - 1))));
       } else if (customPoseKey === 'weaponlnk' && project.wormSprites?.animate) {
         frameIdx = Math.floor(wormAnimTick / 2) % wf;
       } else {
-        frameIdx = wf <= 1 ? 0 : Math.min(wf - 1, Math.max(0, Math.round((aimAngleIndex / 31) * (wf - 1))));
+        frameIdx = wf <= 1 ? 0 : Math.min(wf - 1, Math.max(0, Math.round((activeWormAngleIndex / 31) * (wf - 1))));
       }
       const sy = frameIdx * cellH;
       const drawY = CELL_OFF + (CELL - cellH) / 2;
@@ -1780,13 +1828,20 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       offCtx.drawImage(customWormImg, 0, sy, cellW, cellH, -cellW / 2, drawY, cellW, cellH);
       offCtx.restore();
     } else {
-      const aimImg = aimImgRef.current;
-      if (aimImg && aimImg.complete && aimImg.naturalHeight >= 60) {
-        const sy = Math.min(31, Math.max(0, aimAngleIndex)) * 60;
+      const throwImg = wormThrowImgRef.current;
+      const baseWormImg =
+        thrownSeq?.phase === 'throw' &&
+        throwImg &&
+        throwImg.complete &&
+        throwImg.naturalHeight >= 60
+          ? throwImg
+          : aimImgRef.current;
+      if (baseWormImg && baseWormImg.complete && baseWormImg.naturalHeight >= 60) {
+        const sy = Math.min(31, Math.max(0, activeWormAngleIndex)) * 60;
         offCtx.save();
         offCtx.translate(CELL_OFF + CELL, CELL_OFF);
         offCtx.scale(-1, 1);
-        offCtx.drawImage(aimImg, 0, sy, 60, 60, 0, 0, 60, 60);
+        offCtx.drawImage(baseWormImg, 0, sy, 60, 60, 0, 0, 60, 60);
         offCtx.restore();
       } else {
         offCtx.fillStyle = '#f472b6';
@@ -1926,6 +1981,29 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     }
     ctx.restore();
   }, [hold, project.wormSprites?.enabled, project.wormSprites?.animate, project.melee, project.aimClip, aimAngleIndex, currentFrame, facingRight, assetsLoaded, weaponLoadedImg, defaultHoldLoaded, putAwayCounter, flashLoadedImg, bufferLoadedImg, extraHandLoadedImg, firePreviewFrame, fireStripFrames, bufferPreviewFrame, bufferStripFrames, fireDemoTick, wormAnimTick, wormPoseSeq, aimZoom, swingPose, swingStart, swingTick, echoPoses, aimTab, postureTab]);
+
+  const isBitRoleScope =
+    activeFlightRole === 'clusters' || activeFlightRole === 'homing_bit';
+  const activeRoleFuseMs = (() => {
+    if (isBitRoleScope) {
+      const rawBit = Number(
+        recordField(project, 'clusters.bit.fuse', project.body?.clustlet?.fuse ?? 0),
+      );
+      return Number.isFinite(rawBit) && rawBit > 0 ? rawBit : 0;
+    }
+    const recFuse = Number(
+      recordField(
+        project,
+        'missile.fuse',
+        project.body?.fuse ? project.body?.fuse_time_ms : 0,
+      ),
+    );
+    if (Number.isFinite(recFuse) && recFuse > 0) return recFuse;
+    const cd = Number(
+      recordField(project, 'missile.countdown', project.body?.countdown_ms ?? 0),
+    );
+    return Number.isFinite(cd) && cd > 0 ? 3000 : 0;
+  })();
 
   // Derive active preview role settings for the 50 Hz simulation canvas
   const activeRolePreviewCfg = (() => {
@@ -2086,6 +2164,85 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
   const previewTrailKey = hidePreview ? '' : JSON.stringify(previewTrail ?? null);
   const previewTrailSheet = previewTrail?.sheetPreview;
 
+  // Native WA particles are part of the record unless a builder trail owns
+  // them with Hide native trail on. Mirror the generator's per-role switch so
+  // the close-in preview shows what the game actually spawns.
+  const previewNativeTrailInfo = (() => {
+    const buildNative = (
+      prefix: string,
+      asset: PackArtAsset | undefined,
+      stockPreview: ReturnType<typeof stockSpritePreviewFor>,
+      hidden: boolean,
+    ) => {
+      if (hidden) return null;
+      const config = nativeRecordTrail(project, prefix, asset, stockPreview);
+      if (!config) return null;
+      return { config, sheetUrl: asset?.previewUrl ?? stockPreview?.url };
+    };
+    const mainHidden =
+      builderOn &&
+      !!project.missileSprite?.trail?.enabled &&
+      (project.missileSprite.trail.hideNativeTrail ?? true);
+    if (activeFlightRole === 'clusters' || activeFlightRole === 'homing_bit') {
+      const bitHidden =
+        builderOn &&
+        bitFlight.mode !== 'native' &&
+        !!bitFlight.trail?.enabled &&
+        (bitFlight.trail.hideNativeTrail ?? true);
+      if (activeFlightRole === 'homing_bit') {
+        const homingBitHidden =
+          builderOn &&
+          homingBitRole.mode === 'builder' &&
+          !!homingBitRole.trail?.enabled &&
+          (homingBitRole.trail.hideNativeTrail ?? true);
+        const homingInfo = buildNative(
+          'clusters.bit.homing.trail',
+          project.packArt?.cluster_trail,
+          stockSpritePreviewFor(
+            recordField(
+              project,
+              'clusters.bit.homing.trail.sprite',
+              project.body.clustlet?.homing_trail_sprite ?? '',
+            ),
+          ),
+          homingBitHidden,
+        );
+        if (homingInfo) return homingInfo;
+      }
+      return buildNative(
+        'clusters.bit.trail',
+        project.packArt?.cluster_trail,
+        stockSpritePreviewFor(
+          recordField(project, 'clusters.bit.trail.sprite', project.body.clustlet?.trail ?? ''),
+        ),
+        bitHidden,
+      );
+    }
+    if (activeFlightRole === 'homing') {
+      const homingHidden =
+        builderOn &&
+        homingRole.mode === 'builder' &&
+        !!homingRole.trail?.enabled &&
+        (homingRole.trail.hideNativeTrail ?? true);
+      const homingInfo = buildNative(
+        'missile.homing.trail',
+        project.packArt?.missile_trail,
+        stockSpritePreviewFor(recordField(project, 'missile.homing.trail.sprite', '')),
+        homingHidden,
+      );
+      if (homingInfo) return homingInfo;
+    }
+    return buildNative(
+      'missile.trail',
+      project.packArt?.missile_trail,
+      stockSpritePreviewFor(recordField(project, 'missile.trail.sprite', '')),
+      mainHidden,
+    );
+  })();
+  const previewNativeTrail = previewNativeTrailInfo?.config ?? null;
+  const previewNativeTrailKey = hidePreview ? '' : JSON.stringify(previewNativeTrail ?? null);
+  const previewNativeTrailSheet = previewNativeTrailInfo?.sheetUrl;
+
   useEffect(() => {
     if (hidePreview) return;
     if (previewTrailSheet) {
@@ -2102,16 +2259,33 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     setTrailLoadedImg(null);
   }, [hidePreview, previewTrailSheet]);
 
+  useEffect(() => {
+    if (hidePreview) return;
+    if (previewNativeTrailSheet) {
+      let cancelled = false;
+      const img = new Image();
+      img.onload = () => {
+        if (!cancelled) setNativeTrailLoadedImg(img);
+      };
+      img.src = previewNativeTrailSheet;
+      return () => {
+        cancelled = true;
+      };
+    }
+    setNativeTrailLoadedImg(null);
+  }, [hidePreview, previewNativeTrailSheet]);
+
   // Switching hotbar role starts a fresh trail pool, exactly as the game drops
   // the old role's accumulator when the handle changes.
   useEffect(() => {
     if (hidePreview) return;
-    const pool = trailPoolRef.current;
-    pool.n = 0;
-    pool.acc = 0;
-    pool.now = 0;
-    pool.lastStep = -1;
-    pool.seed = 0x9e3779b9;
+    const customPool = trailPoolRef.current;
+    customPool.n = 0;
+    customPool.acc = 0;
+    customPool.now = 0;
+    customPool.lastStep = -1;
+    customPool.seed = 0x9e3779b9;
+    resetNativeTrailPool(nativeTrailPoolRef.current);
   }, [hidePreview, activeFlightRole]);
 
   // ---------------------------------------------------------------------------
@@ -2148,18 +2322,28 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     let started = false;
     let lastFrameDisplay = -1;
 
-    // The brush trail preview mirrors `wfws_trail.lua` in screen units. Game
-    // velocities arrive at 1:1 and are scaled by the missile zoom, so the
-    // nozzle, spread, gravity and particle size all use the same factor.
-    const trail = previewTrail;
-    const trailPool = trailPoolRef.current;
+    // The builder trail mirrors `wfws_trail.lua` in screen units. The record's
+    // native trail uses WA's own puff rules (see `utils/nativeTrail.ts`), with
+    // its own pool so both can draw when Hide native trail is off.
     const trailZoom = missileZoom / 4;
-    const trailSource = trailLoadedImg;
     const tintCache = trailTintCacheRef.current;
     let puffCanvas: HTMLCanvasElement | null = null;
-    const trailRng = () => {
-      trailPool.seed = (Math.imul(trailPool.seed, 1664525) + 1013904223) >>> 0;
-      return trailPool.seed / 4294967296;
+
+    type TrailRuntime = {
+      trail: FlightTrailConfig | null;
+      pool: PreviewTrailPool;
+      source: HTMLImageElement | null;
+    };
+    const customTrailRuntime: TrailRuntime = {
+      trail: previewTrail,
+      pool: trailPoolRef.current,
+      source: trailLoadedImg,
+    };
+    const trailRuntimeList = [customTrailRuntime];
+
+    const trailRngFor = (rt: TrailRuntime) => {
+      rt.pool.seed = (Math.imul(rt.pool.seed, 1664525) + 1013904223) >>> 0;
+      return rt.pool.seed / 4294967296;
     };
     const puffSource = () => {
       if (puffCanvas) return puffCanvas;
@@ -2179,28 +2363,28 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       return c;
     };
     const tintCell = (
- source: CanvasImageSource,
- sourceKey: string,
- sw: number,
- sh: number,
- frameIndex: number,
- color: string,
- ) => {
- const norm = quantizeTintHex(color);
- const id = `${sourceKey}|${norm}|${sw}x${sh}|${frameIndex}`;
- const cached = getCachedCanvas(tintCache, id);
- if (cached) return cached;
- const c = document.createElement('canvas');
- c.width = sw;
- c.height = sh;
- const cctx = c.getContext('2d');
- if (!cctx) return c;
- cctx.drawImage(source, 0, frameIndex * sh, sw, sh, 0, 0, sw, sh);
- cctx.globalCompositeOperation = 'multiply';
- cctx.fillStyle = norm;
- cctx.fillRect(0, 0, sw, sh);
- return setCachedCanvas(tintCache, id, c);
-};
+      source: CanvasImageSource,
+      sourceKey: string,
+      sw: number,
+      sh: number,
+      frameIndex: number,
+      color: string,
+    ) => {
+      const norm = quantizeTintHex(color);
+      const id = `${sourceKey}|${norm}|${sw}x${sh}|${frameIndex}`;
+      const cached = getCachedCanvas(tintCache, id);
+      if (cached) return cached;
+      const c = document.createElement('canvas');
+      c.width = sw;
+      c.height = sh;
+      const cctx = c.getContext('2d');
+      if (!cctx) return c;
+      cctx.drawImage(source, 0, frameIndex * sh, sw, sh, 0, 0, sw, sh);
+      cctx.globalCompositeOperation = 'multiply';
+      cctx.fillStyle = norm;
+      cctx.fillRect(0, 0, sw, sh);
+      return setCachedCanvas(tintCache, id, c);
+    };
     const hueHex = (h: number) => {
       const x = (h - Math.floor(h)) * 6;
       const sector = Math.floor(x);
@@ -2213,16 +2397,19 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       return rgbToHex(255, 0, Math.floor((1 - f) * 255));
     };
 
-    const spawnTrail = (
+    const spawnTrailFor = (
+      rt: TrailRuntime,
       x: number,
       y: number,
       headingDeg: number,
-      facing: number
+      facing: number,
     ) => {
+      const trail = rt.trail;
       if (!trail) return;
-      const r = trailRng();
-      const r2 = trailRng();
-      const r3 = trailRng();
+      const pool = rt.pool;
+      const r = trailRngFor(rt);
+      const r2 = trailRngFor(rt);
+      const r3 = trailRngFor(rt);
       let ox = trail.offsetX;
       const oy = trail.offsetY;
       if (facing < 0) ox = -ox;
@@ -2253,79 +2440,89 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       let life = Math.round(trail.lifeFrames * (1 + (r2 * 2 - 1) * trail.lifeJitter));
       if (life < 2) life = 2;
       if (life > 180) life = 180;
-      const i = trailPool.n < trail.maxParticles ? trailPool.n++ : 0;
-      trailPool.x[i] = sx;
-      trailPool.y[i] = sy;
-      trailPool.vx[i] = pvx;
-      trailPool.vy[i] = pvy;
-      trailPool.age[i] = 0;
-      trailPool.life[i] = life;
-      trailPool.rot[i] = prot;
-      trailPool.spin[i] = spin;
+      const i = pool.n < trail.maxParticles ? pool.n++ : 0;
+      pool.x[i] = sx;
+      pool.y[i] = sy;
+      pool.vx[i] = pvx;
+      pool.vy[i] = pvy;
+      pool.age[i] = 0;
+      pool.life[i] = life;
+      pool.rot[i] = prot;
+      pool.spin[i] = spin;
       const startFrame = Math.max(0, Math.min(trail.frames - 1, Math.round(trail.startFrame ?? 0)));
       const usableFrames = Math.max(1, trail.frames - startFrame);
-      trailPool.frame0[i] =
-        usableFrames > 1 ? Math.floor(trailRng() * usableFrames) : 0;
+      pool.frame0[i] =
+        usableFrames > 1 ? Math.floor(trailRngFor(rt) * usableFrames) : 0;
     };
 
-    const stepTrail = (x: number, y: number, headingDeg: number, facing: number) => {
+    const stepTrailFor = (
+      rt: TrailRuntime,
+      x: number,
+      y: number,
+      headingDeg: number,
+      facing: number,
+    ) => {
+      const trail = rt.trail;
+      const pool = rt.pool;
       if (!trail) {
-        trailPool.n = 0;
-        trailPool.acc = 0;
+        pool.n = 0;
+        pool.acc = 0;
         return;
       }
-      trailPool.now += 1;
+      pool.now += 1;
       let i = 0;
-      while (i < trailPool.n) {
-        const age = trailPool.age[i] + 1;
-        if (age >= trailPool.life[i]) {
-          const last = trailPool.n - 1;
+      while (i < pool.n) {
+        const age = pool.age[i] + 1;
+        if (age >= pool.life[i]) {
+          const last = pool.n - 1;
           if (i !== last) {
-            trailPool.x[i] = trailPool.x[last];
-            trailPool.y[i] = trailPool.y[last];
-            trailPool.vx[i] = trailPool.vx[last];
-            trailPool.vy[i] = trailPool.vy[last];
-            trailPool.age[i] = trailPool.age[last];
-            trailPool.life[i] = trailPool.life[last];
-            trailPool.rot[i] = trailPool.rot[last];
-            trailPool.spin[i] = trailPool.spin[last];
-            trailPool.frame0[i] = trailPool.frame0[last];
+            pool.x[i] = pool.x[last];
+            pool.y[i] = pool.y[last];
+            pool.vx[i] = pool.vx[last];
+            pool.vy[i] = pool.vy[last];
+            pool.age[i] = pool.age[last];
+            pool.life[i] = pool.life[last];
+            pool.rot[i] = pool.rot[last];
+            pool.spin[i] = pool.spin[last];
+            pool.frame0[i] = pool.frame0[last];
           }
-          trailPool.n = last;
+          pool.n = last;
         } else {
-          trailPool.age[i] = age;
-          trailPool.vx[i] *= trail.drag;
-          trailPool.vy[i] = trailPool.vy[i] * trail.drag + trail.gravity * trailZoom;
-          trailPool.x[i] += trailPool.vx[i];
-          trailPool.y[i] += trailPool.vy[i];
-          trailPool.rot[i] += trailPool.spin[i];
+          pool.age[i] = age;
+          pool.vx[i] *= trail.drag;
+          pool.vy[i] = pool.vy[i] * trail.drag + trail.gravity * trailZoom;
+          pool.x[i] += pool.vx[i];
+          pool.y[i] += pool.vy[i];
+          pool.rot[i] += pool.spin[i];
           i += 1;
         }
       }
       const rate = trail.power / 25;
       if (rate <= 0) return;
-      const acc = trailPool.acc + rate;
+      const acc = pool.acc + rate;
       const count = Math.floor(acc);
-      trailPool.acc = acc - count;
+      pool.acc = acc - count;
       for (let k = 0; k < count && k < 32; k += 1) {
-        spawnTrail(x, y, headingDeg, facing);
+        spawnTrailFor(rt, x, y, headingDeg, facing);
       }
     };
 
-    const drawTrail = (ctx: CanvasRenderingContext2D) => {
-      if (!trail || trailPool.n === 0) return;
-      const source = trailSource || puffSource();
+    const drawTrailFor = (rt: TrailRuntime, ctx: CanvasRenderingContext2D) => {
+      const trail = rt.trail;
+      const pool = rt.pool;
+      if (!trail || pool.n === 0) return;
+      const source = rt.source || puffSource();
       const srcW =
-        trailSource && trailSource.naturalWidth > 0
-          ? trailSource.naturalWidth
-          : trailSource
-            ? trailSource.width
+        rt.source && rt.source.naturalWidth > 0
+          ? rt.source.naturalWidth
+          : rt.source
+            ? rt.source.width
             : 16;
       const srcH =
-        trailSource && trailSource.naturalHeight > 0
-          ? trailSource.naturalHeight
-          : trailSource
-            ? trailSource.height
+        rt.source && rt.source.naturalHeight > 0
+          ? rt.source.naturalHeight
+          : rt.source
+            ? rt.source.height
             : 16;
       const cellW = Math.max(1, Math.min(trail.cellW, srcW));
       const cellH = Math.max(1, Math.min(trail.cellH, Math.floor(srcH / trail.frames) || 1));
@@ -2337,9 +2534,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.globalCompositeOperation = trail.blend === 'add' ? 'lighter' : 'source-over';
-      for (let i = 0; i < trailPool.n; i += 1) {
-        const age = trailPool.age[i];
-        const t = Math.max(0, Math.min(1, age / trailPool.life[i]));
+      for (let i = 0; i < pool.n; i += 1) {
+        const age = pool.age[i];
+        const t = Math.max(0, Math.min(1, age / pool.life[i]));
         const scale = trail.scaleStart + (trail.scaleEnd - trail.scaleStart) * t;
         const w = cellW * scale * trailZoom;
         const h = cellH * scale * trailZoom;
@@ -2347,11 +2544,11 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         if (alpha <= 0 || w < 0.5 || h < 0.5) continue;
         const q = Math.round(t * 8) / 8;
         const color = trail.rainbow
-          ? hueHex((Math.floor((trailPool.now * 0.04 + i * 0.02) * 24) / 24) % 1)
+          ? hueHex((Math.floor((pool.now * 0.04 + i * 0.02) * 24) / 24) % 1)
           : rgbToHex(
               c0.r + (c1.r - c0.r) * q,
               c0.g + (c1.g - c0.g) * q,
-              c0.b + (c1.b - c0.b) * q
+              c0.b + (c1.b - c0.b) * q,
             );
         let frameIndex = startFrame;
         if (usableFrames > 1) {
@@ -2362,25 +2559,25 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             const k = Math.floor(t * span) % span;
             frameIndex = startFrame + (k < usableFrames ? k : span - k);
           } else if (trail.playMode === 'random') {
-            frameIndex = Math.min(frames - 1, startFrame + (trailPool.frame0[i] % usableFrames));
+            frameIndex = Math.min(frames - 1, startFrame + (pool.frame0[i] % usableFrames));
           } else {
             frameIndex = startFrame + Math.min(usableFrames - 1, Math.floor(t * usableFrames));
           }
         }
         const sprite =
- color === '#ffffff'
- ? null
- : tintCell(source, trailSource?.src ?? 'puff', cellW, cellH, frameIndex, color);
-ctx.globalAlpha = alpha;
-ctx.save();
-ctx.translate(trailPool.x[i], trailPool.y[i]);
-ctx.rotate(trailPool.rot[i]);
-if (sprite) {
- ctx.drawImage(sprite, 0, 0, cellW, cellH, -w / 2, -h / 2, w, h);
-} else {
- ctx.drawImage(source, 0, frameIndex * cellH, cellW, cellH, -w / 2, -h / 2, w, h);
-}
-ctx.restore();
+          color === '#ffffff'
+            ? null
+            : tintCell(source, rt.source?.src ?? 'puff', cellW, cellH, frameIndex, color);
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.translate(pool.x[i], pool.y[i]);
+        ctx.rotate(pool.rot[i]);
+        if (sprite) {
+          ctx.drawImage(sprite, 0, 0, cellW, cellH, -w / 2, -h / 2, w, h);
+        } else {
+          ctx.drawImage(source, 0, frameIndex * cellH, cellW, cellH, -w / 2, -h / 2, w, h);
+        }
+        ctx.restore();
       }
       ctx.restore();
     };
@@ -2531,14 +2728,21 @@ ctx.restore();
         // PingPong plays 0..n-1 and back over a `2n-2` span, so one pass takes the
         // same time as one loop and the endpoints are not held twice.
         if (numFrames > 1) {
-          phase += userAnimSpeed * 30 / 1000;
-          if (phase > 0.99) phase = 0;
-          if (activeRolePreviewCfg.pingpong) {
-            const span = 2 * numFrames - 2;
-            const i = Math.floor(phase * span) % span;
-            frame = i < numFrames ? i : span - i;
+          if (activeRolePreviewCfg.playToCompletion && activeRoleFuseMs > 0) {
+            const cycleMs = activeRoleFuseMs + 400;
+            const elapsedMs = (stockTick * 20) % cycleMs;
+            frame = completionFrame(elapsedMs, activeRoleFuseMs, numFrames, activeRolePreviewCfg.pingpong);
+            phase = 0;
           } else {
-            frame = Math.floor(phase * numFrames) % numFrames;
+            phase += userAnimSpeed * 30 / 1000;
+            if (phase > 0.99) phase = 0;
+            if (activeRolePreviewCfg.pingpong) {
+              const span = 2 * numFrames - 2;
+              const i = Math.floor(phase * span) % span;
+              frame = i < numFrames ? i : span - i;
+            } else {
+              frame = Math.floor(phase * numFrames) % numFrames;
+            }
           }
         } else {
           phase = 0;
@@ -2584,7 +2788,18 @@ ctx.restore();
       const baseX = posX + (artOx * Math.cos(drawn) - artOy * Math.sin(drawn)) * trailZf;
       const baseY = posY + (artOx * Math.sin(drawn) + artOy * Math.cos(drawn)) * trailZf;
       const worldDeg = ((roamMirror ? -rot : rot) * 180) / Math.PI;
-      stepTrail(baseX, baseY, worldDeg, facing);
+      for (const rt of trailRuntimeList) stepTrailFor(rt, baseX, baseY, worldDeg, facing);
+      if (previewNativeTrail) {
+        stepNativeTrail(
+          nativeTrailPoolRef.current,
+          previewNativeTrail,
+          posX,
+          posY,
+          trailZoom,
+        );
+      } else {
+        resetNativeTrailPool(nativeTrailPoolRef.current);
+      }
 
       animStateRef.current.rotation = rot;
       animStateRef.current.phase = phase;
@@ -2748,13 +2963,24 @@ ctx.restore();
         ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
         ctx.font = "9px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.textAlign = 'right';
-        ctx.fillText('oildrum 1×', width - 8, height - 5);
+        ctx.fillText(__t('oildrum 1×'), width - 8, height - 5);
         ctx.restore();
       }
 
       // BEHIND and EFFECTS both sit under the missile body; only FRONT paints
       // its brush over the art, matching the brush depth the exporter writes.
-      if (trail && trail.depth !== 'FRONT') drawTrail(ctx);
+      for (const rt of trailRuntimeList) {
+        if (rt.trail && rt.trail.depth !== 'FRONT') drawTrailFor(rt, ctx);
+      }
+      if (previewNativeTrail) {
+        drawNativeTrail(
+          ctx,
+          nativeTrailPoolRef.current,
+          previewNativeTrail,
+          nativeTrailLoadedImg,
+          trailZoom,
+        );
+      }
 
       // Draw Missile Sprite
       ctx.save();
@@ -2869,7 +3095,9 @@ ctx.restore();
 
       ctx.restore();
 
-      if (trail && trail.depth === 'FRONT') drawTrail(ctx);
+      for (const rt of trailRuntimeList) {
+        if (rt.trail && rt.trail.depth === 'FRONT') drawTrailFor(rt, ctx);
+      }
 
       animationFrameId = requestAnimationFrame(renderMissile);
     };
@@ -2891,7 +3119,9 @@ ctx.restore();
     activeRoleSwap.anim,
     activeRoleSwap.frames,
     activeRoleSwap.pingpong,
+    activeRoleSwap.playToCompletion,
     activeRoleSwap.animSpeed,
+    activeRoleFuseMs,
     activeRoleSwap.spinRate,
     activeRoleSwap.scale,
     activeRoleSwap.mirror,
@@ -2927,6 +3157,8 @@ ctx.restore();
     stockRoleLoadedImg,
     trailLoadedImg,
     previewTrailKey,
+    nativeTrailLoadedImg,
+    previewNativeTrailKey,
     isMissilePlaying,
     missileZoom,
     flightAngleDeg,
@@ -2938,6 +3170,7 @@ ctx.restore();
     oildrumLoadedImg,
     hidePreview,
     section,
+    locale,
   ]);
 
   // Fallback high-contrast pixelated missile graphic per role
@@ -3393,13 +3626,14 @@ ctx.restore();
   const roleRowsForPreview = (
     r: Pick<
       FlightRoleArt,
-      'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
+      'anim' | 'frames' | 'pingpong' | 'playToCompletion' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror' | 'z' | 'offsetX' | 'offsetY'
     >,
     indent: string,
   ) => {
     const out: string[] = [`${indent}anim = "${r.anim || 'rotation'}",`];
     if ((r.frames || 1) > 1) out.push(`${indent}cyclical = ${r.frames},`);
     if (r.pingpong && (r.frames || 1) > 1) out.push(`${indent}pingpong = true,`);
+    if (r.playToCompletion && (r.frames || 1) > 1) out.push(`${indent}play_to_completion = true,`);
     if (r.animSpeed && r.animSpeed !== 1) out.push(`${indent}anim_speed = ${r.animSpeed},`);
     if (r.spinRate && r.spinRate !== 1) out.push(`${indent}spin = ${r.spinRate},`);
     if (r.scale && r.scale !== 1) out.push(`${indent}scale = ${r.scale},`);
@@ -3466,6 +3700,7 @@ ctx.restore();
     ];
     if ((missile.frames || 1) > 1) modLines.push(`  cyclical = ${missile.frames},`);
     if (missile.pingpong && (missile.frames || 1) > 1) modLines.push(`  pingpong = true,`);
+    if (missile.playToCompletion && (missile.frames || 1) > 1) modLines.push(`  play_to_completion = true,`);
     if (missile.animSpeed && missile.animSpeed !== 1) modLines.push(`  anim_speed = ${missile.animSpeed},`);
     if (missile.spinRate && missile.spinRate !== 1) modLines.push(`  spin = ${missile.spinRate},`);
     if (missile.scale && missile.scale !== 1) modLines.push(`  scale = ${missile.scale},`);
@@ -3617,7 +3852,6 @@ ctx.restore();
       }
     }
     if (isTakeoverMissile) modLines.push(`  is_bit = air.is_bit,`);
-    if (project.missileSprite?.logIdentity) modLines.push(`  log = true,`);
     modLines.push(`})`);
     return modLines.join('\n');
   })();
@@ -3644,7 +3878,7 @@ ctx.restore();
             ? __t('Sprite Builder + worm_sprites Combined')
             : wormEnabled
               ? __t('Full Worm Sheets (worm_sprites)')
-              : 'Native aim.png & hand_rad Assets';
+              : __t('Native aim.png & hand_rad Assets');
         const showWormPanel = postureTab === 'wormSprites';
         return (
           <div className="overflow-hidden rounded-xl border border-stone-200/90 bg-white dark:border-stone-800 dark:bg-stone-900 transition-colors">
@@ -3679,7 +3913,7 @@ ctx.restore();
                         : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
                     }`}
                   >
-                    Sprite Builder (Overlay)
+                    {__t("Sprite Builder (Overlay)")}
                     {hold.enabled && (
                       <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">{__t("· on")}</span>
                     )}
@@ -3753,6 +3987,70 @@ ctx.restore();
             ) : (
               <>
 
+        {/* Aim clamp sits at the very top: it is a general hold setting shared
+            by the aim, buffer and firing roles, not part of the hand or weapon
+            placement columns. */}
+        <div className="mb-4 space-y-1.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-800/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="text-xs font-semibold text-stone-700 dark:text-stone-300"
+              title={__t("Keep the aim inside this many degrees either side of level. Straight up and straight down are where a held weapon looks worst: the art leaves its cell and a cut aimed vertically reads as noise, which is why WA pipes its own bat's aim. worm.aim_target is read-only, but worm:input{ aim } writes the same target WA's aim control writes, so the crosshair, the drawn pose, a swing, a melee strike and WA's own fire vector all stop at the limit (WA adds at most one of its own aim steps, 1.4 degrees, after the write).")}
+            >{__t("Aim Clamp")}</span>
+            <label
+              htmlFor="hold-aim-clamp"
+              className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300"
+            >
+              <input
+                id="hold-aim-clamp"
+                type="checkbox"
+                checked={!!hold.aimClamp?.enabled}
+                onChange={(event) =>
+                  updateHold({
+                    aimClamp: {
+                      up: hold.aimClamp?.up ?? 60,
+                      down: hold.aimClamp?.down ?? 60,
+                      enabled: event.target.checked,
+                    },
+                  })
+                }
+                className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+              />
+              {__tc("hold.aimClamp", "Limit")}
+            </label>
+          </div>
+          {hold.aimClamp?.enabled && (
+            <>
+              <p className="text-[10px] text-stone-500 dark:text-stone-400">
+                <Rich text="aim {range} of 31, level is 16" vars={{ range: `${Math.round((0.5 - hold.aimClamp.down / 180) * 31)}..${Math.round((0.5 + hold.aimClamp.up / 180) * 31)}` }} />
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <HoldDial
+                  id="hold-aim-clamp-up"
+                  label={__tc("aim.dir", "Up")}
+                  value={hold.aimClamp.up}
+                  onChange={(value) => updateHold({ aimClamp: { ...hold.aimClamp!, up: value } })}
+                  min={0}
+                  max={90}
+                  step={5}
+                  unit="°"
+                  title={__t("How far above level the pose may go, in degrees (90 is straight up, 0 holds it at level).")}
+                />
+                <HoldDial
+                  id="hold-aim-clamp-down"
+                  label={__tc("aim.dir", "Down")}
+                  value={hold.aimClamp.down}
+                  onChange={(value) => updateHold({ aimClamp: { ...hold.aimClamp!, down: value } })}
+                  min={0}
+                  max={90}
+                  step={5}
+                  unit="°"
+                  title={__t("How far below level the pose may go, in degrees (90 is straight down, 0 holds it at level).")}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
         {/* Aim / Firing builder tabs. The canvas below is shared: it shows the
             held art while aiming and the firing sheet on Test fire. */}
         <div
@@ -3817,7 +4115,10 @@ ctx.restore();
         >
         <div className={hidePreview ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-[1fr_1.4fr_1.9fr] gap-4 items-start'}>
           {/* LEFT COLUMN: this role's hand (order-3 on mobile, order-1 on lg) */}
-          <div className="order-3 lg:order-1 flex flex-col gap-4">
+          <div className="order-3 lg:order-1 flex flex-col gap-4 rounded-xl border border-stone-200 bg-stone-50/40 p-3.5 dark:border-stone-800 dark:bg-stone-800/20">
+            <div className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">
+              {__t("HAND:")}
+            </div>
             {/* Draw Hand and Hand Type. The hand is one art, so the type is
                 shared; each role decides whether its own sheet shows a hand. */}
             <div className="grid grid-cols-2 gap-3 items-end">
@@ -3869,12 +4170,12 @@ ctx.restore();
               )}
 
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Type")}</span>
+                <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">{__tc("hold.handType", "Type")}</span>
                 <button
                   type="button"
                   onClick={cycleHandType}
-                  aria-label={`Hand type: ${currentHandTypeLabel}. Click to change`}
-                  title={`Hand type: ${currentHandTypeLabel}. Click to change`}
+                  aria-label={__t("Hand type: {type}. Click to change", { type: currentHandTypeLabel })}
+                  title={__t("Hand type: {type}. Click to change", { type: currentHandTypeLabel })}
                   className="h-10 px-3 flex items-center justify-center text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forge-500"
                 >
                   {currentHandTypeLabel}
@@ -3886,7 +4187,7 @@ ctx.restore();
               <>
             <HoldDial
               id="hold-hand-scale"
-              label={__t("Hand Scale")}
+              label={__t("Scale")}
               value={hold.handScale ?? 1}
               onChange={(value) => updateHold({ handScale: value })}
               min={0.5}
@@ -3898,7 +4199,7 @@ ctx.restore();
 
             <HoldDial
               id="hold-hand-radius"
-              label={__t("Hand Radius")}
+              label={__t("Radius")}
               value={hold.handRadius ?? 10}
               onChange={(value) => updateHold({ handRadius: value })}
               min={-35}
@@ -3910,7 +4211,7 @@ ctx.restore();
 
             <HoldDial
               id="hold-hand-rotation"
-              label={__t("Hand Rotation")}
+              label={__t("Rotation")}
               value={hold.handRotation ?? 0}
               onChange={(value) => updateHold({ handRotation: value })}
               min={-180}
@@ -3926,7 +4227,7 @@ ctx.restore();
               title={__t("Moves the hand art inside its own cell, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with hand scale and mirrored with the side. The engine's hold has no hand offset, so a non-zero one hands the aim poses to the WFWS quad layer.")}
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}</span>
+                <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                 <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                   {(hold.handOffsetX ?? 0)}, {hold.handOffsetY ?? 0} px
                 </span>
@@ -3953,72 +4254,17 @@ ctx.restore();
               </div>
             </div>
 
-            {/* The aim clamp. WA's own bat pipes its aim for the same reason:
-                straight up and straight down are where a held weapon looks
-                worst, and a pack can't pipe the WA sweep, only its own draw. */}
-            <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="text-xs font-semibold text-stone-700 dark:text-stone-300"
-                  title={__t("Keep the aim inside this many degrees either side of level. Straight up and straight down are where a held weapon looks worst: the art leaves its cell and a cut aimed vertically reads as noise, which is why WA pipes its own bat's aim. worm.aim_target is read-only, but worm:input{ aim } writes the same target WA's aim control writes, so the crosshair, the drawn pose, a swing, a melee strike and WA's own fire vector all stop at the limit (WA adds at most one of its own aim steps, 1.4 degrees, after the write).")}
-                >{__t("Aim Clamp")}</span>
-                <label
-                  htmlFor="hold-aim-clamp"
-                  className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300"
-                >
-                  <input
-                    id="hold-aim-clamp"
-                    type="checkbox"
-                    checked={!!hold.aimClamp?.enabled}
-                    onChange={(event) =>
-                      updateHold({
-                        aimClamp: {
-                          up: hold.aimClamp?.up ?? 60,
-                          down: hold.aimClamp?.down ?? 60,
-                          enabled: event.target.checked,
-                        },
-                      })
-                    }
-                    className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
-                  />
-                  {__t("Limit")}
-                </label>
-              </div>
-              {hold.aimClamp?.enabled && (
-                <>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400">
-<Rich text="aim {range} of 31, level is 16" vars={{ range: `${Math.round((0.5 - hold.aimClamp.down / 180) * 31)}..${Math.round((0.5 + hold.aimClamp.up / 180) * 31)}` }} />
-                  </p>
-                  {/* Stacked, not side by side: a `HoldDial`'s number cell is
-                      92px, so two of them in one row leave nothing for the
-                      labels and "Up"/"Down" truncate away. */}
-                  <div className="space-y-2">
-                    <HoldDial
-                      id="hold-aim-clamp-up"
-                      label={__t("Up")}
-                      value={hold.aimClamp.up}
-                      onChange={(value) => updateHold({ aimClamp: { ...hold.aimClamp!, up: value } })}
-                      min={0}
-                      max={90}
-                      step={5}
-                      unit="°"
-                      title={__t("How far above level the pose may go, in degrees (90 is straight up, 0 holds it at level).")}
-                    />
-                    <HoldDial
-                      id="hold-aim-clamp-down"
-                      label={__t("Down")}
-                      value={hold.aimClamp.down}
-                      onChange={(value) => updateHold({ aimClamp: { ...hold.aimClamp!, down: value } })}
-                      min={0}
-                      max={90}
-                      step={5}
-                      unit="°"
-                      title={__t("How far below level the pose may go, in degrees (90 is straight down, 0 holds it at level).")}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
+            <HoldDial
+              id="hold-hand-radial"
+              label={__tc("hold.radial", "Radial")}
+              value={hold.handRadialRotation ?? 1}
+              onChange={(value) => updateHold({ handRadialRotation: value })}
+              min={-1}
+              max={1}
+              step={0.01}
+              unit="π"
+              title={__t("The hand's own radial position: rot - PI*hand_radial_rotation. 1 is the engine's default, 0 puts the hand on the other side. Written as hand_radial_rotation.")}
+            />
 
             {/* The second hand. `HoldSpec` has one hand slot, so the aim layer
                 draws it with the engine's own hand maths. */}
@@ -4039,14 +4285,14 @@ ctx.restore();
                     onChange={(event) => updateExtraHand({ enabled: event.target.checked })}
                     className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                   />
-                  {__t("Draw")}
+                  {__tc("hold.secondHand", "Draw")}
                 </label>
               </div>
               {extraHand?.enabled && (
                 <>
                   <HoldDial
                     id="hold-extra-hand-radius"
-                    label={__t("Second Hand Radius")}
+                    label={__t("Radius")}
                     value={extraHand.radius}
                     onChange={(value) => updateExtraHand({ radius: value })}
                     min={-35}
@@ -4057,7 +4303,7 @@ ctx.restore();
                   />
                   <HoldDial
                     id="hold-extra-hand-rotation"
-                    label={__t("Second Hand Rotation")}
+                    label={__t("Rotation")}
                     value={extraHand.rotation}
                     onChange={(value) => updateExtraHand({ rotation: value })}
                     min={-180}
@@ -4068,7 +4314,7 @@ ctx.restore();
                   />
                   <HoldDial
                     id="hold-extra-hand-scale"
-                    label={__t("Second Hand Scale")}
+                    label={__t("Scale")}
                     value={extraHand.scale}
                     onChange={(value) => updateExtraHand({ scale: value })}
                     min={0.5}
@@ -4082,7 +4328,7 @@ ctx.restore();
                     title={__t("Moves the second hand inside its own cell, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the second hand scale and mirrored with the side.")}
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}</span>
+                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                       <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
                         {extraHand.offsetX}, {extraHand.offsetY} px
                       </span>
@@ -4147,7 +4393,7 @@ ctx.restore();
               <>
                 <HoldDial
                   id="hold-buffer-hand-scale"
-                  label={__t("Buffer Hand Scale")}
+                  label={__t("Scale")}
                   value={hold.bufferHandScale ?? hold.handScale ?? 1}
                   onChange={(value) => updateHold({ bufferHandScale: value })}
                   min={0.5}
@@ -4158,7 +4404,7 @@ ctx.restore();
                 />
                 <HoldDial
                   id="hold-buffer-hand-radius"
-                  label={__t("Buffer Hand Radius")}
+                  label={__t("Radius")}
                   value={hold.bufferHandRadius ?? hold.handRadius ?? 10}
                   onChange={(value) => updateHold({ bufferHandRadius: value })}
                   min={-35}
@@ -4169,7 +4415,7 @@ ctx.restore();
                 />
                 <HoldDial
                   id="hold-buffer-hand-rotation"
-                  label={__t("Buffer Hand Rotation")}
+                  label={__t("Rotation")}
                   value={hold.bufferHandRotation ?? hold.handRotation ?? 0}
                   onChange={(value) => updateHold({ bufferHandRotation: value })}
                   min={-180}
@@ -4184,7 +4430,7 @@ ctx.restore();
                   title={__t("Moves the hand art inside its own cell while buffering.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                     <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                       {hold.bufferHandOffsetX ?? hold.handOffsetX ?? 0},{' '}
                       {hold.bufferHandOffsetY ?? hold.handOffsetY ?? 0} px
@@ -4219,7 +4465,7 @@ ctx.restore();
               <>
                 <HoldDial
                   id="hold-fire-hand-scale"
-                  label={__t("Firing Hand Scale")}
+                  label={__t("Scale")}
                   value={hold.fireHandScale ?? hold.handScale ?? 1}
                   onChange={(value) => updateHold({ fireHandScale: value })}
                   min={0.5}
@@ -4230,7 +4476,7 @@ ctx.restore();
                 />
                 <HoldDial
                   id="hold-fire-hand-radius"
-                  label={__t("Firing Hand Radius")}
+                  label={__t("Radius")}
                   value={hold.fireHandRadius ?? hold.handRadius ?? 10}
                   onChange={(value) => updateHold({ fireHandRadius: value })}
                   min={-35}
@@ -4241,7 +4487,7 @@ ctx.restore();
                 />
                 <HoldDial
                   id="hold-fire-hand-rotation"
-                  label={__t("Firing Hand Rotation")}
+                  label={__t("Rotation")}
                   value={hold.fireHandRotation ?? hold.handRotation ?? 0}
                   onChange={(value) => updateHold({ fireHandRotation: value })}
                   min={-180}
@@ -4257,7 +4503,7 @@ ctx.restore();
                   title={__t("Moves the hand art inside its own cell on the firing frames, in sheet pixels: positive Y is down the sheet, positive X to the sheet's right. Scaled with the firing hand scale and mirrored with the side.")}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Hand Offset")}</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                     <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                       {hold.fireHandOffsetX ?? hold.handOffsetX ?? 0},{' '}
                       {hold.fireHandOffsetY ?? hold.handOffsetY ?? 0} px
@@ -4306,14 +4552,14 @@ ctx.restore();
                         onChange={(event) => updateExtraHand({ fireDraw: event.target.checked })}
                         className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500 disabled:opacity-40"
                       />
-                      {__t("Show")}
+                      {__tc("hold.secondHand", "Show")}
                     </label>
                   </div>
                   {hold.extraHand?.enabled ? (
                     <>
                       <HoldDial
                         id="hold-fire-extra-hand-radius"
-                        label={__t("Second Hand Radius")}
+                        label={__t("Radius")}
                         value={hold.extraHand.fireRadius ?? hold.extraHand.radius ?? 10}
                         onChange={(value) => updateExtraHand({ fireRadius: value })}
                         min={-35}
@@ -4324,7 +4570,7 @@ ctx.restore();
                       />
                       <HoldDial
                         id="hold-fire-extra-hand-rotation"
-                        label={__t("Second Hand Rotation")}
+                        label={__t("Rotation")}
                         value={hold.extraHand.fireRotation ?? hold.extraHand.rotation ?? 0}
                         onChange={(value) => updateExtraHand({ fireRotation: value })}
                         min={-180}
@@ -4334,7 +4580,7 @@ ctx.restore();
                       />
                       <HoldDial
                         id="hold-fire-extra-hand-scale"
-                        label={__t("Second Hand Scale")}
+                        label={__t("Scale")}
                         value={hold.extraHand.fireScale ?? hold.extraHand.scale ?? 1}
                         onChange={(value) => updateExtraHand({ fireScale: value })}
                         min={0.5}
@@ -4347,7 +4593,7 @@ ctx.restore();
                         title={__t("Moves the support hand inside its own cell on the firing frames, in sheet pixels.")}
                       >
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Second Hand Offset")}</span>
+                          <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Offset")}</span>
                           <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
                             {hold.extraHand.fireOffsetX ?? hold.extraHand.offsetX ?? 0},{' '}
                             {hold.extraHand.fireOffsetY ?? hold.extraHand.offsetY ?? 0} px
@@ -4419,9 +4665,9 @@ ctx.restore();
               />
 
               <div className="absolute top-2 left-2 flex items-center gap-1.5 text-[10px] font-mono bg-black/70 backdrop-blur-xs text-stone-300 px-2 py-0.5 rounded border border-white/10">
-                <span>Aim Angle: {aimAngleIndex}/31</span>
+                <span><Rich text="Aim Angle: {angle}/31" vars={{ angle: aimAngleIndex }} /></span>
                 <span>·</span>
-                <span>{aimAngleIndex === 16 ? __t('Horizontal') : aimAngleIndex < 16 ? __t('Down') : __t('Up')}</span>
+                <span>{aimAngleIndex === 16 ? __t('Horizontal') : aimAngleIndex < 16 ? __tc('aim.dir', 'Down') : __tc('aim.dir', 'Up')}</span>
               </div>
 
               {/* The Space press, next to the thing it moves. The real key
@@ -4437,8 +4683,8 @@ ctx.restore();
                 aria-label={__t("Press Space: play swing or muzzle flash in the preview")}
                 title={
                   playerClip.enabled || muzzleEnabled
-                    ? 'Play the swing clip and muzzle flash (the same thing Space does in game)'
-                    : 'Turn on Swing on Space or Muzzle Flash FX to preview Space'
+                    ? __t('Play the swing clip and muzzle flash (the same thing Space does in game)')
+                    : __t('Turn on Swing on Space or Muzzle Flash FX to preview Space')
                 }
                 className="absolute bottom-2 left-2 flex cursor-pointer items-center gap-1.5 rounded border border-white/15 bg-black/70 px-2 py-1 font-mono text-[10px] font-semibold text-stone-200 backdrop-blur-xs hover:bg-black/85 disabled:opacity-40"
               >
@@ -4516,7 +4762,7 @@ ctx.restore();
                   setFireDemoTick(0);
                   triggerMuzzleFx();
                 }}
-                title={`Play both Sprite Builder firing animation and WA weaponfire* (~4 frames on WA, ${fireDemoDuration} ticks total)`}
+                title={__t("Play both Sprite Builder firing animation and WA weaponfire* (~4 frames on WA, {ticks} ticks total)", { ticks: fireDemoDuration })}
                 className={`flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border shadow-2xs transition-colors cursor-pointer ${
                   fireDemoTick !== null
                     ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
@@ -4529,57 +4775,26 @@ ctx.restore();
               <button
                 type="button"
                 onClick={() => setFacingRight(!facingRight)}
-                aria-label={`Flip worm facing direction. Currently facing ${facingRight ? __t('Right') : __t('Left')}`}
+                aria-label={__t("Flip worm facing direction. Currently facing {dir}", { dir: facingRight ? __t('Right') : __t('Left') })}
                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition-colors cursor-pointer"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>Flip ({facingRight ? __t('Right') : __t('Left')})</span>
+                <span>{__t("Flip ({dir})", { dir: facingRight ? __t('Right') : __t('Left') })}</span>
               </button>
             </div>
 
-            {/* The two radial dials sit under the preview: they turn the art
-                and the hand around the worm, so the change shows right above
-                them, and on desktop this column had nothing below the canvas.
-                Half length each, side by side. */}
-            {aimTab === 'aim' && (
-              <div className="grid w-full max-w-[600px] grid-cols-1 gap-3 sm:grid-cols-2">
-                <HoldDial
-                  id="hold-weap-radial"
-                  label={__t("Radial Offset")}
-                  stacked
-                  value={hold.weapRadialRotation ?? 1}
-                  onChange={(value) => updateHold({ weapRadialRotation: value })}
-                  min={-1}
-                  max={1}
-                  step={0.01}
-                  unit="π"
-                  title={__t("Where around the worm the art hangs, in turns of PI: the engine places it at rot + PI*weap_radial_rotation. 1 is the usual shoulder position, 0 the opposite side, so a port that ships 0 with a negative Weapon Radius keeps the art on the same side. Written as weap_radial_rotation.")}
-                />
-                <HoldDial
-                  id="hold-hand-radial"
-                  label={__t("Hand Radial")}
-                  stacked
-                  value={hold.handRadialRotation ?? 1}
-                  onChange={(value) => updateHold({ handRadialRotation: value })}
-                  min={-1}
-                  max={1}
-                  step={0.01}
-                  unit="π"
-                  title={__t("The hand's own radial position: rot - PI*hand_radial_rotation. 1 is the engine's default, 0 puts the hand on the other side. Written as hand_radial_rotation.")}
-                />
-              </div>
-            )}
+
           </div>
           )}
 
-          {/* RIGHT COLUMN: this role's art and placement (order-2 on mobile,
-              order-3 on lg) */}
-          <div className="order-2 lg:order-3 flex flex-col gap-4">
           {/* RIGHT COLUMN: this role's sheet, animation and placement
               (order-2 on mobile, order-3 on lg). Both tabs run the same four
               blocks in the same order, the way the flight builder gives every
               sprite role one complete control set. */}
-          <div className="order-2 lg:order-3 flex flex-col gap-4">
+          <div className="order-2 lg:order-3 flex flex-col gap-4 rounded-xl border border-stone-200 bg-stone-50/40 p-3.5 dark:border-stone-800 dark:bg-stone-800/20">
+            <div className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">
+              {__t("WEAPON:")}
+            </div>
             {/* 1. The role's own sheet. One upload row, swapped with the tab. */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2 dark:border-stone-800 dark:bg-stone-800/40">
               <div className="flex min-w-0 items-center gap-2">
@@ -4589,7 +4804,7 @@ ctx.restore();
                     ? __t('Firing Sprite Sheet')
                     : aimTab === 'buffer'
                       ? __t('Buffering Sprite Sheet')
-                      : 'Held Sprite Sheet'}
+                      : __t('Held Sprite Sheet')}
                 </span>
                 {aimTab === 'firing' ? (
                   hold.flashFile ? (
@@ -4623,7 +4838,7 @@ ctx.restore();
                 ) : (
                   <span
                     className="truncate text-xs text-stone-500 dark:text-stone-400"
-                    title={`Using default ${__t(defaultArt.label)} art`}
+                    title={__t("Using default {art} art", { art: __t(defaultArt.label) })}
                   >
                     <Rich text="Using default {art} art" vars={{ art: __t(defaultArt.label) }} />
                   </span>
@@ -4635,14 +4850,14 @@ ctx.restore();
                   <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                     {fireStripFrames > 1
                       ? `${fireStripFrames} x ${fireCellWidth}x${fireCellHeight} px`
-                      : 'one frame'}
+                      : __t('one frame')}
                   </span>
                 )}
                 {aimTab === 'buffer' && (
                   <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
                     {bufferStripFrames > 1
                       ? `${bufferStripFrames} x ${bufferCellWidth}x${bufferCellHeight} px`
-                      : 'one frame'}
+                      : __t('one frame')}
                   </span>
                 )}
                 <input
@@ -4681,14 +4896,14 @@ ctx.restore();
                   {aimTab === 'firing'
                     ? hold.flashFile
                       ? __t('Change PNG')
-                      : 'Upload PNG'
+                      : __t('Upload PNG')
                     : aimTab === 'buffer'
                       ? hold.bufferFile
                         ? __t('Change PNG')
-                        : 'Upload PNG'
+                        : __t('Upload PNG')
                       : hold.sheetFile
                         ? __t('Change PNG Sheet')
-                        : 'Upload PNG'}
+                        : __t('Upload PNG')}
                 </button>
                 <SpritePickButton
                   accept="image"
@@ -4697,7 +4912,7 @@ ctx.restore();
                       ? __t('Pick Firing Sheet')
                       : aimTab === 'buffer'
                         ? __t('Pick Buffer Sheet')
-                        : 'Pick Hold Sheet'
+                        : __t('Pick Hold Sheet')
                   }
                   onPick={(file, framesHint) =>
                     aimTab === 'firing'
@@ -4739,7 +4954,7 @@ ctx.restore();
                     ? __t('Firing Animation')
                     : aimTab === 'buffer'
                       ? __t('Buffering Animation')
-                      : 'Hold Animation'}
+                      : __t('Hold Animation')}
                 </span>
               </div>
               {aimTab === 'firing' ? (
@@ -4918,7 +5133,7 @@ ctx.restore();
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <HoldDial
                     id="hold-fire-radius"
-                    label={__t("Firing Radius")}
+                    label={__t("Radius")}
                     value={hold.fireWeapRadius ?? hold.weapRadius ?? 6}
                     onChange={(value) => updateHold({ fireWeapRadius: value })}
                     min={-35}
@@ -4929,7 +5144,7 @@ ctx.restore();
                   />
                   <HoldDial
                     id="hold-fire-rotation"
-                    label={__t("Firing Rotation")}
+                    label={__t("Rotation")}
                     value={hold.fireWeapRotation ?? hold.weapRotation ?? 0}
                     onChange={(value) => updateHold({ fireWeapRotation: value })}
                     min={-180}
@@ -4941,7 +5156,7 @@ ctx.restore();
                 </div>
                 <HoldDial
                   id="hold-fire-scale"
-                  label={__t("Firing Scale")}
+                  label={__t("Scale")}
                   value={hold.fireScale ?? hold.scale ?? 1}
                   onChange={(value) => updateHold({ fireScale: value })}
                   min={0.5}
@@ -4956,7 +5171,7 @@ ctx.restore();
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <HoldDial
                     id="hold-buffer-radius"
-                    label={__t("Buffer Radius")}
+                    label={__t("Radius")}
                     value={hold.bufferWeapRadius ?? hold.weapRadius ?? 6}
                     onChange={(value) => updateHold({ bufferWeapRadius: value })}
                     min={-35}
@@ -4967,7 +5182,7 @@ ctx.restore();
                   />
                   <HoldDial
                     id="hold-buffer-rotation"
-                    label={__t("Buffer Rotation")}
+                    label={__t("Rotation")}
                     value={hold.bufferWeapRotation ?? hold.weapRotation ?? 0}
                     onChange={(value) => updateHold({ bufferWeapRotation: value })}
                     min={-180}
@@ -4979,7 +5194,7 @@ ctx.restore();
                 </div>
                 <HoldDial
                   id="hold-buffer-scale"
-                  label={__t("Buffer Scale")}
+                  label={__t("Scale")}
                   value={hold.bufferScale ?? hold.scale ?? 1}
                   onChange={(value) => updateHold({ bufferScale: value })}
                   min={0.5}
@@ -4997,7 +5212,7 @@ ctx.restore();
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <HoldDial
                     id="hold-weap-radius"
-                    label={__t("Weapon Radius")}
+                    label={__t("Radius")}
                     value={hold.weapRadius ?? 6}
                     onChange={(value) => updateHold({ weapRadius: value })}
                     min={-35}
@@ -5008,7 +5223,7 @@ ctx.restore();
                   />
                   <HoldDial
                     id="hold-weap-rotation"
-                    label={__t("Weapon Rotation")}
+                    label={__t("Rotation")}
                     value={hold.weapRotation ?? 0}
                     onChange={(value) => updateHold({ weapRotation: value })}
                     min={-180}
@@ -5020,7 +5235,7 @@ ctx.restore();
                 </div>
                 <HoldDial
                   id="hold-scale"
-                  label={__t("Scale Multiplier")}
+                  label={__t("Scale")}
                   value={hold.scale ?? 1}
                   onChange={(value) => updateHold({ scale: value })}
                   min={0.5}
@@ -5028,6 +5243,17 @@ ctx.restore();
                   step={0.05}
                   unit="x"
                   title={__t("Scales the held art. The export writes it as weap_scale.")}
+                />
+                <HoldDial
+                  id="hold-weap-radial"
+                  label={__tc("hold.radial", "Radial")}
+                  value={hold.weapRadialRotation ?? 1}
+                  onChange={(value) => updateHold({ weapRadialRotation: value })}
+                  min={-1}
+                  max={1}
+                  step={0.01}
+                  unit="π"
+                  title={__t("Where around the worm the art hangs, in turns of PI: the engine places it at rot + PI*weap_radial_rotation. 1 is the usual shoulder position, 0 the opposite side, so a port that ships 0 with a negative radius keeps the art on the same side. Written as weap_radial_rotation.")}
                 />
               </>
             )}
@@ -5211,7 +5437,7 @@ ctx.restore();
                   <p>
                     {hasFireGeometry
                       ? __t('Custom firing placement: edits on the Aim tab will not move this sheet.')
-                      : 'Following the Aim tab live (radius, rotation, scale, and hand/weapon offsets).'}
+                      : __t('Following the Aim tab live (radius, rotation, scale, and hand/weapon offsets).')}
                   </p>
                   {hasFireGeometry && (
                     <div className="flex flex-wrap items-center gap-2">
@@ -5305,8 +5531,8 @@ ctx.restore();
                   </label>
                   <p>
                     {hasBufferGeometry
-                      ? 'Custom buffering placement: edits on the Aim tab will not move this sheet.'
-                      : 'Following the Aim tab live (radius, rotation, scale, and hand/weapon offsets).'}
+                      ? __t('Custom buffering placement: edits on the Aim tab will not move this sheet.')
+                      : __t('Following the Aim tab live (radius, rotation, scale, and hand/weapon offsets).')}
                   </p>
                   <p className="text-[10px] text-stone-500 dark:text-stone-400">
 {__t("Duration follows your Beam Charge Buffer or Timed Sequencer Initial Buffer automatically, then switches cleanly to Firing Frames on shot release.")}
@@ -5420,7 +5646,6 @@ ctx.restore();
                 </div>
               </>
             )}
-          </div>
           </div>
         </div>
         {/* Muzzle Flash & Firing Particles launcher button under Firing Frames
@@ -5542,7 +5767,7 @@ ctx.restore();
               <div className="max-w-xs">
                 <HoldDial
                   id="hold-swing-ticks"
-                  label={__t("Length")}
+                  label={__tc("swing.length", "Length")}
                   value={playerClip.ticks}
                   onChange={(value) => updateClip({ ticks: value })}
                   min={2}
@@ -5567,7 +5792,7 @@ ctx.restore();
                       <th
                         className="px-1 text-left font-semibold"
                         title={__t("Whether the opacity eases into this key. Off holds the previous key's alpha and steps at the key, so a pose that returns the weapon to the worm doesn't fade out on its way.")}
-                      >{__t("Fade")}</th>
+                      >{__tc("swing.fade", "Fade")}</th>
                       <th className="px-1 text-left font-semibold">{__t("Ease")}</th>
                       <th />
                     </tr>
@@ -5588,8 +5813,8 @@ ctx.restore();
                           <tr key={index}>
                             <td className="px-1">
                               <KeyTickInput
-                                aria-label={`Key ${index + 1} tick`}
-                                label={`Key ${index + 1} tick`}
+                                aria-label={__t("Key {n} tick", { n: index + 1 })}
+                                label={__t("Key {n} tick", { n: index + 1 })}
                                 value={key.t}
                                 onCommit={(value) => patchKey({ t: value })}
                                 className={cell}
@@ -5597,7 +5822,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} angle`}
+                                aria-label={__t("Key {n} angle", { n: index + 1 })}
                                 value={key.angle}
                                 onChange={(event) => {
                                   const value = Number(event.target.value);
@@ -5609,7 +5834,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} dx`}
+                                aria-label={__t("Key {n} dx", { n: index + 1 })}
                                 value={key.dx}
                                 onChange={(event) => {
                                   const value = Number(event.target.value);
@@ -5621,7 +5846,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} dy`}
+                                aria-label={__t("Key {n} dy", { n: index + 1 })}
                                 value={key.dy}
                                 onChange={(event) => {
                                   const value = Number(event.target.value);
@@ -5633,7 +5858,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} scale`}
+                                aria-label={__t("Key {n} scale", { n: index + 1 })}
                                 value={key.scale ?? 1}
                                 step={0.05}
                                 onChange={(event) => {
@@ -5646,7 +5871,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} frame`}
+                                aria-label={__t("Key {n} frame", { n: index + 1 })}
                                 allowEmpty
                                 value={key.frame ?? ''}
                                 onChange={(event) => {
@@ -5663,7 +5888,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <NumberInput
-                                aria-label={`Key ${index + 1} alpha`}
+                                aria-label={__t("Key {n} alpha", { n: index + 1 })}
                                 value={key.alpha ?? 1}
                                 step={0.05}
                                 onChange={(event) => {
@@ -5678,7 +5903,7 @@ ctx.restore();
                               <input
                                 id={`clip-key-fade-${index}`}
                                 type="checkbox"
-                                aria-label={`Key ${index + 1} fades its opacity`}
+                                aria-label={__t("Key {n} fades its opacity", { n: index + 1 })}
                                 title={__t("Fade into this key. Off keeps the previous alpha for the whole segment and steps at the key.")}
                                 checked={key.fade !== false}
                                 onChange={(event) => patchKey({ fade: event.target.checked })}
@@ -5687,7 +5912,7 @@ ctx.restore();
                             </td>
                             <td className="px-1">
                               <select
-                                aria-label={`Key ${index + 1} easing`}
+                                aria-label={__t("Key {n} easing", { n: index + 1 })}
                                 value={key.ease}
                                 onChange={(event) =>
                                   patchKey({ ease: event.target.value as AimClipKey['ease'] })
@@ -5704,7 +5929,7 @@ ctx.restore();
                             <td className="px-1">
                               <button
                                 type="button"
-                                aria-label={`Remove key ${index + 1}`}
+                                aria-label={__t("Remove key {n}", { n: index + 1 })}
                                 title={__t("Remove this key")}
                                 disabled={playerClip.keys.length <= 1}
                                 onClick={() =>
@@ -5906,7 +6131,7 @@ ctx.restore();
             slotNum: 1,
             label: 'Main',
             icon: normalIconSrc,
-            badge: 'Primary Round (normal.png)',
+            badge: __t('Primary Round (normal.png)'),
             title: 'Editing Role: Primary Missile',
             desc: 'Initial flight round fired from the launcher. All secondary phases (homing, cluster bits, dig state) build on top of this.',
             enabled: true,
@@ -5917,55 +6142,55 @@ ctx.restore();
             slotNum: 2,
             label: 'Home',
             icon: homingIconSrc,
-            badge: 'Primary Homing (hmissil1.png)',
+            badge: __t('Primary Homing (hmissil1.png)'),
             title: 'Editing Role: Primary Homing Guidance',
             desc: 'Timed guidance art swapped into the main round between homing arm delay and expiry, zeroing WA’s missile.homing.sprite.',
             enabled: hasPrimaryHoming,
-            disabledHint: 'Requires Missile Action = Homing in Record Editor',
+            disabledHint: __t('Requires Missile Action = Homing in Record Editor'),
           },
           {
             id: 'clusters',
             slotNum: 3,
             label: 'Bits',
             icon: clustersIconSrc,
-            badge: 'Cluster Bits (clusters.png)',
+            badge: __t('Cluster Bits (clusters.png)'),
             title: 'Editing Role: Cluster Bits Payload',
             desc: 'Child bomblets spawned when the primary round bursts. Can use their own sheet, inherit primary art, or stay native.',
             enabled: clustersEnabled,
-            disabledHint: 'Requires Burst Payload = Clusters in Record Editor',
+            disabledHint: __t('Requires Burst Payload = Clusters in Record Editor'),
           },
           {
             id: 'homing_bit',
             slotNum: 4,
             label: 'HomeBit',
             icon: homingClustletsIconSrc,
-            badge: 'Homing Clustlets (homing_clustlets.png)',
+            badge: __t('Homing Clustlets (homing_clustlets.png)'),
             title: 'Editing Role: Homing Cluster Bits',
             desc: 'Timed guidance art for cluster bomblets after bit arming, emitted as bits.homing while Cluster Bits is in Builder mode.',
             enabled: hasBitHoming,
-            disabledHint: 'Requires Burst = Clusters and Bit Action = Homing in Record Editor',
+            disabledHint: __t('Requires Burst = Clusters and Bit Action = Homing in Record Editor'),
           },
           {
             id: 'roam',
             slotNum: 5,
             label: 'Sheep',
             icon: roamIconSrc,
-            badge: 'Roaming Action (sspsheep1.png)',
+            badge: __t('Roaming Action (sspsheep1.png)'),
             title: 'Editing Role: Super Sheep / Roaming Animal',
             desc: 'Steerable flying animal. Own sheet makes the flown state its own role (its own animation, frames, spin, scale); the round’s sheet keeps Slot 1’s art. WA walks the animal until Space either way, and the two native rotation strips only apply with the flight builder off.',
             enabled: roamEnabled,
-            disabledHint: 'Requires Missile Action = Roam in Record Editor',
+            disabledHint: __t('Requires Missile Action = Roam in Record Editor'),
           },
           {
             id: 'dig',
             slotNum: 6,
             label: 'Dig',
             icon: digIconSrc,
-            badge: 'Digging Probe (dig.png)',
+            badge: __t('Digging Probe (dig.png)'),
             title: 'Editing Role: Digging Terrain Probes',
             desc: 'Sheetless state: zeroes WA dig sprites and cycles the owning flight sheet while 4 terrain probes detect solid land (dig = true).',
             enabled: digEnabled,
-            disabledHint: 'Requires Missile Action = Dig or Bit Action = Dig in Record Editor',
+            disabledHint: __t('Requires Missile Action = Dig or Bit Action = Dig in Record Editor'),
           },
         ];
 
@@ -6079,12 +6304,13 @@ ctx.restore();
         const trailBlockedHint = !builderOn
           ? __t('Enable Missile Flight Sprite above to use a custom trail.')
           : trailInherits
-            ? __t('Inherits the ') + trailOwnerLabel + ' trail. Switch this role to Builder to customize.'
-            : 'Switch this role to Builder to customize.';
+            ? __t('Inherits the {owner} trail. Switch this role to Builder to customize.', { owner: trailOwnerLabel })
+            : __t('Switch this role to Builder to customize.');
         const trailActive = trailConfig.enabled && !trailBlocked;
+        const trailBlendLabel = trailConfig.blend === 'add' ? __t('Add') : __t('Alpha');
         const trailStatus = trailActive
-          ? __t('On, ') + trailConfig.frames + 'f, ' + trailConfig.blend
-          : 'Off';
+          ? __t('On, {frames}f, {blend}', { frames: trailConfig.frames, blend: trailBlendLabel })
+          : __t('Off');
         const updateActiveTrail = (patch: Partial<typeof trailConfig>) => {
           const next = mergeFlightTrailConfig({ ...trailConfig, ...patch });
           if (isSwapView) {
@@ -6129,6 +6355,15 @@ ctx.restore();
             : isSecondaryRole && !roamInheritsPrimary
               ? secondaryRoleObj!.pingpong === true
               : missile.pingpong === true;
+        const activePlayToCompletion = isSwapView
+          ? activeRoleSwap.playToCompletion === true
+          : isDigRole
+            ? digRole.playToCompletion === true
+            : isSecondaryRole && !roamInheritsPrimary
+              ? secondaryRoleObj!.playToCompletion === true
+              : missile.playToCompletion === true;
+        const completionSynced =
+          activePlayToCompletion && activeFrames > 1 && activeRoleFuseMs > 0;
         const activeSpinRate = isSwapView
           ? activeRoleSwap.spinRate || 1.0
           : isDigRole
@@ -6172,6 +6407,27 @@ ctx.restore();
               ? secondaryRoleObj!.offsetY ?? 0
               : missile.offsetY ?? 0;
 
+        // Shared close-in preview data. It mirrors the active role's animation
+        // and trail state but runs on its own 50 Hz clock, so pausing or
+        // scrubbing the big view never freezes it.
+        const closeInRoleLabel = isSwapView
+          ? __t('{role} (Swapped)', { role: __t(activeSlotMeta.label) })
+          : __t(activeSlotMeta.label);
+        const closeInSheetUrl = activeSheetLocked
+          ? nativeStockPreview?.url
+          : isSwapView
+            ? activeRoleSwap.sheetPreview
+            : activeFlightRole === 'primary'
+              ? missile.sheetPreview
+              : secondarySheetPreview;
+        const closeInAnim = activeSheetLocked
+          ? activeRolePreviewCfg.anim || 'rotation'
+          : activeAnim;
+        const closeInNativeRecordAnim = nativeStockRecordAnim;
+        const closeInTrailSheetUrl = previewTrail?.sheetPreview;
+        const closeInNativeTrailSheetUrl = previewNativeTrailInfo?.sheetUrl;
+        const closeInDefaultArtUrl = defaultArtFor(project).url;
+
         const updateActiveRoleParams = (
           patch: Partial<
             Pick<
@@ -6179,6 +6435,7 @@ ctx.restore();
               | 'anim'
               | 'frames'
               | 'pingpong'
+              | 'playToCompletion'
               | 'animSpeed'
               | 'spinRate'
               | 'scale'
@@ -6217,6 +6474,16 @@ ctx.restore();
           roam: 'roam = 4',
           none: 'none = 5',
         };
+        const animItems = [
+          { id: 'track', name: 'Track Vector', sub: 'Points flight angle', code: 'track = 2' },
+          { id: 'rotation', name: 'Speed Tumble', sub: 'Velocity spin', code: 'rotation = 3' },
+          { id: 'slow', name: 'Slow Spin', sub: '0.5 rad/f spin', code: 'slow = 1' },
+          { id: 'medium', name: 'Medium Spin', sub: '0.8 rad/f spin', code: 'medium = 1' },
+          { id: 'fast', name: 'Fast Spin', sub: '1.35 rad/f spin', code: 'fast = 1' },
+          { id: 'roam', name: 'Roam Tilt', sub: 'Rests flat, tracks in flight', code: 'roam = 4' },
+          { id: 'none', name: 'Fixed Upright', sub: 'Locked 0° turn', code: 'none = 5' },
+        ] as const;
+        const activeAnimItem = animItems.find((item) => item.id === activeAnim) ?? animItems[0];
 
         const assetLabel = isSwapView
           ? __t('Swapped Sprite Sheet')
@@ -6230,7 +6497,7 @@ ctx.restore();
                   ? __t('Roaming Flight Sheet')
                   : activeFlightRole === 'dig'
                     ? __t('Digging Animation')
-                    : 'Projectile Sprite Sheet';
+                    : __t('Projectile Sprite Sheet');
 
         const assetPathHint = isSwapView
           ? flightSwapSheetPath(project, activeSwapRole)
@@ -6313,7 +6580,7 @@ ctx.restore();
                       onClick={() => slot.enabled && setActiveFlightRole(slot.id)}
                       title={
                         slot.enabled
-                          ? `Slot ${slot.slotNum}: ${slot.badge}`
+                          ? __t('Slot {slot}: {badge}', { slot: slot.slotNum, badge: slot.badge })
                           : `${slot.badge}, ${slot.disabledHint}`
                       }
                       className={`relative ${
@@ -6579,8 +6846,8 @@ ctx.restore();
                       {secondaryRoleObj?.mode === 'inherit'
                         ? activeFlightRole === 'homing_bit' && bitFlight.mode === 'builder'
                           ? __t('Inheriting Cluster Bits art, upload a PNG to switch to Builder')
-                          : 'Inheriting Primary Round art, upload a PNG to switch to Builder'
-                        : 'Using Native WA sprite, upload a PNG to switch to Builder'}
+                          : __t('Inheriting Primary Round art, upload a PNG to switch to Builder')
+                        : __t('Using Native WA sprite, upload a PNG to switch to Builder')}
                     </span>
                   ) : (
                     <span
@@ -6588,8 +6855,8 @@ ctx.restore();
                       title={assetPathHint}
                     >
                       {isSwapView || isSecondaryRole
-                        ? `Default fallback art -> ${assetPathHint}`
-                        : `Using default ${__t(defaultArt.label)} art, upload a PNG to replace it`}
+                        ? __t('Default fallback art -> {path}', { path: assetPathHint })
+                        : __t('Using default {art} art, upload a PNG to replace it', { art: __t(defaultArt.label) })}
                     </span>
                   )}
                   {activeSheetPreview && (
@@ -6719,7 +6986,7 @@ ctx.restore();
                   }`}
                 >
                   <Palette className="h-3.5 w-3.5" />
-                  {__t("Custom Brush Trail")}
+                  {__t("Custom Trail")}
                 </button>
                 <span
                   className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
@@ -6755,8 +7022,8 @@ ctx.restore();
                   {trailBlocked
                     ? trailBlockedHint
                     : trailInherits
-                      ? __t('Inherits the ') + trailOwnerLabel + ' trail. Enable this role\'s own brush for a separate pool.'
-                      : 'Spawned behind the round and stepped at 50 Hz.'}
+                      ? __t("Inherits the {owner} trail. Enable this role's own brush for a separate pool.", { owner: trailOwnerLabel })
+                      : __t('Spawned behind the round and stepped at 50 Hz.')}
                 </span>
               </div>
               <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">
@@ -6768,7 +7035,7 @@ ctx.restore();
             <div className={hidePreview ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-[1fr_1.35fr_1.85fr] gap-4 items-start'}>
               {/* LEFT COLUMN: Modifiers, Role Scale, Global Size, Angle Offset */}
               <div className="order-3 lg:order-1 flex flex-col gap-3.5">
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5">
                   <label
                     htmlFor="flight-mirror-left"
                     title={__t("Flips sprite horizontally when moving left (vx < 0)")}
@@ -6783,28 +7050,6 @@ ctx.restore();
                       disabled={activeSheetLocked}
                       checked={activeMirror}
                       onChange={(e) => updateActiveRoleParams({ mirror: e.target.checked })}
-                      className="rounded text-forge-600 focus:ring-forge-500 w-4 h-4 cursor-pointer"
-                    />
-                  </label>
-
-                  <label
-                    htmlFor="flight-log-identity"
-                    title={__t("Logs one line per missile's first frames with id, m.sprite, and classified role (log = true).")}
-                    className="h-10 flex items-center justify-between px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 cursor-pointer shadow-2xs hover:bg-stone-50 dark:hover:bg-stone-750 transition-colors"
-                  >
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 select-none">{__t("Log Debug")}</span>
-                    <input
-                      id="flight-log-identity"
-                      type="checkbox"
-                      checked={!!project.missileSprite?.logIdentity}
-                      onChange={(e) =>
-                        onChange({
-                          missileSprite: {
-                            ...project.missileSprite,
-                            logIdentity: e.target.checked,
-                          },
-                        })
-                      }
                       className="rounded text-forge-600 focus:ring-forge-500 w-4 h-4 cursor-pointer"
                     />
                   </label>
@@ -6944,51 +7189,53 @@ ctx.restore();
                 {/* Roam tilt preset: `anim = "roam"` only. The ground pose is
                     side-on, so the art rests at `rest` and may lean a little as
                     the animal steps; in the air it tracks the heading. */}
-                <div
-                  className="space-y-1.5 p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40"
-                  title={__t("Preset for the Roam Tilt animation (anim = roam): the angle the walking art holds while WA walks the animal, and how far it may lean up or down as it steps. In the air the art tracks its heading instead.")}
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Roam Tilt")}</span>
-                    <code className="text-[10px] font-mono text-forge-600 dark:text-forge-400">
-                      anim = roam
-                    </code>
+                {activeAnim === 'roam' && (
+                  <div
+                    className="space-y-1.5 p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40"
+                    title={__t("Preset for the Roam Tilt animation (anim = roam): the angle the walking art holds while WA walks the animal, and how far it may lean up or down as it steps. In the air the art tracks its heading instead.")}
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Roam Tilt")}</span>
+                      <code className="text-[10px] font-mono text-forge-600 dark:text-forge-400">
+                        anim = roam
+                      </code>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { key: 'up', label: 'Max up', min: 0, max: 180 },
+                          { key: 'down', label: 'Max down', min: 0, max: 180 },
+                          { key: 'rest', label: 'Rest', min: -180, max: 180 },
+                        ] as const
+                      ).map((field) => {
+                        const tilt = missile.roamTilt ?? DEFAULT_ROAM_TILT;
+                        return (
+                          <div key={field.key} className="space-y-0.5">
+                            <label
+                              htmlFor={`flight-tilt-${field.key}`}
+                              className="block text-[10px] font-medium text-stone-600 dark:text-stone-400"
+                            >
+                              {__t(field.label)}
+                            </label>
+                            <NumberInput
+                              id={`flight-tilt-${field.key}`}
+                              min={field.min}
+                              max={field.max}
+                              step={5}
+                              value={tilt[field.key]}
+                              onChange={(e) =>
+                                updateMissile({
+                                  roamTilt: { ...tilt, [field.key]: Number(e.target.value) },
+                                })
+                              }
+                              className="w-full rounded-lg border border-stone-200 bg-white px-1.5 py-1 text-center font-mono text-[11px] text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        { key: 'up', label: 'Max up', min: 0, max: 180 },
-                        { key: 'down', label: 'Max down', min: 0, max: 180 },
-                        { key: 'rest', label: 'Rest', min: -180, max: 180 },
-                      ] as const
-                    ).map((field) => {
-                      const tilt = missile.roamTilt ?? DEFAULT_ROAM_TILT;
-                      return (
-                        <div key={field.key} className="space-y-0.5">
-                          <label
-                            htmlFor={`flight-tilt-${field.key}`}
-                            className="block text-[10px] font-medium text-stone-600 dark:text-stone-400"
-                          >
-                            {__t(field.label)}
-                          </label>
-                          <NumberInput
-                            id={`flight-tilt-${field.key}`}
-                            min={field.min}
-                            max={field.max}
-                            step={5}
-                            value={tilt[field.key]}
-                            onChange={(e) =>
-                              updateMissile({
-                                roamTilt: { ...tilt, [field.key]: Number(e.target.value) },
-                              })
-                            }
-                            className="w-full rounded-lg border border-stone-200 bg-white px-1.5 py-1 text-center font-mono text-[11px] text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                )}
 
                 {/* Native Sprite Hidden Badge */}
                 <div
@@ -7001,16 +7248,16 @@ ctx.restore();
                       {activeFlightRole === 'roam'
                         ? roamGrounded(project)
                           ? __t('Grounds the animal')
-                          : 'Hides native flight art'
+                          : __t('Hides native flight art')
                         : activeFlightRole === 'dig'
                           ? digRoleMode === 'native'
                             ? __t('Keeps WA dig sprites')
-                            : 'Zeroes dig sprites'
+                            : __t('Zeroes dig sprites')
                           : activeFlightRole === 'homing'
                             ? __t('Zeroes homing.sprite')
                             : activeFlightRole === 'homing_bit'
                               ? __t('Zeroes bit.homing.sprite')
-                              : 'Native Sprite Hidden'}
+                              : __t('Native Sprite Hidden')}
                     </span>
                   </div>
                   <code className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-forge-200 dark:border-forge-800 text-forge-700 dark:text-forge-300 shrink-0">
@@ -7045,29 +7292,43 @@ ctx.restore();
                     <span className="uppercase text-forge-400 font-bold">{activeAnim}</span>
                     <span>·</span>
                     <span>
-                      Frame {activeFrameDisplay + 1}/{Math.max(1, activeFrames)}
+                      <Rich text="Frame {frame}/{total}" vars={{ frame: activeFrameDisplay + 1, total: Math.max(1, activeFrames) }} />
                     </span>
                   </div>
 
                   <div className="absolute bottom-2 left-2 flex items-center gap-1.5 text-[10px] font-mono bg-black/75 backdrop-blur-xs text-stone-300 px-2 py-0.5 rounded border border-white/10">
                     <span>{isMissilePlaying ? __t('Simulating Flight') : __t('Paused')}</span>
                     <span>·</span>
-                    <span className="text-stone-400 capitalize">{flightMode}</span>
+                    <span className="text-stone-400">
+                      {flightMode === 'arc'
+                        ? __t('Arc')
+                        : flightMode === 'orbit'
+                          ? __t('Orbit')
+                          : flightMode === 'static'
+                            ? __t('Static')
+                            : __t('Walk')}
+                    </span>
                   </div>
 
                   <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/70 backdrop-blur-xs p-0.5 rounded border border-white/10 text-[10px]">
-                    {(['grid', 'sky', 'cavern'] as const).map((theme) => (
+                    {(
+                      [
+                        { id: 'grid' as const, text: __tc('flight.backdrop', 'Grid') },
+                        { id: 'sky' as const, text: __tc('flight.backdrop', 'Sky') },
+                        { id: 'cavern' as const, text: __tc('flight.backdrop', 'Cavern') },
+                      ] as const
+                    ).map((theme) => (
                       <button
-                        key={theme}
+                        key={theme.id}
                         type="button"
-                        onClick={() => setBackdropTheme(theme)}
-                        className={`px-1.5 py-0.5 rounded capitalize cursor-pointer ${
-                          backdropTheme === theme
+                        onClick={() => setBackdropTheme(theme.id)}
+                        className={`px-1.5 py-0.5 rounded cursor-pointer ${
+                          backdropTheme === theme.id
                             ? 'bg-forge-600 text-white font-bold'
                             : 'text-stone-400 hover:text-white'
                         }`}
                       >
-                        {theme}
+                        {theme.text}
                       </button>
                     ))}
                     <span className="w-px h-3 bg-white/15 mx-0.5" />
@@ -7084,6 +7345,39 @@ ctx.restore();
                     >{__t("Drum")}</button>
                   </div>
                 </div>
+
+                {/* 128x128 real-pixel close-in preview. Plays continuously in
+                    the middle of the Flight section, independent of the main
+                    simulator's pause and frame scrubber. */}
+                <CloseInFlightPreview
+                  anim={closeInAnim}
+                  frames={activeFrames}
+                  pingpong={activePingpong}
+                  playToCompletion={activePlayToCompletion}
+                  fuseMs={activeRoleFuseMs}
+                  animSpeed={activeAnimSpeed}
+                  spinRate={activeSpinRate}
+                  scale={activeScale}
+                  mirror={activeMirror}
+                  sheetUrl={closeInSheetUrl}
+                  nativeRecordAnim={closeInNativeRecordAnim}
+                  nativeStockStrip={nativeStockStrip}
+                  nativeUpright={nativeUpright}
+                  nativeRoamDirection={nativeRoamDirection}
+                  nativeDirectionFrames={activeFrames}
+                  defaultArtUrl={closeInDefaultArtUrl}
+                  role={activeFlightRole as 'primary' | 'clusters' | 'homing' | 'homing_bit' | 'roam' | 'dig'}
+                  roleLabel={closeInRoleLabel}
+                  angleOffset={missile.angle ?? 0}
+                  offsetX={activeOffsetX}
+                  offsetY={activeOffsetY}
+                  globalSize={missile.size ?? 1}
+                  roamTilt={missile.roamTilt}
+                  trail={previewTrail}
+                  nativeTrail={previewNativeTrail}
+                  trailSheetUrl={closeInTrailSheetUrl}
+                  nativeTrailSheetUrl={closeInNativeTrailSheetUrl}
+                />
 
                 {/* Flight Path Selector + Inline Static Vector Sliders */}
                 <div className="w-full max-w-[360px] space-y-2 bg-stone-50 dark:bg-stone-800/50 p-2 rounded-xl border border-stone-200 dark:border-stone-800">
@@ -7220,356 +7514,7 @@ ctx.restore();
 
               {/* RIGHT COLUMN: Role Config, Anim Mode Grid, Sheet Animation & Lua Call */}
               <div className="order-2 lg:order-3 flex flex-col gap-3.5">
-                {/* 1. Role Overrides & Behavior */}
-                <div className="p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-200/70 dark:border-stone-700/70">
-                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide">{__t("Role Overrides & Behavior")}</span>
-                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300">
-                      wf-lib/wfws_sprite_builder
-                    </span>
-                  </div>
-
-                  {!builderOn && !isAirStrike && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg px-2.5 py-1.5">
-                      <Rich text="Enable {feature} above to emit <code>sb.flight</code> in the Lua bundle." vars={{ feature: `<strong>${__t('Missile Flight Sprite')}</strong>` }} />
-                    </p>
-                  )}
-
-                  {activeFlightRole === 'primary' && (
-                    <div className="space-y-2.5 text-xs">
-                      {digMainEnabled && (
-                        <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-stone-600 dark:text-stone-300">
-<Rich text="Digging probe is {mode}." vars={{ mode: `<strong className="font-mono">${digRoleMode === 'native' ? 'native' : 'enabled (dig = true)'}</strong>` }} />
-</span>
-                          <button
-                            type="button"
-                            onClick={() => setActiveFlightRole('dig')}
-                            className="px-2 py-1 rounded text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 cursor-pointer shrink-0"
-                          >{__t("Open Dig Tab")}</button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activeFlightRole === 'homing' && (
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Primary Homing Art Mode")}</span>
-                        <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
-                          {(['native', 'builder', 'inherit'] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              disabled={!builderOn}
-                              onClick={() => updateBehaviorArt('homing', { mode: m })}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer disabled:opacity-50 ${
-                                homingRole.mode === m
-                                  ? 'bg-forge-600 text-white shadow-2xs'
-                                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                              }`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const armMs = project.body.homing_arm_ms ?? 0;
-                        const timeMs = project.body.homing_time_ms ?? 0;
-                        return (
-                          <p className="text-[11px] text-stone-500 dark:text-stone-400">
-<Rich text="Timed window from Record Editor: <strong>{start} ms</strong> to <strong>{end}</strong>. In {builder} mode, WA’s <code>missile.homing.sprite</code> is zeroed and this sheet swaps in during guidance." vars={{ start: armMs, end: timeMs > 0 ? `${armMs + timeMs} ms` : 'impact', builder: `<strong>${__t('Builder')}</strong>` }} />
-                          </p>
-                        );
-                      })()}
-                    </div>
-                  )}
-
-                  {activeFlightRole === 'homing_bit' && (
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Homing Clustlet Art Mode")}</span>
-                        <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
-                          {(['native', 'builder', 'inherit'] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              disabled={!builderOn}
-                              onClick={() => updateBehaviorArt('homing_bit', { mode: m })}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer disabled:opacity-50 ${
-                                homingBitRole.mode === m
-                                  ? 'bg-forge-600 text-white shadow-2xs'
-                                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                              }`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const armMs = project.body.clustlet.homing_arm_ms ?? 0;
-                        const timeMs = project.body.clustlet.homing_time_ms ?? 0;
-                        return (
-                          <p className="text-[11px] text-stone-500 dark:text-stone-400">
-<Rich text="Cluster bit homing window: <strong>{start} ms</strong> to <strong>{end}</strong>. Emits <code>bits.homing = &#123; ... &#125;</code> and zeroes <code>clusters.bit.homing.sprite</code>." vars={{ start: armMs, end: timeMs > 0 ? `${armMs + timeMs} ms` : 'impact' }} />
-                          </p>
-                        );
-                      })()}
-
-                      {homingBitRole.mode === 'builder' && bitFlight.mode !== 'builder' && (
-                        <div className="p-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px]">
-<Rich text="<code>bits.homing</code> requires {bits} in {builder} mode (currently <code>{mode}</code>)." vars={{ bits: `<strong>${__t('Cluster Bits (Slot 3)')}</strong>`, builder: `<strong>${__t('Builder')}</strong>`, mode: bitFlight.mode }} />
-</span>
-                          <button
-                            type="button"
-                            onClick={() => updateBitFlight({ mode: 'builder' })}
-                            className="px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer shrink-0"
-                          >{__t("Enable Bit Builder")}</button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activeFlightRole === 'clusters' && (
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Cluster Bit Art Mode")}</span>
-                        <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
-                          {(['native', 'builder', 'inherit'] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              disabled={!builderOn}
-                              onClick={() => updateBitFlight({ mode: m })}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer disabled:opacity-50 ${
-                                bitFlight.mode === m
-                                  ? 'bg-forge-600 text-white shadow-2xs'
-                                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                              }`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                        <Rich text="Child bomblets after burst: {native} keeps WA’s clustlet sheet, {builder} draws a dedicated sheet, {inherit} reuses the primary sheet." vars={{ native: `<strong>${__t('Native')}</strong>`, builder: `<strong>${__t('Builder')}</strong>`, inherit: `<strong>${__t('Inherit')}</strong>` }} />
-                      </p>
-
-                      {digBitEnabled && (
-                        <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-stone-600 dark:text-stone-300">
-<Rich text="Bit digging probe is {mode}." vars={{ mode: `<strong className="font-mono">${digRoleMode === 'native' ? 'native' : 'enabled (dig = true)'}</strong>` }} />
-</span>
-                          <button
-                            type="button"
-                            onClick={() => setActiveFlightRole('dig')}
-                            className="px-2 py-1 rounded text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 cursor-pointer shrink-0"
-                          >{__t("Open Dig Tab")}</button>
-                        </div>
-                      )}
-
-                      {bitBuilderMode(project) === 'builder' && project.packArt?.cluster_sprite && (
-                        <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg px-2.5 py-1.5">
-                          <Rich text="The native <code>cluster.sprite</code> upload in Burst Payload is skipped while the bit builder owns the bits." />
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {activeFlightRole === 'dig' && (
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-stone-700 dark:text-stone-300">{__t("Digging Terrain Probe")}</span>
-                        <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg border border-stone-200 dark:border-stone-700">
-                          <button
-                            type="button"
-                            disabled={!builderOn}
-                            onClick={() => updateBehaviorArt('dig', { mode: 'native' })}
-                            className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
-                              digRoleMode === 'native'
-                                ? 'bg-forge-600 text-white shadow-2xs'
-                                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                            }`}
-                          >{__t("Native")}</button>
-                          <button
-                            type="button"
-                            disabled={!builderOn}
-                            onClick={() => updateBehaviorArt('dig', { mode: 'builder' })}
-                            className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
-                              digRoleMode !== 'native'
-                                ? 'bg-forge-600 text-white shadow-2xs'
-                                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                            }`}
-                          >{__t("Probe")}</button>
-                        </div>
-                      </div>
-
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
-<Rich text="Active for {scope}. {detail}" vars={{ scope: `<strong>${digMainEnabled && digBitEnabled ? __t('Primary Round & Cluster Bits') : digMainEnabled ? __t('Primary Round') : 'Cluster Bits'}</strong>`, detail: digRoleMode === 'native' ? __t('Native keeps WA’s record dig sprites (dig.dive_sprite / sprite_1..3).') : 'Overrides the owning sheet’s rotation, spin rate, anim speed, and scale only while 4 terrain probes detect solid land; reverts seamlessly in open air.' }} />
-</p>
-
-                      {digRoleMode !== 'native' &&
-                        digArtOverrideRows(behaviorArt.dig, '').length > 0 && (
-                          <div className="flex items-center justify-between gap-2 pt-0.5">
-                            <span className="text-[11px] text-orange-700 dark:text-orange-300 font-medium">{__t("Custom underground animation overrides active")}</span>
-                            <button
-                              type="button"
-                              onClick={() => updateBehaviorArt('dig', { ...DEFAULT_DIG_ROLE_ART })}
-                              className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white underline cursor-pointer"
-                            >{__t("Reset to defaults")}</button>
-                          </div>
-                        )}
-
-                      {digRoleMode !== 'native' &&
-                        digBitEnabled &&
-                        !digMainEnabled &&
-                        bitFlight.mode === 'native' && (
-                          <div className="p-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px]">
-                              <Rich text="Cluster Bits (Slot 3) is currently {mode}, so bit dig sprites are left to WA." vars={{ mode: `<strong>${__t('Native')}</strong>` }} />
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => updateBitFlight({ mode: 'builder' })}
-                              className="px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer shrink-0"
-                            >{__t("Enable Bit Builder")}</button>
-                          </div>
-                        )}
-                    </div>
-                  )}
-
-                  {activeFlightRole === 'roam' && (
-                    <div className="space-y-3 text-xs">
-                      {/* The flying animal's art: the round's own sheet, or a
-                          role of its own. WA walks the animal until Space in
-                          both cases (`roam = { walk, fly }`). */}
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{__t("Flying art")}</span>
-                        <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
-                          {(
-                            [
-                              { id: 'inherit', label: 'Round’s sheet' },
-                              { id: 'builder', label: 'Own sheet' },
-                            ] as const
-                          ).map((option) => (
-                            <button
-                              key={option.id}
-                              type="button"
-                              onClick={() =>
-                                updateBehaviorArt('roam', { mode: option.id as FlightRoleArt['mode'] })
-                              }
-                              className={`py-1.5 font-medium rounded-md transition-colors ${
-                                roamRoleMode === option.id
-                                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs font-bold'
-                                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                              }`}
-                            >
-                              {__t(option.label)}
-                            </button>
-                          ))}
-                        </div>
-                        <p className="text-[10px] text-stone-500 dark:text-stone-400">
-                          {roamRoleMode === 'builder'
-                            ? 'After Space the animal draws this slot’s sheet, with the animation, frames, spin and scale below. WA still walks it on the ground.'
-                            : 'After Space the animal keeps the round’s own sheet (Slot 1), so its animation, frames, spin and scale are Slot 1’s; the controls below are read-only here. Pick Own sheet to give the flown state separate art.'}
-                        </p>
-                      </div>
-                      {builderOn && (
-                        <div className="space-y-2">
-                          <p className="text-[11px] rounded-lg border border-amber-300/70 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-amber-800 dark:text-amber-200">
-                            {roamGrounded(project)
-                              ? 'This animal stays on the ground: the export writes 0 to sheep.flight_1/2 and sends no roam table, so Space never takes off. The native strips below are not installed.'
-                              : 'The flight builder owns the takeoff (roam): it waits for Space and writes the 699 sentinel to sheep.flight_1/2, so the two native strips below are not installed. Turn the builder off to export them instead.'}
-                          </p>
-                          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 dark:border-stone-700 dark:bg-stone-900">
-                            <input
-                              type="checkbox"
-                              checked={roamGrounded(project)}
-                              onChange={(e) => {
-                                const grounded = e.target.checked;
-                                onChange({
-                                  roamConfig: {
-                                    ...project.roamConfig,
-                                    grounded,
-                                    ...(grounded
-                                      ? { flight_1: 0, flight_2: 0 }
-                                      : { flight_1: ROAM_FLY_SENTINEL, flight_2: ROAM_FLY_SENTINEL }),
-                                  },
-                                });
-                              }}
-                              className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
-                            />
-                            <span className="text-xs font-medium text-stone-800 dark:text-stone-100">{__t("Keep this animal on the ground (no Space takeoff)")}</span>
-                          </label>
-                        </div>
-                      )}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <RoamSheetField
-                          id="roam-sheet-1"
-                          label={__t("Flying sheet 1 (`flight_1`)")}
-                          asset={project.roamSheets?.flight1}
-                          path={roamSheetPath(project, 'flight1')}
-                          onChange={(asset) =>
-                            onChange({
-                              roamSheets: {
-                                ...project.roamSheets,
-                                flight1: asset,
-                                flight2: project.roamSheets?.flight2 ?? {},
-                              },
-                            })
-                          }
-                        />
-                        <RoamSheetField
-                          id="roam-sheet-2"
-                          label={__t("Flying sheet 2 (`flight_2`)")}
-                          asset={project.roamSheets?.flight2}
-                          path={roamSheetPath(project, 'flight2')}
-                          onChange={(asset) =>
-                            onChange({
-                              roamSheets: {
-                                ...project.roamSheets,
-                                flight2: asset,
-                                flight1: project.roamSheets?.flight1 ?? {},
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                      {!!project.roamSheets?.flight1?.file !== !!project.roamSheets?.flight2?.file && (
-                        <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                          <Rich text="Both sheets are required for <code>sheep_sprites</code>." />
-                        </p>
-                      )}
-                      <StockSpriteInput
-                        id="roam-gas-pose"
-                        label={__t("Gas pose (`roam.gas.animal_sprite`)")}
-                        numeric
-                        placeholder="0"
-                        value={project.roamConfig?.gas_animal_sprite ?? 0}
-                        onChange={(v) =>
-                          // Only an id reaches here; the guard keeps a NaN out of the record regardless.
-                          Number.isFinite(Number(v)) &&
-                          onChange({
-                            roamConfig: {
-                              ...project.roamConfig,
-                              gas_animal_sprite: v === '' ? 0 : Number(v),
-                            },
-                          })
-                        }
-                        desc={`Native ids: flight_1 ${project.roamConfig?.flight_1 ?? 0} (${stockSpriteName(project.roamConfig?.flight_1 ?? 0) ?? 'unused'}), flight_2 ${project.roamConfig?.flight_2 ?? 0} (${stockSpriteName(project.roamConfig?.flight_2 ?? 0) ?? 'unused'}).`}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. Animation Mode 3x2 Grid */}
+                {/* 2. Animation Mode: collapsed selector button */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide flex items-center gap-1.5">
@@ -7581,57 +7526,74 @@ ctx.restore();
                     </span>
                   </div>
 
-                  <div
-                    className={`grid grid-cols-2 sm:grid-cols-3 gap-2 ${
-                      activeSheetLocked ? 'opacity-50 pointer-events-none' : ''
+                  <button
+                    type="button"
+                    disabled={activeSheetLocked}
+                    aria-expanded={animMenuOpen}
+                    onClick={() => setAnimMenuOpen((open) => !open)}
+                    className={`w-full flex items-center justify-between gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-left transition-colors ${
+                      activeSheetLocked
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
                     }`}
                   >
-                    {(
-                      [
-                        { id: 'track', name: 'Track Vector', sub: 'Points flight angle', code: 'track = 2' },
-                        { id: 'rotation', name: 'Speed Tumble', sub: 'Velocity spin', code: 'rotation = 3' },
-                        { id: 'slow', name: 'Slow Spin', sub: '0.5 rad/f spin', code: 'slow = 1' },
-                        { id: 'medium', name: 'Medium Spin', sub: '0.8 rad/f spin', code: 'medium = 1' },
-                        { id: 'fast', name: 'Fast Spin', sub: '1.35 rad/f spin', code: 'fast = 1' },
-                        { id: 'roam', name: 'Roam Tilt', sub: 'Rests flat, tracks in flight', code: 'roam = 4' },
-                        { id: 'none', name: 'Fixed Upright', sub: 'Locked 0° turn', code: 'none = 5' },
-                      ] as const
-                    ).map((item) => {
-                      const isSelected = activeAnim === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={activeSheetLocked}
-                          onClick={() => updateActiveRoleParams({ anim: item.id })}
-                          className={`relative p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                            isSelected
-                              ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/30 ring-1 ring-forge-500'
-                              : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 hover:border-stone-300 dark:hover:border-stone-700'
-                          }`}
-                        >
-                          {isSelected && (
-                            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-xs bg-forge-600" />
-                          )}
-                          <div
-                            className={`text-xs font-bold leading-tight pr-3 ${
+                    <span className="min-w-0">
+                      <span className="block text-xs font-bold text-stone-900 dark:text-stone-100">
+                        {__t(activeAnimItem.name)}
+                      </span>
+                      <span className="block text-[11px] text-stone-500 dark:text-stone-400 leading-tight">
+                        {__t(activeAnimItem.sub)}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 text-stone-500 transition-transform ${
+                        animMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {animMenuOpen && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {animItems.map((item) => {
+                        const isSelected = activeAnim === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            disabled={activeSheetLocked}
+                            onClick={() => {
+                              updateActiveRoleParams({ anim: item.id });
+                              setAnimMenuOpen(false);
+                            }}
+                            className={`relative p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                               isSelected
-                                ? 'text-forge-700 dark:text-forge-300'
-                                : 'text-stone-800 dark:text-stone-200'
+                                ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/30 ring-1 ring-forge-500'
+                                : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 hover:border-stone-300 dark:hover:border-stone-700'
                             }`}
                           >
-                            {__t(item.name)}
-                          </div>
-                          <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-tight">
-                            {__t(item.sub)}
-                          </div>
-                          <div className="text-[10px] font-mono text-stone-400 mt-1">
-                            {item.code}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            {isSelected && (
+                              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-xs bg-forge-600" />
+                            )}
+                            <div
+                              className={`text-xs font-bold leading-tight pr-3 ${
+                                isSelected
+                                  ? 'text-forge-700 dark:text-forge-300'
+                                  : 'text-stone-800 dark:text-stone-200'
+                              }`}
+                            >
+                              {__t(item.name)}
+                            </div>
+                            <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-tight">
+                              {__t(item.sub)}
+                            </div>
+                            <div className="text-[10px] font-mono text-stone-400 mt-1">
+                              {item.code}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Flight Sheet Animation Card */}
@@ -7674,7 +7636,7 @@ ctx.restore();
                         step={0.001}
                         min={0.001}
                         max={10.0}
-                        disabled={activeSheetLocked}
+                        disabled={activeSheetLocked || completionSynced}
                         value={activeAnimSpeed}
                         onChange={(e) =>
                           updateActiveRoleParams({
@@ -7731,57 +7693,90 @@ ctx.restore();
                       stacked from the file, so it always divides. */}
                   <SheetFrameWarning preview={activeSheetPreview} frames={activeFrames} />
 
-                  {/* PingPong: one checkbox, the explanation lives in the tooltip
-                      so the card stays a compact row. */}
-                  <label
-                    title={__t("Plays the strip forwards and then back (0, 1, 2, 1, 0, ...) instead of snapping to frame 0, so art authored to reverse itself animates smoothly. One pass forwards and back takes the same time as one loop, so Anim Speed keeps its meaning. Needs more than one frame; emitted as pingpong = true.")}
-                    className={`flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 ${
-                      activeSheetLocked
-                        ? 'opacity-50 pointer-events-none'
-                        : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
-                    }`}
-                  >
-                    <input
-                      id="flight-pingpong"
-                      type="checkbox"
-                      checked={activePingpong}
-                      disabled={activeSheetLocked}
-                      onChange={(e) => updateActiveRoleParams({ pingpong: e.target.checked })}
-                      className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
-                    />
-                    <span className="text-[11px] font-medium text-stone-700 dark:text-stone-200">{__t("PingPong")}</span>
-                    <span className="font-mono text-[10px] text-stone-400">
-                      {activePingpong && activeFrames > 1 ? 'pingpong = true' : 'off'}
-                    </span>
-                    {activeFrames <= 1 && (
-                      <span className="ml-auto text-[10px] text-stone-400">{__t("needs 2+ frames")}</span>
-                    )}
-                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {/* PingPong: one checkbox, the explanation lives in the tooltip
+                        so the card stays a compact row. */}
+                    <label
+                      title={__t("Plays the strip forwards and then back (0, 1, 2, 1, 0, ...) instead of snapping to frame 0, so art authored to reverse itself animates smoothly. One pass forwards and back takes the same time as one loop, so Anim Speed keeps its meaning. Needs more than one frame; emitted as pingpong = true.")}
+                      className={`flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 ${
+                        activeSheetLocked
+                          ? 'opacity-50 pointer-events-none'
+                          : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
+                      }`}
+                    >
+                      <input
+                        id="flight-pingpong"
+                        type="checkbox"
+                        checked={activePingpong}
+                        disabled={activeSheetLocked}
+                        onChange={(e) => updateActiveRoleParams({ pingpong: e.target.checked })}
+                        className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+                      />
+                      <span className="text-[11px] font-medium text-stone-700 dark:text-stone-200">{__t("PingPong")}</span>
+                      <span className="font-mono text-[10px] text-stone-400">
+                        {activePingpong && activeFrames > 1 ? 'pingpong = true' : __t('off')}
+                      </span>
+                      {activeFrames <= 1 && (
+                        <span className="ml-auto text-[10px] text-stone-400">{__t("needs 2+ frames")}</span>
+                      )}
+                    </label>
+
+                    <label
+                      title={__t("Reads the weapon's fuse duration and scales frame playback so the full strip completes once right as the fuse expires, just like Dynamite. Emitted as play_to_completion = true.")}
+                      className={`flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 ${
+                        activeSheetLocked
+                          ? 'opacity-50 pointer-events-none'
+                          : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
+                      }`}
+                    >
+                      <input
+                        id="flight-play-to-completion"
+                        type="checkbox"
+                        checked={activePlayToCompletion}
+                        disabled={activeSheetLocked}
+                        onChange={(e) => updateActiveRoleParams({ playToCompletion: e.target.checked })}
+                        className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+                      />
+                      <span className="text-[11px] font-medium text-stone-700 dark:text-stone-200">{__t("Play to completion")}</span>
+                      <span className="ml-auto font-mono text-[10px] text-stone-400">
+                        {activeFrames <= 1
+                          ? __t("needs 2+ frames")
+                          : activeRoleFuseMs > 0
+                            ? __t('{secs}s fuse', { secs: (activeRoleFuseMs / 1000).toFixed(1) })
+                            : __t("no fuse")}
+                      </span>
+                    </label>
+                  </div>
                 </div>
 
-                {/* 4. Generated Lua Code Box + Copy Button */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono font-medium text-stone-500 dark:text-stone-400">
+                {/* 4. Generated Lua Code Box (spoiler) + Copy Button */}
+                <details className="rounded-xl border border-stone-200 bg-stone-50/50 dark:border-stone-800 dark:bg-stone-800/30">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-mono font-medium text-stone-600 dark:text-stone-300">
+                    <span>
                       <Rich text="Generated Lua <code>sb.flight</code> Call" />
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleCopySbLua}
-                      className="text-[11px] font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      {copiedSbLua ? (
-                        <Check className="w-3.5 h-3.5 text-forge-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
-                      )}
-                      <span>{copiedSbLua ? __t('Copied') : __t('Copy Lua')}</span>
-                    </button>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                  </summary>
+                  <div className="space-y-2 px-3 pb-3">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleCopySbLua}
+                        className="text-[11px] font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSbLua ? (
+                          <Check className="w-3.5 h-3.5 text-forge-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
+                        )}
+                        <span>{copiedSbLua ? __t('Copied') : __t('Copy Lua')}</span>
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono bg-stone-950 text-stone-100 p-3 rounded-lg overflow-x-auto border border-stone-800 leading-relaxed">
+                      {sbFlightLuaPreview}
+                    </pre>
                   </div>
-                  <pre className="text-xs font-mono bg-stone-950 text-stone-100 p-3 rounded-lg overflow-x-auto border border-stone-800 leading-relaxed">
-                    {sbFlightLuaPreview}
-                  </pre>
-                </div>
+                </details>
               </div>
             </div>
             </div>
@@ -7790,8 +7785,8 @@ ctx.restore();
               onClose={() => setTrailModalOpen(false)}
               title={
                 isSwapView
-                  ? `${__t(activeSlotMeta.label)} (${__t('Swapped')}) Custom Trail`
-                  : `${__t(activeSlotMeta.label)} Custom Trail`
+                  ? __t('{role} (Swapped) Custom Trail', { role: __t(activeSlotMeta.label) })
+                  : __t('{role} Custom Trail', { role: __t(activeSlotMeta.label) })
               }
               subtitle={__t(activeSlotMeta.title)}
               sheetPath={flightTrailSheetPath(project, trailRoleKey)}

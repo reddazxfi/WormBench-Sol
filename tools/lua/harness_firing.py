@@ -996,6 +996,7 @@ firing.beam(
         "kind": "taze",
         "interact": "hit",
         "spare_shooter": True,
+        "trigger_mines": True,
         "cut": 18,
         "hold": 4,
         "fade": 2,
@@ -2609,6 +2610,367 @@ check(
     and len(disc_jit_fan) == 6
     and all(abs(v) < 1e-9 for v in disc_jit_fan),
     f"single={disc_jit_single}, fan={disc_jit_fan}",
+)
+
+# ---- Case 17: per-beam hit_limit caps hits per body and keeps legacy cooldown rules ----
+py_reset()
+sh17a = lua.eval('_make_worm(170, 100, 100, 0.5, 1, "test.limit3")')
+t17a = lua.eval('_make_worm(171, 200, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh17a, t17a])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh17a, "weapon": "test.limit3"}),
+    to_lua({
+        "weapon": "test.limit3",
+        "reach": "instant",
+        "hold": 12,
+        "fade": 2,
+        "hits": "corridor",
+        "width": 12,
+        "range": 300,
+        "stop_on_terrain": False,
+        "damage": 5,
+        "interact": "hit",
+        "kind": "bullet",
+        "hit_cooldown": 2,
+        "hit_limit": 3,
+    }),
+)
+for _ in range(14):
+    step_tick()
+frames_17a = [h["frame"] for h in HITS if h["id"] == 171]
+check(
+    "case 17a: hit_limit=3 with hit_cooldown=2 lands exactly 3 hits and then ignores the target",
+    len(frames_17a) == 3 and frames_17a == [0, 2, 4],
+    f"frames={frames_17a}",
+)
+
+py_reset()
+sh17b = lua.eval('_make_worm(172, 100, 100, 0.5, 1, "test.limit1")')
+t17b = lua.eval('_make_worm(173, 200, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh17b, t17b])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh17b, "weapon": "test.limit1"}),
+    to_lua({
+        "weapon": "test.limit1",
+        "reach": "instant",
+        "hold": 10,
+        "fade": 2,
+        "hits": "corridor",
+        "width": 12,
+        "range": 300,
+        "stop_on_terrain": False,
+        "damage": 5,
+        "interact": "hit",
+        "kind": "bullet",
+        "hit_cooldown": 3,
+        "hit_limit": 1,
+    }),
+)
+for _ in range(12):
+    step_tick()
+hits_17b = [h for h in HITS if h["id"] == 173]
+check(
+    "case 17b: hit_limit=1 overrides a positive hit_cooldown and hits the target once",
+    len(hits_17b) == 1,
+    f"hits={hits_17b}",
+)
+
+py_reset()
+sh17c = lua.eval('_make_worm(174, 100, 100, 0.5, 1, "test.firstlimit")')
+t17c1 = lua.eval('_make_worm(175, 200, 100, 0.5, -1, "stock.bazooka")')
+t17c2 = lua.eval('_make_worm(176, 260, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh17c, t17c1, t17c2])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh17c, "weapon": "test.firstlimit"}),
+    to_lua({
+        "weapon": "test.firstlimit",
+        "reach": "instant",
+        "hold": 20,
+        "fade": 2,
+        "hits": "first",
+        "width": 8,
+        "range": 400,
+        "stop_on_terrain": False,
+        "damage": 7,
+        "interact": "hit",
+        "kind": "bullet",
+        "hit_cooldown": 2,
+        "hit_limit": 2,
+    }),
+)
+for _ in range(22):
+    step_tick()
+ids_17c = [h["id"] for h in HITS]
+check(
+    "case 17c: hits='first' + hit_limit=2 lands two hits on the first worm only and stops",
+    len(ids_17c) == 2 and ids_17c == [175, 175],
+    f"ids={ids_17c}",
+)
+
+py_reset()
+sh17d = lua.eval('_make_worm(177, 100, 100, 0.5, 1, "test.burnlimit")')
+t17d = lua.eval('_make_worm(178, 200, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh17d, t17d])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh17d, "weapon": "test.burnlimit"}),
+    to_lua({
+        "weapon": "test.burnlimit",
+        "reach": "instant",
+        "hold": 10,
+        "fade": 2,
+        "hits": "first",
+        "width": 10,
+        "range": 300,
+        "stop_on_terrain": False,
+        "damage": 4,
+        "interact": "burn",
+        "push": 5,
+        "burn_push": 0.9,
+        "kind": "fire",
+        "hit_cooldown": 2,
+        "hit_limit": 2,
+    }),
+)
+for _ in range(12):
+    step_tick()
+burn_hits_17d = [h for h in HITS if h["id"] == 178]
+check(
+    "case 17d: burn beam treats the hit_limit-th tick as final (full push/kind) and then ignores the worm",
+    len(burn_hits_17d) == 2
+    and abs(float(burn_hits_17d[0]["vx"])) < 1.0
+    and abs(float(burn_hits_17d[1]["vx"]) - 5.0) < 1e-6
+    and abs(float(burn_hits_17d[1]["vy"]) + 2.5) < 1e-6,
+    f"hits={burn_hits_17d}",
+)
+
+# ---- Case 18: point-blank / zero-length beams still hurt bodies and cut terrain ----
+py_reset()
+TERRAIN_WALL_X = None
+sh18a = lua.eval('_make_worm(180, 100, 100, 0.5, 1, "test.pointfirst")')
+t18a = lua.eval('_make_worm(181, 106, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh18a, t18a])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh18a, "weapon": "test.pointfirst"}),
+    to_lua({
+        "weapon": "test.pointfirst",
+        "reach": "instant",
+        "hold": 4,
+        "fade": 2,
+        "hits": "first",
+        "width": 12,
+        "range": 300,
+        "damage": 30,
+        "interact": "hit",
+        "kind": "bullet",
+    }),
+)
+for _ in range(5):
+    step_tick()
+hits_18a = [h for h in HITS if h["id"] == 181]
+check(
+    "case 18a: hits='first' with a body overlapping the muzzle still damages it once",
+    len(hits_18a) == 1 and hits_18a[0]["amount"] == 30,
+    f"hits={hits_18a}",
+)
+
+py_reset()
+TERRAIN_WALL_X = 100.0
+sh18b = lua.eval('_make_worm(182, 100, 100, 0.5, 1, "test.pointterrain")')
+t18b = lua.eval('_make_worm(183, 106, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh18b, t18b])
+impacts_18b = []
+lua.globals()["_py_impact_18b"] = lambda ex, ey: impacts_18b.append((float(ex), float(ey)))
+beam_18b = to_lua({
+    "weapon": "test.pointterrain",
+    "reach": "instant",
+    "hold": 4,
+    "fade": 2,
+    "hits": "corridor",
+    "width": 4,
+    "range": 300,
+    "damage": 20,
+    "interact": "hit",
+    "kind": "bullet",
+    "cut": 14,
+})
+beam_18b["on_impact"] = lua.eval("function(ex, ey) _py_impact_18b(ex, ey) end")
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh18b, "weapon": "test.pointterrain"}),
+    beam_18b,
+)
+for _ in range(5):
+    step_tick()
+hits_18b = [h for h in HITS if h["id"] == 183]
+check(
+    "case 18b: muzzle inside terrain still hurts an overlapping worm, cuts terrain at the muzzle and fires impact",
+    len(hits_18b) == 1
+    and len(CUTS) >= 1
+    and all(abs(c["x"] - 100.0) < 1e-3 and c["radius"] == 14 for c in CUTS)
+    and impacts_18b == [(100.0, 100.0)],
+    f"hits={hits_18b}, cuts={CUTS}, impacts={impacts_18b}",
+)
+
+py_reset()
+TERRAIN_WALL_X = 112.0
+sh18c = lua.eval('_make_worm(184, 100, 100, 0.5, 1, "test.pointsafety")')
+t18c = lua.eval('_make_worm(185, 108, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh18c, t18c])
+firing.beam(
+    to_lua({"x": 132, "y": 100, "vx": 1, "vy": 0, "worm": sh18c, "weapon": "test.pointsafety"}),
+    to_lua({
+        "weapon": "test.pointsafety",
+        "reach": "instant",
+        "hold": 4,
+        "fade": 2,
+        "hits": "first",
+        "width": 8,
+        "range": 300,
+        "damage": 22,
+        "interact": "hit",
+        "kind": "bullet",
+        "cut": 12,
+    }),
+)
+for _ in range(5):
+    step_tick()
+hits_18c = [h for h in HITS if h["id"] == 185]
+check(
+    "case 18c: safety trace cutoff at a wall still hits the nearby worm and cuts at the wall",
+    len(hits_18c) == 1
+    and len(CUTS) == 1
+    and abs(CUTS[0]["x"] - 112.0) < 1e-3,
+    f"hits={hits_18c}, cuts={CUTS}",
+)
+
+py_reset()
+TERRAIN_WALL_X = 100.0
+sh18d = lua.eval('_make_worm(186, 100, 100, 0.5, 1, "test.pointprog")')
+t18d = lua.eval('_make_worm(187, 106, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh18d, t18d])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh18d, "weapon": "test.pointprog"}),
+    to_lua({
+        "weapon": "test.pointprog",
+        "reach": "progressive",
+        "grow": 4,
+        "hold": 3,
+        "fade": 2,
+        "hits": "corridor",
+        "width": 6,
+        "range": 300,
+        "damage": 15,
+        "interact": "hit",
+        "kind": "bullet",
+        "cut": 10,
+        "hit_cooldown": 0,
+    }),
+)
+for _ in range(10):
+    step_tick()
+hits_18d = [h for h in HITS if h["id"] == 187]
+cut_18d = [c for c in CUTS if abs(c["x"] - 100.0) < 1e-3]
+check(
+    "case 18d: progressive beam cut off at the muzzle still lands its once-per-beam hit there",
+    len(hits_18d) == 1 and len(cut_18d) >= 1,
+    f"hits={hits_18d}, cuts={CUTS}",
+)
+
+# ---- Case 19: beams ignore mines unless trigger_mines (or taze_mines) opts in ----
+py_reset()
+TERRAIN_WALL_X = None
+sh19a = lua.eval('_make_worm(190, 100, 100, 0.5, 1, "test.minesoff")')
+t19a = lua.eval('_make_worm(191, 220, 100, 0.5, -1, "stock.bazooka")')
+m19a = lua.eval('_make_body("mine", 192, 160, 100)')
+BODIES.extend([sh19a, t19a, m19a])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh19a, "weapon": "test.minesoff"}),
+    to_lua({
+        "weapon": "test.minesoff",
+        "reach": "instant",
+        "hold": 4,
+        "fade": 2,
+        "hits": "corridor",
+        "width": 12,
+        "range": 300,
+        "stop_on_terrain": False,
+        "damage": 12,
+        "interact": "hit",
+        "kind": "bullet",
+    }),
+)
+for _ in range(5):
+    step_tick()
+ids_19a = [h["id"] for h in HITS]
+check(
+    "case 19a: trigger_mines defaults off, so the beam ignores mines it crosses",
+    ids_19a == [191] and all(h["body_kind"] != "mine" for h in HITS),
+    f"hits={HITS}",
+)
+
+py_reset()
+TERRAIN_WALL_X = None
+sh19b = lua.eval('_make_worm(193, 100, 100, 0.5, 1, "test.minesfirst")')
+m19b = lua.eval('_make_body("mine", 194, 160, 100)')
+t19b = lua.eval('_make_worm(195, 220, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh19b, m19b, t19b])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh19b, "weapon": "test.minesfirst"}),
+    to_lua({
+        "weapon": "test.minesfirst",
+        "reach": "instant",
+        "hold": 4,
+        "fade": 2,
+        "hits": "first",
+        "width": 8,
+        "range": 400,
+        "stop_on_terrain": False,
+        "damage": 18,
+        "interact": "hit",
+        "kind": "bullet",
+    }),
+)
+for _ in range(5):
+    step_tick()
+ids_19b = [h["id"] for h in HITS]
+check(
+    "case 19b: hits='first' passes through an untriggered mine and hits the worm behind it",
+    ids_19b == [195],
+    f"hits={HITS}",
+)
+
+py_reset()
+TERRAIN_WALL_X = None
+sh19c = lua.eval('_make_worm(196, 100, 100, 0.5, 1, "test.minestaze")')
+m19c = lua.eval('_make_body("mine", 197, 180, 100)')
+BODIES.extend([sh19c, m19c])
+tazed_19c = []
+lua.globals()["_taze_mine_19c"] = lambda m: tazed_19c.append(int(m["id"]))
+spec19c = to_lua({
+    "weapon": "test.minestaze",
+    "reach": "instant",
+    "hold": 4,
+    "fade": 2,
+    "hits": "corridor",
+    "width": 12,
+    "range": 300,
+    "stop_on_terrain": False,
+    "damage": 10,
+    "interact": "hit",
+    "kind": "taze",
+    "taze_mines": True,
+})
+spec19c["on_taze_mine"] = lua.eval("function(m, w) _taze_mine_19c(m) end")
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh19c, "weapon": "test.minestaze"}),
+    spec19c,
+)
+for _ in range(5):
+    step_tick()
+ids_19c = [h["id"] for h in HITS]
+check(
+    "case 19c: explicit taze_mines + on_taze_mine still handles mines without trigger_mines",
+    tazed_19c == [197] and all(h["body_kind"] != "mine" for h in HITS),
+    f"tazed={tazed_19c}, hits={HITS}",
 )
 
 print()

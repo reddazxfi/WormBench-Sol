@@ -114,6 +114,11 @@ game frames.
   `EFFECTS` band, which WA's own blast animation covers: in `effect` mode (the
   native blast playing on top) a ring there only surfaced once the boom had
   finished, about a second in.
+- `map_actor.lua` - shared map placement lifecycle for actor add-ons (`wf-lib/map_actor`):
+  reads `wa.map.objects(kind)` once at install, filters object clearers through
+  `wf-lib/map_clear`, resolves the standard `health`, `team` and `facing` fields
+  (a missing colour team logs once and falls back to Neutral), and spawns each
+  placed object exactly at its map coordinate at the first turn start.
 - `libs/custom_explosion.lua` - PX's non-electric `do_custom_explosion`:
   falloff damage, push, crater and one effect burst. Call it from `on_explode`
   after zeroing the record's own `explosion.power`. The radial damage goes

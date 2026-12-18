@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Bot, Shield, Sparkles, Trash2, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Bot, MapPin, Shield, Sparkles, Trash2, Upload } from 'lucide-react';
 import type {
   ActorAiActiveOn,
   ActorAiAggroOn,
@@ -36,6 +36,7 @@ import {
   mergeActorArtConfig,
   roamingToActorPatch,
   mergeActorBaseConfig,
+  mergeActorMapConfig,
   mergeActorSoundsConfig,
   supportsActorBase,
 } from '../data/actorBase';
@@ -47,6 +48,7 @@ import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SectionHeader, SubSectionTitle, TooltipLabel, UnitNumberInput } from './RecordEditor';
 import { t as __t, Rich } from '../i18n';
+import { ActorMapPlacementModal } from './ActorMapPlacementModal';
 
 interface Props {
   project: WeaponProject;
@@ -106,6 +108,11 @@ const parseSoundValue = (raw: string): number | string | undefined => {
 export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
   const cfg = mergeActorBaseConfig(project.actorBase);
   const supported = supportsActorBase(project);
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapCfg = mergeActorMapConfig(cfg.map);
+  const mapStatus = mapCfg.enabled
+    ? (mapCfg.label.trim() || project.name || project.id)
+    : __t('Off');
   const spriteRef = useRef<HTMLInputElement>(null);
   const maskRef = useRef<HTMLInputElement>(null);
   const stateFileRefs = useRef<Partial<Record<ActorStateKey, HTMLInputElement | null>>>({});
@@ -333,25 +340,44 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
         icon={<Bot className="h-4 w-4 text-forge-500" aria-hidden="true" />}
         desc={__t('Build a persistent Lua actor base (sentry, turret, drone, or physical prop) instead of a native weapon record. Use this to generate the clean spawn, collision body, team tint, HP, and death plumbing, then extend its brain in Custom Hooks or your Lua editor.')}
         right={
-          <label
-            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
-              cfg.enabled
-                ? 'border-forge-400/70 bg-forge-50/70 dark:border-forge-600/60 dark:bg-forge-950/35'
-                : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:hover:border-stone-600'
-            }`}
-          >
-            <input
-              id="actor-base-enabled"
-              type="checkbox"
-              checked={cfg.enabled}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMapOpen(true)}
               disabled={!supported}
-              onChange={(e) => update({ enabled: e.target.checked })}
-              className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
-            />
-            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              {__t('Enable Actor Mode')}
-            </span>
-          </label>
+              title={__t('Configure how this actor is placed in Map Studio.')}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                mapCfg.enabled
+                  ? 'border-sky-400/70 bg-sky-50/70 text-sky-900 dark:border-sky-600/60 dark:bg-sky-950/35 dark:text-sky-100'
+                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-semibold">{__t('Map placement')}</span>
+              <span className="max-w-28 truncate rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-white/10 dark:text-stone-300">
+                {mapStatus}
+              </span>
+            </button>
+            <label
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
+                cfg.enabled
+                  ? 'border-forge-400/70 bg-forge-50/70 dark:border-forge-600/60 dark:bg-forge-950/35'
+                  : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:hover:border-stone-600'
+              }`}
+            >
+              <input
+                id="actor-base-enabled"
+                type="checkbox"
+                checked={cfg.enabled}
+                disabled={!supported}
+                onChange={(e) => update({ enabled: e.target.checked })}
+                className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+              />
+              <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                {__t('Enable Actor Mode')}
+              </span>
+            </label>
+          </div>
         }
       />
 
@@ -727,8 +753,8 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                       style={{ imageRendering: 'pixelated' }}
                     />
                   ) : (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-md border border-dashed border-stone-300 text-[10px] font-mono text-stone-400 dark:border-stone-700">
-                      MASK
+                    <div className="flex h-10 w-10 items-center justify-center rounded-md border border-dashed border-stone-300 px-0.5 text-center text-[9px] font-mono leading-tight text-stone-400 dark:border-stone-700">
+                      {__t("MASK")}
                     </div>
                   )}
                   <div>
@@ -1056,7 +1082,7 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                   <option value="">{__t('Copy Stock Roaming...')}</option>
                   {STOCK_ROAMING_ACTOR_SOURCES.map((src) => (
                     <option key={src.slot} value={src.slot}>
-                      {src.label}
+                      {src.name}
                     </option>
                   ))}
                 </select>
@@ -1632,6 +1658,13 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
           </div>
         </>
       )}
+      <ActorMapPlacementModal
+        open={mapOpen}
+        onClose={() => setMapOpen(false)}
+        project={project}
+        cfg={cfg}
+        onUpdate={update}
+      />
     </div>
   );
 };

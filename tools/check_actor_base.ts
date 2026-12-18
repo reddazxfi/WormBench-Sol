@@ -9,7 +9,11 @@ import {
   DEFAULT_ACTOR_ART,
   DEFAULT_ACTOR_BASE,
   actorBaseActive,
+  actorMapDefaultHealth,
+  actorMapKindId,
+  actorMapPlacementActive,
   mergeActorBaseConfig,
+  mergeActorMapConfig,
   supportsActorBase,
 } from '../src/data/actorBase';
 import { DEFAULT_BODY } from '../src/data/defaults';
@@ -22,9 +26,13 @@ import { stockDonor, stockDonorBaseline } from '../src/data/stockDonors';
 import { buildWorkbenchPanels } from '../src/components/workbench/workbenchPanels';
 import {
   availableRequiresForCheck,
+  generateActorMapEntry,
   generateLuaCode,
   generateModToml,
+  generatePackToml,
+  singleWeaponPack,
 } from '../src/utils/luaGenerator';
+import { emitPackFiles, validateBundle } from '../src/utils/packExporter';
 import { checkLua } from '../src/utils/luaCheck';
 import { importBundleWeapon } from '../src/utils/modLib/importWeapon';
 import { readBundles, readWeapons } from '../src/utils/modLib/scan';
@@ -469,6 +477,196 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
       JSON.stringify({ stJump }),
     );
   }
+}
+
+// 7. Actor map placement config, generated feature/handler, manifest and export
+{
+  const mergedMap = mergeActorMapConfig({
+    enabled: true,
+    kindId: '',
+    label: 'Map Turret',
+    category: 'Turrets',
+    description: 'Placed by Map Studio',
+    health: null,
+    team: 'Red',
+    facing: 'left',
+    clearWith: 'sentries',
+  });
+  const coercedMap = mergeActorMapConfig({
+    enabled: true,
+    health: 999999,
+    team: 'Magenta' as never,
+    facing: 'up' as never,
+    clearWith: 'dragons' as never,
+  });
+  check(
+    'mergeActorMapConfig validates team/facing/clearWith and clamps health, while null keeps Actor Base HP',
+    mergedMap.team === 'Red' &&
+      mergedMap.facing === 'left' &&
+      mergedMap.clearWith === 'sentries' &&
+      mergedMap.health === null &&
+      coercedMap.team === 'Neutral' &&
+      coercedMap.facing === 'auto' &&
+      coercedMap.clearWith === '' &&
+      coercedMap.health === 10000,
+    JSON.stringify({ mergedMap, coercedMap }),
+  );
+
+  const mapUnit = makeBase({
+    id: 'wfws.check.map_actor',
+    name: 'Map Actor',
+    description: 'Actor description',
+    actorBase: mergeActorBaseConfig({
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      health: 80,
+      spriteMode: 'none',
+      map: mergedMap,
+    }),
+  });
+  const mapCfg = mergeActorMapConfig(mapUnit.actorBase?.map);
+  check(
+    'map placement derives namespaced kind id, honors custom kind id, and resolves default health',
+    actorMapPlacementActive(mapUnit) &&
+      actorMapKindId(mapUnit) === 'wfws.check.map_actor.map' &&
+      actorMapKindId({
+        ...mapUnit,
+        actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, kindId: 'wfws.check.custom.actor' } },
+      }) === 'wfws.check.custom.actor' &&
+      actorMapDefaultHealth(mapUnit) === 80 &&
+      actorMapDefaultHealth({
+        ...mapUnit,
+        actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, health: 25 } },
+      }) === 25,
+    JSON.stringify({ kind: actorMapKindId(mapUnit), hp: actorMapDefaultHealth(mapUnit) }),
+  );
+
+  const mapOnlyLua = generateLuaCode(mapUnit, { mapOnly: true });
+  const mapOnlyFindings = checkLua(mapOnlyLua, {
+    mode: 'module',
+    availableRequires: availableRequiresForCheck(mapOnlyLua, ['wf.sdk', 'wfws.sdk']),
+  });
+  check(
+    'mapOnly actor module keeps the actor definition, calls map_actor.install, and omits the weapon claim',
+    mapOnlyLua.includes('local ACTOR = {') &&
+      mapOnlyLua.includes('local actor = require("wf-lib/wfws_actor")') &&
+      mapOnlyLua.includes('local map_actor = require("wf-lib/map_actor")') &&
+      mapOnlyLua.includes('map_actor.install{') &&
+      mapOnlyLua.includes('kind = "wfws.check.map_actor.map"') &&
+      mapOnlyLua.includes('label = "Map Turret"') &&
+      mapOnlyLua.includes('clear_with = "sentries"') &&
+      mapOnlyLua.includes('default_health = 80') &&
+      mapOnlyLua.includes('default_team = "Red"') &&
+      mapOnlyLua.includes('default_facing = "left"') &&
+      mapOnlyLua.includes('map = true') &&
+      mapOnlyLua.includes('x = inst.x, y = inst.y, vx = 0, vy = 0') &&
+      mapOnlyLua.includes('owner = inst.owner or "none"') &&
+      mapOnlyLua.includes('hp = inst.health') &&
+      !mapOnlyLua.includes('defaults =') &&
+      !mapOnlyLua.includes('wa.weapons.replace') &&
+      mapOnlyFindings.filter((finding) => finding.severity === 'error').length === 0,
+    JSON.stringify({ errors: mapOnlyFindings.filter((f) => f.severity === 'error') }),
+  );
+
+  const weaponLua = generateLuaCode(mapUnit);
+  check(
+    'weapon entry of a map-placeable actor is unchanged and still claims the weapon',
+    weaponLua.includes('wa.weapons.replace') &&
+      !weaponLua.includes('map_actor'),
+    '',
+  );
+
+  const mapPack = singleWeaponPack(mapUnit);
+  const mapToml = generatePackToml(mapPack);
+  const mapEntryFiles = generateActorMapEntry(mapPack)!;
+  check(
+    'manifest declares a feature component and map object with health/team/facing defaults',
+    mapToml.includes('[[components]]') &&
+      mapToml.includes('id = "wfws.check.map_actor.map"') &&
+      mapToml.includes('type = "feature"') &&
+      mapToml.includes('entry = "weapons/map_actor_map.lua"') &&
+      mapToml.includes('[[components.map_objects]]') &&
+      mapToml.includes('id = "wfws.check.map_actor.map"') &&
+      mapToml.includes('label = "Map Turret"') &&
+      mapToml.includes('label = "Health"') &&
+      mapToml.includes('category = "Turrets"') &&
+      mapToml.includes('description = "Placed by Map Studio"') &&
+      mapToml.includes('key = "health"') &&
+      mapToml.includes('default = 80') &&
+      mapToml.includes('min = 0, max = 10000') &&
+      mapToml.includes('key = "team"') &&
+      mapToml.includes('choices = ["Neutral", "Red", "Blue", "Green", "Yellow", "Purple", "Cyan"]') &&
+      mapToml.includes('default = "Red"') &&
+      mapToml.includes('key = "facing"') &&
+      mapToml.includes('choices = ["auto", "left", "right"]') &&
+      mapToml.includes('default = "left"') &&
+      mapToml.includes('"wf.sdk"') &&
+      mapToml.includes('"wfws.sdk"') &&
+      mapToml.includes('preview') === false &&
+      mapEntryFiles.entryPath === 'weapons/map_actor_map.lua' &&
+      mapEntryFiles.modules.length === 1 &&
+      mapEntryFiles.modules[0].path === 'lib/map_actor_map/map_actor.lua',
+    mapToml,
+  );
+
+  const mapFiles = await emitPackFiles(mapPack, {});
+  const emittedToml = String(mapFiles.get('map_actor/mod.toml') ?? '');
+  const emittedEntry = String(mapFiles.get('map_actor/weapons/map_actor_map.lua') ?? '');
+  const emittedHelper = String(mapFiles.get('map_actor/lib/map_actor_map/map_actor.lua') ?? '');
+  check(
+    'export writes the feature entry and actor helper module and validates cleanly',
+    emittedToml.includes('[[components.map_objects]]') &&
+      emittedEntry.includes('require("lib/map_actor_map/map_actor")') &&
+      emittedEntry.includes('mod.install(ctx)') &&
+      emittedHelper.includes('map_actor.install{') &&
+      mapFiles.has('map_actor/weapons/map_actor.lua'),
+    [...mapFiles.keys()].join(', '),
+  );
+
+  const brokenMapFiles = new Map(mapFiles);
+  brokenMapFiles.delete('map_actor/lib/map_actor_map/map_actor.lua');
+  let missingModuleError = '';
+  try {
+    validateBundle(brokenMapFiles, mapPack, emittedToml, 'map_actor');
+  } catch (error) {
+    missingModuleError = (error as Error).message;
+  }
+  check(
+    'validation refuses a missing map helper module',
+    missingModuleError.includes('was not generated'),
+    missingModuleError,
+  );
+
+  const baseMapUnit = makeBase({
+    id: 'wfws.check.map_off',
+    name: 'Map Off Actor',
+    actorBase: mergeActorBaseConfig({
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+    }),
+  });
+  const offMapUnit = {
+    ...baseMapUnit,
+    actorBase: mergeActorBaseConfig({
+      ...baseMapUnit.actorBase,
+      map: mergeActorMapConfig({ enabled: false }),
+    }),
+  };
+  const plainToml = generatePackToml(singleWeaponPack(baseMapUnit));
+  const offToml = generatePackToml(singleWeaponPack(offMapUnit));
+  const plainFiles = await emitPackFiles(singleWeaponPack(baseMapUnit), {});
+  const offFiles = await emitPackFiles(singleWeaponPack(offMapUnit), {});
+  const keyList = (files: Map<string, string | Uint8Array>) => [...files.keys()].sort().join(',');
+  check(
+    'disabled map placement leaves the manifest, feature list, files, and Lua unchanged',
+    offToml === plainToml &&
+      keyList(offFiles) === keyList(plainFiles) &&
+      offFiles.get('map_off/weapons/map_off.lua') === plainFiles.get('map_off/weapons/map_off.lua') &&
+      !offToml.includes('[[components.map_objects]]') &&
+      !offToml.includes('weapons/map_off_map.lua') &&
+      ![...offFiles.keys()].some((path) => path.includes('_map.lua') || path.includes('/lib/')),
+    keyList(offFiles),
+  );
 }
 
 if (failed > 0) {

@@ -34,6 +34,13 @@ SDK_DIR = os.path.join(
     'lib',
 )
 ACTOR_LUA = os.path.join(SDK_DIR, 'wfws_actor.lua')
+MAP_ACTOR_LUA = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    'spec',
+    'lua_sdk',
+    'wf_sdk',
+    'map_actor.lua',
+)
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
@@ -63,9 +70,21 @@ SPAWNED_ACTORS = []
 ACTOR_EXPLODES = []
 WORLD_EXPLODES = []
 NEXT_ACTOR_ID = [1]
+LOGS = []
+TURN_START_HOOKS = []
+MAP_WIDTH = [400]
+MAP_OBJECTS = {}
+CLEAR_ZONES = []
+CLEAR_CALLS = []
 
 wa = lua.table()
-wa.log = lambda msg: None
+
+
+def fake_log(msg):
+    LOGS.append(str(msg))
+
+
+wa.log = fake_log
 wa.msg = lua.table()
 wa.depth = lua.table()
 wa.depth.BEHIND = 7
@@ -189,6 +208,24 @@ wa.draw.fraction = lambda: 1.0
 
 wa.on = lua.table()
 wa.on.draw = lambda fn: DRAW_HOOKS.append(fn)
+wa.on.turn_start = lambda fn: TURN_START_HOOKS.append(fn)
+
+wa.map = lua.table()
+
+
+def fake_map_objects(kind=None):
+    arr = []
+    for o in MAP_OBJECTS.get(kind, []):
+        arr.append(to_lua(o))
+    return lua.table_from(arr)
+
+
+def fake_map_info():
+    return lua.table_from({'w': MAP_WIDTH[0], 'h': 600})
+
+
+wa.map.objects = fake_map_objects
+wa.map.info = fake_map_info
 
 
 def spawn_actor(spec):
@@ -202,6 +239,8 @@ def spawn_actor(spec):
     a.vx = float(spec['vx'] or 0)
     a.vy = float(spec['vy'] or 0)
     a.facing = int(spec['facing'] or 1)
+    a.owner = spec['owner']
+    a.raw_spec = spec
     a.alive = True
     a.removed = False
     a.gfx_calls = lua.table()
@@ -273,6 +312,30 @@ wa.actors.spawn = spawn_actor
 lua.globals().wa = wa
 with open(ACTOR_LUA, 'r', encoding='utf-8') as f:
     actor = lua.execute(f.read())
+
+# Mock `wf-lib/map_clear` for map_actor's clearer filter.
+lua.execute('''
+package.preload["wf-lib/map_clear"] = function()
+  return {
+    zones = function(what)
+      TEST_CLEAR_CALLS[#TEST_CLEAR_CALLS + 1] = what
+      return TEST_CLEAR_ZONES
+    end,
+    covers = function(zones, x, y)
+      for _, z in ipairs(zones) do
+        if x >= z.x1 and x <= z.x2 and y >= z.y1 and y <= z.y2 then return true end
+      end
+      return false
+    end,
+  }
+end
+''')
+TEST_CLEAR_CALLS = []
+TEST_CLEAR_ZONES = []
+lua.globals().TEST_CLEAR_CALLS = lua.table_from([])
+lua.globals().TEST_CLEAR_ZONES = lua.table_from([])
+with open(MAP_ACTOR_LUA, 'r', encoding='utf-8') as f:
+    map_actor = lua.execute(f.read())
 
 fails = 0
 
@@ -994,6 +1057,160 @@ check(
 wa._mod = None
 WORLD['ground_fn'] = None
 WORLD['feet_override'] = True
+
+# ---------------------------------------------------------------------------
+# 8. Map Actor placement runtime: exact spawn, HP, team, clearers, facing
+# ---------------------------------------------------------------------------
+def set_clear_zones(zones):
+    t = lua.table()
+    for i, z in enumerate(zones):
+        t[i + 1] = to_lua(z)
+    lua.globals().TEST_CLEAR_ZONES = t
+
+
+MAP_OBJECTS.clear()
+TURN_START_HOOKS.clear()
+LOGS.clear()
+SPAWNED_ACTORS.clear()
+WORLD['ground_fn'] = lambda x, y: False  # buried: map placement must skip check_spawn
+WORLD['water'] = 2000.0
+WORMS[:] = [
+    {'id': 20, 'x': 200.0, 'y': 300.0, 'hp': 100, 'alliance': 0, 'facing': 1, 'aim': 0.5, 'state': 'idle'},
+    {'id': 5, 'x': 210.0, 'y': 300.0, 'hp': 0, 'alliance': 0, 'facing': 1, 'aim': 0.5, 'state': 'idle'},
+    {'id': 4, 'x': 220.0, 'y': 300.0, 'hp': 100, 'alliance': 1, 'facing': 1, 'aim': 0.5, 'state': 'idle'},
+]
+
+MAP_KIND = 'wf.check.map_actor'
+MAP_ACTOR_SPEC = actor.extend('walker', to_lua({
+    'speed': 9,
+    'standoff': 30,
+    'offset': {'x': 7, 'y': -3},
+    'scale_by_power': True,
+    'check_spawn': True,
+    'team_tint': True,
+    'sleep_idle': True,
+    'hp': 100,
+}))
+MAP_PLACED = []
+
+
+def map_spawn(inst):
+    owner = inst['owner']
+    ev = lua.table()
+    ev['map'] = True
+    ev['x'] = float(inst['x'])
+    ev['y'] = float(inst['y'])
+    ev['vx'] = 0.0
+    ev['vy'] = 0.0
+    ev['facing'] = int(inst['facing'])
+    ev['owner'] = owner if owner is not None else 'none'
+    if owner is not None:
+        ev['worm'] = owner
+    ev['alliance'] = int(inst['alliance'])
+    ev['team'] = inst['team']
+    ev['hp'] = int(inst['health'])
+    a = actor.spawn(MAP_ACTOR_SPEC, ev)
+    st = actor.state(a)
+    owner_id = None
+    if st['owner'] is not None and st['owner'] != 'none':
+        owner_id = int(st['owner']['id'])
+    MAP_PLACED.append({
+        'x': float(a.x), 'y': float(a.y), 'vx': float(a.vx), 'vy': float(a.vy),
+        'facing': int(a.facing), 'hp': int(st['hp']), 'max_hp': int(st['max_hp']),
+        'alliance': int(st['alliance']), 'team': st['team'], 'owner_id': owner_id,
+        'owner_raw': st['owner'], 'tint': st['tint'], 'gfx': a.gfx_calls,
+        'raw_owner': a.raw_spec['owner'],
+    })
+    return a
+
+
+set_clear_zones([{'x1': 0, 'y1': 0, 'x2': 150, 'y2': 150}])
+MAP_OBJECTS[MAP_KIND] = [
+    # inside clearer: skipped
+    {'index': 1, 'type': MAP_KIND, 'name': 'cleared', 'x': 100, 'y': 100, 'enabled': True,
+     'params': {'health': 77, 'team': 'Neutral', 'facing': 'left'}},
+    # Red team, custom HP/facing, exact position
+    {'index': 2, 'type': MAP_KIND, 'name': 'red', 'x': 120, 'y': 220, 'enabled': True,
+     'params': {'health': 10, 'team': 'Red', 'facing': 'left'}},
+    # Missing team: falls back Neutral, logs once
+    {'index': 3, 'type': MAP_KIND, 'name': 'missing_team', 'x': 300, 'y': 230, 'enabled': True,
+     'params': {'health': 55, 'team': 'Purple', 'facing': 'auto'}},
+    {'index': 4, 'type': MAP_KIND, 'name': 'missing_team2', 'x': 320, 'y': 240, 'enabled': True,
+     'params': {'health': 20, 'team': 'Purple', 'facing': 'right'}},
+    # Neutral auto facing left of middle -> faces right
+    {'index': 5, 'type': MAP_KIND, 'name': 'neutral', 'x': 50, 'y': 250, 'enabled': True,
+     'params': {'health': 30, 'team': 'Neutral', 'facing': 'auto'}},
+]
+lua.globals().PY_MAP_SPAWN = map_spawn
+MAP_DESC = lua.execute('''
+return {
+  kind = "wf.check.map_actor",
+  label = "Test Actor",
+  clear_with = "sentries",
+  default_health = 100,
+  default_team = "Neutral",
+  default_facing = "auto",
+  spawn = function(inst) return PY_MAP_SPAWN(inst) end,
+}
+''')
+placed_count = map_actor.install(MAP_DESC)
+check(
+    'map_actor.install reads objects once, applies clearer filter, and returns placeable count',
+    placed_count == 4 and len(TURN_START_HOOKS) == 1,
+    f'count={placed_count}, hooks={len(TURN_START_HOOKS)}',
+)
+check(
+    'map_actor.install skips clearer-covered object and logs it',
+    any('cleared' in line and 'object clearer' in line for line in LOGS),
+    repr(LOGS),
+)
+check('map placement spawns nothing before turn start', len(MAP_PLACED) == 0)
+TURN_START_HOOKS[0](lua.table())
+check(
+    'first turn_start spawns every placeable object exactly once',
+    len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
+    f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
+)
+by_name = {row['owner_raw']: row for row in MAP_PLACED}
+
+red = MAP_PLACED[0]
+check(
+    'Red placement resolves first living worm by id, exact coords, zero velocity, HP/facing and tint',
+    red['x'] == 120.0 and red['y'] == 220.0 and red['vx'] == 0.0 and red['vy'] == 0.0
+    and red['owner_id'] == 20 and red['alliance'] == 0 and red['hp'] == 10 and red['max_hp'] == 10
+    and red['facing'] == -1 and red['tint'] is not None,
+    repr(red),
+)
+check(
+    'map placement skipped check_spawn even when buried and did not warp or refund',
+    all(not a.removed and a.alive for a in SPAWNED_ACTORS)
+    and all(len(a.collision_ignores) == 0 for a in SPAWNED_ACTORS),
+    repr([(a.x, a.y, a.removed, len(a.collision_ignores)) for a in SPAWNED_ACTORS]),
+)
+missing_logs = [line for line in LOGS if 'Purple' in line and 'no living worm' in line]
+check(
+    'selected colour with no living worm logs once and falls back Neutral for every placement',
+    len(missing_logs) == 1
+    and MAP_PLACED[1]['owner_raw'] == 'none' and MAP_PLACED[1]['alliance'] == -1
+    and MAP_PLACED[1]['hp'] == 55 and MAP_PLACED[1]['facing'] == -1 and MAP_PLACED[1]['tint'] is None
+    and MAP_PLACED[2]['owner_raw'] == 'none' and MAP_PLACED[2]['alliance'] == -1
+    and MAP_PLACED[2]['hp'] == 20 and MAP_PLACED[2]['facing'] == 1,
+    f'logs={LOGS!r}, missing={missing_logs!r}, p1={MAP_PLACED[1]!r}, p2={MAP_PLACED[2]!r}, '
+    f'checks={[len(missing_logs) == 1, MAP_PLACED[1]["owner_raw"] == "none", MAP_PLACED[1]["alliance"] == -1, MAP_PLACED[1]["hp"] == 55, MAP_PLACED[1]["facing"] == 1, MAP_PLACED[1]["tint"] is None, MAP_PLACED[2]["owner_raw"] == "none", MAP_PLACED[2]["alliance"] == -1, MAP_PLACED[2]["hp"] == 20, MAP_PLACED[2]["facing"] == 1]}',
+)
+neutral = MAP_PLACED[3]
+check(
+    'Neutral placement is ownerless with -1 alliance, no tint, and auto facing toward map middle',
+    neutral['owner_raw'] == 'none' and neutral['alliance'] == -1 and neutral['tint'] is None
+    and neutral['facing'] == 1 and neutral['hp'] == 30 and neutral['x'] == 50.0,
+    repr(neutral),
+)
+TURN_START_HOOKS[0](lua.table())
+check(
+    'second turn_start does not spawn map actors again',
+    len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
+    f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
+)
 
 if fails > 0:
     print(f'\n{fails} actor harness check(s) failed')

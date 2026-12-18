@@ -197,6 +197,8 @@
   "Subtle knockback impulse nudging worms on each burn tick (0 keeps worms in place until final hit).": "Impulso de repulsão suave que empurra as minhocas a cada tick de queimadura (0 os deixa no lugar até o acerto final).",
   "Targets": "Alvos",
   "Taze Mines Instead of Detonating": "Eletrizar minas em vez de detoná-las",
+  "Trigger Mines": "Acionar minas",
+  "Arm mines the beam hits. Off by default: mines are ignored and the beam passes through them.": "Acionar as minas atingidas pelo raio. Desativado por padrão: as minas são ignoradas e o raio passa através delas.",
   "Texture Set": "Conjunto de texturas",
   "Timing, Reach & Burst Sync": "Ritmo, alcance e sincronia de rajada",
   "Tip velocity curve while advancing.": "Curva de velocidade da ponta ao avançar.",

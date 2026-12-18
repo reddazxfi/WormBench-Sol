@@ -23,7 +23,7 @@ import {
 } from './RecordEditor';
 import { AlertTriangle, Orbit } from 'lucide-react';
 import { EmitterPreview } from './EmitterPreview';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, tc as __tc, Rich } from '../i18n';
 
 interface CardProps {
   project: WeaponProject;
@@ -677,7 +677,7 @@ export function EmitterCard({ project, onChange, hidePreview = false, onFocusSta
                 </div>
                 <NumField
                   id="emitter-reach-bulge"
-                  label={__t("Bow")}
+                  label={__tc("emitter.curve", "Bow")}
                   code="bulge"
                   hint={__t("How far the curve bows away from the straight line, in pixels. Negative bows the other way.")}
                   value={em.reachBulge}

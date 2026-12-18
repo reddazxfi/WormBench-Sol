@@ -28,6 +28,7 @@ import {
   DEFAULT_ROLE_ART,
   bitActionOf,
   flightSwapIsKey,
+  primaryBuilderOn,
 } from '../data/spriteBuilder';
 import { resolveWeaponMode } from '../utils/weaponMode';
 
@@ -131,13 +132,20 @@ import { simulateActorPlan } from './sim/actorSim';
 import { getCachedCanvas, setCachedCanvas, tintedAlphaSheet } from '../utils/sheetTint';
 import { resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import { recordField } from '../utils/recordField';
+import { nativeRecordTrail, renderNativeTrailParticles } from '../utils/nativeTrail';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
 import {
   stockWormAimPreview,
   stockWormFirePreview,
+  stockWormLinkPreview,
   stockWormPoseSubtype,
 } from '../data/stockWormPoses';
+import {
+  THROW_ANIM_TICKS,
+  evalThrownFireSequence,
+  thrownSequenceTotalTicks,
+} from '../utils/thrownFireAnim';
 import { t as __t, useLocale } from '../i18n';
 
 interface EmitterSimEntry {
@@ -216,56 +224,6 @@ function stepMuzzleToTick(
  return entry.state;
 }
 
-/**
- * Native record trails are engine particles: either an uploaded pack sheet
- * (`missile_trail` / `cluster_trail`) or a stock WA `.spr` sprite index
- * (`missile.trail.sprite`, `clusters.bit.trail.sprite`, etc.). Reuse the
- * builder trail renderer with the record's own density and speed so native
- * trails are visible on the stage.
- */
-function nativeRecordTrail(
-  project: WeaponProject,
-  prefix: string,
-  asset: PackArtAsset | undefined,
-  stockMeta?: { frames: number; fps: number } | null,
-): FlightTrailConfig | null {
-  const hasPack = !!asset?.previewUrl;
-  const hasStock = !!stockMeta;
-  if (!hasPack && !hasStock) return null;
-  // The main trail has an explicit editor switch. A cluster trail is driven
-  // by the record's trail block, so a sheet or stock sprite with power > 0 is enough.
-  const enabled = recordField(project, `${prefix}.enabled`, undefined);
-  if (enabled === false) return null;
-  const clustlet = project.body?.clustlet;
-  const fallbackPower =
-    prefix === 'clusters.bit.trail'
-      ? Number(clustlet?.trail_power ?? 0)
-      : prefix === 'clusters.bit.homing.trail'
-        ? Number(clustlet?.homing_trail_power ?? 0)
-        : prefix.startsWith('clusters.')
-          ? 0
-          : 25;
-  const fallbackSpeed =
-    prefix === 'clusters.bit.trail'
-      ? Number(clustlet?.trail_speed ?? 250)
-      : prefix === 'clusters.bit.homing.trail'
-        ? Number(clustlet?.homing_trail_speed ?? 250)
-        : 250;
-  const power = Number(recordField(project, `${prefix}.power`, fallbackPower));
-  const speed = Number(recordField(project, `${prefix}.speed`, fallbackSpeed));
-  if (!(power > 0)) return null;
-  const frames = hasPack ? (asset?.frames ?? 1) : (stockMeta?.frames ?? 1);
-  const fps = hasPack ? (asset?.fps ?? 15) : (stockMeta?.fps ?? 15);
-  return {
-    ...DEFAULT_FLIGHT_TRAIL,
-    enabled: true,
-    frames: Math.max(1, Math.round(frames)),
-    fps: Math.max(1, Math.round(fps)),
-    playMode: asset?.play === 'pingpong' ? 'pingpong' : 'loop',
-    power: Number.isFinite(power) ? power : 25,
-    speed: Number.isFinite(speed) ? speed : 250,
-  };
-}
 export interface UnifiedStageCanvasProps {
   project: WeaponProject;
   theme: StageTheme;
@@ -348,7 +306,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     },
     ref,
   ) => {
-    useLocale();
+    const locale = useLocale();
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const offRef = useRef<HTMLCanvasElement | null>(null);
@@ -474,6 +432,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     const wormPoseFireRef = useRef<HTMLImageElement | null>(null);
     const stockWormAimRef = useRef<HTMLImageElement | null>(null);
     const stockWormFireRef = useRef<HTMLImageElement | null>(null);
+    const stockWormThrowRef = useRef<HTMLImageElement | null>(null);
+    const stockWormLinkRef = useRef<HTMLImageElement | null>(null);
     const missileImgRef = useRef<HTMLImageElement | null>(null);
     const swapImgRef = useRef<HTMLImageElement | null>(null);
     const bitImgRef = useRef<HTMLImageElement | null>(null);
@@ -532,6 +492,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       handMidRef.current = loadImg(HAND_MID_SRC, bump);
       handLowerRef.current = loadImg(HAND_LOWER_SRC, bump);
       handUpperRef.current = loadImg(HAND_UPPER_SRC, bump);
+      stockWormThrowRef.current = loadImg(stockSpritePreviewFor('wthrow')?.url, bump);
       starImgRef.current = loadImg(MUZZLE_FX_SHEETS.star, bump);
       cloudImgRef.current = loadImg(MUZZLE_FX_SHEETS.cloud, bump);
       blobImgRef.current = loadImg(MUZZLE_FX_SHEETS.orb, bump);
@@ -573,6 +534,10 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       );
       stockWormFireRef.current = loadImg(
         stockWormFirePreview(stockPoseSubtype, stockPoseSprite)?.url,
+        bump,
+      );
+      stockWormLinkRef.current = loadImg(
+        stockWormLinkPreview(stockPoseSubtype, stockPoseSprite)?.url,
         bump,
       );
       missileImgRef.current = loadImg(project.missileSprite?.sheetPreview, bump);
@@ -824,8 +789,14 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       if (isSpecialTool) return 96;
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
+      const hasThrownSequence =
+        (!project.wormSprites?.enabled && !project.hold?.enabled && stockWormPoseSubtype(project) === 2) ||
+        (!!project.hold?.enabled && !!project.hold?.thrown);
+      if (hasThrownSequence) {
+        return Math.max(96, 6 + Math.max(projPlan?.endFrame ?? 90, thrownSequenceTotalTicks(effectiveAimDeg) + 12));
+      }
       return Math.max(96, 6 + (projPlan?.endFrame ?? 90));
-    }, [beamPlan, airPlan, isSwingStage, isActorBase, actorPlan, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, isThrownMine, projPlan, project.aimClip?.ticks, project.body?.fuse, hitscanRays]);
+    }, [beamPlan, airPlan, isSwingStage, isActorBase, actorPlan, isHitscan, isFlame, isArmageddon, isSpecialTool, isDrop, isTeleport, isThrownMine, projPlan, project.aimClip?.ticks, project.body?.fuse, project.wormSprites?.enabled, project.hold?.enabled, project.hold?.thrown, project.fireType, project.specialSubtype, effectiveAimDeg, hitscanRays]);
  cycleFramesRef.current = cycleFrames;
  playingRef.current = playing;
  autoLoopRef.current = autoLoop;
@@ -967,6 +938,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       project.body?.fuse,
       statusBus,
       onStatusChange,
+      locale,
     ]);
 
     const clientToWorld = (clientX: number, clientY: number) => {
@@ -1125,6 +1097,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
         wormPoseFire: wormPoseFireRef.current,
         stockWormAim: stockWormAimRef.current,
         stockWormFire: stockWormFireRef.current,
+        stockWormThrow: stockWormThrowRef.current,
+        stockWormLink: stockWormLinkRef.current,
       };
 
       // Precompute craters for active impacts in this frame
@@ -1391,9 +1365,15 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
         const at = mineFlight.pts[idx];
         const dropCfg = project.missileSprite;
         const sprImg = missileImgRef.current ?? defaultHoldRef.current;
+        const dropPrimaryFuseMs = (() => {
+          const recFuse = Number(recordField(project, 'missile.fuse', project.body?.fuse ? project.body?.fuse_time_ms : 0));
+          if (Number.isFinite(recFuse) && recFuse > 0) return recFuse;
+          const cd = Number(recordField(project, 'missile.countdown', project.body?.countdown_ms ?? 0));
+          return Number.isFinite(cd) && cd > 0 ? 3000 : 0;
+        })();
         if (dropCfg?.enabled && dropCfg.mode === 'custom' && sprImg?.complete && sprImg.naturalWidth > 0) {
           const pose = flying
-            ? evaluateFlightSpritePose(mineFlight.traj, idx, dropCfg, dropCfg)
+            ? evaluateFlightSpritePose(mineFlight.traj, idx, dropCfg, dropCfg, false, dropPrimaryFuseMs)
             // Frozen at the landing frame: a mine at rest must not keep spinning.
             : evaluateStationaryFlightSpritePose(0, facing, dropCfg, {
                 size: dropCfg.size ?? 1,
@@ -1401,7 +1381,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
                 offsetX: dropCfg.offsetX ?? 0,
                 offsetY: dropCfg.offsetY ?? 0,
                 roamTilt: dropCfg.roamTilt,
-              });
+              }, dropPrimaryFuseMs);
           drawFlightSprite(ctx, sprImg, pose, at.x, at.y);
         } else {
           const stockMine = stockSpritePreviewFor('mine');
@@ -2101,7 +2081,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 ctx.fillRect(-3.5, -3.5, 7, 7);
                 ctx.restore();
               } else if (project.missileSprite?.enabled && !isAirstrikeMinePayload) {
-                const pose = evaluateFlightSpritePose(r.traj, lf, project.missileSprite, project.missileSprite);
+                const strikeRecFuse = Number(recordField(project, 'missile.fuse', project.body?.fuse ? project.body?.fuse_time_ms : 0));
+                const strikeCd = Number(recordField(project, 'missile.countdown', project.body?.countdown_ms ?? 0));
+                const strikeFuseMs = Number.isFinite(strikeRecFuse) && strikeRecFuse > 0 ? strikeRecFuse : Number.isFinite(strikeCd) && strikeCd > 0 ? 3000 : 0;
+                const pose = evaluateFlightSpritePose(r.traj, lf, project.missileSprite, project.missileSprite, false, strikeFuseMs);
                 const img = missileImgRef.current ?? defaultHoldRef.current;
                 if (img && img.complete && img.naturalWidth > 0) {
                   drawFlightSprite(ctx, img, pose, cur.x, cur.y);
@@ -2254,7 +2237,18 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       { ...DEFAULT_FLIGHT_TRAIL, ...bitTrailCfg.cfg },
                       { ...fxAssets, flightTrailSheet: bitTrailCfg.sheet },
                     );
-                  } else if (bitFlight.mode === 'native') {
+                  }
+                  {
+                    const hidesNativeBitTrail =
+                      primaryBuilderOn(project) &&
+                      bitFlight.mode !== 'native' &&
+                      !!bitFlight.trail?.enabled &&
+                      (bitFlight.trail.hideNativeTrail ?? true);
+                    const hidesNativeBitHomingTrail =
+                      primaryBuilderOn(project) &&
+                      homingBitRole.mode === 'builder' &&
+                      !!homingBitRole.trail?.enabled &&
+                      (homingBitRole.trail.hideNativeTrail ?? true);
                     const stockBitHomingMeta = bitCur?.homingActive
                       ? stockSpritePreviewFor(
                           recordField(
@@ -2268,7 +2262,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       recordField(project, 'clusters.bit.trail.sprite', project.body.clustlet?.trail ?? ''),
                     );
                     const nativeBitTrail =
-                      (bitCur?.homingActive
+                      (bitCur?.homingActive && !hidesNativeBitHomingTrail
                         ? nativeRecordTrail(
                             project,
                             'clusters.bit.homing.trail',
@@ -2276,24 +2270,26 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                             stockBitHomingMeta,
                           )
                         : null) ??
-                      nativeRecordTrail(
-                        project,
-                        'clusters.bit.trail',
-                        project.packArt?.cluster_trail,
-                        stockBitTrailMeta,
-                      );
+                      (hidesNativeBitTrail
+                        ? null
+                        : nativeRecordTrail(
+                            project,
+                            'clusters.bit.trail',
+                            project.packArt?.cluster_trail,
+                            stockBitTrailMeta,
+                          ));
                     if (nativeBitTrail) {
                       const trailImg =
                         packClusterTrailRef.current ??
                         (bitCur?.homingActive ? stockClusterHomingTrailRef.current : null) ??
                         stockClusterTrailRef.current;
-                      renderFlightParticles(
+                      renderNativeTrailParticles(
                         ctx,
                         bit.traj,
                         blf,
                         bit.impactIdx,
                         nativeBitTrail,
-                        { ...fxAssets, flightTrailSheet: trailImg },
+                        trailImg,
                       );
                     }
                   }
@@ -2324,7 +2320,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       rCfg: Parameters<typeof evaluateFlightSpritePose>[2],
                       img: HTMLImageElement | null,
                     ) => {
-                      const pose = evaluateFlightSpritePose(bit.traj, blf, rCfg, baseGlobal);
+                      const bitFuseMs = Math.max(0, Number(recordField(project, 'clusters.bit.fuse', project.body?.clustlet?.fuse ?? 0)) || 0);
+                      const pose = evaluateFlightSpritePose(bit.traj, blf, rCfg, baseGlobal, false, bitFuseMs);
                       const finalImg =
                         img && img.complete && img.naturalWidth > 0 ? img : defaultHoldRef.current;
                       if (finalImg && finalImg.complete && finalImg.naturalWidth > 0) {
@@ -2585,6 +2582,12 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               // A timed fuse or mine at rest uses the builder's stationary pose
               // (no spin from dummy velocity) and keeps cycling sheet frames.
               const dropTick = Math.max(0, Math.floor(shotTick));
+              const dropFuseMs = (() => {
+                const recFuse = Number(recordField(project, 'missile.fuse', project.body?.fuse ? project.body?.fuse_time_ms : 0));
+                if (Number.isFinite(recFuse) && recFuse > 0) return recFuse;
+                const cd = Number(recordField(project, 'missile.countdown', project.body?.countdown_ms ?? 0));
+                return Number.isFinite(cd) && cd > 0 ? 3000 : 0;
+              })();
               const pose = evaluateStationaryFlightSpritePose(
                 dropTick,
                 facing,
@@ -2596,6 +2599,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                   offsetY: dropCfg.offsetY ?? 0,
                   roamTilt: dropCfg.roamTilt,
                 },
+                dropFuseMs,
               );
               drawFlightSprite(ctx, customDropImg, pose, mx, my);
             } else if (stockDrop && stockDropImg && stockDropImg.complete && stockDropImg.naturalWidth > 0) {
@@ -3105,23 +3109,39 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           for (const df of dispatchFrames) {
             if (ff >= df) lastShotDf = df;
           }
-          // A stock thrown weapon (no sprite builder) keeps WA's short firing
-          // pose: three frames of `wthrow`, then back to the held grenade.
-          // Custom hold art still uses its own fire window.
-          const stockThrowFire =
-            !project.wormSprites?.enabled &&
-            !project.hold?.enabled &&
-            stockWormPoseSubtype(project) === 2;
-          const fireWindow = stockThrowFire
-            ? 3
+          // A thrown weapon (native or Sprite Builder `thrown = true`) plays a
+          // lengthened throw pose, returns to center to play the pick animation,
+          // and smoothly interpolates back to the aim angle.
+          const isThrownAnim =
+            (!project.wormSprites?.enabled &&
+              !project.hold?.enabled &&
+              stockWormPoseSubtype(project) === 2) ||
+            (!!project.hold?.enabled && !!project.hold?.thrown);
+          const fireWindow = isThrownAnim
+            ? THROW_ANIM_TICKS
             : Math.max(1, Math.round(Number(project.hold?.fireTicks) || 8));
+          const thrownSeq =
+            posePreview === 'auto' && isThrownAnim && shotTick >= 0 && lastShotDf >= 0 && !isSeqBuf
+              ? evalThrownFireSequence(ff - lastShotDf, effectiveAimDeg)
+              : null;
           const isSeqFire = shotTick >= 0 && lastShotDf >= 0 && ff - lastShotDf < fireWindow;
-          const autoRole: HoldPoseRole = isSeqBuf ? 'buffer' : isSeqFire ? 'firing' : 'aim';
+          const autoRole: HoldPoseRole = isSeqBuf
+            ? 'buffer'
+            : thrownSeq
+              ? thrownSeq.role
+              : isSeqFire
+                ? 'firing'
+                : 'aim';
           shooterRole = posePreview === 'auto' ? autoRole : posePreview;
           shooterRoleFrame =
             posePreview !== 'auto'
               ? ambientTick
               : Math.max(0, isSeqBuf ? ff : ff - Math.max(0, lastShotDf));
+          const shooterAimDeg = thrownSeq ? thrownSeq.aimDeg : effectiveAimDeg;
+          const thrownPhase =
+            thrownSeq && thrownSeq.phase !== 'done' ? thrownSeq.phase : null;
+          const thrownPickProgress = thrownSeq ? thrownSeq.pickProgress : 0;
+          const thrownPutAwayShrink = thrownSeq ? thrownSeq.putAwayShrink : 1;
           muzzleDispatchAbs = dispatchFrames.map((df) => 6 + df);
 
           const rideActive =
@@ -3177,11 +3197,14 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
           if (!hideShooterForRide) {
             renderShooterWorm(ctx, offRef.current, project, {
-              aimDeg: effectiveAimDeg,
+              aimDeg: shooterAimDeg,
               facing: shooterFacingOverride,
               role: shooterRole,
               roleFrame: shooterRoleFrame,
               ambientTick,
+              thrownPhase,
+              thrownPickProgress,
+              putAwayShrink: thrownPutAwayShrink,
               shooter: shooterPosOverride,
               images: actorImages,
             });
@@ -3264,15 +3287,30 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                   { ...DEFAULT_FLIGHT_TRAIL, ...activePrimaryTrail.cfg },
                   { ...fxAssets, flightTrailSheet: activePrimaryTrail.sheet },
                 );
-              } else if (!project.missileSprite?.enabled && !isRoamStage) {
-                const stockHomingMeta = curSample?.homingActive
+              }
+              // The record's own WA particle trail stays in the export unless a
+              // builder trail owns this window and its Hide native trail option
+              // is on. Draw it alongside any visible builder trail so the stage
+              // matches the game.
+              const hidesNativeMainTrail =
+                primaryBuilderOn(project) &&
+                !!msCfg?.trail?.enabled &&
+                (msCfg.trail.hideNativeTrail ?? true);
+              const hidesNativeHomingTrail =
+                primaryBuilderOn(project) &&
+                homingRole.mode === 'builder' &&
+                !!homingRole.trail?.enabled &&
+                (homingRole.trail.hideNativeTrail ?? true);
+              {
+                const homingPhase = !!curSample?.homingActive;
+                const stockHomingMeta = homingPhase
                   ? stockSpritePreviewFor(recordField(project, 'missile.homing.trail.sprite', ''))
                   : null;
                 const stockMainMeta = stockSpritePreviewFor(
                   recordField(project, 'missile.trail.sprite', ''),
                 );
                 const nativeTrail =
-                  (curSample?.homingActive
+                  (homingPhase && !hidesNativeHomingTrail
                     ? nativeRecordTrail(
                         project,
                         'missile.homing.trail',
@@ -3280,24 +3318,26 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         stockHomingMeta,
                       )
                     : null) ??
-                  nativeRecordTrail(
-                    project,
-                    'missile.trail',
-                    project.packArt?.missile_trail,
-                    stockMainMeta,
-                  );
+                  (hidesNativeMainTrail
+                    ? null
+                    : nativeRecordTrail(
+                        project,
+                        'missile.trail',
+                        project.packArt?.missile_trail,
+                        stockMainMeta,
+                      ));
                 if (nativeTrail) {
                   const trailImg =
                     packMissileTrailRef.current ??
-                    (curSample?.homingActive ? stockHomingTrailRef.current : null) ??
+                    (homingPhase ? stockHomingTrailRef.current : null) ??
                     stockMissileTrailRef.current;
-                  renderFlightParticles(
+                  renderNativeTrailParticles(
                     ctx,
                     r.traj,
                     lf,
                     r.impactIdx,
                     nativeTrail,
-                    { ...fxAssets, flightTrailSheet: trailImg },
+                    trailImg,
                   );
                 }
               }
@@ -3354,12 +3394,18 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                 };
 
                 const builderActive = !!msCfg?.enabled;
+                const primaryStageFuseMs = (() => {
+                  const recFuse = Number(recordField(project, 'missile.fuse', project.body?.fuse ? project.body?.fuse_time_ms : 0));
+                  if (Number.isFinite(recFuse) && recFuse > 0) return recFuse;
+                  const cd = Number(recordField(project, 'missile.countdown', project.body?.countdown_ms ?? 0));
+                  return Number.isFinite(cd) && cd > 0 ? 3000 : 0;
+                })();
                 const drawWithRole = (
                   roleCfg: Parameters<typeof evaluateFlightSpritePose>[2],
                   roleImg: HTMLImageElement | null,
                   isDig = false,
                 ) => {
-                  const pose = evaluateFlightSpritePose(r.traj, lf, roleCfg, baseGlobal, isDig);
+                  const pose = evaluateFlightSpritePose(r.traj, lf, roleCfg, baseGlobal, isDig, primaryStageFuseMs);
                   const img = roleImg && roleImg.complete && roleImg.naturalWidth > 0
                     ? roleImg
                     : defaultHoldRef.current;
@@ -3753,7 +3799,18 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         { ...DEFAULT_FLIGHT_TRAIL, ...bitTrailCfg.cfg },
                         { ...fxAssets, flightTrailSheet: bitTrailCfg.sheet },
                       );
-                    } else if (bitFlight.mode === 'native') {
+                    }
+                    {
+                      const hidesNativeBitTrail =
+                        primaryBuilderOn(project) &&
+                        bitFlight.mode !== 'native' &&
+                        !!bitFlight.trail?.enabled &&
+                        (bitFlight.trail.hideNativeTrail ?? true);
+                      const hidesNativeBitHomingTrail =
+                        primaryBuilderOn(project) &&
+                        homingBitRole.mode === 'builder' &&
+                        !!homingBitRole.trail?.enabled &&
+                        (homingBitRole.trail.hideNativeTrail ?? true);
                       const stockBitHomingMeta = bitCur?.homingActive
                         ? stockSpritePreviewFor(
                             recordField(
@@ -3767,7 +3824,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         recordField(project, 'clusters.bit.trail.sprite', project.body.clustlet?.trail ?? ''),
                       );
                       const nativeBitTrail =
-                        (bitCur?.homingActive
+                        (bitCur?.homingActive && !hidesNativeBitHomingTrail
                           ? nativeRecordTrail(
                               project,
                               'clusters.bit.homing.trail',
@@ -3775,24 +3832,26 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                               stockBitHomingMeta,
                             )
                           : null) ??
-                        nativeRecordTrail(
-                          project,
-                          'clusters.bit.trail',
-                          project.packArt?.cluster_trail,
-                          stockBitTrailMeta,
-                        );
+                        (hidesNativeBitTrail
+                          ? null
+                          : nativeRecordTrail(
+                              project,
+                              'clusters.bit.trail',
+                              project.packArt?.cluster_trail,
+                              stockBitTrailMeta,
+                            ));
                       if (nativeBitTrail) {
                         const trailImg =
                           packClusterTrailRef.current ??
                           (bitCur?.homingActive ? stockClusterHomingTrailRef.current : null) ??
                           stockClusterTrailRef.current;
-                        renderFlightParticles(
+                        renderNativeTrailParticles(
                           ctx,
                           bit.traj,
                           blf,
                           bit.impactIdx,
                           nativeBitTrail,
-                          { ...fxAssets, flightTrailSheet: trailImg },
+                          trailImg,
                         );
                       }
                     }
@@ -3853,12 +3912,13 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         offsetY: msCfg?.offsetY ?? 0,
                         roamTilt: msCfg?.roamTilt,
                       };
+                      const bitStageFuseMs = Math.max(0, Number(recordField(project, 'clusters.bit.fuse', project.body?.clustlet?.fuse ?? 0)) || 0);
                       const drawBitWithRole = (
                         rCfg: Parameters<typeof evaluateFlightSpritePose>[2],
                         img: HTMLImageElement | null,
                         isDig = false,
                       ) => {
-                        const pose = evaluateFlightSpritePose(bit.traj, blf, rCfg, baseGlobal, isDig);
+                        const pose = evaluateFlightSpritePose(bit.traj, blf, rCfg, baseGlobal, isDig, bitStageFuseMs);
                         const finalImg = img && img.complete && img.naturalWidth > 0
                           ? img
                           : defaultHoldRef.current;

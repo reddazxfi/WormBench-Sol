@@ -48,6 +48,14 @@ const THROWN_HELD_SHEETS: Record<number, string> = {
   56: 'wthrhgr',
 };
 
+const THROWN_LINK_SHEETS: Record<number, string> = {
+  50: 'wgrnlnk',
+  51: 'wbanlnk',
+  53: 'wclslnk',
+  55: 'wpbmlnk',
+  56: 'whgrlnk',
+};
+
 function thrownHeldSheet(sprite: unknown): string | undefined {
   let id: number | undefined;
   if (typeof sprite === 'number' && Number.isFinite(sprite)) {
@@ -59,6 +67,19 @@ function thrownHeldSheet(sprite: unknown): string | undefined {
     else id = stockSpriteId(text);
   }
   return id === undefined ? undefined : THROWN_HELD_SHEETS[id];
+}
+
+function thrownLinkSheet(sprite: unknown): string | undefined {
+  let id: number | undefined;
+  if (typeof sprite === 'number' && Number.isFinite(sprite)) {
+    id = decodeRecordId(sprite).id;
+  } else if (typeof sprite === 'string' && sprite.trim()) {
+    const text = sprite.trim();
+    const numeric = Number(text);
+    if (Number.isFinite(numeric)) id = decodeRecordId(numeric).id;
+    else id = stockSpriteId(text);
+  }
+  return id === undefined ? undefined : THROWN_LINK_SHEETS[id];
 }
 
 /**
@@ -85,7 +106,11 @@ export function stockWormPoseForSubtype(
   const pose = STOCK_WORM_POSES[id];
   if (!pose) return null;
   if (id !== 2) return pose;
-  return { ...pose, aim: thrownHeldSheet(sprite) ?? pose.aim };
+  return {
+    ...pose,
+    aim: thrownHeldSheet(sprite) ?? pose.aim,
+    link: thrownLinkSheet(sprite) ?? 'wgrnlnk',
+  };
 }
 
 export function stockWormAimPreview(
@@ -94,6 +119,14 @@ export function stockWormAimPreview(
 ): StockSpritePreview | null {
   const pose = stockWormPoseForSubtype(subtype, sprite);
   return pose ? stockSpritePreviewFor(pose.aim) : null;
+}
+
+export function stockWormLinkPreview(
+  subtype: number | undefined | null,
+  sprite?: unknown,
+): StockSpritePreview | null {
+  const pose = stockWormPoseForSubtype(subtype, sprite);
+  return pose?.link ? stockSpritePreviewFor(pose.link) : null;
 }
 
 export function stockWormFirePreview(

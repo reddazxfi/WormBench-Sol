@@ -26,6 +26,9 @@ export const SDK_MODULE_EXPORTS: Record<string, string[]> = {
     'wf-lib/effects/trail',
     'wf-lib/effects/px_effects',
     'wf-lib/effects/custom_explosion',
+    'wf-lib/map_actor',
+    'wf-lib/map_clear',
+    'wf-lib/map_shapes',
   ],
   'wfws.sdk': [
     'wf-lib/wfws_sprite_builder',

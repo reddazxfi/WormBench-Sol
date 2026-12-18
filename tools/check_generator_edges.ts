@@ -4282,6 +4282,56 @@ local afterHook = 42`;
   );
 }
 
+// playToCompletion emits on primary, role, and swap when frames > 1, and omits on 1-frame strips
+{
+  const baseProj = makeProject();
+  const ptcProj = makeProject({
+    burst: 'clusters',
+    body: {
+      ...baseProj.body,
+      cluster: true,
+      clustlet: { ...baseProj.body.clustlet, count: 4 },
+    },
+    missileSprite: {
+      ...baseProj.missileSprite!,
+      enabled: true,
+      mode: 'custom',
+      frames: 6,
+      playToCompletion: true,
+      swap: {
+        ...DEFAULT_FLIGHT_SWAP,
+        enabled: true,
+        frames: 4,
+        playToCompletion: true,
+      },
+    },
+    bitFlight: {
+      ...DEFAULT_ROLE_ART,
+      mode: 'builder',
+      frames: 5,
+      playToCompletion: true,
+    },
+  });
+  const ptcLua = generateLuaCode(ptcProj);
+  const singleFrameLua = generateLuaCode(
+    makeProject({
+      missileSprite: {
+        ...baseProj.missileSprite!,
+        enabled: true,
+        mode: 'custom',
+        frames: 1,
+        playToCompletion: true,
+      },
+    }),
+  );
+  const ptcMatches = ptcLua.match(/play_to_completion = true,/g) ?? [];
+  check(
+    'playToCompletion emits on primary, swap, and bit role when frames > 1, omitted on 1-frame strip',
+    ptcMatches.length === 3 && !singleFrameLua.includes('play_to_completion'),
+    `matches=${ptcMatches.length}`,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

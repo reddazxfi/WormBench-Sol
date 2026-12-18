@@ -16,6 +16,9 @@ import type {
   ActorHitByConfig,
   ActorHitsConfig,
   ActorLayer,
+  ActorMapFacing,
+  ActorMapPlacementConfig,
+  ActorMapTeam,
   ActorPhysicsProfile,
   ActorPushedByConfig,
   ActorSoundsConfig,
@@ -126,6 +129,32 @@ export const DEFAULT_ACTOR_SOUNDS: ActorSoundsConfig = {
   jump: undefined,
   hurt: undefined,
   die: undefined,
+};
+
+export const ACTOR_MAP_TEAMS: ActorMapTeam[] = [
+  'Neutral',
+  'Red',
+  'Blue',
+  'Green',
+  'Yellow',
+  'Purple',
+  'Cyan',
+];
+
+export const ACTOR_MAP_FACINGS: ActorMapFacing[] = ['auto', 'left', 'right'];
+
+export const ACTOR_MAP_CLEAR_WITH: string[] = ['', 'bees', 'sentries', 'mines', 'drums', 'magnets'];
+
+export const DEFAULT_ACTOR_MAP_PLACEMENT: ActorMapPlacementConfig = {
+  enabled: false,
+  kindId: '',
+  label: '',
+  category: 'Actors',
+  description: '',
+  health: null,
+  team: 'Neutral',
+  facing: 'auto',
+  clearWith: '',
 };
 
 export const DEFAULT_ACTOR_BASE: ActorBaseConfig = {
@@ -628,6 +657,59 @@ export function bodyShapeAllowsStampMask(shape: ActorBodyShape): boolean {
   return shape === 'worm' || shape === 'missile';
 }
 
+export function mergeActorMapConfig(
+  raw?: Partial<ActorMapPlacementConfig> | null,
+): ActorMapPlacementConfig {
+  const s = raw ?? {};
+  const team = ACTOR_MAP_TEAMS.includes(s.team as ActorMapTeam)
+    ? (s.team as ActorMapTeam)
+    : DEFAULT_ACTOR_MAP_PLACEMENT.team;
+  const facing = ACTOR_MAP_FACINGS.includes(s.facing as ActorMapFacing)
+    ? (s.facing as ActorMapFacing)
+    : DEFAULT_ACTOR_MAP_PLACEMENT.facing;
+  let health: number | null = null;
+  if (s.health !== null && s.health !== undefined && String(s.health).trim() !== '') {
+    const parsed = Number(s.health);
+    if (Number.isFinite(parsed)) health = clampInt(parsed, 0, 10000);
+  }
+  const label = typeof s.label === 'string' ? s.label : '';
+  const kindId = typeof s.kindId === 'string' ? s.kindId.trim() : '';
+  const category = typeof s.category === 'string' ? s.category.trim() : '';
+  const description = typeof s.description === 'string' ? s.description : '';
+  const clearWithRaw = typeof s.clearWith === 'string' ? s.clearWith.trim().toLowerCase() : '';
+  const clearWith = ACTOR_MAP_CLEAR_WITH.includes(clearWithRaw) ? clearWithRaw : '';
+  return {
+    enabled: s.enabled === true,
+    kindId,
+    label,
+    category: category || DEFAULT_ACTOR_MAP_PLACEMENT.category,
+    description,
+    health,
+    team,
+    facing,
+    clearWith,
+  };
+}
+
+/** Stable Map Studio kind id for an actor, under its own component id. */
+export function actorMapKindId(project: WeaponProject): string {
+  const custom = mergeActorMapConfig(project.actorBase?.map).kindId;
+  return custom || `${project.id}.map`;
+}
+
+/** Whether this actor exports Map Studio placement metadata and a spawner. */
+export function actorMapPlacementActive(project: WeaponProject): boolean {
+  return actorBaseActive(project) && mergeActorMapConfig(project.actorBase?.map).enabled;
+}
+
+/** Map parameter values the export declares (also the runtime defaults). */
+export function actorMapDefaultHealth(project: WeaponProject): number {
+  const map = mergeActorMapConfig(project.actorBase?.map);
+  if (map.health !== null) return map.health;
+  const base = mergeActorBaseConfig(project.actorBase);
+  return Math.max(0, Math.min(10000, Math.round(base.health)));
+}
+
 export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): ActorBaseConfig {
   const src: Partial<ActorBaseConfig> = raw ?? {};
   const physics = normalizePhysics(src.physics);
@@ -702,18 +784,19 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
     ...(src.ai ? { ai: mergeActorAiConfig(src.ai) } : {}),
     ...(src.art ? { art: mergeActorArtConfig(src.art) } : {}),
     ...(src.sounds ? { sounds: mergeActorSoundsConfig(src.sounds) } : {}),
+    map: mergeActorMapConfig(src.map),
   };
 }
 
-export const STOCK_ROAMING_ACTOR_SOURCES: { slot: string; label: string }[] = [
-  { slot: 'sheep', label: 'Sheep' },
-  { slot: 'super_sheep', label: 'Super Sheep' },
-  { slot: 'aqua_sheep', label: 'Aqua Sheep' },
-  { slot: 'old_woman', label: 'Old Woman' },
-  { slot: 'mad_cow', label: 'Mad Cow' },
-  { slot: 'salvation_army', label: 'Salvation Army' },
-  { slot: 'skunk', label: 'Skunk' },
-  { slot: 'mole_bomb', label: 'Mole Bomb' },
+export const STOCK_ROAMING_ACTOR_SOURCES: { slot: string; name: string }[] = [
+  { slot: 'sheep', name: 'Sheep' },
+  { slot: 'super_sheep', name: 'Super Sheep' },
+  { slot: 'aqua_sheep', name: 'Aqua Sheep' },
+  { slot: 'old_woman', name: 'Old Woman' },
+  { slot: 'mad_cow', name: 'Mad Cow' },
+  { slot: 'salvation_army', name: 'Salvation Army' },
+  { slot: 'skunk', name: 'Skunk' },
+  { slot: 'mole_bomb', name: 'Mole Bomb' },
 ];
 
 /**

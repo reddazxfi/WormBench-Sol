@@ -1423,24 +1423,33 @@ function M.spawn(spec, ev)
   if type(spec) ~= "table" then return nil end
   local cfg = spec.preset and M.extend(spec.preset, spec) or clone_val(spec)
   ev = ev or {}
-  local w = ev.worm or (cfg.owner ~= "none" and cfg.owner) or nil
+  -- Map placement is an exact-coordinate mode: no firing worm aim, offsets,
+  -- standoff, speed, planter collision-ignore, spawn nudge or ammo refund.
+  local map_mode = ev.map == true
+  local w = ev.worm or ((not map_mode) and cfg.owner ~= "none" and cfg.owner) or nil
   local now = (wa.world and wa.world.frame and wa.world.frame()) or 0
   local mod_id = (wa and wa._mod) or ""
 
-  local dx, dy = unit_dir_from_ev(ev)
-  local off = type(cfg.offset) == "table" and cfg.offset or {}
-  local standoff = tonumber(cfg.standoff) or 0
-  local sx = ev.x or (w and w.x) or cfg.x or 0
-  local sy = ev.y or (w and w.y) or cfg.y or 0
+  local dx, dy = 0, 0
+  if not map_mode then dx, dy = unit_dir_from_ev(ev) end
+  local off = (not map_mode and type(cfg.offset) == "table" and cfg.offset) or {}
+  local standoff = map_mode and 0 or (tonumber(cfg.standoff) or 0)
+  local sx = ev.x or ((not map_mode) and w and w.x) or cfg.x or 0
+  local sy = ev.y or ((not map_mode) and w and w.y) or cfg.y or 0
   sx = sx + (tonumber(off.x) or 0) + standoff * dx
   sy = sy + (tonumber(off.y) or 0) + standoff * dy
 
-  local spd = tonumber(cfg.speed) or 0
-  if cfg.scale_by_power and ev.power ~= nil then
+  local spd = map_mode and 0 or (tonumber(cfg.speed) or 0)
+  if not map_mode and cfg.scale_by_power and ev.power ~= nil then
     spd = spd * (tonumber(ev.power) or 1)
   end
-  local vx = ev.vx ~= nil and cfg.speed == nil and ev.vx or (spd * dx)
-  local vy = ev.vy ~= nil and cfg.speed == nil and ev.vy or (spd * dy)
+  local vx, vy
+  if map_mode then
+    vx, vy = 0, 0
+  else
+    vx = ev.vx ~= nil and cfg.speed == nil and ev.vx or (spd * dx)
+    vy = ev.vy ~= nil and cfg.speed == nil and ev.vy or (spd * dy)
+  end
 
   local draw_art = nil
   if art_uses_lua_draw(cfg) then
@@ -1478,13 +1487,28 @@ function M.spawn(spec, ev)
     ensure_draw_hook()
   end
 
+  local owner = map_mode and (ev.owner ~= nil and ev.owner or (w or "none")) or (w or "none")
+  local alliance = (w and w.alliance ~= nil) and w.alliance or -1
+  if map_mode and ev.alliance ~= nil then
+    alliance = tonumber(ev.alliance) or -1
+  end
+  local hp_value = map_mode and ev.hp ~= nil and tonumber(ev.hp) or tonumber(cfg.hp)
+  if hp_value == nil then hp_value = 0 end
+  local hp = math.max(0, math.floor(hp_value))
+  local facing_value
+  if map_mode then
+    facing_value = tonumber(ev.facing) or 1
+  else
+    facing_value = (w and w.facing) or (dx < 0 and -1 or 1)
+  end
   local st = {
     spec = cfg,
     mod_id = mod_id,
-    owner = w or "none",
-    alliance = (w and w.alliance ~= nil) and w.alliance or -1,
-    hp = math.max(0, math.floor(tonumber(cfg.hp) or 0)),
-    max_hp = math.max(0, math.floor(tonumber(cfg.hp) or 0)),
+    owner = owner,
+    alliance = alliance,
+    team = map_mode and ev.team or nil,
+    hp = hp,
+    max_hp = hp,
     done = false,
     spawn_frame = now,
     home_x = sx,
@@ -1494,7 +1518,7 @@ function M.spawn(spec, ev)
     last_frame_x = sx,
     last_frame_y = sy,
     prev_draw_angle = 0,
-    facing = (w and w.facing) or (dx < 0 and -1 or 1),
+    facing = facing_value,
     angle = 0,
     target_angle = 0,
     ai = type(cfg.ai) == "table" and cfg.ai or nil,
@@ -1534,7 +1558,7 @@ function M.spawn(spec, ev)
     persist = cfg.persist == true,
     drown = cfg.drown ~= false,
     grab = normalize_grab(cfg.grab),
-    owner = w or "none",
+    owner = owner,
     body = cfg.body,
     on = {},
   }
@@ -1735,7 +1759,7 @@ function M.spawn(spec, ev)
   if not a then return nil end
 
   local land_hits_on = type(cfg.body) == "table" and (type(cfg.body.hits) ~= "table" or cfg.body.hits.land ~= false)
-  if cfg.check_spawn ~= false and land_hits_on then
+  if not map_mode and cfg.check_spawn ~= false and land_hits_on then
     local origin_x = w and w ~= "none" and w.x or nil
     local origin_y = w and w ~= "none" and w.y or nil
     local ok_spot, rx, ry = M.check_spawn_point(
@@ -1770,7 +1794,7 @@ function M.spawn(spec, ev)
     end
   end
 
-  if ignore_until > 0 and w and w ~= "none" then
+  if not map_mode and ignore_until > 0 and w and w ~= "none" then
     if type(a.collision_ignore) == "function" then
       pcall(a.collision_ignore, a, w, true)
     else

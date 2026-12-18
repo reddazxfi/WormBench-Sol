@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkbenchPanelDef, WorkbenchWindowId } from './workbenchPanels';
-import { t as __t, useLocale } from '../../i18n';
+import { t as __t, count, useLocale } from '../../i18n';
 
 interface WorkbenchLeftRailProps {
   panels: WorkbenchPanelDef[];
@@ -111,14 +111,14 @@ export const WorkbenchLeftRail: React.FC<WorkbenchLeftRailProps> = React.memo(({
                       {hasCodeErr ? (
                         <span
                           className="absolute right-1 top-1 rounded-full bg-rose-600 px-1 font-mono text-[8px] font-bold text-white leading-tight"
-                          title={`${luaErrorCount} blocking Lua error(s)`}
+                          title={__t('{count} blocking', { count: count(luaErrorCount, 'blockingIssue') })}
                         >
                           {luaErrorCount}
                         </span>
                       ) : hasCodeWarn ? (
                         <span
                           className="absolute right-1 top-1 rounded-full bg-amber-500 px-1 font-mono text-[8px] font-bold text-stone-950 leading-tight"
-                          title={`${luaWarningCount} Lua warning(s)`}
+                          title={count(luaWarningCount, 'warning')}
                         >
                           {luaWarningCount}
                         </span>

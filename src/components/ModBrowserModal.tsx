@@ -76,7 +76,7 @@ export function ModBrowserModal({
   const ingest = async (files: Awaited<ReturnType<typeof readFileTexts>>) => {
     if (files.length === 0) {
       setPhase('error');
-      setError('No bundle files in what was chosen (expected .lua, .toml, and the art or sounds they use).');
+      setError(__t('No bundle files in what was chosen (expected .lua, .toml, and the art or sounds they use).'));
       return;
     }
     setPhase('reading');
@@ -152,9 +152,9 @@ export function ModBrowserModal({
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`${what} copied`);
+      showToast(__t("{what} copied", { what }));
     } catch {
-      showToast("Clipboard isn't available here");
+      showToast(__t("Clipboard isn't available here"));
     }
   };
 
@@ -419,13 +419,13 @@ export function ModBrowserModal({
                           {selectedWeapon.componentId}
                         </div>
                         <div className="text-[10px] font-mono text-stone-400 break-all">
-                          {selectedWeapon.modulePath || 'none'}
+                          {selectedWeapon.modulePath || __t('none')}
                         </div>
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-stone-500 pt-1">
-                          {selectedWeapon.copyFrom && <span>donor: {selectedWeapon.copyFrom}</span>}
-                          {selectedWeapon.sprite && <span>sprite: {selectedWeapon.sprite}</span>}
+                          {selectedWeapon.copyFrom && <span>{__t('donor: {donor}', { donor: selectedWeapon.copyFrom })}</span>}
+                          {selectedWeapon.sprite && <span>{__t('sprite: {sprite}', { sprite: selectedWeapon.sprite })}</span>}
                           {selectedWeapon.clusterSprite && (
-                            <span>cluster: {selectedWeapon.clusterSprite}</span>
+                            <span>{__t('cluster: {cluster}', { cluster: selectedWeapon.clusterSprite })}</span>
                           )}
                           {selectedWeapon.wepPath ? (
 <Rich text="record: {path}" vars={{ path: selectedWeapon.wepPath }} />
@@ -445,8 +445,10 @@ export function ModBrowserModal({
 
                       {!selectedWeapon.record && (
                         <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                          {selectedWeapon.error}. A record kept in a `.wep` file, or built at
-                          runtime from a helper’s arguments, can't be read as tables.
+                          <Rich
+                            text="{error}. A record kept in a `.wep` file, or built at runtime from a helper’s arguments, can't be read as tables."
+                            vars={{ error: selectedWeapon.error ?? '' }}
+                          />
                         </p>
                       )}
 

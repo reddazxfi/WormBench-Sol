@@ -711,6 +711,7 @@ async function readFlightSwap(
     anim: animOf(sw.anim, DEFAULT_FLIGHT_SWAP.anim),
     frames: num(sw.cyclical) ?? swapAsset?.frames ?? 1,
     pingpong: bool(sw.pingpong) ?? false,
+    playToCompletion: bool(sw.play_to_completion) ?? false,
     fps: numFrom(swapDecl?.fps) ?? DEFAULT_FLIGHT_SWAP.fps,
     animSpeed: num(sw.anim_speed) ?? 1,
     spinRate: num(sw.spin) ?? 1,
@@ -754,6 +755,7 @@ async function readRoleArt(
     anim: animOf(table.anim, base.anim),
     frames: num(table.cyclical) ?? asset?.frames ?? base.frames,
     pingpong: bool(table.pingpong) ?? false,
+    playToCompletion: bool(table.play_to_completion) ?? false,
     fps: numFrom(decl?.fps) ?? base.fps,
     animSpeed: num(table.anim_speed) ?? base.animSpeed,
     spinRate: num(table.spin) ?? base.spinRate,
@@ -1917,6 +1919,7 @@ export async function readBundleFeatures(args: {
       anim: animOf(f.anim, missileBase.anim),
       frames: num(f.cyclical) ?? 1,
       pingpong: bool(f.pingpong) ?? false,
+      playToCompletion: bool(f.play_to_completion) ?? false,
       fps: numFrom(decl?.fps) ?? missileBase.fps,
       animSpeed: num(f.anim_speed) ?? 1,
       spinRate: num(f.spin) ?? 1,
@@ -2063,6 +2066,7 @@ export async function readBundleFeatures(args: {
         anim: animOf(f.dig.anim, 'track'),
         frames: num(f.dig.cyclical) ?? 1,
         pingpong: bool(f.dig.pingpong) ?? false,
+        playToCompletion: bool(f.dig.play_to_completion) ?? false,
         animSpeed: num(f.dig.anim_speed) ?? 1,
         spinRate: num(f.dig.spin) ?? 1,
         scale: num(f.dig.scale) ?? 1,
@@ -3403,6 +3407,7 @@ export async function readBundleFeatures(args: {
         beam.targets = { worms: true, mines: false, crates: false, objects: false, graves: false };
       }
       if (bool(bt.spare_shooter) !== undefined) beam.spareShooter = bool(bt.spare_shooter)!;
+      if (bool(bt.trigger_mines) !== undefined) beam.triggerMines = bool(bt.trigger_mines)!;
 
       const cutVal = num(bt.cut);
       const cutShapeStr = str(bt.cut_shape);

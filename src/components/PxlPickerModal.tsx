@@ -5,7 +5,7 @@ import type { PxlActiveScope, PxlPickerRequest } from '../context/PxlLibraryCont
 import { pxlArtToFile } from '../utils/pxl/loadPxl';
 import { basenameOfAsset } from '../utils/pxl/readSpriteScripts';
 import { PxlArtTile } from './PxlArtTile';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich } from '../i18n';
 
 interface PxlPickerModalProps {
   request: PxlPickerRequest;
@@ -105,12 +105,12 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
               {request.label ||
                 (request.accept === 'sound'
                   ? __t('Pick WAV from .pxl Library')
-                  : 'Pick Sprite from .pxl Library')}
+                  : __t('Pick Sprite from .pxl Library'))}
             </h2>
             <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
               {request.accept === 'sound'
-                ? 'Choose a WAV from any open .pxl library. It is copied into your bundle as a normal file.'
-                : 'Choose a PNG or GIF from any open .pxl library. LoadSprite frame counts prefill automatically.'}
+                ? __t('Choose a WAV from any open .pxl library. It is copied into your bundle as a normal file.')
+                : __t('Choose a PNG or GIF from any open .pxl library. LoadSprite frame counts prefill automatically.')}
             </p>
           </div>
           <button
@@ -169,7 +169,7 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
                 }}
                 className="rounded text-amber-600 focus:ring-amber-500"
               />
-              <span>Only {activeScope?.weaponName}</span>
+              <span>{__t("Only {weapon}", { weapon: activeScope?.weaponName ?? '' })}</span>
             </label>
           )}
 
@@ -215,7 +215,10 @@ export const PxlPickerModal: React.FC<PxlPickerModalProps> = ({
           ) : entries.length === 0 ? (
             <div className="flex h-48 flex-col items-center justify-center gap-1.5 text-center text-xs text-stone-500">
               <p>
-                No matching {request.accept === 'sound' ? __t('WAVs') : 'sprites'} found.
+                <Rich
+                  text="No matching {kind} found."
+                  vars={{ kind: request.accept === 'sound' ? __t('WAVs') : __t('sprites') }}
+                />
               </p>
               {onlyWeaponArt && hasScope && (
                 <button

@@ -78,13 +78,13 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
       rows.push({
         kind,
         index,
-        title: block.declares.join(', ') || `${kind} block`,
+        title: block.declares.join(', ') || (kind === 'prologue' ? __t('prologue block') : __t('preamble block')),
         detail:
           block.neededBy.length > 0
-            ? `read by ${block.neededBy.join(', ')}`
+            ? __t('read by {names}', { names: block.neededBy.join(', ') })
             : kind === 'prologue'
-              ? 'install-time'
-              : 'module-level',
+              ? __t('install-time')
+              : __t('module-level'),
         requires: block.requires,
         text: block.text,
         disabled: !!block.disabled,
@@ -101,8 +101,8 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
       title: hook.key,
       detail:
         hook.key === 'on_explode' || hook.key === 'on_fire'
-          ? `merged into the editor's own ${hook.key}`
-          : 'written as the claim key itself',
+          ? __t("merged into the editor's own {key}", { key: hook.key })
+          : __t('written as the claim key itself'),
       requires: [],
       text: hook.text,
       disabled: !!hook.disabled,
@@ -115,7 +115,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
       kind: 'registration',
       index,
       title: `wa.on.${registration.event}`,
-      detail: filter ? `filtered: ${filter[1].replace(/\s+/g, ' ').trim()}` : 'runs on every call of the event',
+      detail: filter ? __t('filtered: {filter}', { filter: filter[1].replace(/\s+/g, ' ').trim() }) : __t('runs on every call of the event'),
       requires: [],
       text: registration.text,
       disabled: !!registration.disabled,
@@ -147,7 +147,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
   const sounds = carried.art?.sounds.length ?? 0;
 
   const summaryParts = [
-    `${on} on${off > 0 ? ` · ${off} off` : ''}`,
+    off > 0 ? __t('{on} on · {off} off', { on, off }) : __t('{on} on', { on }),
     ...(
       [
         ['hook', carried.hooks?.length ?? 0],
@@ -207,7 +207,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                 <span
                   className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-mono font-medium ${KIND_STYLE[row.kind]}`}
                 >
-                  {KIND_LABEL[row.kind]}
+                  {__t(KIND_LABEL[row.kind])}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-[11px] font-semibold text-stone-900 dark:text-stone-100">
@@ -218,7 +218,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
                   detail: row.detail,
                   lines: count(lineCount(row.text), 'line'),
                 })}
-                    {row.requires.length > 0 ? ` · requires ${row.requires.join(', ')}` : ''}
+                    {row.requires.length > 0 ? __t(' · requires {libs}', { libs: row.requires.join(', ') }) : ''}
                   </span>
                 </span>
                 <button

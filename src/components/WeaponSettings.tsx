@@ -411,7 +411,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                 {idLocked ? (
                   <div
                     className="flex items-stretch overflow-hidden rounded-lg border border-stone-200 bg-white focus-within:ring-2 focus-within:ring-forge-500 dark:border-stone-700 dark:bg-stone-900"
-                    title={`Every weapon of this bundle lives under its id, so ${idPrefix} is fixed and set in Bundle Settings.`}
+                    title={__t("Every weapon of this bundle lives under its id, so {prefix} is fixed and set in Bundle Settings.", { prefix: idPrefix })}
                   >
                   <span className="flex max-w-[62%] items-center truncate border-r border-stone-200 bg-stone-50 px-2 font-mono text-xs text-stone-500 dark:border-stone-700 dark:bg-stone-950/50 dark:text-stone-400">
                     {idPrefix}
@@ -634,7 +634,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50/80 px-3 py-2 dark:bg-stone-950/40">
           <label
             className="flex cursor-pointer items-center gap-2"
-            title={`${__t(MELEE_OPTION.desc)} The record stays an ordinary power one, so the physics tabs come back the moment the claim is off.`}
+            title={__t("{desc} The record stays an ordinary power one, so the physics tabs come back the moment the claim is off.", { desc: __t(MELEE_OPTION.desc) })}
           >
             <input
               type="checkbox"

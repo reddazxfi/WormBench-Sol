@@ -27,7 +27,7 @@ import {
   UnitNumberInput,
   buildTooltip,
 } from './RecordEditor';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, tc as __tc, Rich } from '../i18n';
 
 interface Props {
   project: WeaponProject;
@@ -221,10 +221,10 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
               stamp.enabled
                 ? sheet
                   ? __t('Write the stamp into on_explode.')
-                  : 'On without a picture: the pierce runs, nothing is stamped.'
+                  : __t('On without a picture: the pierce runs, nothing is stamped.')
                 : sheet
                   ? __t('Turn the card on: the stamp and the pierce both live in on_explode.')
-                  : 'Upload a sprite to stamp, or tick Pierce Targets below to use the card for damage alone.'
+                  : __t('Upload a sprite to stamp, or tick Pierce Targets below to use the card for damage alone.')
             }
           >
             <input
@@ -251,7 +251,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
         <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-<Rich text="WA's own blast runs {timing} this callback, so its crater wipes the stamp. Turn on <strong>Explosion Burst → Replace Game Blast</strong> (this page, one tab over) to carve the crater first and keep the destroy-then-build effect. With the native blast the stamp is only carved away." vars={{ timing: __t('after') }} />
+<Rich text="WA's own blast runs {timing} this callback, so its crater wipes the stamp. Turn on <strong>Explosion Burst → Replace Game Blast</strong> (this page, one tab over) to carve the crater first and keep the destroy-then-build effect. With the native blast the stamp is only carved away." vars={{ timing: __tc('stamp.timing', 'after') }} />
           </p>
         </div>
       )}
@@ -369,7 +369,7 @@ export const TerrainStampCard: React.FC<Props> = ({ project, onChange }) => {
                   title={buildTooltip(
                     option.id
                       ? __t('Frame from the round’s heading as it bursts.')
-                      : 'The same frame on every impact.',
+                      : __t('The same frame on every impact.'),
                     'frame',
                   )}
                   onClick={() => update({ onImpact: option.id })}

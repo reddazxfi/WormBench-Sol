@@ -121,12 +121,12 @@ const SheetUploadRow: React.FC<{
       )}
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-semibold text-stone-800 dark:text-stone-200">
-          {asset?.fileName || `Upload ${label}`}
+          {asset?.fileName || __t('Upload {label}', { label })}
         </div>
         <div className="text-[10px] text-stone-500 dark:text-stone-400">
           {asset?.width && asset?.height
             ? `${asset.width}×${asset.height} px`
-            : 'Vertical PNG strip (or single frame)'}
+            : __t('Vertical PNG strip (or single frame)')}
         </div>
       </div>
       <div className="flex items-center gap-1">
@@ -140,7 +140,7 @@ const SheetUploadRow: React.FC<{
         <SpritePickButton
           accept="image"
           compact
-          label={`Pick ${label} from .pxl`}
+          label={__t("Pick {label} from .pxl", { label })}
           onPick={acceptFile}
         />
         {asset?.file && (
@@ -150,7 +150,7 @@ const SheetUploadRow: React.FC<{
               revokeIfBlob(asset?.previewUrl);
               onRemove();
             }}
-            title={`Remove ${label}`}
+            title={__t("Remove {label}", { label })}
             className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -174,7 +174,7 @@ const SoundRow: React.FC<{
         {label}
       </span>
       <span className="text-[10px] text-stone-400 dark:text-stone-500">
-        {sound.file ? 'custom WAV' : sound.id > 0 ? `WA #${sound.id}` : 'silent'}
+        {sound.file ? __t('custom WAV') : sound.id > 0 ? `WA #${sound.id}` : __t('silent')}
       </span>
     </div>
     <SoundUpload
@@ -1052,7 +1052,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                   <label htmlFor="air-spd-divevy" className={labelClass}>
                     {air.speed.altitudeMode === 'crash_dive'
                       ? __t('Dive Rate (0 = auto-aim target)')
-                      : 'Vertical Speed (px/f)'}
+                      : __t('Vertical Speed (px/f)')}
                   </label>
                   <NumberInput
                     id="air-spd-divevy"
@@ -2411,7 +2411,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             <button
                               type="button"
                               onClick={() => removePart(idx)}
-                              aria-label={`Remove ${__t(part.label)}`}
+                              aria-label={__t("Remove {part}", { part: __t(part.label) })}
                               className="rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2419,7 +2419,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                           </div>
                           <SheetUploadRow
                             id={`air-part-${idx}`}
-                            label={`${__t(part.label)} Sheet`}
+                            label={__t("{part} Sheet", { part: __t(part.label) })}
                             asset={part.sheet}
                             onPick={(sheet) => patchPart(idx, { sheet, spriteMode: 'custom' })}
                             onRemove={() => patchPart(idx, { sheet: undefined })}

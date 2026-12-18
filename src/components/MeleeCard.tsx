@@ -8,7 +8,7 @@ import { NumberInput } from './NumberInput';
 import { PoisonDoseField } from './PoisonDoseField';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
-import { t as __t, count, Rich } from '../i18n';
+import { t as __t, tc as __tc, count, Rich } from '../i18n';
 
 interface MeleeCardProps {
   project: WeaponProject;
@@ -124,12 +124,12 @@ const StrikeSoundCell: React.FC<{
       <button
         type="button"
         onClick={() => onChange({ id: 0, priority: fallbackPriority })}
-        aria-label={`Strike ${index + 1} sound`}
+        aria-label={__t("Strike {n} sound", { n: index + 1 })}
         title={__t("Give this strike a sound of its own. Without one it plays the weapon's hit sound.")}
         className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold text-stone-500 hover:bg-stone-100 hover:text-forge-600 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-forge-400"
       >
         <Plus className="h-3 w-3" aria-hidden="true" />
-{__t("own")}
+{__tc("melee.sound", "own")}
       </button>
     );
   }
@@ -144,7 +144,7 @@ const StrikeSoundCell: React.FC<{
         type="file"
         accept=".wav,audio/wav,audio/x-wav"
         className="sr-only"
-        aria-label={`Strike ${index + 1} sound file`}
+        aria-label={__t("Strike {n} sound file", { n: index + 1 })}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
@@ -166,7 +166,7 @@ const StrikeSoundCell: React.FC<{
         max={2000}
         value={sound.id}
         disabled={!!sound.file}
-        aria-label={`Strike ${index + 1} sound id`}
+        aria-label={__t("Strike {n} sound id", { n: index + 1 })}
         title={
           sound.file
             ? `${sound.file.fileName} plays for this strike`
@@ -182,7 +182,7 @@ const StrikeSoundCell: React.FC<{
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        aria-label={`Upload a WAV for strike ${index + 1}`}
+        aria-label={__t("Upload a WAV for strike {n}", { n: index + 1 })}
         title={__t("Play a WAV of your own where this strike lands.")}
         className={`rounded p-0.5 hover:bg-sky-50 dark:hover:bg-sky-950/40 ${sound.file ? 'text-sky-600 dark:text-sky-400' : 'text-stone-400'}`}
       >
@@ -191,7 +191,7 @@ const StrikeSoundCell: React.FC<{
       <SpritePickButton
         accept="sound"
         compact
-        label={`Pick Strike ${index + 1} WAV`}
+        label={__t("Pick Strike {n} WAV", { n: index + 1 })}
         onPick={(file) => {
           if (!/\.wav$/i.test(file.name)) return;
           if (sound.file?.previewUrl?.startsWith('blob:')) {
@@ -218,8 +218,8 @@ const StrikeSoundCell: React.FC<{
           }
           onChange(undefined);
         }}
-        aria-label={`Clear strike ${index + 1} sound`}
-        title={`Use the weapon's hit sound for strike ${index + 1} again`}
+        aria-label={__t("Clear strike {n} sound", { n: index + 1 })}
+        title={__t("Use the weapon's hit sound for strike {n} again", { n: index + 1 })}
         className="rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-forge-600 dark:hover:bg-stone-700 dark:hover:text-forge-400"
       >
         <Undo2 className="h-3 w-3" aria-hidden="true" />
@@ -482,7 +482,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                       <tr key={index} className={hit.frame > clipTicks ? 'opacity-60' : ''}>
                         <td className="px-1 py-0.5">
                           <KeyTickInput
-                            label={`Strike ${index + 1} frame`}
+                            label={__t("Strike {n} frame", { n: index + 1 })}
                             value={hit.frame}
                             onCommit={(value) => patchStrike(index, { frame: value })}
                             className={cell}
@@ -490,7 +490,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                         </td>
                         <td className="px-1 py-0.5">
                           {field(
-                            `Strike ${index + 1} damage`,
+                            __t("Strike {n} damage", { n: index + 1 }),
                             hit.damage,
                             (value) => ({ damage: value }),
                             1,
@@ -500,7 +500,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                         {melee.pushMode === 'aim' ? (
                           <td className="px-1 py-0.5">
                             {field(
-                              `Strike ${index + 1} power`,
+                              __t("Strike {n} power", { n: index + 1 }),
                               hit.power,
                               (value) => ({ power: value }),
                               0.5,
@@ -511,7 +511,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                           <>
                             <td className="px-1 py-0.5">
                               {field(
-                                `Strike ${index + 1} vx`,
+                                __t("Strike {n} vx", { n: index + 1 }),
                                 hit.vx ?? melee.pushVx,
                                 (value) => ({ vx: value }),
                                 0.5,
@@ -519,7 +519,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                             </td>
                             <td className="px-1 py-0.5">
                               {field(
-                                `Strike ${index + 1} vy`,
+                                __t("Strike {n} vy", { n: index + 1 }),
                                 hit.vy ?? melee.pushVy,
                                 (value) => ({ vy: value }),
                                 0.5,
@@ -529,7 +529,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                         )}
                         <td className="px-1 py-0.5">
                           {field(
-                            `Strike ${index + 1} lift`,
+                            __t("Strike {n} lift", { n: index + 1 }),
                             hit.lift,
                             (value) => ({ lift: value }),
                             0.5,
@@ -548,11 +548,11 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                         <td className="px-1 py-0.5">
                           <button
                             type="button"
-                            aria-label={`Remove strike ${index + 1}`}
+                            aria-label={__t("Remove strike {n}", { n: index + 1 })}
                             title={
                               strikes.length === 1
                                 ? __t('A swing lands at least one strike.')
-                                : 'Remove this strike.'
+                                : __t('Remove this strike.')
                             }
                             disabled={strikes.length === 1}
                             onClick={() => setStrikes(strikes.filter((_, i) => i !== index))}
@@ -755,11 +755,11 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
           {(() => {
             const targets = meleeHitTargets(melee);
             const targetFlags: { key: keyof MeleeHitTargets; label: string }[] = [
-              { key: 'worms', label: __t('Worms') },
-              { key: 'actors', label: __t('Actors') },
-              { key: 'mines', label: __t('Mines') },
-              { key: 'crates', label: __t('Crates') },
-              { key: 'oil', label: __t('Oil Drums') },
+              { key: 'worms', label: 'Worms' },
+              { key: 'actors', label: 'Actors' },
+              { key: 'mines', label: 'Mines' },
+              { key: 'crates', label: 'Crates' },
+              { key: 'oil', label: 'Oil Drums' },
             ];
             return (
               <div className="space-y-2.5 rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
@@ -770,9 +770,9 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                   >
                     {__t("Hit Targets")}
                   </span>
-                  <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500">
+                  <code className="font-mono text-[10px] text-stone-400 dark:text-stone-500">
                     targets
-                  </span>
+                  </code>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {targetFlags.map((flag) => (
@@ -790,7 +790,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                         }
                         className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                       />
-                      <span>{flag.label}</span>
+                      <span>{__t(flag.label)}</span>
                     </label>
                   ))}
                 </div>

@@ -4,7 +4,7 @@ import type { RibbonTrailConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
 import { quantizeTintHex, tintedSheet } from '../utils/sheetTint';
 import frozenWormSrc from '../../spec/wicestnd.png';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich, useLocale } from '../i18n';
 
 const TICK_MS = 20; // 50 Hz WormBench simulation tick
 
@@ -99,6 +99,7 @@ export function RibbonTrailPreview({
   hasClusters = false,
   bitIdentity = false,
 }: RibbonTrailPreviewProps) {
+  const locale = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [showWormRef, setShowWormRef] = useState(true);
@@ -322,7 +323,7 @@ export function RibbonTrailPreview({
       ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
       ctx.font = "10px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = 'right';
-      ctx.fillText('worm ref', width - 10, height - 5);
+      ctx.fillText(__t('worm ref'), width - 10, height - 5);
       ctx.restore();
     }
 
@@ -458,23 +459,27 @@ export function RibbonTrailPreview({
 
     let statusLabel: string;
     if (!showSplit) {
-      statusLabel = !mainTrailed ? 'no trail (needs clusters)' : mainInFlight ? 'in flight' : 'fading tail';
+      statusLabel = !mainTrailed
+        ? __t('no trail (needs clusters)')
+        : mainInFlight
+          ? __t('in flight')
+          : __t('fading tail');
     } else if (mainInFlight) {
-      statusLabel = mainTrailed ? 'main round trailed' : 'main round (no trail)';
+      statusLabel = mainTrailed ? __t('main round trailed') : __t('main round (no trail)');
     } else if (tick <= flightTicks) {
-      if (bitsTrailed && mainTrailed) statusLabel = 'main + bits trailed';
-      else if (bitsTrailed) statusLabel = 'cluster bits trailed';
-      else if (mainTrailed) statusLabel = 'bits (no trail)';
-      else statusLabel = 'no trail (needs bit role)';
+      if (bitsTrailed && mainTrailed) statusLabel = __t('main + bits trailed');
+      else if (bitsTrailed) statusLabel = __t('cluster bits trailed');
+      else if (mainTrailed) statusLabel = __t('bits (no trail)');
+      else statusLabel = __t('no trail (needs bit role)');
     } else {
-      statusLabel = anyTrail ? 'fading tail' : 'no trail';
+      statusLabel = anyTrail ? __t('fading tail') : __t('no trail');
     }
 
     ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
     ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = 'left';
     ctx.fillText(statusLabel, 10, height - 10);
-  }, [mainPoints, mainHeadPos, mainInFlight, bitStates, tick, showSplit, mainTrailed, bitsTrailed, anyTrail, target, flightTicks, tinted, config.coreWidth, config.glowWidth, config.color, config.style, config.mode, config.noise, showWormRef, frozenWormImg]);
+  }, [mainPoints, mainHeadPos, mainInFlight, bitStates, tick, showSplit, mainTrailed, bitsTrailed, anyTrail, target, flightTicks, tinted, config.coreWidth, config.glowWidth, config.color, config.style, config.mode, config.noise, showWormRef, frozenWormImg, locale]);
 
   const shownPts = showSplit
     ? Math.max(mainPoints.length, ...bitStates.map((b) => b.points.length))

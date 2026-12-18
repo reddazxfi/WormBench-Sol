@@ -5,7 +5,7 @@ import { EMITTER_PRESETS } from '../data/emitter';
 import { assetUrl } from '../utils/assetUrl';
 import { getCachedCanvas, hexOf, parseHexColour, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import { emitterReachWidths, emitterTrailWidths } from '../utils/previewSettings';
-import { t as __t , Rich } from '../i18n';
+import { t as __t, Rich, useLocale } from '../i18n';
 
 /**
  * 50 Hz preview of `fx.emitter` (`wf-lib/effects/px_effects`), PX's
@@ -494,6 +494,7 @@ interface EmitterPreviewProps {
 }
 
 export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
+  const locale = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tintCache = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const simRef = useRef<Sim | null>(null);
@@ -941,22 +942,22 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
     ctx.font = "11px 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = 'left';
     const label = state.dead
-      ? 'round gone, ribbon shedding'
+      ? __t('round gone, ribbon shedding')
       : state.flying
-        ? 'round in flight'
+        ? __t('round in flight')
         : !noAim
-          ? 'aiming'
-          : 'waiting for the round';
+          ? __t('aiming')
+          : __t('waiting for the round');
     ctx.fillText(label, 10, height - 10);
     ctx.textAlign = 'right';
     const sizeLabel = cfg.ring.enabled
-      ? `ring ${Math.round(cfg.ring.radius)} px`
+      ? __t('ring {px} px', { px: Math.round(cfg.ring.radius) })
       : cfg.reach
-        ? `reach ${Math.round(cfg.reachDistance)} px`
-        : 'no reach';
+        ? __t('reach {px} px', { px: Math.round(cfg.reachDistance) })
+        : __t('no reach');
     ctx.fillText(`${sizeLabel} · ${zoom === '1x' ? '1x' : `${scale.toFixed(2)}x`}`, width - 10, height - 10);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, configKey, config, replay, sheets, sparks, wormAimImg, zoom, showWormRef, tint]);
+  }, [frame, configKey, config, replay, sheets, sparks, wormAimImg, zoom, showWormRef, tint, locale]);
 
   return (
     <div className="space-y-2">

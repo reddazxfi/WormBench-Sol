@@ -939,6 +939,37 @@ export interface ActorSoundsConfig {
   die?: number | string;
 }
 
+export type ActorMapTeam =
+  | 'Neutral'
+  | 'Red'
+  | 'Blue'
+  | 'Green'
+  | 'Yellow'
+  | 'Purple'
+  | 'Cyan';
+
+export type ActorMapFacing = 'auto' | 'left' | 'right';
+
+/**
+ * Map Studio placement settings for an Actor Base actor. When enabled the
+ * exported bundle declares a `[[components.map_objects]]` kind and a feature
+ * component that spawns one actor per placed object at the first turn start.
+ */
+export interface ActorMapPlacementConfig {
+  enabled: boolean;
+  /** Optional Map Studio kind id. Empty uses `<actor id>.map`. */
+  kindId: string;
+  label: string;
+  category: string;
+  description: string;
+  /** Default map parameter value. null uses the Actor Base HP. */
+  health: number | null;
+  team: ActorMapTeam;
+  facing: ActorMapFacing;
+  /** Optional object clearer category (`bees`, `sentries`, ...). Empty turns it off. */
+  clearWith: string;
+}
+
 /**
  * Persistent LuaActor base configuration (`wa.actors.spawn` via `wf-lib/wfws_actor`):
  * alternate mode for deployables, turrets, drones, props, and AI critters.
@@ -986,6 +1017,7 @@ export interface ActorBaseConfig {
   ai?: ActorAiConfig;
   art?: ActorArtConfig;
   sounds?: ActorSoundsConfig;
+  map?: ActorMapPlacementConfig;
 }
 
 export interface FireSequenceHoming {
@@ -1718,6 +1750,8 @@ export interface FlightRoleArt {
    * itself needs (a piston, a swinging hook, an opening jaw).
    */
   pingpong?: boolean;
+  /** Play the strip once across the weapon's fuse duration (Dynamite style). */
+  playToCompletion?: boolean;
   fps: number;
   animSpeed: number;
   spinRate: number;
@@ -1787,6 +1821,8 @@ export interface FlightSpriteSwapConfig {
   anim: MissileAnimType;
   frames: number;
   pingpong?: boolean;
+  /** Play the strip once across the weapon's fuse duration (Dynamite style). */
+  playToCompletion?: boolean;
   fps: number;
   animSpeed: number;
   spinRate: number;
@@ -1811,6 +1847,8 @@ export interface MissileSpriteConfig {
   frames: number;
   /** Forwards then backwards instead of a hard loop (see `FlightRoleArt`). */
   pingpong?: boolean;
+  /** Play the strip once across the weapon's fuse duration (Dynamite style). */
+  playToCompletion?: boolean;
   fps: number;
   animSpeed: number;
   spinRate: number;
@@ -2308,6 +2346,11 @@ export interface BeamConfig {
   spareShooter: boolean;
   /** Entity classes damaged by the hurt layer. */
   targets: BeamTargetsConfig;
+  /**
+   * Arm mines hit by the beam. Off by default: mines are ignored and the beam
+   * passes through them.
+   */
+  triggerMines: boolean;
   /** Arm `px.electric` hold/spark reaction on worm hits (adds `px.electric` dep). */
   electricTaze: boolean;
   /**

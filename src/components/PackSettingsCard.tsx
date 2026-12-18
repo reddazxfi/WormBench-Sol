@@ -153,7 +153,7 @@ export const PackSettingsCard: React.FC<PackSettingsCardProps> = ({
         <div className="flex items-end gap-2.5">
           <div
             className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-300 bg-stone-100 dark:border-stone-700 dark:bg-stone-950"
-            title={`Bundle icon (mod_icon): ${iconSource}`}
+            title={__t("Bundle icon (mod_icon): {source}", { source: iconSource })}
           >
             {iconPreview ? (
               <img

@@ -239,7 +239,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
         </button>
         <SpritePickButton
           accept="image"
-          label={`Pick ${label}`}
+          label={__t("Pick {label}", { label })}
           onPick={(file, framesHint) => applyFile(file, framesHint)}
         />
 
@@ -269,7 +269,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 title={
                   isGif
                     ? __t('GIF files use their built-in frame timing.')
-                    : 'Number of vertical frames in the PNG sheet (1 = still image).'
+                    : __t('Number of vertical frames in the PNG sheet (1 = still image).')
                 }
               >{__t("Frames")}</label>
               <span
@@ -277,7 +277,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
                 title={
                   isGif
                     ? __t('GIF files use their built-in frame timing.')
-                    : 'Number of vertical frames in the PNG sheet (1 = still image).'
+                    : __t('Number of vertical frames in the PNG sheet (1 = still image).')
                 }
               >
                 <HelpCircle className="w-3 h-3" />
@@ -354,7 +354,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
               type="button"
               onClick={makeRotationSheet}
               disabled={rotating}
-              title={`Bake ${rotateFrames} directional frames from this image`}
+              title={__t("Bake {count} directional frames from this image", { count: rotateFrames })}
               className="px-3 py-1 text-xs font-medium bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-300 dark:border-stone-700 rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {rotating ? (

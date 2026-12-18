@@ -386,7 +386,7 @@ for (const file of walk(SRC)) {
   const patterns = [
     /(?:__t|\bt)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g,
     /<Rich\b[^>]*\btext=\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
-    /\btc\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*,\s*(['"])((?:\\.|(?!\3)[\s\S])*)\3/g,
+    /(?:__tc|\btc)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*,\s*(['"])((?:\\.|(?!\3)[\s\S])*)\3/g,
     /\btn\(\s*[^,]+,\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
     /\bcount\(\s*[^,]+,\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g,
   ];
@@ -458,6 +458,12 @@ for (const { def, data } of locales) {
     if (!siteKeys.has(key) && !DATA_TABLE_KEYS.has(key)) {
       problems.push(`${def.id}: unknown key ${JSON.stringify(key)}`);
     }
+  }
+  const runtimeCat = await def.load();
+  const runtimeKeys = new Set(Object.keys(runtimeCat.messages ?? {}));
+  const missedInIndex = [...data.messages.keys()].filter((k) => !runtimeKeys.has(k));
+  if (missedInIndex.length > 0) {
+    problems.push(`${def.id}/index.ts: ${missedInIndex.length} key(s) in JSON files are not spread into runtime catalog (e.g. ${JSON.stringify(missedInIndex[0])})`);
   }
 }
 
@@ -590,6 +596,9 @@ for (const file of walk(SRC)) {
   for (const match of source.matchAll(/(?:__t|\bt)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*[,)]/g)) {
     if (match[2].includes('::')) continue;
     domainFiles.get(domain)!.add(match[2]);
+  }
+  for (const match of source.matchAll(/(?:__tc|\btc)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1\s*,\s*(['"])((?:\\.|(?!\3)[\s\S])*)\3/g)) {
+    domainFiles.get(domain)!.add(unescapeLiteral(match[4]));
   }
   for (const match of source.matchAll(/<Rich\b[^>]*\btext=\s*(['"])((?:\\.|(?!\1)[\s\S])*)\1/g)) {
     domainFiles.get(domain)!.add(match[2]);

@@ -202,6 +202,25 @@ function M.cyclical_frame(phase, anim_speed, num_frames, pingpong)
   return frame, phase
 end
 
+-- Play the sheet once from frame 0 through the final frame so it completes right
+-- as `fuse_ms` expires (like Dynamite). Clamps at the end if the missile
+-- outlives `fuse_ms`. With `pingpong = true`, finishes one full forward + back pass.
+function M.completion_frame(elapsed_ms, fuse_ms, num_frames, pingpong)
+  if not num_frames or num_frames <= 1 then return 0 end
+  if not fuse_ms or fuse_ms <= 0 then return 0 end
+  local t = (elapsed_ms or 0) / fuse_ms
+  if t < 0 then t = 0 elseif t >= 1 then t = 1 end
+  if pingpong then
+    local span = 2 * num_frames - 2
+    local i = math.floor(t * span)
+    if i >= span then return 0 end
+    return i < num_frames and i or span - i
+  end
+  local frame = math.floor(t * num_frames)
+  if frame >= num_frames then frame = num_frames - 1 end
+  return frame
+end
+
 function M.track_angle(vx, vy)
   return -wa.math.atan(vx, vy) - math.pi
 end
@@ -287,6 +306,8 @@ local function dig_settings(o, size, offset, resolve_fn)
     spin = t.spin,
     cyclical = t.cyclical,
     pingpong = t.pingpong,
+    play_to_completion = t.play_to_completion,
+    fuse_ms = tonumber(t.fuse_ms),
     anim_speed = t.anim_speed,
     scale = t.scale ~= nil and (t.scale * (size or 1.0)) or nil,
     mirror = t.mirror,
@@ -368,6 +389,8 @@ local function resolve(o, size, offset)
     spin = o.spin or 1.0,
     cyclical = o.cyclical or 0,
     pingpong = o.pingpong == true,
+    play_to_completion = o.play_to_completion == true,
+    fuse_ms = tonumber(o.fuse_ms),
     anim_speed = o.anim_speed or 1.0,
     z = o.z or 5.0,
     scale = (o.scale or 1.0) * (size or 1.0),
@@ -496,6 +519,23 @@ function M.flight(ctx, opts)
   end
 
   local owner = opts.owner
+  local weapon_id = opts.weapon
+
+  local primary_record_fuse_ms = 0
+  local primary_countdown_ms = 0
+  local bit_record_fuse_ms = 0
+  if wa.weapons and wa.weapons.data then
+    local ok, data = pcall(wa.weapons.data, weapon_id)
+    if ok and type(data) == "table" then
+      primary_record_fuse_ms =
+        tonumber(data.missile and data.missile.fuse)
+        or tonumber(data.armageddon and data.armageddon.meteor and data.armageddon.meteor.fuse)
+        or 0
+      primary_countdown_ms = tonumber(data.missile and data.missile.countdown) or 0
+      bit_record_fuse_ms = tonumber(data.clusters and data.clusters.bit and data.clusters.bit.fuse) or 0
+    end
+  end
+  local user_fuse_selectable = (primary_record_fuse_ms <= 0 and primary_countdown_ms > 0)
 
   -- Bit identity is decided by when a missile first appears, not by its
   -- sprite. `m.sprite` is WA's render slot and it isn't the pellet index: a
@@ -595,6 +635,10 @@ function M.flight(ctx, opts)
   local spin_ang = {}
   local roam_side = {}   -- [id] = true while the walking pose faces left
   local cycl_phase = {}
+  local missile_fuse_ms = {} -- [id] = resolved fuse in ms for play_to_completion
+  local swap_start_age = {}  -- [id] = age tick when swapped art became active
+  local worm_fuse_ms = {}    -- [worm_id] = 1000..5000 when weapon has user-selectable fuse
+  local fuse_last_sample_frame = -1
   local dig_dir = {}     -- [id] = last heading, for the terrain probes
   local dig_hold = {}    -- [id] = frames left of "digging"
   local dig = dig_settings(opts.dig, size, offset, resolve)
@@ -692,6 +736,7 @@ function M.flight(ctx, opts)
           swapped[id], swap_armed[id], swap_edge[id] = nil, nil, nil
           flying[id], logged[id], dig_dir[id], dig_hold[id] = nil, nil, nil, nil
           active[id], spin_ang[id], cycl_phase[id], roam_side[id] = nil, nil, nil, nil
+          missile_fuse_ms[id], swap_start_age[id] = nil, nil
           deferred[id], deferred_at[id], last_seen[id] = nil, nil, nil
           seen_at[id] = nil
         end
@@ -775,6 +820,8 @@ function M.flight(ctx, opts)
       spin_ang[id] = nil
       roam_side[id] = nil
       cycl_phase[id] = nil
+      missile_fuse_ms[id] = nil
+      swap_start_age[id] = nil
       kind[id] = nil
       sig[id] = nil
       active[id] = nil
@@ -828,6 +875,29 @@ function M.flight(ctx, opts)
       f.actor:remove()
     end
     cycl_phase[id] = nil
+    swap_start_age[id] = nil
+  end
+
+  if user_fuse_selectable and wa.on and wa.on.frame then
+    local fuse_aim_states = {
+      aim = true, stand = true, idle = true, walk = true,
+      jump = true, fall = true, crouch = true,
+    }
+    wa.on.frame(function()
+      local f = frame_now()
+      if f == fuse_last_sample_frame then return end
+      fuse_last_sample_frame = f
+      local keys = wa.world.keys and wa.world.keys() or nil
+      local digit = keys and keys.digit
+      if type(digit) ~= "number" or digit < 1 or digit > 5 then return end
+      local list = wa.worms and wa.worms.all and wa.worms.all() or nil
+      if not list then return end
+      for _, w in ipairs(list) do
+        if w.turn and w.weapon == weapon_id and (w.aiming or (w.state and fuse_aim_states[w.state])) then
+          if w.id ~= nil then worm_fuse_ms[w.id] = digit * 1000 end
+        end
+      end
+    end)
   end
 
   wa.on.missile_frame(function(m)
@@ -868,6 +938,18 @@ function M.flight(ctx, opts)
       kind[id] = ent
       remember_role(id, ent.ident)
       age[id] = 0
+      if missile_fuse_ms[id] == nil then
+        if ent.ident == "bit" then
+          missile_fuse_ms[id] = bit_record_fuse_ms
+        elseif primary_record_fuse_ms > 0 then
+          missile_fuse_ms[id] = primary_record_fuse_ms
+        elseif user_fuse_selectable then
+          local cw = current_worm()
+          missile_fuse_ms[id] = (cw and cw.id ~= nil and worm_fuse_ms[cw.id]) or 3000
+        else
+          missile_fuse_ms[id] = 0
+        end
+      end
       -- First sight is where this missile enters every per-missile table, so it
       -- is the one place the staleness sweep is due.
       if seen_at[id] == nil then
@@ -1007,6 +1089,9 @@ function M.flight(ctx, opts)
           anim_type = dig.anim_type or ANIM_TYPE[dig.anim or "track"],
           spin = dig.spin ~= nil and dig.spin or cfg.spin,
           cyclical = dig.cyclical ~= nil and dig.cyclical or cfg.cyclical,
+          pingpong = dig.pingpong ~= nil and dig.pingpong or cfg.pingpong,
+          play_to_completion = dig.play_to_completion ~= nil and dig.play_to_completion or cfg.play_to_completion,
+          fuse_ms = dig.fuse_ms or cfg.fuse_ms,
           anim_speed = dig.anim_speed ~= nil and dig.anim_speed or cfg.anim_speed,
           z = dig.z ~= nil and dig.z or cfg.z,
           scale = dig.scale ~= nil and dig.scale or cfg.scale,
@@ -1031,6 +1116,7 @@ function M.flight(ctx, opts)
       f.actor:look(cfg.sheet)
       f.cfg = cfg
       cycl_phase[id] = nil
+      swap_start_age[id] = nil
     end
     if not f then
       gen = gen + 1
@@ -1057,6 +1143,7 @@ function M.flight(ctx, opts)
     local active_spin = cfg.spin
     local active_cyclical = cfg.cyclical
     local active_pingpong = cfg.pingpong
+    local active_play_to_completion = cfg.play_to_completion
     local active_anim_speed = cfg.anim_speed
     local active_mirror = cfg.mirror
     local active_scale = cfg.scale
@@ -1068,6 +1155,7 @@ function M.flight(ctx, opts)
       if dig.spin ~= nil then active_spin = dig.spin end
       if dig.cyclical ~= nil then active_cyclical = dig.cyclical end
       if dig.pingpong ~= nil then active_pingpong = dig.pingpong end
+      if dig.play_to_completion ~= nil then active_play_to_completion = dig.play_to_completion end
       if dig.anim_speed ~= nil then active_anim_speed = dig.anim_speed end
       if dig.mirror ~= nil then active_mirror = dig.mirror end
       if dig.scale ~= nil then active_scale = dig.scale end
@@ -1124,13 +1212,29 @@ function M.flight(ctx, opts)
       spin_ang[id] = rot
     end
 
+    local eff_fuse_ms = (cfg.fuse_ms and cfg.fuse_ms > 0) and cfg.fuse_ms
+      or (tonumber(opts.fuse_ms) and tonumber(opts.fuse_ms) > 0 and tonumber(opts.fuse_ms))
+      or missile_fuse_ms[id] or 0
+
     if cfg.frame_fn then
       frame = cfg.frame_fn(m)
     elseif digging or active_cyclical > 0 then
       local nframes = digging and math.max(1, active_cyclical) or active_cyclical
       if nframes > 0 then
-        frame, cycl_phase[id] = M.cyclical_frame(cycl_phase[id], active_anim_speed,
-          nframes, active_pingpong)
+        if active_play_to_completion and eff_fuse_ms > 0 then
+          if cfg ~= base then
+            if not swap_start_age[id] then swap_start_age[id] = age[id] end
+            local elapsed_ms = (age[id] - swap_start_age[id]) * MS_PER_FRAME
+            local span_ms = math.max(MS_PER_FRAME, eff_fuse_ms - (swap_start_age[id] - 1) * MS_PER_FRAME)
+            frame = M.completion_frame(elapsed_ms, span_ms, nframes, active_pingpong)
+          else
+            frame = M.completion_frame((age[id] - 1) * MS_PER_FRAME, eff_fuse_ms, nframes, active_pingpong)
+          end
+          cycl_phase[id] = nil
+        else
+          frame, cycl_phase[id] = M.cyclical_frame(cycl_phase[id], active_anim_speed,
+            nframes, active_pingpong)
+        end
       else
         cycl_phase[id] = nil
       end

@@ -671,8 +671,13 @@ export const AirstrikePreview: React.FC<AirstrikePreviewProps> = ({
         />
         <span className="pointer-events-none absolute bottom-2 left-2.5 font-mono text-[10px] font-semibold text-stone-300/70">
           {sim.hasPlane
-            ? `click canvas to move target · ${sim.dir > 0 ? __t('L→R') : __t('R→L')}`
-            : `click canvas to move target · ${config.entry.spawnAt === 'cursor' ? 'spawns at cursor' : 'spawns from sky'}`}
+            ? __t('click canvas to move target · {dir}', { dir: sim.dir > 0 ? __t('L→R') : __t('R→L') })
+            : __t('click canvas to move target · {spawn}', {
+                spawn:
+                  config.entry.spawnAt === 'cursor'
+                    ? __t('spawns at cursor')
+                    : __t('spawns from sky'),
+              })}
         </span>
       </div>
 

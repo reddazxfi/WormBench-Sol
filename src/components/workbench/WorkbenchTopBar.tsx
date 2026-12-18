@@ -280,7 +280,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
                 className="border-b px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400"
                 style={{ borderColor: 'var(--wb-border)' }}
               >
-                Workbench Matches ({results.length})
+                {__t("Workbench Matches ({count})", { count: results.length })}
               </div>
               <div className="max-h-64 overflow-y-auto p-1">
                 {results.length === 0 ? (

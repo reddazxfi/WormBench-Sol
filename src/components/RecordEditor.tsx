@@ -35,7 +35,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { bitActionOf, visibleRecordTabs, type RecordTabId } from '../data/recordTabs';
-import { bitBuilderMode } from '../data/spriteBuilder';
+import { bitBuilderMode, primaryBuilderOn } from '../data/spriteBuilder';
 import { mergeCollisionEffectConfig, supportsCollisionEffect } from '../data/collisionEffects';
 import { fireSequenceMissileActive } from '../data/fireSequence';
 import { FIRE_SUBTYPES, fireSubtypeLabel } from '../data/fireSubtypes';
@@ -185,6 +185,7 @@ interface RecordEditorProps {
   activeSubTab: RecordTabId;
   onSelectSubTab: (tab: RecordTabId) => void;
   onOpenHoldBuilder?: () => void;
+  onOpenFlightBuilder?: (role?: 'primary' | 'clusters') => void;
   hideToolbar?: boolean;
   hidePreview?: boolean;
   onFocusStage?: (preset?: 'stage' | 'worm' | 'targets' | 'sky' | 'pixel') => void;
@@ -370,6 +371,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
   activeSubTab,
   onSelectSubTab,
   onOpenHoldBuilder,
+  onOpenFlightBuilder,
   hideToolbar = false,
   hidePreview = false,
   onFocusStage,
@@ -858,7 +860,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           ? __t('Homing')
           : bitAction === 'roam'
             ? __t('Roam')
-            : 'Dig';
+            : __t('Dig');
 
   return (
     <section
@@ -1780,9 +1782,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   {([1, 2, 3] as const).map((n) => (
                     <div key={n}>
                       <TooltipLabel
-                        label={`Digging Frame ${n}`}
+                        label={__t("Digging Frame {n}", { n })}
                         code={`missile.dig.sprite_${n}`}
-                        desc={`Native digging sprite frame ${n}.`}
+                        desc={__t("Native digging sprite frame {n}.", { n })}
                       />
                       <NumberInput
                         value={project.digConfig[`sprite_${n}` as 'sprite_1' | 'sprite_2' | 'sprite_3']}
@@ -1909,7 +1911,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     }`}
                   >
                     <Zap className={`h-3 w-3 ${clusterView === 'action' ? 'text-forge-600 dark:text-forge-400' : ''}`} aria-hidden="true" />
-                    <span>Bit Action: {bitActionTitle}</span>
+                    <span><Rich text="Bit Action: {action}" vars={{ action: bitActionTitle }} /></span>
                   </button>
                   <button
                     type="button"
@@ -2047,45 +2049,85 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                       {bitNum('explosion_bias', 'Bit Blast Bias', 'clusters.bit.explosion.bias', 0, 'Vertical elevation bias of child blasts.')}
                       {bitNum('explosion_variation', 'Bit Damage Spread', 'clusters.bit.explosion.variation', 0, 'Random variation applied to child damage.')}
 
-                      <div>
-                        <TooltipLabel
-                          label={__t("Bit Sprite")}
-                          code="clusters.bit.sprite"
-                          desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
-                        />
-                        <input
-                          type="text"
-                          value={clustlet.sprite}
-                          onChange={(e) => updateClustlet({ sprite: e.target.value })}
-                          placeholder={'clustlet / 54'}
-                          className={inputClass}
-                        />
-                      </div>
+                      {(() => {
+                        const bitMode = bitBuilderMode(project);
+                        const bitBuilderOwnsBits = bitMode === 'builder' || bitMode === 'inherit';
+                        return (
+                          <>
+                            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white/80 px-3 py-2 dark:border-stone-800 dark:bg-stone-900/60">
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">
+                                  {bitBuilderOwnsBits
+                                    ? __t('Managed by Sprite Builder')
+                                    : __t('Bit Sprite & Sheet')}
+                                </div>
+                                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                                  {bitMode === 'inherit'
+                                    ? __t('Sprite Builder inherits the primary flight sheet for cluster bits.')
+                                    : bitMode === 'builder'
+                                      ? __t('Sprite Builder draws dedicated cluster bit art and overrides the native bit sprite.')
+                                      : __t('Configure stock bit art below or switch to Sprite Builder for custom animated sheets.')}
+                                </p>
+                              </div>
+                              {onOpenFlightBuilder && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenFlightBuilder('clusters')}
+                                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-100 dark:border-sky-700/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-900/60 cursor-pointer"
+                                >
+                                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {__t('Open Sprite Builder')}
+                                </button>
+                              )}
+                            </div>
 
-                      <div>
-                        <TooltipLabel
-                          label={__t("Bit Smoke Trail")}
-                          code="clusters.bit.trail.sprite"
-                          desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
-                        />
-                        <select
-                          value={clustlet.trail}
-                          onChange={(e) => updateClustlet({ trail: e.target.value })}
-                          className={selectClass}
-                        >
-                          <option value="">{__t("None")}</option>
-                          <option value="smklt25">{__t("Light Smoke")}</option>
-                          <option value="smklt50">{__t("Medium Smoke")}</option>
-                          <option value="smklt75">{__t("Dense Smoke")}</option>
-                          <option value="smklt100">{__t("Heavy Smoke")}</option>
-                          <option value="skdsmoke">{__t("Skid Smoke")}</option>
-                          {!['', 'smklt25', 'smklt50', 'smklt75', 'smklt100', 'skdsmoke'].includes(clustlet.trail) && (
-                            <option value={clustlet.trail}>{clustlet.trail}</option>
-                          )}
-                        </select>
-                      </div>
+                            {!bitBuilderOwnsBits && (
+                              <>
+                                <div>
+                                  <TooltipLabel
+                                    label={__t("Bit Sprite")}
+                                    code="clusters.bit.sprite"
+                                    desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
+                                  />
+                                  <input
+                                    type="text"
+                                    value={clustlet.sprite}
+                                    onChange={(e) => updateClustlet({ sprite: e.target.value })}
+                                    placeholder={'clustlet / 54'}
+                                    className={inputClass}
+                                  />
+                                </div>
+                              </>
+                            )}
 
-                      {bitAnimField('animation', 'Bit Animation Mode', 'clusters.bit.animation', 0)}
+                            <div>
+                              <TooltipLabel
+                                label={__t("Bit Smoke Trail")}
+                                code="clusters.bit.trail.sprite"
+                                desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
+                              />
+                              <select
+                                value={clustlet.trail}
+                                onChange={(e) => updateClustlet({ trail: e.target.value })}
+                                className={selectClass}
+                              >
+                                <option value="">{__t("None")}</option>
+                                <option value="smklt25">{__t("Light Smoke")}</option>
+                                <option value="smklt50">{__t("Medium Smoke")}</option>
+                                <option value="smklt75">{__t("Dense Smoke")}</option>
+                                <option value="smklt100">{__t("Heavy Smoke")}</option>
+                                <option value="skdsmoke">{__t("Skid Smoke")}</option>
+                                {!['', 'smklt25', 'smklt50', 'smklt75', 'smklt100', 'skdsmoke'].includes(clustlet.trail) && (
+                                  <option value={clustlet.trail}>{clustlet.trail}</option>
+                                )}
+                              </select>
+                            </div>
+
+                            {!bitBuilderOwnsBits &&
+                              bitAnimField('animation', 'Bit Animation Mode', 'clusters.bit.animation', 0)}
+                          </>
+                        );
+                      })()}
                       {bitNum('trail_power', 'Bit Trail Density', 'clusters.bit.trail.power', 0, 'Particle trail emission density.')}
                       {bitNum('trail_speed', 'Bit Trail Speed', 'clusters.bit.trail.speed', 0, 'Particle ejection rate.')}
                       {bitNum('trail_bubbles', 'Bit Bubbles / sec', 'clusters.bit.trail.bubbles_per_second', 0, 'Underwater bubble emission rate.')}
@@ -2095,25 +2137,22 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   {/* Bit Art & Triggers */}
                   <div className="space-y-4 border-t border-stone-200/80 pt-4 dark:border-stone-800">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <PackSpriteUpload
-                        project={project}
-                        onChange={onChange}
-                        slot="cluster_sprite"
-                        label={__t("Bit Sprite Sheet")}
-                        code="cluster.sprite"
-                        hint={__t("Loaded as custom cluster bit art at install (replaces stock sprite).")}
-                        warning={
-                          bitBuilderMode(project) === 'builder'
-                            ? 'WFWS bit builder owns the cluster bits: edit bit art in Hold & Sprite Builder.'
-                            : undefined
-                        }
-                        onUpload={() => {
-                          updateClustlet({ sprite_count: 1 });
-                        }}
-                        rotate={{
-                          onRotate: () => updateClustlet({ animation: 2 }),
-                        }}
-                      />
+                      {!bitBuilderMode(project) && (
+                        <PackSpriteUpload
+                          project={project}
+                          onChange={onChange}
+                          slot="cluster_sprite"
+                          label={__t("Bit Sprite Sheet")}
+                          code="cluster.sprite"
+                          hint={__t("Loaded as custom cluster bit art at install (replaces stock sprite).")}
+                          onUpload={() => {
+                            updateClustlet({ sprite_count: 1 });
+                          }}
+                          rotate={{
+                            onRotate: () => updateClustlet({ animation: 2 }),
+                          }}
+                        />
+                      )}
                       <PackSpriteUpload
                         project={project}
                         onChange={onChange}
@@ -2571,98 +2610,131 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Left column: Stock sprite & strike body sheet */}
             <div className="space-y-4">
-              <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-                <SubSectionTitle
-                  title={__t("Stock Missile Sprite")}
-                  code="missile.sprite (Record 0x14)"
-                  desc={__t("Built-in WA projectile art. Choose Hidden when using custom sheets in Hold & Sprites.")}
-                />
-                <div className="space-y-3">
-                  <div>
-                    <TooltipLabel
-                      label={__t("Stock Sprite Preset")}
-                      code="missile.sprite"
-                      desc={__t("Choose built-in WA weapon art, or Hidden when drawing custom Sprite Builder frames.")}
-                    />
-                    <select
-                      value={
-                        project.recordOverrides['missile.sprite'] !== undefined
-                          ? String(project.recordOverrides['missile.sprite'])
-                          : project.missileSprite?.hideStock
-                            ? '0'
-                            : project.missileSprite?.stockSprite || String(field('missile.sprite', 'bazooka'))
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '0') {
-                          updateOverride('missile.sprite', 0);
-                          onChange({
-                            missileSprite: {
-                              ...project.missileSprite,
-                              hideStock: true,
-                            },
-                          });
-                        } else {
-                          updateOverride('missile.sprite', val);
-                          onChange({
-                            missileSprite: {
-                              ...project.missileSprite,
-                              stockSprite: val,
-                              hideStock: false,
-                            },
-                          });
+              {(() => {
+                const spriteBuilderOwnsMain = !isStrike && primaryBuilderOn(project);
+                return (
+                  <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <SubSectionTitle
+                        title={
+                          spriteBuilderOwnsMain
+                            ? __t('Managed by Sprite Builder')
+                            : __t('Stock Missile Sprite')
                         }
-                      }}
-                      className={selectClass}
-                    >
-                      {STOCK_MISSILE_SPRITES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.id === '0' ? __t(s.name) : s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <TooltipLabel
-                        label={__t("Raw Sprite Name or ID")}
-                        code="missile.sprite"
-                        desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
-                      />
-                      <input
-                        type="text"
-                        placeholder={__t("0 or bazooka")}
-                        value={
-                          project.recordOverrides['missile.sprite'] !== undefined
-                            ? String(project.recordOverrides['missile.sprite'])
-                            : ''
-                        }
-                        onChange={(e) => {
-                          const val = e.target.value.trim();
-                          if (val === '') {
-                            updateOverride('missile.sprite', undefined);
-                          } else if (!isNaN(Number(val))) {
-                            updateOverride('missile.sprite', Number(val));
-                          } else {
-                            updateOverride('missile.sprite', val);
-                          }
-                        }}
-                        className={inputClass}
-                      />
-                      <StockSpriteThumb
-                        value={
-                          project.recordOverrides['missile.sprite'] ??
-                          (project.missileSprite?.enabled && project.missileSprite?.hideStock
-                            ? 0
-                            : field('missile.sprite', project.body.sprite))
+                        code="missile.sprite (Record 0x14)"
+                        desc={
+                          spriteBuilderOwnsMain
+                            ? __t('Sprite Builder owns primary projectile art and hides the stock sprite automatically.')
+                            : __t('Built-in WA projectile art. Choose Hidden when using custom sheets in Hold & Sprites.')
                         }
                       />
+                      {!isStrike && onOpenFlightBuilder && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenFlightBuilder('primary')}
+                          className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition-colors hover:bg-sky-100 dark:border-sky-700/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-900/60 cursor-pointer"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          {__t('Open Sprite Builder')}
+                        </button>
+                      )}
                     </div>
-                    {animField('missile.animation', 'Flight Animation', 0)}
+                    {spriteBuilderOwnsMain ? (
+                      <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
+                        {__t(
+                          'Custom flight art, rotation, offset, and strip animation are controlled in Sprite Builder. Disable Missile Flight Sprite there to restore stock WA record sprite fields.',
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div>
+                          <TooltipLabel
+                            label={__t("Stock Sprite Preset")}
+                            code="missile.sprite"
+                            desc={__t("Choose built-in WA weapon art, or Hidden when drawing custom Sprite Builder frames.")}
+                          />
+                          <select
+                            value={
+                              project.recordOverrides['missile.sprite'] !== undefined
+                                ? String(project.recordOverrides['missile.sprite'])
+                                : project.missileSprite?.hideStock
+                                  ? '0'
+                                  : project.missileSprite?.stockSprite || String(field('missile.sprite', 'bazooka'))
+                            }
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '0') {
+                                updateOverride('missile.sprite', 0);
+                                onChange({
+                                  missileSprite: {
+                                    ...project.missileSprite,
+                                    hideStock: true,
+                                  },
+                                });
+                              } else {
+                                updateOverride('missile.sprite', val);
+                                onChange({
+                                  missileSprite: {
+                                    ...project.missileSprite,
+                                    stockSprite: val,
+                                    hideStock: false,
+                                  },
+                                });
+                              }
+                            }}
+                            className={selectClass}
+                          >
+                            {STOCK_MISSILE_SPRITES.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.id === '0' ? __t(s.name) : s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <TooltipLabel
+                              label={__t("Raw Sprite Name or ID")}
+                              code="missile.sprite"
+                              desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
+                            />
+                            <input
+                              type="text"
+                              placeholder={__t("0 or bazooka")}
+                              value={
+                                project.recordOverrides['missile.sprite'] !== undefined
+                                  ? String(project.recordOverrides['missile.sprite'])
+                                  : ''
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value.trim();
+                                if (val === '') {
+                                  updateOverride('missile.sprite', undefined);
+                                } else if (!isNaN(Number(val))) {
+                                  updateOverride('missile.sprite', Number(val));
+                                } else {
+                                  updateOverride('missile.sprite', val);
+                                }
+                              }}
+                              className={inputClass}
+                            />
+                            <StockSpriteThumb
+                              value={
+                                project.recordOverrides['missile.sprite'] ??
+                                (project.missileSprite?.enabled && project.missileSprite?.hideStock
+                                  ? 0
+                                  : field('missile.sprite', project.body.sprite))
+                              }
+                            />
+                          </div>
+                          {animField('missile.animation', 'Flight Animation', 0)}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* An air strike's own bomb art, or any native weapon whose claim
                   names a pack sheet as its `sprite` (replaces the weapon's

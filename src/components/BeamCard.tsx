@@ -166,7 +166,7 @@ const SoundSlotRow: React.FC<{
             <Upload className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>{spec.file ? __t('Replace') : __t('WAV')}</span>
           </button>
-          <SpritePickButton accept="sound" label={`Pick ${label}`} onPick={applyFile} />
+          <SpritePickButton accept="sound" label={__t("Pick {label}", { label })} onPick={applyFile} />
           {spec.file && (
             <button
               type="button"
@@ -381,7 +381,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
           {/* 2. Hurt Layer, Cone & Damage */}
           <CollapsibleCard
             title={__t("Hurt Layer & Damage")}
-            code="hits / width / cone_deg / hit_cooldown"
+            code="hits / width / cone_deg / hit_cooldown / trigger_mines"
             badge={
               <span className="font-mono text-[10px] font-semibold text-forge-700 dark:text-forge-300 tabular-nums">
                 {hitRateText}
@@ -651,6 +651,18 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                       className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
                     />
                     <span>{__t("Spare Shooter")}</span>
+                  </label>
+                  <label
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer"
+                    title={__t("Arm mines the beam hits. Off by default: mines are ignored and the beam passes through them.")}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={beam.triggerMines}
+                      onChange={(e) => update({ triggerMines: e.target.checked })}
+                      className="rounded border-stone-300 text-forge-600 focus:ring-forge-500"
+                    />
+                    <span>{__t("Trigger Mines")}</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-300 cursor-pointer">
                     <input
@@ -1302,8 +1314,8 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                           {expFx.enabled
                             ? expFx.mode === 'blast'
                               ? __t('Full Blast')
-                              : 'Visual Burst'
-                            : 'Off'}
+                              : __t('Visual Burst')
+                            : __t('Off')}
                         </span>
                       </div>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -1314,14 +1326,21 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                               style={{ backgroundColor: expFx.color }}
                             />
                             <span>
-                              Radius {expFx.radius}px · {expFx.shape} · {expFx.style}
+                              {__t('Radius {radius}px · {shape} · {style}', {
+                                radius: expFx.radius,
+                                shape: expFx.shape ?? 'ring',
+                                style: expFx.style ?? 'classic',
+                              })}
                               {expFx.mode === 'blast'
-                                ? ` · ${expFx.damage} dmg / ${expFx.hole}px hole`
+                                ? __t(' · {damage} dmg / {hole}px hole', {
+                                    damage: expFx.damage,
+                                    hole: expFx.hole,
+                                  })
                                 : ''}
                             </span>
                           </span>
                         ) : (
-                          'Spawn a full px_effects ring/star burst or custom_explosion blast at beam impact.'
+                          __t('Spawn a full px_effects ring/star burst or custom_explosion blast at beam impact.')
                         )}
                       </p>
                     </div>

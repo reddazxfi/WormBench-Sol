@@ -197,6 +197,8 @@
   "Subtle knockback impulse nudging worms on each burn tick (0 keeps worms in place until final hit).": "Лёгкий импульс отбрасывания, подталкивающий червяков на каждом тике горения (0 держит червяков на месте до финального попадания).",
   "Targets": "Цели",
   "Taze Mines Instead of Detonating": "Бить мины током вместо подрыва",
+  "Trigger Mines": "Активировать мины",
+  "Arm mines the beam hits. Off by default: mines are ignored and the beam passes through them.": "Активировать мины, задетые лучом. По умолчанию выключено: мины игнорируются, и луч проходит сквозь них.",
   "Texture Set": "Набор текстур",
   "Timing, Reach & Burst Sync": "Тайминг, дальность и синхронизация серии",
   "Tip velocity curve while advancing.": "Кривая скорости кончика при движении.",

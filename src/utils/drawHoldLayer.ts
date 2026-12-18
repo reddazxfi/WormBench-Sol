@@ -157,6 +157,9 @@ export function drawHoldOverlay(
 
   const hasFlashImg = !!flashImg && flashImg.complete && flashImg.naturalWidth > 0;
   const useFirePoseOnMain = isFiring && !hasFlashImg && hasHoldFireOverrides(hold);
+  if (isFiring && !!hold.thrown && !hold.keepWhileFiring && !hasFlashImg && !useFirePoseOnMain) {
+    return aimDrawn;
+  }
 
   const hideMain =
     (isFiring && !!hold.fireHideMain && hasFlashImg) ||

@@ -1474,11 +1474,11 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
 
   const pickFile = (file: File) => {
     if (!/\.wav$/i.test(file.name)) {
-      setError('Use a .wav file, WormBench loads PCM WAVs only.');
+      setError(__t('Use a .wav file, WormBench loads PCM WAVs only.'));
       return;
     }
     if (file.size > MAX_WAV_BYTES) {
-      setError(`WAV is ${(file.size / 1024 / 1024).toFixed(1)} MiB; max 32 MiB per file.`);
+      setError(__t('WAV is {size} MiB; max 32 MiB per file.', { size: (file.size / 1024 / 1024).toFixed(1) }));
       return;
     }
     setError(null);
@@ -1553,7 +1553,7 @@ export function SoundUpload({ id, asset, disabled, onPick, onRemove }: SoundUplo
           controls
           preload="none"
           src={asset.previewUrl}
-          aria-label={`Preview ${asset.fileName || 'uploaded sound'}`}
+          aria-label={__t("Preview {name}", { name: asset.fileName || __t('uploaded sound') })}
           className="h-8 w-full max-w-sm"
         />
       )}
@@ -1777,7 +1777,7 @@ export function CustomSoundsCard({ project, onChange }: CardProps) {
                   <TooltipLabel
                     label={__t("Repeat Interval")}
                     code="every"
-                    desc={`${Math.max(1, Math.round(sounds.intervalMs / 20))} game frames at 50 Hz between sound plays.`}
+                    desc={__t("{frames} game frames at 50 Hz between sound plays.", { frames: Math.max(1, Math.round(sounds.intervalMs / 20)) })}
                     htmlFor="sound-interval-ms"
                   />
                   <UnitNumberInput

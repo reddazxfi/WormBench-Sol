@@ -99,12 +99,16 @@ def make_brush(spec):
 wa.draw.brush = make_brush
 wa.on = lua.table()
 DRAW_HOOKS = []
-wa.on.missile_frame = lambda fn: FRAMES.append(fn)
+wa.on.missile_frame = lambda fn, opts=None: FRAMES.append(fn)
 wa.on.draw = lambda fn: DRAW_HOOKS.append(fn)
+ON_FRAMES = []
+wa.on.frame = lambda fn: ON_FRAMES.append(fn)
 wa.on.worm_message = lambda fn, opts=None: None
 wa.on.body_move = lambda fn, opts=None: None
+WEAPON_DATA = {}
 wa.weapons = lua.table()
 wa.weapons.hold_sheet = lambda weapon, n: None
+wa.weapons.data = lambda weapon: WEAPON_DATA.get(weapon)
 
 
 def spawn(spec):
@@ -117,10 +121,13 @@ def spawn(spec):
         raise RuntimeError("API 5 actors.spawn rejects legacy collide/as_object")
     if isinstance(spec["gravity"], bool):
         raise RuntimeError("API 5 actors.spawn requires numeric gravity")
+    frame_log = []
+    spec["frame_log"] = frame_log
     SPAWNS.append(spec)
     actor = lua.table()
-    for name in ("frame", "sound"):
+    for name in ("sound",):
         actor[name] = lambda *a: None
+    actor["frame"] = lambda self, idx: frame_log.append(idx)
     actor["gfx"] = lambda self, spec: GFX_CALLS.append((self, dict(spec)))
     actor["look"] = lambda self, sheet: LOOKS.append((self, sheet))
     actor["remove"] = lambda self: DESPAWNS.append(self)
@@ -887,6 +894,69 @@ check(
     and abs(smooth_step1 - 112.5) < 0.01
     and smooth_step1 < smooth_step2 < 180.0,
     f"snap=({snap_start}->{snap_next}), smooth=({smooth_start}->{smooth_step1}->{smooth_step2})",
+)
+
+# 7. `play_to_completion`: fixed record fuse, user-selectable digit fuse, and zero-fuse fallback
+WEAPON_DATA["test.ptc_fixed"] = lua.table_from({
+    "missile": {"fuse": 5000, "countdown": 5000},
+})
+spawns_ptc = len(SPAWNS)
+flight("test.ptc_fixed", track=False, anim="none", cyclical=5, play_to_completion=True)
+step(301, 0, "test.ptc_fixed")  # elapsed 0ms -> frame 0
+ptc_f0 = SPAWNS[spawns_ptc]["frame_log"][-1] if len(SPAWNS) > spawns_ptc else None
+for _ in range(125):
+    step(301, 0, "test.ptc_fixed")  # elapsed 2500ms -> t=0.5 -> frame 2
+ptc_mid = SPAWNS[spawns_ptc]["frame_log"][-1] if len(SPAWNS) > spawns_ptc else None
+for _ in range(125):
+    step(301, 0, "test.ptc_fixed")  # elapsed 5000ms -> t=1.0 -> frame 4
+ptc_end = SPAWNS[spawns_ptc]["frame_log"][-1] if len(SPAWNS) > spawns_ptc else None
+for _ in range(25):
+    step(301, 0, "test.ptc_fixed")  # past fuse -> stays clamped at frame 4
+ptc_clamp = SPAWNS[spawns_ptc]["frame_log"][-1] if len(SPAWNS) > spawns_ptc else None
+check(
+    "play_to_completion fixed 5000ms fuse: advances 0 -> 2 -> 4 and clamps past 5000ms",
+    ptc_f0 == 0 and ptc_mid == 2 and ptc_end == 4 and ptc_clamp == 4,
+    f"f0={ptc_f0}, mid={ptc_mid}, end={ptc_end}, clamp={ptc_clamp}",
+)
+
+WEAPON_DATA["test.ptc_digit"] = lua.table_from({
+    "missile": {"fuse": 0, "countdown": 5000},
+})
+WORMS.append({"id": 1, "turn": True, "aiming": True, "weapon": "test.ptc_digit", "state": "aim"})
+spawns_digit = len(SPAWNS)
+flight("test.ptc_digit", track=False, anim="none", cyclical=5, play_to_completion=True)
+advance(1)
+WORLD["keys"]["digit"] = 2
+for fn in ON_FRAMES:
+    fn()
+WORLD["keys"]["digit"] = None
+step(302, 0, "test.ptc_digit")
+d_f0 = SPAWNS[spawns_digit]["frame_log"][-1] if len(SPAWNS) > spawns_digit else None
+for _ in range(50):
+    step(302, 0, "test.ptc_digit")  # 1000ms out of 2000ms -> frame 2
+d_mid = SPAWNS[spawns_digit]["frame_log"][-1] if len(SPAWNS) > spawns_digit else None
+for _ in range(50):
+    step(302, 0, "test.ptc_digit")  # 2000ms -> frame 4
+d_end = SPAWNS[spawns_digit]["frame_log"][-1] if len(SPAWNS) > spawns_digit else None
+WORMS.pop()
+check(
+    "play_to_completion user-selectable fuse (digit 2 = 2000ms): completes over 2000ms",
+    d_f0 == 0 and d_mid == 2 and d_end == 4,
+    f"f0={d_f0}, mid={d_mid}, end={d_end}",
+)
+
+WEAPON_DATA["test.ptc_zero"] = lua.table_from({
+    "missile": {"fuse": 0, "countdown": 0},
+})
+spawns_zero = len(SPAWNS)
+flight("test.ptc_zero", track=False, anim="none", cyclical=5, play_to_completion=True, anim_speed=1.0)
+for _ in range(15):
+    step(303, 0, "test.ptc_zero")
+zero_frames = list(SPAWNS[spawns_zero]["frame_log"]) if len(SPAWNS) > spawns_zero else []
+check(
+    "play_to_completion zero-fuse weapon falls back to cyclical playback",
+    len(zero_frames) == 15 and zero_frames[-1] > 0,
+    f"frames={zero_frames}",
 )
 
 if fails > 0:

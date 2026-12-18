@@ -633,7 +633,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               <span>{activeKey}</span>
               <span>·</span>
               <span>
-                Frame {frameIndex + 1}/{activeAsset ? activeFrames : 32}
+                <Rich text="Frame {frame}/{total}" vars={{ frame: frameIndex + 1, total: activeAsset ? activeFrames : 32 }} />
               </span>
               {isFireDemoActive && (
                 <>
@@ -646,7 +646,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
               {usingFallback && !isFireDemoActive && (
                 <>
                   <span>·</span>
-                  <span className="text-amber-300">{'fallback'}</span>
+                  <span className="text-amber-300">{__t('fallback')}</span>
                 </>
               )}
               {hold.enabled && (
@@ -706,7 +706,10 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
             <button
               type="button"
               onClick={() => setFireDemoTick(0)}
-              title={`Preview weaponfire* (~${WA_FIRE_POSE_TICKS} WA frames) together with Sprite Builder firing art (${totalFireTicks} ticks at 50 Hz)`}
+              title={__t("Preview weaponfire* (~{waTicks} WA frames) together with Sprite Builder firing art ({totalTicks} ticks at 50 Hz)", {
+                waTicks: WA_FIRE_POSE_TICKS,
+                totalTicks: totalFireTicks,
+              })}
               className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 isFireDemoActive
                   ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
@@ -898,7 +901,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
 
                         <SpritePickButton
                           accept="image"
-                          label={`Pick ${slot.key} sprite`}
+                          label={__t("Pick {slot} sprite", { slot: slot.key })}
                           onPick={(file, framesHint) => void handleFileSelected(slot.key, file, framesHint)}
                         />
 
@@ -926,7 +929,7 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => setPoseAsset(slot.key, undefined)}
-                              title={`Remove ${slot.key} sheet`}
+                              title={__t("Remove {slot} sheet", { slot: slot.key })}
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/60"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

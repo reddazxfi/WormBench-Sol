@@ -29,7 +29,7 @@ import clustersIconSrc from '../../../spec/clusters.png';
 import homingClustletsIconSrc from '../../../spec/homing_clustlets.png';
 import roamIconSrc from '../../../spec/sspsheep1.png';
 import digIconSrc from '../../../spec/dig.png';
-import { t as __t, useLocale } from '../../i18n';
+import { t as __t, tc as __tc, useLocale } from '../../i18n';
 
 interface WorkbenchRolePreviewStripProps {
   project: WeaponProject;
@@ -67,21 +67,38 @@ interface RoleSpec {
 const CANVAS_SIZE = 48;
 const DEFAULT_FALLBACK_URL = assetUrl('assets/defaults/default_hand_grenade.png');
 
-const ANIM_BADGE_MAP: Record<MissileAnimType, string> = {
-  track: 'Track',
-  rotation: 'Spin',
-  slow: 'Slow',
-  medium: 'Med',
-  fast: 'Fast',
-  roam: 'Roam',
-  none: 'Still',
-};
+function spbAnimLabel(anim: MissileAnimType | undefined, fallback: 'Spin' | 'Roam' | 'Track' = 'Spin'): string {
+  switch (anim) {
+    case 'track':
+      return __tc('role.badge', 'Track');
+    case 'rotation':
+      return __tc('role.badge', 'Spin');
+    case 'slow':
+      return __tc('role.badge', 'Slow');
+    case 'medium':
+      return __tc('role.badge', 'Med');
+    case 'fast':
+      return __tc('role.badge', 'Fast');
+    case 'roam':
+      return __tc('role.badge', 'Roam');
+    case 'none':
+      return __tc('role.badge', 'Still');
+    default:
+      if (fallback === 'Roam') return __tc('role.badge', 'Roam');
+      if (fallback === 'Track') return __tc('role.badge', 'Track');
+      return __tc('role.badge', 'Spin');
+  }
+}
+
+function spbBadge(anim: MissileAnimType | undefined, fallback: 'Spin' | 'Roam' | 'Track' = 'Spin'): string {
+  return `SPB · ${spbAnimLabel(anim, fallback)}`;
+}
 
 function nativeAnimBadge(animNum: number): string {
   const mode = Math.round(animNum);
-  if (mode === 2) return 'Track';
-  if (mode === 4) return 'Upright';
-  return 'Spin';
+  if (mode === 2) return __tc('role.badge', 'Track');
+  if (mode === 4) return __tc('role.badge', 'Upright');
+  return __tc('role.badge', 'Spin');
 }
 
 const TRACK_SYNTH_TRAJ: FlightTrajectorySample[] = Array.from({ length: 181 }, () => ({
@@ -146,10 +163,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
   if (spbMainOn && msCfg) {
     specs.push({
       id: 'primary',
-      label: __t('Main'),
+      label: 'Main',
       icon: normalIconSrc,
-      badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
-      title: __t('Primary projectile (Sprite Builder)'),
+      badge: spbBadge(msCfg.anim),
+      title: 'Primary projectile (Sprite Builder)',
       kind: 'spb',
       roleCfg: msCfg,
       isRoamCycle: msCfg.anim === 'roam',
@@ -159,10 +176,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     const url = mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL;
     specs.push({
       id: 'primary',
-      label: __t('Main'),
+      label: 'Main',
       icon: normalIconSrc,
-      badge: mainPack || mainStock ? nativeAnimBadge(mainRecordAnim) : 'Default',
-      title: __t('Primary projectile (Native sprite)'),
+      badge: mainPack || mainStock ? nativeAnimBadge(mainRecordAnim) : __tc('role.badge', 'Default'),
+      title: 'Primary projectile (Native sprite)',
       kind: 'native',
       url,
       frames: mainPack?.frames ?? mainStock?.frames ?? 1,
@@ -181,10 +198,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     if (spbMainOn && msCfg && homingRole.mode === 'builder') {
       specs.push({
         id: 'homing',
-        label: __t('Home'),
+        label: 'Home',
         icon: homingIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[homingRole.anim] ?? 'Spin'}`,
-        title: __t('Homing guidance (Sprite Builder)'),
+        badge: spbBadge(homingRole.anim),
+        title: 'Homing guidance (Sprite Builder)',
         kind: 'spb',
         roleCfg: homingRole,
         isRoamCycle: homingRole.anim === 'roam',
@@ -193,10 +210,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     } else if (spbMainOn && msCfg && homingRole.mode === 'inherit') {
       specs.push({
         id: 'homing',
-        label: __t('Home'),
+        label: 'Home',
         icon: homingIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
-        title: __t('Homing guidance (Inherits Main SPB)'),
+        badge: spbBadge(msCfg.anim),
+        title: 'Homing guidance (Inherits Main SPB)',
         kind: 'spb',
         roleCfg: msCfg,
         isRoamCycle: msCfg.anim === 'roam',
@@ -208,10 +225,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       const fallbackUrl = mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL;
       specs.push({
         id: 'homing',
-        label: __t('Home'),
+        label: 'Home',
         icon: homingIconSrc,
-        badge: hStock ? nativeAnimBadge(hAnim) : 'Native',
-        title: __t('Homing guidance (Native sprite)'),
+        badge: hStock ? nativeAnimBadge(hAnim) : __tc('role.badge', 'Native'),
+        title: 'Homing guidance (Native sprite)',
         kind: 'native',
         url: hStock?.url || fallbackUrl,
         frames: hStock?.frames ?? (mainPack?.frames ?? mainStock?.frames ?? 1),
@@ -231,10 +248,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       bitSpbOwner = { cfg: bitFlight, url: bitUrl };
       specs.push({
         id: 'clusters',
-        label: __t('Bits'),
+        label: 'Bits',
         icon: clustersIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[bitFlight.anim] ?? 'Spin'}`,
-        title: __t('Cluster bits (Sprite Builder)'),
+        badge: spbBadge(bitFlight.anim),
+        title: 'Cluster bits (Sprite Builder)',
         kind: 'spb',
         roleCfg: bitFlight,
         isRoamCycle: bitFlight.anim === 'roam',
@@ -245,10 +262,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       bitSpbOwner = { cfg: msCfg, url: mainUrl };
       specs.push({
         id: 'clusters',
-        label: __t('Bits'),
+        label: 'Bits',
         icon: clustersIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
-        title: __t('Cluster bits (Inherits Main SPB)'),
+        badge: spbBadge(msCfg.anim),
+        title: 'Cluster bits (Inherits Main SPB)',
         kind: 'spb',
         roleCfg: msCfg,
         isRoamCycle: msCfg.anim === 'roam',
@@ -264,10 +281,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       );
       specs.push({
         id: 'clusters',
-        label: __t('Bits'),
+        label: 'Bits',
         icon: clustersIconSrc,
-        badge: cPack || cStock ? nativeAnimBadge(cAnim) : 'Default',
-        title: __t('Cluster bits (Native sprite)'),
+        badge: cPack || cStock ? nativeAnimBadge(cAnim) : __tc('role.badge', 'Default'),
+        title: 'Cluster bits (Native sprite)',
         kind: 'native',
         url: cPack?.previewUrl || cStock?.url || DEFAULT_FALLBACK_URL,
         frames: cPack?.frames ?? cStock?.frames ?? 1,
@@ -287,10 +304,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     if (spbMainOn && msCfg && homingBitRole.mode === 'builder') {
       specs.push({
         id: 'homing_bit',
-        label: __t('HomeBit'),
+        label: 'HomeBit',
         icon: homingClustletsIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[homingBitRole.anim] ?? 'Spin'}`,
-        title: __t('Homing cluster bits (Sprite Builder)'),
+        badge: spbBadge(homingBitRole.anim),
+        title: 'Homing cluster bits (Sprite Builder)',
         kind: 'spb',
         roleCfg: homingBitRole,
         isRoamCycle: homingBitRole.anim === 'roam',
@@ -299,10 +316,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     } else if (spbMainOn && msCfg && homingBitRole.mode === 'inherit' && bitSpbOwner) {
       specs.push({
         id: 'homing_bit',
-        label: __t('HomeBit'),
+        label: 'HomeBit',
         icon: homingClustletsIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[bitSpbOwner.cfg?.anim ?? 'rotation'] ?? 'Spin'}`,
-        title: __t('Homing cluster bits (Inherits Bits SPB)'),
+        badge: spbBadge(bitSpbOwner.cfg?.anim ?? 'rotation'),
+        title: 'Homing cluster bits (Inherits Bits SPB)',
         kind: 'spb',
         roleCfg: bitSpbOwner.cfg,
         isRoamCycle: bitSpbOwner.cfg?.anim === 'roam',
@@ -322,10 +339,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       );
       specs.push({
         id: 'homing_bit',
-        label: __t('HomeBit'),
+        label: 'HomeBit',
         icon: homingClustletsIconSrc,
-        badge: hbPack || hbStock ? nativeAnimBadge(hbAnim) : 'Native',
-        title: __t('Homing cluster bits (Native sprite)'),
+        badge: hbPack || hbStock ? nativeAnimBadge(hbAnim) : __tc('role.badge', 'Native'),
+        title: 'Homing cluster bits (Native sprite)',
         kind: 'native',
         url: hbPack?.previewUrl || hbStock?.url || DEFAULT_FALLBACK_URL,
         frames: hbPack?.frames ?? hbStock?.frames ?? 1,
@@ -353,10 +370,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       if (spbMainOn && msCfg && roamRole.mode === 'builder') {
         specs.push({
           id: 'roam',
-          label: __t('Super'),
+          label: 'Super',
           icon: roamIconSrc,
-          badge: `SPB · ${ANIM_BADGE_MAP[roamRole.anim] ?? 'Roam'}`,
-          title: __t('Super Sheep flight (Sprite Builder)'),
+          badge: spbBadge(roamRole.anim, 'Roam'),
+          title: 'Super Sheep flight (Sprite Builder)',
           kind: 'spb',
           roleCfg: roamRole,
           isRoamCycle: roamRole.anim === 'roam',
@@ -365,10 +382,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       } else if (spbMainOn && msCfg && roamRole.mode === 'inherit') {
         specs.push({
           id: 'roam',
-          label: __t('Super'),
+          label: 'Super',
           icon: roamIconSrc,
-          badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Spin'}`,
-          title: __t('Super Sheep flight (Inherits Main SPB)'),
+          badge: spbBadge(msCfg.anim),
+          title: 'Super Sheep flight (Inherits Main SPB)',
           kind: 'spb',
           roleCfg: msCfg,
           isRoamCycle: msCfg.anim === 'roam',
@@ -383,10 +400,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
         const altUrl = up1?.preview && up2?.preview ? up2.preview : (!up1 && !up2 && st1?.url && st2?.url && st1.url !== st2.url ? st2.url : undefined);
         specs.push({
           id: 'roam',
-          label: __t('Super'),
+          label: 'Super',
           icon: roamIconSrc,
-          badge: 'Super',
-          title: __t('Super Sheep flight (cycles directional sheet)'),
+          badge: __tc('role.badge', 'Super'),
+          title: 'Super Sheep flight (cycles directional sheet)',
           kind: 'super-native',
           url: primaryUrl,
           altUrl,
@@ -398,10 +415,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     } else if (spbMainOn && msCfg) {
       specs.push({
         id: 'roam',
-        label: __t('Roam'),
+        label: 'Roam',
         icon: roamIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[msCfg.anim] ?? 'Roam'}`,
-        title: __t('Grounded roam walk and jump (Sprite Builder)'),
+        badge: spbBadge(msCfg.anim, 'Roam'),
+        title: 'Grounded roam walk and jump (Sprite Builder)',
         kind: 'spb',
         roleCfg: msCfg,
         isRoamCycle: true,
@@ -410,10 +427,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
     } else {
       specs.push({
         id: 'roam',
-        label: __t('Roam'),
+        label: 'Roam',
         icon: roamIconSrc,
-        badge: 'Walk/Hop',
-        title: __t('Grounded roam walk and jump (Native sprite)'),
+        badge: __tc('role.badge', 'Walk/Hop'),
+        title: 'Grounded roam walk and jump (Native sprite)',
         kind: 'roam-native',
         url: mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL,
         frames: mainPack?.frames ?? mainStock?.frames ?? 1,
@@ -436,10 +453,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       const ownerFrames = owner.cfg?.frames ?? 1;
       specs.push({
         id: 'dig',
-        label: __t('Dig'),
+        label: 'Dig',
         icon: digIconSrc,
-        badge: `SPB · ${ANIM_BADGE_MAP[digRole.anim] ?? 'Track'}`,
-        title: __t('Digging state (Sprite Builder)'),
+        badge: spbBadge(digRole.anim, 'Track'),
+        title: 'Digging state (Sprite Builder)',
         kind: 'spb',
         roleCfg: {
           ...digRole,
@@ -455,10 +472,10 @@ function buildRoleSpecs(project: WeaponProject): RoleSpec[] {
       const firstDigMeta = digIds.length > 0 ? stockSpritePreviewFor(digIds[0]) : undefined;
       specs.push({
         id: 'dig',
-        label: __t('Dig'),
+        label: 'Dig',
         icon: digIconSrc,
-        badge: digIds.length > 0 ? 'Native' : 'Default',
-        title: __t('Digging state (Native sprites)'),
+        badge: digIds.length > 0 ? __tc('role.badge', 'Native') : __tc('role.badge', 'Default'),
+        title: 'Digging state (Native sprites)',
         kind: 'dig-native',
         url: firstDigMeta?.url || mainPack?.previewUrl || mainStock?.url || DEFAULT_FALLBACK_URL,
         digIds,
@@ -772,7 +789,7 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
                   key={spec.id}
                   type="button"
                   aria-pressed={selected}
-                  title={spec.title}
+                  title={__t(spec.title)}
                   onClick={() => onSelectRole(selected ? 'auto' : spec.id)}
                   className={`group flex w-[68px] flex-col items-center gap-0.5 rounded-lg border px-1 py-1 text-center transition-colors cursor-pointer ${
                     selected
@@ -790,7 +807,7 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
                       style={{ imageRendering: 'pixelated' }}
                     />
                     <span className="truncate text-[10px] font-bold text-stone-800 dark:text-stone-100">
-                      {spec.label}
+                      {__t(spec.label)}
                     </span>
                   </div>
 

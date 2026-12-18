@@ -116,11 +116,11 @@ export const WorkbenchHelpModal: React.FC<WorkbenchHelpModalProps> = ({ open, on
   ];
 
   const shortcuts = [
-    { keyLabel: 'Space', desc: __t('Fire weapon preview') },
-    { keyLabel: 'P', desc: __t('Play / Pause 50 Hz preview') },
-    { keyLabel: 'Ctrl+K', desc: __t('Quick-Find any tool, sub-tab, or setting') },
-    { keyLabel: '1-6', desc: __t('Toggle workbench tool windows') },
-    { keyLabel: 'Esc', desc: __t('Close the topmost floating window or modal') },
+    { keyLabel: 'Space', desc: 'Fire weapon preview' },
+    { keyLabel: 'P', desc: 'Play / Pause 50 Hz preview' },
+    { keyLabel: 'Ctrl+K', desc: 'Quick-Find any tool, sub-tab, or setting' },
+    { keyLabel: '1-6', desc: 'Toggle workbench tool windows' },
+    { keyLabel: 'Esc', desc: 'Close the topmost floating window or modal' },
   ];
 
   const proTips = [
@@ -232,7 +232,7 @@ export const WorkbenchHelpModal: React.FC<WorkbenchHelpModalProps> = ({ open, on
                 {shortcuts.map((sc) => (
                   <div key={sc.keyLabel} className="flex items-start justify-between gap-2">
                     <span className="text-[11px] leading-snug text-stone-600 dark:text-stone-300">
-                      {sc.desc}
+                      {__t(sc.desc)}
                     </span>
                     <kbd className="shrink-0 rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-800 shadow-2xs dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200">
                       {sc.keyLabel}

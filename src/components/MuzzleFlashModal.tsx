@@ -50,7 +50,7 @@ import {
 } from '../utils/muzzlePreview';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SpritePickButton } from './SpritePickButton';
-import { t as __t } from '../i18n';
+import { t as __t, tc as __tc } from '../i18n';
 
 interface MuzzleFlashModalProps {
   open: boolean;
@@ -1546,7 +1546,7 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                                   updateBurst({ centerGlow: { ...centerGlow, color: '' } })
                                 }
                                 className="cursor-pointer text-[11px] text-rose-600 hover:underline dark:text-rose-400"
-                              >{__t("Match")}</button>
+                              >{__tc("muzzle.centerGlow", "Match")}</button>
                             ) : (
                               <span className="text-[11px] text-stone-400">{__t("Matches ring")}</span>
                             )}

@@ -447,7 +447,7 @@ end,`,
                 <div>
                   <div className="flex items-center gap-2 font-heading font-bold text-forge-900 dark:text-forge-200 mb-2">
                     <Check className="w-4 h-4 text-forge-600 dark:text-forge-400" />
-                    <span>Successfully Decoded: {parseResult.name}</span>
+                    <span><Rich text="Successfully Decoded: {name}" vars={{ name: parseResult.name }} /></span>
                   </div>
                   <ul className="space-y-1 text-forge-800 dark:text-forge-300 font-mono text-[11px] list-disc list-inside">
                     {parseResult.summary.map((line, i) => (

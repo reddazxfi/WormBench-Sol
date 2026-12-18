@@ -106,7 +106,7 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = React.m
           type="button"
           onClick={onResetCamera}
           title={__t("Reset camera framing")}
-          aria-label={`Reset camera framing (${zoomPct}%)`}
+          aria-label={__t("Reset camera framing ({pct}%)", { pct: zoomPct })}
           className="px-1.5 py-0.5 text-stone-800 hover:text-forge-600 dark:text-stone-200 dark:hover:text-forge-300 cursor-pointer"
         >
           {zoomPct}%

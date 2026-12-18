@@ -274,13 +274,13 @@ export default function App() {
     };
   }, []);
 
-  // Light mode default
+  // Dark mode default
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('wf_theme_v2');
       if (stored) return stored === 'dark';
     }
-    return false;
+    return true;
   });
 
   useEffect(() => {
@@ -925,7 +925,7 @@ export default function App() {
         const result = addWeaponToPack(packRef.current, incoming);
         setPack(result.pack);
         setActiveIndex(result.index);
-        showToast(`Added ${parsed.name || 'weapon'} to the bundle.`);
+        showToast(__t('Added {name} to the bundle.', { name: parsed.name || __t('weapon') }));
         return;
       }
       setPack((prevPack) => {
@@ -940,8 +940,10 @@ export default function App() {
       });
       showToast(
         parsed.useWepFile && parsed.wepFile
-          ? `Imported ${parsed.wepFileName || parsed.wepFile.name}; the bundle will use that .wep record.`
-          : `Imported ${parsed.name || 'weapon'} record into project.`,
+          ? __t('Imported {file}; the bundle will use that .wep record.', {
+              file: parsed.wepFileName || parsed.wepFile.name,
+            })
+          : __t('Imported {name} record into project.', { name: parsed.name || __t('weapon') }),
       );
     },
     [showToast],
@@ -1020,8 +1022,11 @@ export default function App() {
       const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
       showToast(
         notes.length > 0
-          ? `Opened ${imported.name || 'weapon'}: ${notes.slice(0, 3).join('; ')}`
-          : `Opened ${imported.name || 'weapon'} from .pxl library.`,
+          ? __t('Opened {name}: {notes}', {
+              name: imported.name || __t('weapon'),
+              notes: notes.slice(0, 3).join('; '),
+            })
+          : __t('Opened {name} from .pxl library.', { name: imported.name || __t('weapon') }),
       );
     },
     [handleApplyWepImport, showToast],
@@ -1041,8 +1046,11 @@ export default function App() {
       const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
       showToast(
         notes.length > 0
-          ? `Added ${imported.name || 'weapon'} to bundle: ${notes.slice(0, 2).join('; ')}`
-          : `Added ${imported.name || 'weapon'} to the bundle.`,
+          ? __t('Added {name} to bundle: {notes}', {
+              name: imported.name || __t('weapon'),
+              notes: notes.slice(0, 2).join('; '),
+            })
+          : __t('Added {name} to the bundle.', { name: imported.name || __t('weapon') }),
       );
     },
     [showToast],
@@ -1097,7 +1105,7 @@ export default function App() {
             ...new Set(
               checkLua(generateLuaCode(weapon))
                 .filter((finding) => finding.notGenerated)
-                .map((finding) => finding.name ?? `${finding.rule} at line ${finding.line}`),
+                .map((finding) => finding.name ?? __t('{rule} at line {line}', { rule: finding.rule, line: finding.line })),
             ),
           ],
         }))
@@ -1107,7 +1115,7 @@ export default function App() {
         .map((entry) => `${__t(entry.label)} (${entry.names.join(', ')})`)
         .join('; ');
       const namedMore =
-        unresolved.length > 3 ? ` and ${unresolved.length - 3} more weapon(s)` : '';
+        unresolved.length > 3 ? __t(' and {count} more weapon(s)', { count: unresolved.length - 3 }) : '';
       const blob = await exportPackZip(curPack);
       const modFolder = sanitizeModFolder(curPack.id);
       const fileName = `${modFolder}.zip`;
@@ -1120,7 +1128,10 @@ export default function App() {
           : 'mod.toml';
       const warning =
         unresolved.length > 0
-          ? `Carried code in ${named}${namedMore} reads names nothing declares: those hooks fail at load (Lua & Bundle Export).`
+          ? __t('Carried code in {named}{more} reads names nothing declares: those hooks fail at load (Lua & Bundle Export).', {
+              named,
+              more: namedMore,
+            })
           : undefined;
       setCopiedExportPath(false);
       setJustExported(true);
@@ -1131,7 +1142,7 @@ export default function App() {
       exportNoticeTimerRef.current = window.setTimeout(() => setExportNotice(null), 10000);
     } catch (err: any) {
       const message = err?.message || String(err);
-      alert(/^this bundle would not load/.test(message) ? message : `Export failed: ${message}`);
+      alert(/^this bundle would not load/.test(message) ? message : __t('Export failed: {message}', { message }));
     } finally {
       setIsExporting(false);
     }
@@ -1140,14 +1151,14 @@ export default function App() {
   const copyId = useCallback(() => {
     const id = (packRef.current.weapons[activeIndexRef.current] ?? packRef.current.weapons[0]).id;
     navigator.clipboard.writeText(id);
-    showToast(`Copied ${id} to clipboard.`);
+    showToast(__t('Copied {id} to clipboard.', { id }));
   }, [showToast]);
 
   const handleImportStageThemeFiles = useCallback(
     async (files: File[]) => {
       const added = await importStageThemeFiles(files);
       if (added.length === 0) {
-        showToast('No WA level.dir or PNG map found in dropped files.');
+        showToast(__t('No WA level.dir or PNG map found in dropped files.'));
         return;
       }
       setStageThemes((prev) => {
@@ -1155,7 +1166,7 @@ export default function App() {
         return [...prev.filter((t) => !ids.has(t.id)), ...added];
       });
       selectStageTheme(added[0].id);
-      showToast(`Loaded stage backdrop "${added[0].name}".`);
+      showToast(__t('Loaded stage backdrop "{name}".', { name: added[0].name }));
     },
     [selectStageTheme, showToast],
   );
@@ -1399,7 +1410,7 @@ export default function App() {
                   }`}
                 >
                   <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span>Bundle ({pack.weapons.length})</span>
+                  <span>{__t('Bundle ({count})', { count: pack.weapons.length })}</span>
                 </button>
               </div>
 
@@ -1522,8 +1533,8 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => dispatchWin({ type: 'SET_PIN_DOCK_OPEN', open: true })}
-                      title={`Expand pinned panels dock (${pinnedWindows.length})`}
-                      aria-label={`Expand pinned panels dock (${pinnedWindows.length})`}
+                      title={__t('Expand pinned panels dock ({count})', { count: pinnedWindows.length })}
+                      aria-label={__t('Expand pinned panels dock ({count})', { count: pinnedWindows.length })}
                       className="absolute right-0 top-1/2 z-30 flex h-24 w-7 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-l-xl border border-r-0 border-stone-300 bg-white/95 text-stone-800 shadow-xl transition-colors hover:border-forge-500 hover:bg-forge-600 hover:text-white dark:border-stone-600 dark:bg-stone-900/95 dark:text-stone-100 dark:hover:border-forge-400 dark:hover:bg-forge-500 cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -1784,7 +1795,7 @@ export default function App() {
           onLoadWaIcons={async (files) => {
             const loaded = await importLocalWaIcons(files);
             setWaIconMap((prev) => ({ ...prev, ...loaded }));
-            showToast(`Loaded ${Object.keys(loaded).length} local preview icon(s).`);
+            showToast(__t('Loaded {count} local preview icon(s).', { count: Object.keys(loaded).length }));
           }}
           waIconCount={Object.keys(waIconMap).length}
         />

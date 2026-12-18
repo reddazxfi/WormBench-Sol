@@ -173,7 +173,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
     try {
       await onImportFiles(Array.from(list));
     } catch (err) {
-      setError((err as Error).message || 'Failed to decode WA level or map.');
+      setError((err as Error).message || __t('Failed to decode WA level or map.'));
     } finally {
       setBusy(false);
     }
@@ -186,10 +186,10 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
       const entries = await browseDesktopWaLevelFolder();
       setDesktopLevels(entries);
       if (entries.length === 0) {
-        setError('No subfolders containing level.dir were found in the selected folder.');
+        setError(__t('No subfolders containing level.dir were found in the selected folder.'));
       }
     } catch (err) {
-      setError((err as Error).message || 'Could not scan desktop folder.');
+      setError((err as Error).message || __t('Could not scan desktop folder.'));
     } finally {
       setBusy(false);
     }
@@ -255,7 +255,7 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
           {/* Available Themes Grid */}
           <section className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Active &amp; Saved Themes ({themes.length})
+              {__t("Active & Saved Themes ({count})", { count: themes.length })}
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
               {themes.map((t) => {
@@ -297,8 +297,8 @@ export const StageThemeModal: React.FC<StageThemeModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(t.id)}
-                        title={`Remove saved theme ${t.name}`}
-                        aria-label={`Remove saved theme ${t.name}`}
+                        title={__t("Remove saved theme {name}", { name: t.name })}
+                        aria-label={__t("Remove saved theme {name}", { name: t.name })}
                         className="absolute bottom-2 right-2 rounded p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

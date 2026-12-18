@@ -44,6 +44,28 @@ function stepSheetFrame(
 }
 
 /**
+ * Computes the frame index when `playToCompletion` spreads a strip cleanly across
+ * the projectile's fuse duration (Dynamite style). Mirrors `wfws_sprite_builder.completion_frame`.
+ */
+export function completionFrame(
+  elapsedMs: number,
+  fuseMs: number,
+  numFrames: number,
+  pingpong?: boolean,
+): number {
+  if (numFrames <= 1 || fuseMs <= 0) return 0;
+  const t = Math.max(0, Math.min(1, elapsedMs / fuseMs));
+  if (pingpong) {
+    const span = 2 * numFrames - 2;
+    const i = Math.floor(t * span);
+    if (i >= span) return 0;
+    return i < numFrames ? i : span - i;
+  }
+  const frame = Math.floor(t * numFrames);
+  return frame >= numFrames ? numFrames - 1 : frame;
+}
+
+/**
  * Evaluates cumulative rotation, pingpong/loop sprite-sheet frame, horizontal
  * mirror, and `roam` tilt deterministically from tick `0..frameIdx`, matching
  * `HoldPreview.tsx` & `wfws_sprite_builder.lua`.
@@ -53,10 +75,11 @@ export function evaluateFlightSpritePose(
   frameIdx: number,
   roleCfg: Pick<
     FlightRoleArt,
-    'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror'
+    'anim' | 'frames' | 'pingpong' | 'playToCompletion' | 'animSpeed' | 'spinRate' | 'scale' | 'mirror'
   >,
   missileGlobal: Pick<MissileSpriteConfig, 'size' | 'angle' | 'offsetX' | 'offsetY' | 'roamTilt'>,
   isDigRole = false,
+  fuseMs = 0,
 ): EvaluatedFlightSpritePose {
   const anim: MissileAnimType = roleCfg.anim || 'rotation';
   const numFrames = Math.max(1, Math.round(roleCfg.frames || 1));
@@ -115,7 +138,11 @@ export function evaluateFlightSpritePose(
       }
     }
 
-    ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
+    if (roleCfg.playToCompletion && numFrames > 1 && fuseMs > 0) {
+      frame = completionFrame(i * 20, fuseMs, numFrames, roleCfg.pingpong);
+    } else {
+      ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
+    }
   }
 
   const lastVx = traj[limit]?.vx ?? 1;
@@ -155,9 +182,10 @@ export function evaluateStationaryFlightSpritePose(
   wormFacing: 1 | -1,
   roleCfg: Pick<
     FlightRoleArt,
-    'anim' | 'frames' | 'pingpong' | 'animSpeed' | 'scale' | 'mirror'
+    'anim' | 'frames' | 'pingpong' | 'playToCompletion' | 'animSpeed' | 'scale' | 'mirror'
   >,
   missileGlobal: Pick<MissileSpriteConfig, 'size' | 'angle' | 'offsetX' | 'offsetY' | 'roamTilt'>,
+  fuseMs = 0,
 ): EvaluatedFlightSpritePose {
   const anim: MissileAnimType = roleCfg.anim || 'rotation';
   const numFrames = Math.max(1, Math.round(roleCfg.frames || 1));
@@ -168,8 +196,12 @@ export function evaluateStationaryFlightSpritePose(
   let phase = 0;
   let frame = 0;
   const limit = Math.max(0, Math.floor(tick));
-  for (let i = 0; i <= limit; i += 1) {
-    ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
+  if (roleCfg.playToCompletion && numFrames > 1 && fuseMs > 0) {
+    frame = completionFrame(limit * 20, fuseMs, numFrames, roleCfg.pingpong);
+  } else {
+    for (let i = 0; i <= limit; i += 1) {
+      ({ phase, frame } = stepSheetFrame(phase, numFrames, userAnimSpeed, roleCfg.pingpong));
+    }
   }
 
   const facing: 1 | -1 = mirrorOn && wormFacing < 0 ? -1 : 1;

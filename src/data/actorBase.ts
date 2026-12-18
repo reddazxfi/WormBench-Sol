@@ -117,6 +117,8 @@ export const DEFAULT_ACTOR_ART: ActorArtConfig = {
   tiltUp: 25,
   tiltDown: 25,
   tiltRest: 90,
+  offsetX: 0,
+  offsetY: 0,
   states: {},
 };
 
@@ -146,7 +148,7 @@ export const ACTOR_MAP_FACINGS: ActorMapFacing[] = ['auto', 'left', 'right'];
 export const ACTOR_MAP_CLEAR_WITH: string[] = ['', 'bees', 'sentries', 'mines', 'drums', 'magnets'];
 
 export const DEFAULT_ACTOR_MAP_PLACEMENT: ActorMapPlacementConfig = {
-  enabled: false,
+  enabled: true,
   kindId: '',
   label: '',
   category: 'Actors',
@@ -623,6 +625,8 @@ export function mergeActorArtConfig(raw?: Partial<ActorArtConfig> | null): Actor
     tiltUp: clampNum(Number(s.tiltUp ?? DEFAULT_ACTOR_ART.tiltUp), 0, 90),
     tiltDown: clampNum(Number(s.tiltDown ?? DEFAULT_ACTOR_ART.tiltDown), 0, 90),
     tiltRest: clampNum(Number(s.tiltRest ?? DEFAULT_ACTOR_ART.tiltRest), 0, 180),
+    offsetX: clampNum(Number(s.offsetX ?? DEFAULT_ACTOR_ART.offsetX), -120, 120),
+    offsetY: clampNum(Number(s.offsetY ?? DEFAULT_ACTOR_ART.offsetY), -120, 120),
     states,
   };
 }
@@ -679,7 +683,7 @@ export function mergeActorMapConfig(
   const clearWithRaw = typeof s.clearWith === 'string' ? s.clearWith.trim().toLowerCase() : '';
   const clearWith = ACTOR_MAP_CLEAR_WITH.includes(clearWithRaw) ? clearWithRaw : '';
   return {
-    enabled: s.enabled === true,
+    enabled: s.enabled === undefined ? DEFAULT_ACTOR_MAP_PLACEMENT.enabled : s.enabled === true,
     kindId,
     label,
     category: category || DEFAULT_ACTOR_MAP_PLACEMENT.category,
@@ -714,6 +718,8 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
   const src: Partial<ActorBaseConfig> = raw ?? {};
   const physics = normalizePhysics(src.physics);
   const bodyShape = normalizeBodyShape(src.bodyShape);
+  const spriteMode = src.spriteMode === 'none' ? 'none' : 'custom';
+  const origin = src.origin === 'center' ? 'center' : 'bottom';
   const stampAllowed = bodyShapeAllowsStampMask(bodyShape);
   const hitsSrc = src.hits ?? DEFAULT_ACTOR_HITS;
   const hitBySrc = src.hitBy ?? DEFAULT_ACTOR_HIT_BY;
@@ -723,11 +729,11 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
     ...DEFAULT_ACTOR_BASE,
     ...src,
     enabled: src.enabled === true,
-    spriteMode: src.spriteMode === 'none' ? 'none' : 'custom',
+    spriteMode,
     spriteFrames: clampInt(Number(src.spriteFrames ?? DEFAULT_ACTOR_BASE.spriteFrames), 1, 256),
     spriteFps: clampInt(Number(src.spriteFps ?? DEFAULT_ACTOR_BASE.spriteFps), 1, 50),
     loop: src.loop ?? DEFAULT_ACTOR_BASE.loop,
-    origin: src.origin === 'center' ? 'center' : 'bottom',
+    origin,
     scale: clampNum(Number(src.scale ?? DEFAULT_ACTOR_BASE.scale), 0.1, 8),
     teamColorMod: src.teamColorMod ?? DEFAULT_ACTOR_BASE.teamColorMod,
     physics,

@@ -3132,6 +3132,8 @@ export async function readBundleFeatures(args: {
           tiltUp: num(artTbl.tilt_up) ?? DEFAULT_ACTOR_ART.tiltUp,
           tiltDown: num(artTbl.tilt_down) ?? DEFAULT_ACTOR_ART.tiltDown,
           tiltRest: num(artTbl.tilt_rest) ?? DEFAULT_ACTOR_ART.tiltRest,
+          offsetX: num(artTbl.offset_x) ?? DEFAULT_ACTOR_ART.offsetX,
+          offsetY: num(artTbl.offset_y) ?? DEFAULT_ACTOR_ART.offsetY,
           states: artStates,
         })
       : undefined;

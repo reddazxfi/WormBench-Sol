@@ -872,6 +872,9 @@ export interface ActorArtConfig {
   tiltUp: number;
   tiltDown: number;
   tiltRest: number;
+  /** Sprite-only draw offset in pixels, before any bottom-origin lift. */
+  offsetX: number;
+  offsetY: number;
   states: Partial<Record<ActorStateKey, ActorArtStateSpec>>;
 }
 

@@ -699,6 +699,27 @@ Deterministic 50 Hz `wa.draw.brush` particle runtime for projectile trails and b
 - **Direct trigger**: `trail.trigger(target, worm, opts)` calls `M.burst` for a pool or `target(mx, my, deg, worm, facing)` for a callback function (for example `fx.burst` from `wf.sdk` `wf-lib/effects/px_effects`).
 - **Passive shot listeners**: `trail.on_fire(target, { weapon, msg = "fire" | "release" | "space", count, forward, side, lift, spread, speed, angle_offset, aim_clamp })` observes `FIRE_WEAPON`, `WEAPON_RELEASED`, or rising-edge `keys().space` without claiming `on_fire`. `trail.off_fire(handle)` detaches a listener.
 
+## `wf-lib/map_actor` (1.3.0+)
+
+Shared map placement lifecycle for WFWS actor add-ons: reads `wa.map.objects(kind)`
+once at install, filters object clearers through `wf-lib/map_clear`, resolves the
+standard `health`, `team` and `facing` fields (a missing colour team logs once and
+falls back to Neutral), and spawns each placed object exactly at its map coordinate
+at the first turn start through the caller's `spawn(inst)` factory.
+
+```lua
+local map_actor = require("wf-lib/map_actor")
+map_actor.install{
+  kind = "my.pack.turret",
+  label = "Turret",
+  clear_with = "sentries",
+  default_health = 100,
+  default_team = "Neutral",
+  default_facing = "auto",
+  spawn = function(inst) return actor.spawn(ACTOR, { map = true, x = inst.x, y = inst.y }) end,
+}
+```
+
 ## 1.2.1 Notes
 
 - `wfws_airstrike`, `wfws_firing` (charging orbs, orbiting motes, and tip flares), and `wfws_sprite_builder` (held art and batched swing echoes) now draw through `wa.draw.brush` (`:box` / `:boxes`).

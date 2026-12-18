@@ -34,13 +34,7 @@ SDK_DIR = os.path.join(
     'lib',
 )
 ACTOR_LUA = os.path.join(SDK_DIR, 'wfws_actor.lua')
-MAP_ACTOR_LUA = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'spec',
-    'lua_sdk',
-    'wf_sdk',
-    'map_actor.lua',
-)
+MAP_ACTOR_LUA = os.path.join(SDK_DIR, 'map_actor.lua')
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
@@ -635,6 +629,81 @@ check(
     'custom sprite with art.rot="roam" clears native spawn sprite',
     custom_fly_a.spawn_sprite is False,
     repr(custom_fly_a.spawn_sprite),
+)
+
+# Sprite offsets apply in Lua draw mode, additive to the bottom-origin lift.
+BRUSH_QUADS.clear()
+offset_center_spec = actor.extend('drone', to_lua({
+    'speed': 0,
+    'standoff': 0,
+    'sprite': 'sprites/custom/offset_center.png',
+    'origin': 'center',
+    'art': {'rot': 'upright', 'offset_x': 5, 'offset_y': -7},
+}))
+offset_center_a = actor.spawn(offset_center_spec, to_lua({'x': 150.0, 'y': 200.0, 'worm': WORMS[0]}))
+step_actor(offset_center_a, integrate=False)
+center_quads = [q for q in BRUSH_QUADS if q[0] == 'sprites/custom/offset_center.png']
+check(
+    'center-origin sprite offset draws the base sprite at x+ox, y+oy via Lua draw',
+    offset_center_a.spawn_sprite is False
+    and len(center_quads) == 1
+    and abs(float(center_quads[0][1][0]) - 155.0) < 0.01
+    and abs(float(center_quads[0][1][1]) - 193.0) < 0.01,
+    repr(center_quads),
+)
+BRUSH_QUADS.clear()
+offset_bottom_spec = actor.extend('drone', to_lua({
+    'speed': 0,
+    'standoff': 0,
+    'sprite': 'sprites/custom/offset_bottom.png',
+    'origin': 'bottom',
+    'art': {'rot': 'upright', 'offset_x': 4, 'offset_y': 3},
+}))
+offset_bottom_a = actor.spawn(offset_bottom_spec, to_lua({'x': 150.0, 'y': 200.0, 'worm': WORMS[0]}))
+step_actor(offset_bottom_a, integrate=False)
+bottom_quads = [q for q in BRUSH_QUADS if q[0] == 'sprites/custom/offset_bottom.png']
+check(
+    'bottom-origin custom sprite adds its half-height lift and the X/Y offset',
+    len(bottom_quads) == 1
+    and abs(float(bottom_quads[0][1][0]) - 154.0) < 0.01
+    and abs(float(bottom_quads[0][1][1]) - 183.0) < 0.01,
+    repr(bottom_quads),
+)
+offset_center_a.remove(offset_center_a)
+offset_bottom_a.remove(offset_bottom_a)
+BRUSH_QUADS.clear()
+
+# Native custom actor sprites must loop by default even when cfg.loop is omitted,
+# matching the engine spawn flag that advances ACTOR_DELTA.
+native_anim_spec = actor.extend('walker', to_lua({
+    'sprite': 'sprites/custom/ram_actor.png',
+    'frames': 8,
+    'fps': 15,
+    'origin': 'bottom',
+    'ai': {'mode': 'none'},
+}))
+native_anim_a = actor.spawn(native_anim_spec, to_lua({'x': 150.0, 'y': 200.0, 'worm': WORMS[0]}))
+check(
+    'native custom actor sprite forwards loop=true by default, frames, fps, and bottom origin',
+    native_anim_a.spawn_sprite == 'sprites/custom/ram_actor.png'
+    and native_anim_a.raw_spec['loop'] is True
+    and int(native_anim_a.raw_spec['frames']) == 8
+    and int(native_anim_a.raw_spec['fps']) == 15
+    and native_anim_a.raw_spec['origin'] == 'bottom',
+    repr({
+        'sprite': native_anim_a.spawn_sprite,
+        'loop': native_anim_a.raw_spec['loop'],
+        'frames': native_anim_a.raw_spec['frames'],
+        'fps': native_anim_a.raw_spec['fps'],
+        'origin': native_anim_a.raw_spec['origin'],
+    }),
+)
+native_anim_off_spec = actor.extend(native_anim_spec, to_lua({'loop': False}))
+native_anim_off = actor.spawn(native_anim_off_spec, to_lua({'x': 150.0, 'y': 200.0, 'worm': WORMS[0]}))
+check(
+    'native custom actor sprite forwards explicit loop=false',
+    native_anim_off.raw_spec['loop'] is False,
+    repr(native_anim_off.raw_spec['loop']),
 )
 
 # Native wa_sprite guard facing=+1 -> negative width (flips left-facing worm sprite to right), oy=0 (draw y == a.y)

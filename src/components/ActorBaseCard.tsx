@@ -479,6 +479,42 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange }) => {
                 unit: 'x',
               })}
 
+              <div>
+                <TooltipLabel
+                  label={__t('Sprite Offset X')}
+                  code="art.offset_x"
+                  desc={__t('Horizontal visual offset of the actor sprite in pixels.')}
+                  htmlFor="actor-sprite-offset-x"
+                />
+                <UnitNumberInput
+                  id="actor-sprite-offset-x"
+                  min={-120}
+                  max={120}
+                  step={1}
+                  unit="px"
+                  value={artCfg.offsetX}
+                  onChange={(e) => updateArt({ offsetX: Number(e.target.value) })}
+                />
+              </div>
+
+              <div>
+                <TooltipLabel
+                  label={__t('Sprite Offset Y')}
+                  code="art.offset_y"
+                  desc={__t('Vertical visual offset of the actor sprite in pixels (negative is up).')}
+                  htmlFor="actor-sprite-offset-y"
+                />
+                <UnitNumberInput
+                  id="actor-sprite-offset-y"
+                  min={-120}
+                  max={120}
+                  step={1}
+                  unit="px"
+                  value={artCfg.offsetY}
+                  onChange={(e) => updateArt({ offsetY: Number(e.target.value) })}
+                />
+              </div>
+
               <div className="flex items-end pb-1.5">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                   <input

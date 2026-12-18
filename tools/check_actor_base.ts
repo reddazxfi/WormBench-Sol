@@ -12,6 +12,7 @@ import {
   actorMapDefaultHealth,
   actorMapKindId,
   actorMapPlacementActive,
+  mergeActorArtConfig,
   mergeActorBaseConfig,
   mergeActorMapConfig,
   supportsActorBase,
@@ -107,6 +108,50 @@ check(
   JSON.stringify(spriteStamped),
 );
 
+const groundedCenter = mergeActorBaseConfig({
+  ...DEFAULT_ACTOR_BASE,
+  enabled: true,
+  physics: 'gravity',
+  spriteMode: 'custom',
+  bodyShape: 'worm',
+  origin: 'center',
+});
+const flyingCenter = mergeActorBaseConfig({
+  ...DEFAULT_ACTOR_BASE,
+  enabled: true,
+  physics: 'flying',
+  spriteMode: 'custom',
+  origin: 'center',
+});
+const customDrawCenter = mergeActorBaseConfig({
+  ...DEFAULT_ACTOR_BASE,
+  enabled: true,
+  physics: 'gravity',
+  spriteMode: 'none',
+  bodyShape: 'worm',
+  origin: 'center',
+});
+check(
+  'mergeActorBaseConfig preserves explicit center origin for every actor kind',
+  groundedCenter.origin === 'center' &&
+    flyingCenter.origin === 'center' &&
+    customDrawCenter.origin === 'center',
+  JSON.stringify({
+    grounded: groundedCenter.origin,
+    flying: flyingCenter.origin,
+    customDraw: customDrawCenter.origin,
+  }),
+);
+const offsetArt = mergeActorArtConfig({ offsetX: 5, offsetY: -7 });
+check(
+  'mergeActorArtConfig keeps sprite X/Y offsets and clamps them',
+  offsetArt.offsetX === 5 &&
+    offsetArt.offsetY === -7 &&
+    mergeActorArtConfig({ offsetX: 999, offsetY: -999 }).offsetX === 120 &&
+    mergeActorArtConfig({ offsetX: 999, offsetY: -999 }).offsetY === -120,
+  JSON.stringify(offsetArt),
+);
+
 // 2. Workbench panel hiding in Actor Mode
 const actorProj = makeBase({
   actorBase: mergeActorBaseConfig({ ...DEFAULT_ACTOR_BASE, enabled: true }),
@@ -177,6 +222,7 @@ check(
     lua.includes('local ACTOR = {') &&
       lua.includes('local actor = require("wf-lib/wfws_actor")') &&
       lua.includes('actor.spawn(ACTOR, ev)') &&
+      lua.includes('loop = true') &&
       lua.includes('team_tint = true') &&
       lua.includes('planter_ignore = true') &&
       lua.includes('sleep_idle = true') &&
@@ -346,6 +392,8 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
       art: {
         ...(preset.art!),
         turnRate: isWalk ? 1.0 : 0.25,
+        offsetX: isWalk ? 4 : -3,
+        offsetY: isWalk ? -6 : 2,
       },
       sounds: {
         detect: isWalk ? 12 : 42,
@@ -378,6 +426,8 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
           lua.includes('jump_angle_deg = 25') &&
           lua.includes('jump_speed = 6'))) &&
       (isWalk || lua.includes('turn_rate = 0.25')) &&
+      lua.includes(`offset_x = ${isWalk ? 4 : -3}`) &&
+      lua.includes(`offset_y = ${isWalk ? -6 : 2}`) &&
       (!isWalk || lua.includes('actor.register_assets(ACTOR)')) &&
       lua.includes('detect =') &&
       lua.includes('chase =') &&
@@ -404,6 +454,8 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
         (isWalk ? ab.ai?.rightBias === 70 : ab.ai?.upWeight === 0.72) &&
         ab.art?.rot === (isWalk ? 'upright' : 'roam') &&
         Math.abs((ab.art?.turnRate ?? 1) - (isWalk ? 1 : 0.25)) < 0.01 &&
+        ab.art?.offsetX === (isWalk ? 4 : -3) &&
+        ab.art?.offsetY === (isWalk ? -6 : 2) &&
         (isWalk
           ? ab.art?.states.walk?.sprite === 'wwalk' &&
             ab.ai?.stepHeight === 4 &&
@@ -499,9 +551,13 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     facing: 'up' as never,
     clearWith: 'dragons' as never,
   });
+  const defaultMap = mergeActorMapConfig();
+  const explicitOffMap = mergeActorMapConfig({ enabled: false });
   check(
-    'mergeActorMapConfig validates team/facing/clearWith and clamps health, while null keeps Actor Base HP',
-    mergedMap.team === 'Red' &&
+    'mergeActorMapConfig defaults placement on, preserves explicit off, validates fields, and keeps null health',
+    defaultMap.enabled === true &&
+      explicitOffMap.enabled === false &&
+      mergedMap.team === 'Red' &&
       mergedMap.facing === 'left' &&
       mergedMap.clearWith === 'sentries' &&
       mergedMap.health === null &&
@@ -509,7 +565,7 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
       coercedMap.facing === 'auto' &&
       coercedMap.clearWith === '' &&
       coercedMap.health === 10000,
-    JSON.stringify({ mergedMap, coercedMap }),
+    JSON.stringify({ defaultMap, explicitOffMap, mergedMap, coercedMap }),
   );
 
   const mapUnit = makeBase({
@@ -658,9 +714,12 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
   const offFiles = await emitPackFiles(singleWeaponPack(offMapUnit), {});
   const keyList = (files: Map<string, string | Uint8Array>) => [...files.keys()].sort().join(',');
   check(
-    'disabled map placement leaves the manifest, feature list, files, and Lua unchanged',
-    offToml === plainToml &&
-      keyList(offFiles) === keyList(plainFiles) &&
+    'Actor Base exports map placement by default while an explicit off keeps the manifest and files map-free',
+    actorMapPlacementActive(baseMapUnit) &&
+      !actorMapPlacementActive(offMapUnit) &&
+      plainToml.includes('[[components.map_objects]]') &&
+      plainToml.includes('weapons/map_off_map.lua') &&
+      keyList(offFiles) !== keyList(plainFiles) &&
       offFiles.get('map_off/weapons/map_off.lua') === plainFiles.get('map_off/weapons/map_off.lua') &&
       !offToml.includes('[[components.map_objects]]') &&
       !offToml.includes('weapons/map_off_map.lua') &&

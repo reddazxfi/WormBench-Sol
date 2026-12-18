@@ -342,6 +342,8 @@ local function normalize_art_state(entry, fallback)
       scale = tonumber(entry.scale) or fallback.scale or 1,
       width = tonumber(entry.width),
       height = tonumber(entry.height),
+      offset_x = tonumber(entry.offset_x),
+      offset_y = tonumber(entry.offset_y),
       loop = entry.loop,
     }
   end
@@ -354,6 +356,7 @@ local function art_uses_lua_draw(spec)
   if type(art.states) == "table" and next(art.states) ~= nil then return true end
   if art.rot and art.rot ~= "upright" then return true end
   if art.turn_rate ~= nil and (tonumber(art.turn_rate) or 1.0) < 0.999 then return true end
+  if (tonumber(art.offset_x) or 0) ~= 0 or (tonumber(art.offset_y) or 0) ~= 0 then return true end
   return false
 end
 
@@ -443,9 +446,10 @@ local function ensure_draw_hook()
             elseif da.rot == "direction" and facing < 0 then
               drawn_deg = 180 - drawn_deg
             end
+            local ox = tonumber(ast.offset_x or da.offset_x) or 0
             local oy = tonumber(ast.offset_y or da.offset_y) or 0
-            if oy == 0 and da.origin == "bottom" and not is_stock_sprite_name(ast.sprite) then
-              oy = -(bh * 0.5)
+            if da.origin == "bottom" and not is_stock_sprite_name(ast.sprite) then
+              oy = oy - bh * 0.5
             end
             local ax, ay = a.x or 0, a.y or 0
             local raw_x, raw_y = st.last_frame_x, st.last_frame_y
@@ -462,7 +466,7 @@ local function ensure_draw_hook()
               draw_x = px + (raw_x - px) * frac
               draw_y = py + (raw_y - py) * frac
             end
-            brush:box(draw_x, draw_y + oy, bw * draw_sign, bh, drawn_deg * DEG_TO_RAD, frame, col)
+            brush:box(draw_x + ox, draw_y + oy, bw * draw_sign, bh, drawn_deg * DEG_TO_RAD, frame, col)
           end
         end
       end
@@ -1480,6 +1484,7 @@ function M.spawn(spec, ev)
       tilt_down = tonumber(cfg.art.tilt_down) or 25,
       origin = cfg.origin or "center",
       faces_left = cfg.art.faces_left,
+      offset_x = tonumber(cfg.art.offset_x),
       offset_y = tonumber(cfg.art.offset_y),
       states = mapped_states,
       fallback = base_fb,
@@ -1552,7 +1557,7 @@ function M.spawn(spec, ev)
     sprite = spawn_sprite,
     frames = cfg.frames,
     fps = cfg.fps,
-    loop = cfg.loop,
+    loop = cfg.loop ~= false,
     origin = cfg.origin or "center",
     gravity = cfg.gravity ~= nil and cfg.gravity or 1,
     persist = cfg.persist == true,

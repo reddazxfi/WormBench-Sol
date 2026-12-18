@@ -1655,13 +1655,15 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
 
             const dw = strip.cellW * scale;
             const dh = strip.cellH * scale;
-            const oy = cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0;
+            const oy =
+              actorArt.offsetY +
+              (cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0);
             const sx = strip.orientation === 'horizontal' ? frame * strip.cellW : 0;
             const sy = strip.orientation === 'vertical' ? frame * strip.cellH : 0;
 
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            ctx.translate(s.x, s.y + oy);
+            ctx.translate(s.x + actorArt.offsetX, s.y + oy);
             if (drawnDeg !== 0) ctx.rotate((drawnDeg * Math.PI) / 180);
             ctx.scale(drawSign, 1);
             ctx.drawImage(srcSheet, sx, sy, strip.cellW, strip.cellH, -dw / 2, -dh / 2, dw, dh);

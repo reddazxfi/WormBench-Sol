@@ -1971,7 +1971,12 @@ function emitActorBaseConfigTable(
   const snd = cfg.sounds ? mergeActorSoundsConfig(cfg.sounds) : null;
   const hasArtStates = !!art && Object.keys(art.states).length > 0;
   const usesArtBlock =
-    !!art && (hasArtStates || art.rot !== 'upright' || art.turnRate < 0.999);
+    !!art &&
+    (hasArtStates ||
+      art.rot !== 'upright' ||
+      art.turnRate < 0.999 ||
+      art.offsetX !== 0 ||
+      art.offsetY !== 0);
   const usesSoundsBlock =
     !!snd &&
     (snd.detect !== undefined ||
@@ -2000,7 +2005,7 @@ function emitActorBaseConfigTable(
   }
   lines.push(`      origin = ${luaQuote(cfg.origin)},`);
   if (cfg.scale !== 1) lines.push(`      scale = ${formatNumber(cfg.scale)},`);
-  if (!cfg.loop) lines.push('      loop = false,');
+  lines.push(`      loop = ${cfg.loop ? 'true' : 'false'},`);
   if (cfg.teamColorMod) lines.push('      team_tint = true,');
   lines.push(`      physics = ${luaQuote(cfg.physics)},`);
   lines.push(`      gravity = ${formatNumber(cfg.gravity)},`);
@@ -2166,6 +2171,8 @@ function emitActorBaseConfigTable(
       }
       lines.push('        },');
     }
+    if (art.offsetX !== 0) lines.push(`        offset_x = ${formatNumber(art.offsetX)},`);
+    if (art.offsetY !== 0) lines.push(`        offset_y = ${formatNumber(art.offsetY)},`);
     lines.push('      },');
   }
   if (usesSoundsBlock && snd) {

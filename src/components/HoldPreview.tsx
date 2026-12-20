@@ -39,6 +39,8 @@ import { FlightTrailModal } from './FlightTrailModal';
 import { CloseInFlightPreview } from './FlightCloseInPreview';
 import { MuzzleFlashModal } from './MuzzleFlashModal';
 import { WormSpritesPanel } from './WormSpritesPanel';
+import { SpriteHoldGizmo } from './simple/SpriteHoldGizmo';
+import { SpriteFlightGizmo } from './simple/SpriteFlightGizmo';
 import {
   mergeMuzzleFlashConfig,
   muzzleFlashActive,
@@ -80,6 +82,9 @@ import {
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import {
   evalThrownFireSequence,
+  holdPutAwayPose,
+  pickStripFrame,
+  putAwayStripFrame,
   thrownSequenceTotalTicks,
 } from '../utils/thrownFireAnim';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
@@ -146,6 +151,7 @@ import {
   Sparkles,
   Crosshair,
   ChevronDown,
+  FlipHorizontal2,
 } from 'lucide-react';
 import { t as __t, tc as __tc, count, Rich, useLocale } from '../i18n';
 
@@ -534,6 +540,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
 
   const aimImgRef = useRef<HTMLImageElement | null>(null);
   const wormThrowImgRef = useRef<HTMLImageElement | null>(null);
+  const wormThrowBackImgRef = useRef<HTMLImageElement | null>(null);
   const handMidImgRef = useRef<HTMLImageElement | null>(null);
   const handLowerImgRef = useRef<HTMLImageElement | null>(null);
   const handUpperImgRef = useRef<HTMLImageElement | null>(null);
@@ -1466,6 +1473,12 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       throwImg.src = throwUrl;
       wormThrowImgRef.current = throwImg;
     }
+    const throwBackUrl = stockSpritePreviewFor('wthrbak')?.url;
+    if (throwBackUrl) {
+      const throwBackImg = new Image();
+      throwBackImg.src = throwBackUrl;
+      wormThrowBackImgRef.current = throwBackImg;
+    }
 
     const handMid = new Image();
     handMid.onload = checkAllLoaded;
@@ -1761,14 +1774,9 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       aimT = Math.max(0, Math.min(1, 0.5 + thrownSeq.aimDeg / 180));
       putAwayShrink = thrownSeq.putAwayShrink;
     } else if (putAwayCounter !== null) {
-      const tPut = 1.0 - (putAwayCounter / 20.0);
-      if (tPut < 0.5) {
-        aimT = aimT + (0.5 - aimT) * (tPut * 2.0);
-        putAwayShrink = 1.0;
-      } else {
-        aimT = 0.5 + (0.2 - 0.5) * ((tPut - 0.5) * 2.0);
-        putAwayShrink = Math.max(0, 1.0 - (tPut - 0.5) * 2.0);
-      }
+      const put = holdPutAwayPose(aimT, putAwayCounter);
+      aimT = put.aimT;
+      putAwayShrink = put.scale;
     }
 
     // The layer's aim clamp (`aim_clamp`): the pose stops that many degrees
@@ -1805,16 +1813,30 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     const customWormImg =
       customWormAsset?.preview ? wormPoseImgsRef.current[customPoseKey] : undefined;
 
-    if (customWormImg && customWormImg.complete && customWormImg.naturalWidth > 0 && customWormAsset) {
+    const throwBackImg = wormThrowBackImgRef.current;
+    if (
+      thrownSeq?.phase === 'throw_back' &&
+      throwBackImg &&
+      throwBackImg.complete &&
+      throwBackImg.naturalHeight >= 60
+    ) {
+      const tbFrames = Math.max(1, Math.floor(throwBackImg.naturalHeight / 60));
+      const sy = pickStripFrame(thrownSeq.throwBackTick, tbFrames) * 60;
+      offCtx.save();
+      offCtx.translate(CELL_OFF + CELL, CELL_OFF);
+      offCtx.scale(-1, 1);
+      offCtx.drawImage(throwBackImg, 0, sy, 60, 60, 0, 0, 60, 60);
+      offCtx.restore();
+    } else if (customWormImg && customWormImg.complete && customWormImg.naturalWidth > 0 && customWormAsset) {
       const wf = Math.max(1, Math.round(customWormAsset.frames ?? 32));
       const cellW = customWormImg.naturalWidth;
       const cellH = Math.max(1, Math.floor(customWormImg.naturalHeight / wf));
       let frameIdx: number;
       if (customPoseKey === 'wthrow' && thrownSeq?.phase === 'pick') {
-        frameIdx = Math.min(wf - 1, Math.max(0, Math.floor(thrownSeq.pickProgress * (wf - 1))));
+        frameIdx = pickStripFrame(thrownSeq.pickTick, wf);
       } else if (customPoseKey === 'wthrow') {
-        const tPut = putAwayCounter !== null ? 1.0 - putAwayCounter / 20.0 : 0;
-        frameIdx = Math.min(wf - 1, Math.max(0, Math.round((1 - tPut) * (wf - 1))));
+        const elapsedPutTicks = putAwayCounter !== null ? Math.max(0, 20 - putAwayCounter) : 0;
+        frameIdx = putAwayStripFrame(elapsedPutTicks, wf);
       } else if (customPoseKey === 'weaponlnk' && project.wormSprites?.animate) {
         frameIdx = Math.floor(wormAnimTick / 2) % wf;
       } else {
@@ -3987,9 +4009,161 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
             ) : (
               <>
 
-        {/* Aim clamp sits at the very top: it is a general hold setting shared
-            by the aim, buffer and firing roles, not part of the hand or weapon
-            placement columns. */}
+        {/* Aim / Firing builder tabs. */}
+        <div
+          className="mb-3 inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-100/90 p-0.5 dark:border-stone-700 dark:bg-stone-950/60"
+          role="tablist"
+          aria-label={__t("Held art builder")}
+        >
+          {(
+            [
+              { id: 'aim' as const, label: 'Aim & Swing', hint: 'The held weapon, its offset, the hand and the Space clip' },
+              ...(showBufferTab
+                ? [
+                    {
+                      id: 'buffer' as const,
+                      label: 'While Buffering',
+                      hint: 'Charge / wind-up sprite played during initial buffer before beam or sequenced shot release',
+                    },
+                  ]
+                : []),
+              { id: 'firing' as const, label: 'Firing Frames', hint: "WA's 0x6A/0x6B frames & beam/burst firing strip" },
+            ]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={aimTab === tab.id}
+              aria-controls={`hold-tab-${tab.id}`}
+              id={`hold-tab-${tab.id}-button`}
+              title={__t(tab.hint)}
+              onClick={() => setAimTab(tab.id)}
+              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                aimTab === tab.id
+                  ? 'bg-white text-stone-900 font-semibold shadow-xs ring-1 ring-forge-500/35 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+              }`}
+            >
+              {__t(tab.label)}
+              {tab.id === 'buffer' && hold.bufferFile ? (
+                <span className="ml-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                  · {bufferStripFrames}f
+                </span>
+              ) : null}
+              {tab.id === 'firing' && (hold.flashFile || muzzleEnabled) ? (
+                <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">
+                  {hold.flashFile ? `· ${fireStripFrames}f` : ''}
+                  {muzzleEnabled ? ' · fx' : ''}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+
+        {/* Quick sheet bar + direct drag/rotate/resize canvas editor */}
+        <div className="mb-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200/80 bg-stone-50/70 px-3 py-2 dark:border-stone-800 dark:bg-stone-950/40">
+            <button
+              type="button"
+              onClick={() =>
+                (aimTab === 'firing'
+                  ? flashFileInputRef
+                  : aimTab === 'buffer'
+                    ? bufferFileInputRef
+                    : fileInputRef
+                ).current?.click()
+              }
+              className="flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 shadow-2xs transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5 text-forge-600 dark:text-forge-400" />
+              {aimTab === 'firing'
+                ? hold.flashFile
+                  ? __t('Change PNG')
+                  : __t('Upload PNG')
+                : aimTab === 'buffer'
+                  ? hold.bufferFile
+                    ? __t('Change PNG')
+                    : __t('Upload PNG')
+                  : hold.sheetFile
+                    ? __t('Change PNG Sheet')
+                    : __t('Upload PNG')}
+            </button>
+            <SpritePickButton
+              accept="image"
+              label={
+                aimTab === 'firing'
+                  ? __t('Pick Firing Sheet')
+                  : aimTab === 'buffer'
+                    ? __t('Pick Buffer Sheet')
+                    : __t('Pick Hold Sheet')
+              }
+              onPick={(file, framesHint) =>
+                aimTab === 'firing'
+                  ? void applyFlashFile(file, framesHint)
+                  : aimTab === 'buffer'
+                    ? void applyBufferFile(file, framesHint)
+                    : void applyHoldSheetFile(file, framesHint)
+              }
+            />
+            {aimTab === 'firing' && hold.flashPreview && (
+              <button
+                type="button"
+                onClick={removeFlash}
+                className="text-xs font-medium text-rose-500 hover:text-rose-600 cursor-pointer"
+              >
+                {__t('Remove')}
+              </button>
+            )}
+            {aimTab === 'buffer' && hold.bufferPreview && (
+              <button
+                type="button"
+                onClick={removeBuffer}
+                className="text-xs font-medium text-rose-500 hover:text-rose-600 cursor-pointer"
+              >
+                {__t('Remove')}
+              </button>
+            )}
+            {aimTab === 'aim' && hold.sheetPreview && (
+              <button
+                type="button"
+                onClick={removeCustomSheet}
+                className="text-xs font-medium text-rose-500 hover:text-rose-600 cursor-pointer"
+              >
+                {__t('Remove')}
+              </button>
+            )}
+          </div>
+
+          <SpriteHoldGizmo
+            hold={hold}
+            basedOn={project.based_on}
+            role={aimTab}
+            onChangeHold={updateHold}
+          />
+        </div>
+
+        {/* Fine-tune dropdown for people who want to nitpick exact hand/placement/swing values */}
+        <details
+          open={!hidePreview}
+          className="group rounded-xl border border-stone-200/90 bg-stone-50/40 dark:border-stone-800 dark:bg-stone-950/30"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-stone-800 transition-colors hover:text-forge-700 dark:text-stone-200 dark:hover:text-forge-300">
+            <span>{__t('Fine-Tune Hold Settings (Hand, Animation, Exact Coordinates)')}</span>
+            <span className="flex items-center gap-2 font-mono text-[11px] font-normal text-stone-500 dark:text-stone-400">
+              <span>
+                {aimTab === 'firing'
+                  ? `${hold.fireWeapRotation ?? hold.weapRotation ?? 0}° · ${(hold.fireScale ?? hold.scale ?? 1).toFixed(2)}x`
+                  : aimTab === 'buffer'
+                    ? `${hold.bufferWeapRotation ?? hold.weapRotation ?? 0}° · ${(hold.bufferScale ?? hold.scale ?? 1).toFixed(2)}x`
+                    : `${hold.weapRotation ?? 0}° · ${(hold.scale ?? 1).toFixed(2)}x`}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+            </span>
+          </summary>
+          <div className="border-t border-stone-200/80 p-3.5 dark:border-stone-800">
+
+        {/* Aim clamp sits at the top of fine-tune settings: shared by aim, buffer and firing roles. */}
         <div className="mb-4 space-y-1.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-800/30">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
@@ -4049,59 +4223,6 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               </div>
             </>
           )}
-        </div>
-
-        {/* Aim / Firing builder tabs. The canvas below is shared: it shows the
-            held art while aiming and the firing sheet on Test fire. */}
-        <div
-          className="mb-4 inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-100/90 p-0.5 dark:border-stone-700 dark:bg-stone-950/60"
-          role="tablist"
-          aria-label={__t("Held art builder")}
-        >
-          {(
-            [
-              { id: 'aim' as const, label: 'Aim & Swing', hint: 'The held weapon, its offset, the hand and the Space clip' },
-              ...(showBufferTab
-                ? [
-                    {
-                      id: 'buffer' as const,
-                      label: 'While Buffering',
-                      hint: 'Charge / wind-up sprite played during initial buffer before beam or sequenced shot release',
-                    },
-                  ]
-                : []),
-              { id: 'firing' as const, label: 'Firing Frames', hint: "WA's 0x6A/0x6B frames & beam/burst firing strip" },
-            ]
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={aimTab === tab.id}
-              aria-controls={`hold-tab-${tab.id}`}
-              id={`hold-tab-${tab.id}-button`}
-              title={__t(tab.hint)}
-              onClick={() => setAimTab(tab.id)}
-              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                aimTab === tab.id
-                  ? 'bg-white text-stone-900 font-semibold shadow-xs ring-1 ring-forge-500/35 dark:bg-stone-800 dark:text-white'
-                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
-              }`}
-            >
-              {__t(tab.label)}
-              {tab.id === 'buffer' && hold.bufferFile ? (
-                <span className="ml-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
-                  · {bufferStripFrames}f
-                </span>
-              ) : null}
-              {tab.id === 'firing' && (hold.flashFile || muzzleEnabled) ? (
-                <span className="ml-1 font-mono text-[10px] text-forge-600 dark:text-forge-400">
-                  {hold.flashFile ? `· ${fireStripFrames}f` : ''}
-                  {muzzleEnabled ? ' · fx' : ''}
-                </span>
-              ) : null}
-            </button>
-          ))}
         </div>
 
         {/* The role grid. Each tab is a complete role of its own, the way
@@ -5778,23 +5899,27 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 />
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] border-separate border-spacing-y-1">
+              <div className="-mx-1 overflow-x-auto">
+                <table className="w-full border-separate border-spacing-x-0.5 border-spacing-y-1">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      <th className="px-1 text-left font-semibold">{__t("Tick")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("Angle")}</th>
-                      <th className="px-1 text-left font-semibold">{"dx"}</th>
-                      <th className="px-1 text-left font-semibold">{"dy"}</th>
-                      <th className="px-1 text-left font-semibold">{__t("Scale")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("Frame")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("Alpha")}</th>
+                    <tr className="text-[9px] uppercase tracking-tight text-stone-500 dark:text-stone-400">
+                      <th className="px-0.5 text-left font-semibold">{__t("Tick")}</th>
+                      <th className="px-0.5 text-left font-semibold">{__t("Angle")}</th>
+                      <th className="px-0.5 text-left font-semibold">{"dx"}</th>
+                      <th className="px-0.5 text-left font-semibold">{"dy"}</th>
+                      <th className="px-0.5 text-left font-semibold">{__t("Scale")}</th>
+                      <th className="px-0.5 text-left font-semibold">{__t("Frame")}</th>
+                      <th className="px-0.5 text-left font-semibold">{__t("Alpha")}</th>
                       <th
-                        className="px-1 text-left font-semibold"
+                        className="px-0.5 text-center font-semibold"
+                        title={__t("Flip the held weapon sprite horizontally at this key to recreate back-and-forth swings.")}
+                      >{__tc("swing.mirror", "Mirror")}</th>
+                      <th
+                        className="px-0.5 text-center font-semibold"
                         title={__t("Whether the opacity eases into this key. Off holds the previous key's alpha and steps at the key, so a pose that returns the weapon to the worm doesn't fade out on its way.")}
                       >{__tc("swing.fade", "Fade")}</th>
-                      <th className="px-1 text-left font-semibold">{__t("Ease")}</th>
-                      <th />
+                      <th className="px-0.5 text-left font-semibold">{__t("Ease")}</th>
+                      <th className="w-5" />
                     </tr>
                   </thead>
                   <tbody>
@@ -5807,20 +5932,23 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                           );
                           updateClip({ keys });
                         };
-                        const cell =
-                          'w-[62px] rounded border border-stone-300 bg-white px-1 py-0.5 text-right font-mono text-[11px] text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white';
+                        const baseCell =
+                          'rounded border border-stone-300 bg-white px-0.5 py-0.5 text-right font-mono text-[10.5px] tabular-nums text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-white';
+                        const narrowCell = `w-[36px] ${baseCell}`;
+                        const angleCell = `w-[40px] ${baseCell}`;
+                        const wideCell = `w-[48px] ${baseCell}`;
                         return (
                           <tr key={index}>
-                            <td className="px-1">
+                            <td className="px-0">
                               <KeyTickInput
                                 aria-label={__t("Key {n} tick", { n: index + 1 })}
                                 label={__t("Key {n} tick", { n: index + 1 })}
                                 value={key.t}
                                 onCommit={(value) => patchKey({ t: value })}
-                                className={cell}
+                                className={narrowCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} angle", { n: index + 1 })}
                                 value={key.angle}
@@ -5829,10 +5957,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                   if (event.target.value.trim() === '' || Number.isNaN(value)) return;
                                   patchKey({ angle: value });
                                 }}
-                                className={cell}
+                                className={angleCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} dx", { n: index + 1 })}
                                 value={key.dx}
@@ -5841,10 +5969,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                   if (event.target.value.trim() === '' || Number.isNaN(value)) return;
                                   patchKey({ dx: value });
                                 }}
-                                className={cell}
+                                className={narrowCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} dy", { n: index + 1 })}
                                 value={key.dy}
@@ -5853,10 +5981,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                   if (event.target.value.trim() === '' || Number.isNaN(value)) return;
                                   patchKey({ dy: value });
                                 }}
-                                className={cell}
+                                className={narrowCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} scale", { n: index + 1 })}
                                 value={key.scale ?? 1}
@@ -5866,10 +5994,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                   if (event.target.value.trim() === '' || Number.isNaN(value)) return;
                                   patchKey({ scale: value });
                                 }}
-                                className={cell}
+                                className={wideCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} frame", { n: index + 1 })}
                                 allowEmpty
@@ -5883,10 +6011,10 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                         : Math.max(0, value),
                                   });
                                 }}
-                                className={cell}
+                                className={narrowCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <NumberInput
                                 aria-label={__t("Key {n} alpha", { n: index + 1 })}
                                 value={key.alpha ?? 1}
@@ -5896,10 +6024,26 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                   if (event.target.value.trim() === '' || Number.isNaN(value)) return;
                                   patchKey({ alpha: Math.min(1, Math.max(0, value)) });
                                 }}
-                                className={cell}
+                                className={wideCell}
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0 text-center">
+                              <button
+                                type="button"
+                                aria-pressed={key.mirror === true}
+                                aria-label={__t("Mirror key {n} sprite horizontally", { n: index + 1 })}
+                                title={__t("Flip sprite horizontally at this key")}
+                                onClick={() => patchKey({ mirror: key.mirror ? undefined : true })}
+                                className={`inline-flex h-5 w-6 items-center justify-center rounded border transition-colors cursor-pointer ${
+                                  key.mirror
+                                    ? 'border-forge-500 bg-forge-500 text-white shadow-2xs'
+                                    : 'border-stone-300 bg-white text-stone-500 hover:border-stone-400 hover:text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+                                }`}
+                              >
+                                <FlipHorizontal2 className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </td>
+                            <td className="px-0 text-center">
                               <input
                                 id={`clip-key-fade-${index}`}
                                 type="checkbox"
@@ -5910,14 +6054,14 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
                               />
                             </td>
-                            <td className="px-1">
+                            <td className="px-0">
                               <select
                                 aria-label={__t("Key {n} easing", { n: index + 1 })}
                                 value={key.ease}
                                 onChange={(event) =>
                                   patchKey({ ease: event.target.value as AimClipKey['ease'] })
                                 }
-                                className="w-[104px] cursor-pointer rounded border border-stone-300 bg-white px-1 py-0.5 text-[11px] text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                                className="w-[66px] cursor-pointer rounded border border-stone-300 bg-white px-0.5 py-0.5 text-[10px] text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                               >
                                 {CLIP_EASES.map((ease) => (
                                   <option key={ease.id} value={ease.id}>
@@ -5926,7 +6070,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 ))}
                               </select>
                             </td>
-                            <td className="px-1">
+                            <td className="px-0 text-center">
                               <button
                                 type="button"
                                 aria-label={__t("Remove key {n}", { n: index + 1 })}
@@ -5935,7 +6079,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                                 onClick={() =>
                                   updateClip({ keys: playerClip.keys.filter((k) => k !== key) })
                                 }
-                                className="rounded p-1 text-rose-500 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-rose-500 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40 cursor-pointer"
                               >
                                 ×
                               </button>
@@ -6104,6 +6248,8 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           </div>
         )}
         </div>
+          </div>
+        </details>
               </>
             )}
             </div>
@@ -6463,6 +6609,80 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           } else {
             updateMissile(patch);
           }
+        };
+
+        // Single atomic update for SpriteFlightGizmo (avoids clobbering when Reset
+        // updates both weapon-wide angle and a secondary role's scale/offset).
+        const updateFlightTransform = (patch: {
+          scale?: number;
+          angle?: number;
+          offsetX?: number;
+          offsetY?: number;
+        }) => {
+          const rolePatch: Partial<Pick<FlightRoleArt, 'scale' | 'offsetX' | 'offsetY'>> = {};
+          if (patch.scale !== undefined) rolePatch.scale = patch.scale;
+          if (patch.offsetX !== undefined) rolePatch.offsetX = patch.offsetX;
+          if (patch.offsetY !== undefined) rolePatch.offsetY = patch.offsetY;
+          const hasRole = Object.keys(rolePatch).length > 0;
+          const hasAngle = patch.angle !== undefined;
+          if (!hasRole && !hasAngle) return;
+
+          const nextProjectPatch: Partial<WeaponProject> = {};
+          if (hasAngle) {
+            nextProjectPatch.missileSprite = {
+              ...missile,
+              angle: patch.angle,
+            };
+          }
+          if (hasRole) {
+            if (isSwapView) {
+              const nextSwap: FlightSpriteSwapConfig = { ...activeRoleSwap, ...rolePatch };
+              if (activeFlightRole === 'primary') {
+                nextProjectPatch.missileSprite = {
+                  ...(nextProjectPatch.missileSprite ?? missile),
+                  swap: nextSwap,
+                };
+              } else if (activeFlightRole === 'clusters') {
+                nextProjectPatch.bitFlight = { ...bitFlight, swap: nextSwap };
+              } else {
+                const key = activeFlightRole as BehaviorArtKey;
+                const base =
+                  key === 'dig'
+                    ? DEFAULT_DIG_ROLE_ART
+                    : key === 'roam'
+                      ? DEFAULT_ROAM_ROLE_ART
+                      : DEFAULT_ROLE_ART;
+                nextProjectPatch.behaviorArt = {
+                  ...behaviorArt,
+                  [key]: { ...(behaviorArt[key] ?? base), swap: nextSwap },
+                };
+              }
+            } else if (isDigRole) {
+              nextProjectPatch.behaviorArt = {
+                ...behaviorArt,
+                dig: { ...(behaviorArt.dig ?? DEFAULT_DIG_ROLE_ART), ...rolePatch },
+              };
+            } else if (isSecondaryRole) {
+              if (activeFlightRole === 'clusters') {
+                nextProjectPatch.bitFlight = { ...bitFlight, ...rolePatch };
+              } else {
+                const key = activeFlightRole as BehaviorArtKey;
+                const base = key === 'roam' ? DEFAULT_ROAM_ROLE_ART : DEFAULT_ROLE_ART;
+                nextProjectPatch.behaviorArt = {
+                  ...behaviorArt,
+                  [key]: { ...(behaviorArt[key] ?? base), ...rolePatch },
+                };
+              }
+            } else {
+              nextProjectPatch.missileSprite = {
+                ...(nextProjectPatch.missileSprite ?? missile),
+                enabled: true,
+                mode: 'custom',
+                ...rolePatch,
+              };
+            }
+          }
+          onChange(nextProjectPatch);
         };
 
         const animCodeMap: Record<MissileAnimType, string> = {
@@ -6970,6 +7190,124 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 <span className="text-xs font-medium text-stone-800 dark:text-stone-100 whitespace-nowrap">{__t("Enable Missile Flight Sprite")}</span>
               </label>
             </div>
+
+            {/* Interactive visual flight sprite editor (directly below the 6 role tabs and upload bar) */}
+            <div className="mb-4 space-y-3">
+              <SpriteFlightGizmo
+                sheetPreview={closeInSheetUrl}
+                fallbackSrc={closeInDefaultArtUrl}
+                frames={activeFrames}
+                anim={activeAnim}
+                spinRate={activeSpinRate}
+                scale={activeScale}
+                globalSize={missile.size ?? 1}
+                angle={missile.angle ?? 0}
+                offsetX={activeOffsetX}
+                offsetY={activeOffsetY}
+                disabled={activeSheetLocked}
+                offsetDisabled={activeSheetLocked || (isDigRole && !isSwapView)}
+                roleLabel={closeInRoleLabel}
+                onChangeTransform={updateFlightTransform}
+              />
+
+              {/* Animation Mode dropdown kept outside Fine-Tune for quick access */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
+                    <span>{__t("Animation Mode (opts.anim)")}</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-forge-700 dark:text-forge-300 bg-forge-50 dark:bg-forge-950/60 px-1.5 py-0.5 rounded border border-forge-200 dark:border-forge-800/60">
+                    {animCodeMap[activeAnim]}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={activeSheetLocked}
+                  aria-expanded={animMenuOpen}
+                  onClick={() => setAnimMenuOpen((open) => !open)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-left transition-colors ${
+                    activeSheetLocked
+                      ? 'opacity-50 cursor-not-allowed'
+                      : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-stone-900 dark:text-stone-100">
+                      {__t(activeAnimItem.name)}
+                    </span>
+                    <span className="block text-[11px] text-stone-500 dark:text-stone-400 leading-tight">
+                      {__t(activeAnimItem.sub)}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 text-stone-500 transition-transform ${
+                      animMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {animMenuOpen && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {animItems.map((item) => {
+                      const isSelected = activeAnim === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={activeSheetLocked}
+                          onClick={() => {
+                            updateActiveRoleParams({ anim: item.id });
+                            setAnimMenuOpen(false);
+                          }}
+                          className={`relative p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/30 ring-1 ring-forge-500'
+                              : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 hover:border-stone-300 dark:hover:border-stone-700'
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-xs bg-forge-600" />
+                          )}
+                          <div
+                            className={`text-xs font-bold leading-tight pr-3 ${
+                              isSelected
+                                ? 'text-forge-700 dark:text-forge-300'
+                                : 'text-stone-800 dark:text-stone-200'
+                            }`}
+                          >
+                            {__t(item.name)}
+                          </div>
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-tight">
+                            {__t(item.sub)}
+                          </div>
+                          <div className="text-[10px] font-mono text-stone-400 mt-1">
+                            {item.code}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Fine-tune dropdown for people who want to nitpick exact flight settings */}
+            <details
+              open={!hidePreview}
+              className="group rounded-xl border border-stone-200/90 bg-stone-50/40 dark:border-stone-800 dark:bg-stone-950/30"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-stone-800 transition-colors hover:text-forge-700 dark:text-stone-200 dark:hover:text-forge-300">
+                <span>{__t('Fine-Tune Flight Settings (Animation, Spin, Trail, Exact Coordinates)')}</span>
+                <span className="flex items-center gap-2 font-mono text-[11px] font-normal text-stone-500 dark:text-stone-400">
+                  <span>
+                    {activeAnim} · {activeScale.toFixed(2)}x · {missile.angle ?? 0}°
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+                </span>
+              </summary>
+              <div className="border-t border-stone-200/80 p-3.5 dark:border-stone-800">
 
             {/* One compact entry point for the brush trail: every knob lives
                 in the modal, so the workbench stays about flight art. */}
@@ -7512,90 +7850,8 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
               </div>
               )}
 
-              {/* RIGHT COLUMN: Role Config, Anim Mode Grid, Sheet Animation & Lua Call */}
+              {/* RIGHT COLUMN: Sheet Animation & Lua Call */}
               <div className="order-2 lg:order-3 flex flex-col gap-3.5">
-                {/* 2. Animation Mode: collapsed selector button */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wide flex items-center gap-1.5">
-                      <Compass className="w-3.5 h-3.5 text-forge-600 dark:text-forge-400" />
-                      <span>{__t("Animation Mode (opts.anim)")}</span>
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-forge-700 dark:text-forge-300 bg-forge-50 dark:bg-forge-950/60 px-1.5 py-0.5 rounded border border-forge-200 dark:border-forge-800/60">
-                      {animCodeMap[activeAnim]}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={activeSheetLocked}
-                    aria-expanded={animMenuOpen}
-                    onClick={() => setAnimMenuOpen((open) => !open)}
-                    className={`w-full flex items-center justify-between gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-left transition-colors ${
-                      activeSheetLocked
-                        ? 'opacity-50 cursor-not-allowed'
-                        : 'cursor-pointer hover:border-stone-300 dark:hover:border-stone-600'
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-xs font-bold text-stone-900 dark:text-stone-100">
-                        {__t(activeAnimItem.name)}
-                      </span>
-                      <span className="block text-[11px] text-stone-500 dark:text-stone-400 leading-tight">
-                        {__t(activeAnimItem.sub)}
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 text-stone-500 transition-transform ${
-                        animMenuOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {animMenuOpen && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {animItems.map((item) => {
-                        const isSelected = activeAnim === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            disabled={activeSheetLocked}
-                            onClick={() => {
-                              updateActiveRoleParams({ anim: item.id });
-                              setAnimMenuOpen(false);
-                            }}
-                            className={`relative p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                              isSelected
-                                ? 'border-forge-500 bg-forge-50/40 dark:bg-forge-950/30 ring-1 ring-forge-500'
-                                : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 hover:border-stone-300 dark:hover:border-stone-700'
-                            }`}
-                          >
-                            {isSelected && (
-                              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-xs bg-forge-600" />
-                            )}
-                            <div
-                              className={`text-xs font-bold leading-tight pr-3 ${
-                                isSelected
-                                  ? 'text-forge-700 dark:text-forge-300'
-                                  : 'text-stone-800 dark:text-stone-200'
-                              }`}
-                            >
-                              {__t(item.name)}
-                            </div>
-                            <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-tight">
-                              {__t(item.sub)}
-                            </div>
-                            <div className="text-[10px] font-mono text-stone-400 mt-1">
-                              {item.code}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
                 {/* 3. Flight Sheet Animation Card */}
                 <div
                   className={`p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-800/30 space-y-2.5 ${
@@ -7779,6 +8035,8 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                 </details>
               </div>
             </div>
+              </div>
+            </details>
             </div>
             <FlightTrailModal
               open={trailModalOpen}

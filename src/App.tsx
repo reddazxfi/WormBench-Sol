@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { PackProject, WeaponProject } from './types/weapon';
 import { resolveWeaponMode } from './utils/weaponMode';
+import { SimpleModeWorkspace } from './components/simple/SimpleModeWorkspace';
 import { TooltipTap } from './components/TooltipTap';
 import { WepImportModal } from './components/WepImportModal';
 import { ModBrowserModal } from './components/ModBrowserModal';
@@ -274,13 +275,13 @@ export default function App() {
     };
   }, []);
 
-  // Dark mode default
+  // Light mode default
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('wf_theme_v2');
       if (stored) return stored === 'dark';
     }
-    return true;
+    return false;
   });
 
   useEffect(() => {
@@ -337,6 +338,22 @@ export default function App() {
   const [cameraZoom, setCameraZoom] = useState<number>(1.0);
   const [cameraPan, setCameraPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [stageLayout, setStageLayout] = useState<StageLayout>(() => loadStageLayout());
+
+  const [editorMode, setEditorMode] = useState<'simple' | 'advanced'>(() => {
+    try {
+      return localStorage.getItem('wf_editor_mode') === 'simple' ? 'simple' : 'advanced';
+    } catch {
+      return 'advanced';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('wf_editor_mode', editorMode);
+    } catch {
+      // ignore storage quota
+    }
+  }, [editorMode]);
 
   useEffect(() => {
     saveStageLayout(stageLayout);
@@ -794,7 +811,26 @@ export default function App() {
         patch.based_on !== undefined && patch.based_on !== current.based_on
           ? patch.based_on
           : undefined;
-      const next = { ...current, ...patch };
+      const leavingMelee =
+        (current.fireType === 'melee' || !!current.melee?.enabled) &&
+        patch.fireType !== undefined &&
+        patch.fireType !== 'melee';
+      const next: WeaponProject = {
+        ...current,
+        ...patch,
+        ...(leavingMelee && !patch.melee?.enabled
+          ? { melee: { ...(current.melee ?? DEFAULT_MELEE), ...(patch.melee ?? {}), enabled: false } }
+          : {}),
+        ...(leavingMelee && !patch.aimClip?.enabled
+          ? {
+              aimClip: {
+                ...(current.aimClip ?? DEFAULT_AIM_CLIP),
+                ...(patch.aimClip ?? {}),
+                enabled: false,
+              },
+            }
+          : {}),
+      };
       const rebased = donor && !next.useWepFile ? rebaseToDonor(next, donor) : next;
       return withWeapon(prev, idx, rebased);
     });
@@ -1246,6 +1282,8 @@ export default function App() {
           searchInputRef={searchInputRef}
           mobileSearchSignal={mobileSearchSignal}
           onOpenHelp={() => setActiveModal({ kind: 'help' })}
+          editorMode={editorMode}
+          onChangeEditorMode={setEditorMode}
         />
 
         {importWarnings.length > 0 && (
@@ -1509,6 +1547,55 @@ export default function App() {
               </div>
             </div>
           );
+
+          if (editorMode === 'simple') {
+            const simplePanelEl = (
+              <SimpleModeWorkspace
+                project={project}
+                waIconMap={waIconMap}
+                singleWeaponPack={pack.weapons.length === 1}
+                onChange={updateProject}
+                onTriggerFire={triggerFire}
+                onTriggerExplosion={triggerExplosion}
+                onExportZip={handleExportZip}
+                onSwitchToAdvanced={() => setEditorMode('advanced')}
+              />
+            );
+
+            if (isDesktop) {
+              return (
+                <div className="relative flex min-h-0 flex-1 flex-row">
+                  <div
+                    className="h-full w-[440px] xl:w-[490px] shrink-0 border-r"
+                    style={{ borderColor: 'var(--wb-border)' }}
+                  >
+                    {simplePanelEl}
+                  </div>
+                  <main ref={viewportRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+                    {stageCanvasEl}
+                    {stageTopBarEl}
+                    {renderHud(false)}
+                  </main>
+                </div>
+              );
+            }
+
+            return (
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <main ref={viewportRef} className="relative h-[38vh] min-h-[180px] shrink-0 overflow-hidden">
+                  {stageCanvasEl}
+                  {stageTopBarEl}
+                </main>
+                {renderHud(true)}
+                <div
+                  className="min-h-0 flex-1 border-t"
+                  style={{ borderColor: 'var(--wb-border)' }}
+                >
+                  {simplePanelEl}
+                </div>
+              </div>
+            );
+          }
 
           if (isDesktop) {
             return (

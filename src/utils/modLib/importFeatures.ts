@@ -1578,6 +1578,7 @@ export async function readBundleFeatures(args: {
           // `fade = false` makes the opacity step at this key instead of easing;
           // an unset key fades, which is the type's default.
           fade: key.fade === false ? false : undefined,
+          mirror: key.mirror === true ? true : undefined,
           ease: (CLIP_EASES.some((entry) => entry.id === ease) ? ease : 'inout_quad') as ClipEase,
         });
       }

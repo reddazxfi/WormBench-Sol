@@ -23,6 +23,8 @@ import m21 from './actor1.json';
 import m22 from './actor2.json';
 import m23 from './late4.json';
 import m24 from './late5.json';
+import m25 from './simple1.json';
+import m26 from './simple2.json';
 import plurals from './plurals.json';
 
 const messages: Record<string, string> = {
@@ -50,6 +52,8 @@ const messages: Record<string, string> = {
   ...m22,
   ...m23,
   ...m24,
+  ...m25,
+  ...m26,
 };
 
 const catalog: Catalog = {

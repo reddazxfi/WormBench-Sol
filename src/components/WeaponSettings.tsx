@@ -7,7 +7,9 @@ import { TooltipLabel, UnitNumberInput, buildTooltip } from './RecordEditor';
 import { NumberInput } from './NumberInput';
 import { recordField } from '../utils/recordField';
 import { DEFAULT_MELEE } from '../data/melee';
+import { DEFAULT_AIM_CLIP } from '../data/aimClip';
 import { DEFAULT_BEAM, applyBeamHoldDefaults, cloneBeamConfig } from '../data/beam';
+import { stockDonor } from '../data/stockDonors';
 import { SpritePickButton } from './SpritePickButton';
 import { fitPanelIconFile, isValidPanelIconSize } from '../utils/panelIconFit';
 import {
@@ -537,11 +539,16 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   based_on: defaultDonor,
                   panel_icon: project.customIconFile ? project.panel_icon : defaultDonor,
                   // Leaving melee through the select is leaving the claim: a
-                  // melee table left enabled on a projectile would still eat WA's
-                  // fire, so the two never disagree.
+                  // melee table or swing clip left enabled on a projectile
+                  // would still eat WA's fire, so they always turn off together.
                   ...(nextType === 'melee'
                     ? {}
-                    : { melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: false } }),
+                    : {
+                        melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: false },
+                        ...(project.fireType === 'melee' || project.melee?.enabled
+                          ? { aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: false } }
+                          : {}),
+                      }),
                   ...(nextType === 'beam'
                     ? {
                         beam: {
@@ -585,7 +592,24 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
             <select
               id="ws-based-on"
               value={project.based_on}
-              onChange={(e) => onChange({ based_on: e.target.value })}
+              onChange={(e) => {
+                const nextDonor = e.target.value;
+                const donorRec = stockDonor(nextDonor);
+                const leavingMelee =
+                  (project.fireType === 'melee' || !!project.melee?.enabled) &&
+                  donorRec?.fireType !== undefined &&
+                  donorRec.fireType !== 'power';
+                onChange({
+                  based_on: nextDonor,
+                  ...(leavingMelee
+                    ? {
+                        fireType: donorRec.fireType,
+                        melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: false },
+                        aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: false },
+                      }
+                    : {}),
+                });
+              }}
               disabled={!!project.useWepFile}
               className={selectInput}
             >
@@ -663,6 +687,7 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                   onChange({
                     fireType: lastWaFireType.current,
                     melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: false },
+                    aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: false },
                   });
                 }
               }}

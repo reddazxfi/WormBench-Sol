@@ -24,6 +24,14 @@ import {
   WORM_AIM_SRC,
   drawHoldOverlay,
 } from '../utils/drawHoldLayer';
+import {
+  THROW_PICK_TICKS,
+  WORM_SPRITE_HOLD_TICKS,
+  holdGrowScale,
+  holdPutAwayPose,
+  pickStripFrame,
+  putAwayStripFrame,
+} from '../utils/thrownFireAnim';
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { NumberInput } from './NumberInput';
 import { SheetFrameWarning } from './SheetFrameWarning';
@@ -404,13 +412,18 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [fireDemoTick, totalFireTicks]);
 
+  const activeStripFrames = activeAsset ? activeFrames : 32;
+  const pickPutCycleLen =
+    Math.max(THROW_PICK_TICKS, activeStripFrames * WORM_SPRITE_HOLD_TICKS) + 12;
+  const pickPutCycleTick = animTick % pickPutCycleLen;
+
   const frameIndex = (() => {
-    const f = activeAsset ? activeFrames : 32;
+    const f = activeStripFrames;
     if (effectivePose === 'pick') {
-      return Math.floor(animTick / 2) % f;
+      return pickStripFrame(pickPutCycleTick, f);
     }
     if (effectivePose === 'putaway') {
-      return f - 1 - (Math.floor(animTick / 2) % f);
+      return putAwayStripFrame(pickPutCycleTick, f);
     }
     if (effectivePose === 'aim' && wormSprites.enabled && wormSprites.animate) {
       return Math.floor(animTick / 2) % f;
@@ -480,11 +493,21 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
 
     // 2. Combined Sprite Builder overlay (held art, firing sheet, hands) when enabled
     if (hold.enabled) {
+      let overlayAimT = aimAngleIndex / 31;
+      let overlayShrink = 1.0;
+      if (effectivePose === 'pick') {
+        overlayShrink = holdGrowScale(pickPutCycleTick);
+      } else if (effectivePose === 'putaway') {
+        const put = holdPutAwayPose(overlayAimT, Math.max(0, 20 - pickPutCycleTick));
+        overlayAimT = put.aimT;
+        overlayShrink = put.scale;
+      }
       drawHoldOverlay(offCtx, {
         hold,
         cx,
         cy,
-        aimT: aimAngleIndex / 31,
+        aimT: overlayAimT,
+        putAwayShrink: overlayShrink,
         firingView: isFireDemoActive || previewPose === 'fire',
         currentFrame: holdFrame,
         firePreviewFrame,
@@ -549,11 +572,13 @@ export const WormSpritesPanel: React.FC<WormSpritesPanelProps> = ({
     assetSeq,
     facingRight,
     firePreviewFrame,
+    effectivePose,
     fireStripFrames,
     frameIndex,
     hold,
     holdFrame,
     isFireDemoActive,
+    pickPutCycleTick,
     previewPose,
     wormSprites.enabled,
   ]);

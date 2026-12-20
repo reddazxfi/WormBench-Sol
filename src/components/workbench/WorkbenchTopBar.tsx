@@ -17,7 +17,7 @@ import { weaponKindLabel } from '../PackRail';
 import { WeaponIconThumb } from './WeaponIconThumb';
 import { LanguagePicker } from '../LanguagePicker';
 import type { WorkbenchPanelDef, WorkbenchSubTabDef, WorkbenchWindowId } from './workbenchPanels';
-import { t as __t, useLocale } from '../../i18n';
+import { t as __t, tc as __tc, useLocale } from '../../i18n';
 
 interface WorkbenchTopBarProps {
   project: WeaponProject;
@@ -40,6 +40,8 @@ interface WorkbenchTopBarProps {
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
   mobileSearchSignal?: number;
   onOpenHelp: () => void;
+  editorMode: 'simple' | 'advanced';
+  onChangeEditorMode: (mode: 'simple' | 'advanced') => void;
 }
 
 interface QuickFindEntry {
@@ -68,7 +70,10 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
   searchInputRef,
   mobileSearchSignal = 0,
   onOpenHelp,
+  editorMode,
+  onChangeEditorMode,
 }) => {
+  const isSimple = editorMode === 'simple';
   const locale = useLocale();
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = searchInputRef ?? localInputRef;
@@ -180,18 +185,20 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         borderColor: 'var(--wb-border)',
       }}
     >
-      {/* Left: Brand + Active Weapon Pill + Quick-Find */}
+      {/* Left: Brand + Mode Toggle + Active Weapon + Quick-Find */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={onToggleLeft}
-          aria-pressed={leftOpen}
-          title={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
-          aria-label={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
-          className="hidden lg:inline-flex shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
-        >
-          {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
-        </button>
+        {!isSimple && (
+          <button
+            type="button"
+            onClick={onToggleLeft}
+            aria-pressed={leftOpen}
+            title={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
+            aria-label={leftOpen ? __t('Collapse tool rail') : __t('Show tool rail')}
+            className="hidden lg:inline-flex shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+          >
+            {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+          </button>
+        )}
 
         <div className="flex shrink-0 items-center gap-1.5 pr-0.5">
           <img
@@ -205,13 +212,55 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           <span className="hidden font-heading text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100 xl:inline whitespace-nowrap">{"WormBench Sol"}</span>
         </div>
 
+        {/* Simple / Advanced Mode Toggle */}
+        <div
+          role="radiogroup"
+          aria-label={__t('Editor mode')}
+          className="inline-flex shrink-0 items-center rounded-lg border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isSimple}
+            onClick={() => onChangeEditorMode('simple')}
+            title={__t('Simplified weapon creator with sliders and drag-and-rotate sprite editor')}
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+              isSimple
+                ? 'bg-forge-600 text-white shadow-xs dark:bg-forge-500'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+            }`}
+          >
+            {__tc('editor.mode', 'Simple')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!isSimple}
+            onClick={() => onChangeEditorMode('advanced')}
+            title={__t('Full WormBench Sol workbench with all record fields, scripts, and Lua code')}
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+              !isSimple
+                ? 'bg-white text-stone-950 shadow-xs dark:bg-stone-800 dark:text-stone-50'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+            }`}
+          >
+            {__tc('editor.mode', 'Advanced')}
+          </button>
+        </div>
+
         <div className="hidden h-5 w-px bg-stone-200 dark:bg-stone-700/80 xl:block" aria-hidden="true" />
 
         <button
           type="button"
-          onClick={() => onOpenWindow('loadout')}
-          title={__t("Open Weapon Loadout window")}
-          className="flex min-w-0 shrink overflow-hidden max-w-[150px] sm:max-w-[190px] lg:max-w-[230px] items-center gap-1.5 rounded-lg border border-stone-200/90 bg-stone-50/80 px-2 py-1 text-left transition-colors hover:border-forge-400 dark:border-stone-700/80 dark:bg-stone-950/70 dark:hover:border-forge-500 cursor-pointer"
+          onClick={() => {
+            if (!isSimple) onOpenWindow('loadout');
+          }}
+          title={isSimple ? project.name || project.id : __t("Open Weapon Loadout window")}
+          className={`flex min-w-0 shrink overflow-hidden max-w-[150px] sm:max-w-[190px] lg:max-w-[230px] items-center gap-1.5 rounded-lg border border-stone-200/90 bg-stone-50/80 px-2 py-1 text-left transition-colors dark:border-stone-700/80 dark:bg-stone-950/70 ${
+            isSimple
+              ? 'cursor-default'
+              : 'hover:border-forge-400 dark:hover:border-forge-500 cursor-pointer'
+          }`}
         >
           <WeaponIconThumb project={project} size="xs" waIconMap={waIconMap} />
           <span className="min-w-0 truncate text-xs font-semibold text-stone-900 dark:text-stone-100">
@@ -223,6 +272,7 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         </button>
 
         {/* Quick-Find (Desktop Combobox) */}
+        {!isSimple && (
         <div className="relative hidden md:block">
           <div className="flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50/90 px-2 py-1 focus-within:border-forge-500 dark:border-stone-700/80 dark:bg-stone-950/85 dark:focus-within:border-forge-400">
             <Search className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
@@ -327,46 +377,51 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Mobile Quick-Find button (< md) */}
-        <button
-          type="button"
-          onClick={() => {
-            setMobileSearchOpen((v) => !v);
-            setActiveIdx(0);
-            window.requestAnimationFrame(() => mobileInputRef.current?.focus());
-          }}
-          aria-expanded={mobileSearchOpen}
-          aria-label={__t("Quick-Find tool or setting")}
-          title={__t("Quick-Find tool or setting (Ctrl+K)")}
-          className="md:hidden shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
-        >
-          <Search className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        {!isSimple && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSearchOpen((v) => !v);
+              setActiveIdx(0);
+              window.requestAnimationFrame(() => mobileInputRef.current?.focus());
+            }}
+            aria-expanded={mobileSearchOpen}
+            aria-label={__t("Quick-Find tool or setting")}
+            title={__t("Quick-Find tool or setting (Ctrl+K)")}
+            className="md:hidden shrink-0 rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Right: Pin Dock Toggle + Theme + Bundle Sidebar Toggle */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <button
-          type="button"
-          onClick={onTogglePinDock}
-          aria-pressed={pinDockOpen}
-          title={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
-          aria-label={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
-          className={`hidden lg:inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-            pinDockOpen
-              ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
-              : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
-          }`}
-        >
-          <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden xl:inline">{__t("Pins")}</span>
-          {pinnedCount > 0 && (
-            <span className="rounded bg-forge-500/20 px-1 font-mono text-[10px] font-bold text-forge-700 tabular-nums dark:text-forge-300">
-              {pinnedCount}
-            </span>
-          )}
-        </button>
+        {!isSimple && (
+          <button
+            type="button"
+            onClick={onTogglePinDock}
+            aria-pressed={pinDockOpen}
+            title={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
+            aria-label={pinDockOpen ? __t('Collapse pinned panels dock') : __t('Show pinned panels dock')}
+            className={`hidden lg:inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+              pinDockOpen
+                ? 'border-forge-400/70 bg-forge-500/15 text-forge-700 dark:text-forge-300'
+                : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
+            }`}
+          >
+            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden xl:inline">{__t("Pins")}</span>
+            {pinnedCount > 0 && (
+              <span className="rounded bg-forge-500/20 px-1 font-mono text-[10px] font-bold text-forge-700 tabular-nums dark:text-forge-300">
+                {pinnedCount}
+              </span>
+            )}
+          </button>
+        )}
 
         <LanguagePicker className="hidden sm:block" />
 
@@ -391,16 +446,18 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
           {isDark ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleRight}
-          aria-pressed={rightOpen}
-          title={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
-          aria-label={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
-          className="hidden lg:inline-flex rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
-        >
-          {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-        </button>
+        {!isSimple && (
+          <button
+            type="button"
+            onClick={onToggleRight}
+            aria-pressed={rightOpen}
+            title={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
+            aria-label={rightOpen ? __t('Collapse bundle sidebar') : __t('Show bundle sidebar')}
+            className="hidden lg:inline-flex rounded-md border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+          >
+            {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
 
       {/* Mobile Quick-Find Popover (< md) */}

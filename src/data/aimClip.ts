@@ -48,6 +48,8 @@ export interface AimClipKey {
    * it just arrives.
    */
   fade?: boolean;
+  /** Flip the held weapon sprite horizontally at this key (stepped like frame). */
+  mirror?: boolean;
   ease: ClipEase;
 }
 
@@ -139,6 +141,7 @@ export interface ClipPose {
   scale: number;
   frame?: number;
   alpha: number;
+  mirror?: boolean;
 }
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
@@ -158,6 +161,7 @@ export function evalClip(clip: AimClipConfig, t: number): ClipPose | null {
     scale: k.scale ?? 1,
     frame: k.frame,
     alpha: k.alpha ?? 1,
+    mirror: k.mirror === true,
   });
   if (t <= keys[0].t) return at(keys[0]);
   const last = keys[keys.length - 1];
@@ -179,6 +183,8 @@ export function evalClip(clip: AimClipConfig, t: number): ClipPose | null {
     // `fade = false` is the same rule for the opacity: hold the previous value
     // for the segment, then step. A snap-back pose stays opaque until it lands.
     alpha: b.fade === false ? (a.alpha ?? 1) : lerp(a.alpha ?? 1, b.alpha ?? 1, f),
+    // Mirror is a discrete flip, stepped at the segment end like frame.
+    mirror: raw >= 1 ? b.mirror === true : a.mirror === true,
   };
 }
 

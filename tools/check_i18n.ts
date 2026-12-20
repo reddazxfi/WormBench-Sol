@@ -335,6 +335,66 @@ function extractDynamicDataKeys(): {
         }
       }
     }
+
+    // SimpleModeWorkspace JSX props passed to SimpleControls (__t) and { label, ctx } presets/options (__tc)
+    if (norm.endsWith('/SimpleModeWorkspace.tsx')) {
+      const openRe = /<(?:SimpleSlider|SimpleSwitch|SimpleSegmented|SimpleSection)\b/g;
+      let om: RegExpExecArray | null;
+      while ((om = openRe.exec(src)) !== null) {
+        let i = om.index + om[0].length;
+        let depth = 0;
+        let quote: string | null = null;
+        while (i < src.length) {
+          const ch = src[i];
+          if (quote) {
+            if (ch === '\\') { i += 2; continue; }
+            if (ch === quote) quote = null;
+          } else {
+            if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+            else if (ch === '{') depth++;
+            else if (ch === '}') depth--;
+            else if (ch === '>' && depth === 0) break;
+          }
+          i++;
+        }
+        const tagText = src.slice(om.index, i + 1);
+        let j = om[0].length;
+        while (j < tagText.length) {
+          const pm = tagText.slice(j).match(/^(?:label|hint|title|subtitle)\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|\{\s*'((?:\\.|[^'\\])*)'\s*\}|\{\s*"((?:\\.|[^"\\])*)"\s*\})/);
+          if (pm) {
+            add(components, unescapeLiteral(pm[1] ?? pm[2] ?? pm[3] ?? pm[4]));
+            j += pm[0].length;
+            continue;
+          }
+          if (tagText[j] === '{') {
+            let d = 1;
+            j++;
+            let q: string | null = null;
+            while (j < tagText.length && d > 0) {
+              const c = tagText[j];
+              if (q) {
+                if (c === '\\') { j += 2; continue; }
+                if (c === q) q = null;
+              } else {
+                if (c === '"' || c === "'" || c === '`') q = c;
+                else if (c === '{') d++;
+                else if (c === '}') d--;
+              }
+              j++;
+            }
+            continue;
+          }
+          j++;
+        }
+      }
+      const ctxObjRe =
+        /\{[^{}]*\blabel\s*:\s*(['"])((?:\\.|(?!\1)[^\\])*)\1[^{}]*\bctx\s*:\s*(['"])((?:\\.|(?!\3)[^\\])*)\3[^{}]*\}|\{[^{}]*\bctx\s*:\s*(['"])((?:\\.|(?!\5)[^\\])*)\5[^{}]*\blabel\s*:\s*(['"])((?:\\.|(?!\7)[^\\])*)\7[^{}]*\}/g;
+      for (const cm of src.matchAll(ctxObjRe)) {
+        const lbl = unescapeLiteral(cm[2] ?? cm[8]);
+        const ctx = unescapeLiteral(cm[4] ?? cm[6]);
+        add(components, `${ctx}::${lbl}`);
+      }
+    }
   }
 
   const all = new Set<string>([...MANUAL_DATA_TABLE_KEYS, ...schema, ...presets, ...components]);

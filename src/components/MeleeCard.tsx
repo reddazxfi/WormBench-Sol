@@ -281,6 +281,8 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
                 if (project.hold && !project.hold.enabled) {
                   patch.hold = { ...project.hold, enabled: true };
                 }
+              } else if (project.aimClip?.enabled) {
+                patch.aimClip = { ...project.aimClip, enabled: false };
               }
               onChange(patch);
             }}

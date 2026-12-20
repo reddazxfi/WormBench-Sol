@@ -160,6 +160,9 @@ export function drawHoldOverlay(
   if (isFiring && !!hold.thrown && !hold.keepWhileFiring && !hasFlashImg && !useFirePoseOnMain) {
     return aimDrawn;
   }
+  if (!isAltRole && putAwayShrink <= 0) {
+    return aimDrawn;
+  }
 
   const hideMain =
     (isFiring && !!hold.fireHideMain && hasFlashImg) ||
@@ -186,6 +189,7 @@ export function drawHoldOverlay(
     const holdOffsetX = baseOffX + (pose?.dx ?? 0);
     const holdOffsetY = baseOffY + (pose?.dy ?? 0);
     if (holdOffsetX || holdOffsetY) offCtx.translate(holdOffsetX, holdOffsetY);
+    if (pose?.mirror) offCtx.scale(-1, 1);
 
     if (weaponImg && weaponImg.complete && weaponImg.naturalWidth > 0) {
       const strip = resolvePreviewSpriteStrip(

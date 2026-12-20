@@ -21,7 +21,7 @@ const STOCK_WORM_POSES: Record<number, StockWormPose> = {
   1: { aim: 'wuzi', fire: 'wuzif', link: 'wuzilnk' },
   2: { aim: 'wthrgrn', fire: 'wthrow' },
   3: { aim: 'wbaz', fire: 'wbaz2', link: 'wbazlnk' },
-  4: { aim: 'wmini', fire: 'wminif', link: 'wminlnk' },
+  4: { aim: 'wmini', fire: 'wminif', link: 'wmgnlnk' },
   5: { aim: 'wshotg', fire: 'wshotf', link: 'wshglnk' },
   6: { aim: 'whandg', fire: 'whandf', link: 'whgnlnk' },
   7: { aim: 'wthrow', fire: 'wthrow' },

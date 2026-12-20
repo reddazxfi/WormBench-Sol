@@ -433,6 +433,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     const stockWormAimRef = useRef<HTMLImageElement | null>(null);
     const stockWormFireRef = useRef<HTMLImageElement | null>(null);
     const stockWormThrowRef = useRef<HTMLImageElement | null>(null);
+    const stockWormThrowBackRef = useRef<HTMLImageElement | null>(null);
     const stockWormLinkRef = useRef<HTMLImageElement | null>(null);
     const missileImgRef = useRef<HTMLImageElement | null>(null);
     const swapImgRef = useRef<HTMLImageElement | null>(null);
@@ -493,6 +494,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       handLowerRef.current = loadImg(HAND_LOWER_SRC, bump);
       handUpperRef.current = loadImg(HAND_UPPER_SRC, bump);
       stockWormThrowRef.current = loadImg(stockSpritePreviewFor('wthrow')?.url, bump);
+      stockWormThrowBackRef.current = loadImg(stockSpritePreviewFor('wthrbak')?.url, bump);
       starImgRef.current = loadImg(MUZZLE_FX_SHEETS.star, bump);
       cloudImgRef.current = loadImg(MUZZLE_FX_SHEETS.cloud, bump);
       blobImgRef.current = loadImg(MUZZLE_FX_SHEETS.orb, bump);
@@ -790,7 +792,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
       const hasThrownSequence =
-        (!project.wormSprites?.enabled && !project.hold?.enabled && stockWormPoseSubtype(project) === 2) ||
+        (!project.hold?.enabled && stockWormPoseSubtype(project) === 2) ||
         (!!project.hold?.enabled && !!project.hold?.thrown);
       if (hasThrownSequence) {
         return Math.max(96, 6 + Math.max(projPlan?.endFrame ?? 90, thrownSequenceTotalTicks(effectiveAimDeg) + 12));
@@ -1098,6 +1100,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
         stockWormAim: stockWormAimRef.current,
         stockWormFire: stockWormFireRef.current,
         stockWormThrow: stockWormThrowRef.current,
+        stockWormThrowBack: stockWormThrowBackRef.current,
         stockWormLink: stockWormLinkRef.current,
       };
 
@@ -3115,9 +3118,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           // lengthened throw pose, returns to center to play the pick animation,
           // and smoothly interpolates back to the aim angle.
           const isThrownAnim =
-            (!project.wormSprites?.enabled &&
-              !project.hold?.enabled &&
-              stockWormPoseSubtype(project) === 2) ||
+            (!project.hold?.enabled && stockWormPoseSubtype(project) === 2) ||
             (!!project.hold?.enabled && !!project.hold?.thrown);
           const fireWindow = isThrownAnim
             ? THROW_ANIM_TICKS
@@ -3142,6 +3143,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
           const shooterAimDeg = thrownSeq ? thrownSeq.aimDeg : effectiveAimDeg;
           const thrownPhase =
             thrownSeq && thrownSeq.phase !== 'done' ? thrownSeq.phase : null;
+          const thrownBackTick = thrownSeq ? thrownSeq.throwBackTick : 0;
+          const thrownPickTick = thrownSeq ? thrownSeq.pickTick : 0;
           const thrownPickProgress = thrownSeq ? thrownSeq.pickProgress : 0;
           const thrownPutAwayShrink = thrownSeq ? thrownSeq.putAwayShrink : 1;
           muzzleDispatchAbs = dispatchFrames.map((df) => 6 + df);
@@ -3205,6 +3208,8 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
               roleFrame: shooterRoleFrame,
               ambientTick,
               thrownPhase,
+              thrownBackTick,
+              thrownPickTick,
               thrownPickProgress,
               putAwayShrink: thrownPutAwayShrink,
               shooter: shooterPosOverride,

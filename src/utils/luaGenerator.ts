@@ -3924,6 +3924,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
           // `fade = false`: the opacity steps at this key instead of easing into
           // it, so a snap-back pose does not fade out on its way home.
           if (key.fade === false) parts.push('fade = false');
+          if (key.mirror === true) parts.push('mirror = true');
           parts.push(`ease = ${luaQuote(key.ease)}`);
           holdRows.push(`    { ${parts.join(', ')} },`);
         }

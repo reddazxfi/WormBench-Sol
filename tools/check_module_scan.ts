@@ -868,6 +868,147 @@ return weapon`,
   }
 }
 
+// ---------------------------------------------------------------------------
+// 19. Newer next-dll mod.toml features: `[[components.map_objects]]` +
+//     `[components.map_objects.preview]`, `[[components.keys]]`, option
+//     `zero`/`shares`, component `authors`/`credits`/`requires`/`conflicts`/
+//     `launches`/`deprecated_options`, `mod_icon` array, and ignored `[fog]`/
+//     `debug_input`/`diagnostics`/`before_weapons`.
+{
+  const toml = `id = "t.next"
+name = "Next TOML"
+version = "1.0.0"
+author = "tester"
+api_version = 5
+format_version = 2
+debug_input = true
+mod_icon = ["missing.png", "sprites/icon.png"]
+
+[fog]
+enable = true
+
+[[components]]
+id = "t.next.cannon"
+type = "weapon"
+name = "Cannon"
+description = "A test cannon."
+entry = "weapons/cannon.lua"
+diagnostics = true
+authors = ["Alice", "Bob"]
+credits = "ported by Tester"
+requires = ["core.helper"]
+conflicts = ["core.other"]
+launches = ["t.next.sub"]
+deprecated_options = ["old_mode"]
+
+[[components.options]]
+key = "fuel"
+type = "int"
+default = 0
+min = 0
+max = 100
+zero = "off"
+shares = "mix"
+label = "Fuel"
+
+[[components.keys]]
+key = "boost"
+label = "Boost"
+description = "Trigger boost mid-flight."
+default = "shift"
+
+[[components.keys]]
+key = "alt"
+label = "Alt fire"
+default = 75
+
+[[components]]
+id = "t.next.map"
+type = "feature"
+name = "Map hazards"
+entry = "features/map.lua"
+before_weapons = true
+
+[[components.map_objects]]
+id = "t.next.saw"
+label = "Saw"
+category = "Hazards"
+description = "Spinning blade."
+places_worms = true
+params = [
+  { key = "size", type = "int", label = "Size", min = 10, max = 100, default = 40 },
+  { key = "electric", type = "bool", label = "Electric", default = false },
+]
+
+[components.map_objects.preview]
+facing = "facing"
+layers = [
+  { sprite = "sprites/saw.png", frame = 0, tint = 0x9A9A9A, when = { electric = false } },
+]
+
+[[components.options]]
+key = "after_map"
+type = "bool"
+default = true
+label = "After map option"
+`;
+  const doc = parseToml(toml);
+  ok(doc.components.length === 2, 'two components parsed', String(doc.components.length));
+  const files: ModFile[] = [
+    { path: 'mod.toml', text: toml },
+    { path: 'sprites/icon.png', text: '' },
+    { path: 'weapons/cannon.lua', text: 'wa.weapons.replace{ copy_from = "stock.grenade", missile = { damage = 20 } }' },
+    { path: 'features/map.lua', text: 'return { install = function() end }' },
+  ];
+  const bundles = readBundles(files);
+  const bundle = bundles[0];
+  ok(bundle?.modIcon === 'sprites/icon.png', 'mod_icon array picks first existing file', bundle?.modIcon);
+  const mapComp = bundle?.components.find((c) => c.id === 't.next.map');
+  ok(mapComp?.mapObjects.length === 1, 'feature component parses [[components.map_objects]]');
+  const mo = mapComp?.mapObjects[0];
+  ok(
+    mo?.id === 't.next.saw' &&
+      mo.placesWorms === true &&
+      mo.params.length === 2 &&
+      mo.params[0].default === 40 &&
+      mo.preview?.facing === 'facing' &&
+      mo.preview?.layers.length === 1 &&
+      mo.preview.layers[0].tint === 0x9a9a9a,
+    'map_object params, preview, and hex tint parse accurately',
+    JSON.stringify(mo),
+  );
+  ok(
+    mapComp?.options.length === 1 && mapComp.options[0].key === 'after_map',
+    'options after [components.map_objects.preview] still attach to the owning component',
+    JSON.stringify(mapComp?.options),
+  );
+  const weapons = readWeapons(bundles, files);
+  const cannon = weapons.find((w) => w.componentId === 't.next.cannon');
+  ok(
+    cannon?.authors?.join(',') === 'Alice,Bob' &&
+      cannon?.credits === 'ported by Tester' &&
+      cannon?.requiresComponents?.join(',') === 'core.helper' &&
+      cannon?.conflicts?.join(',') === 'core.other' &&
+      cannon?.launches?.join(',') === 't.next.sub' &&
+      cannon?.deprecatedOptions?.join(',') === 'old_mode',
+    'component metadata fields survive scan',
+    JSON.stringify(cannon),
+  );
+  ok(
+    cannon?.options?.[0]?.zero === 'off' && cannon?.options?.[0]?.shares === 'mix',
+    'option zero and shares survive scan',
+    JSON.stringify(cannon?.options),
+  );
+  ok(
+    cannon?.keys?.length === 2 &&
+      cannon.keys[0].key === 'boost' &&
+      cannon.keys[0].default === 'shift' &&
+      cannon.keys[1].default === 75,
+    '[[components.keys]] survive scan',
+    JSON.stringify(cannon?.keys),
+  );
+}
+
 console.log(
   failures === 0
     ? `module scan: all checks passed (${checks} cases)`

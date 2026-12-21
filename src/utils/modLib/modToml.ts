@@ -118,6 +118,33 @@ function splitTopLevel(body: string, sep: string): string[] {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+function bracketBalance(text: string): number {
+  let quote: string | null = null;
+  let escaped = false;
+  let depth = 0;
+  for (const ch of text) {
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\' && quote === '"') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '[') depth += 1;
+    else if (ch === ']') depth -= 1;
+  }
+  return depth;
+}
+
 function parseValue(raw: string): TomlValue {
   const text = raw.trim();
   if (text.startsWith('[')) {
@@ -141,6 +168,7 @@ function parseValue(raw: string): TomlValue {
   }
   if (text === 'true') return true;
   if (text === 'false') return false;
+  if (/^0x[0-9a-fA-F_]+$/.test(text)) return Number.parseInt(text.slice(2).replace(/_/g, ''), 16);
   if (/^-?\d+$/.test(text)) return Number(text);
   if (/^-?\d*\.\d+$/.test(text)) return Number(text);
   return unquote(text);
@@ -189,16 +217,19 @@ export function parseToml(source: string): TomlDocument {
   let spritePath: string | null = null;
   let spriteTable: Record<string, TomlValue> | null = null;
   // The receiver of a `key = value` line: a component's own keys, one of its
-  // `options` / `weapon_options` entries, its `suggests` table for one feature,
-  // or the document's `[exports]` map.
-  let optionTable: Record<string, TomlValue> | null = null;
+  // `options` / `weapon_options` / `keys` / `map_objects` entries, a map
+  // object's `preview` table, its `suggests` table for one feature, or the
+  // document's `[exports]` map.
+  let subTable: Record<string, TomlValue> | null = null;
   let suggestsTable: Record<string, TomlValue> | null = null;
   let exportsTable: Record<string, string> | null = null;
+  let ignoreSection = false;
   // A `key = [ …` value can wrap; keep appending until the brackets close.
   let pending: { key: string; text: string } | null = null;
 
   const assign = (key: string, value: TomlValue) => {
-    if (optionTable) optionTable[key] = value;
+    if (ignoreSection) return;
+    if (subTable) subTable[key] = value;
     else if (suggestsTable) suggestsTable[key] = value;
     else if (exportsTable) {
       const name = unquote(key);
@@ -209,18 +240,20 @@ export function parseToml(source: string): TomlDocument {
     else doc.values[key] = value;
   };
 
-  /** `[[components.options]]` appended to the component block it follows. */
-  const componentOptions = (
+  /** `[[components.<which>]]` appended to the last component block. */
+  const pushComponentArrayItem = (
     table: Record<string, TomlValue>,
-    which: 'options' | 'weapon_options',
+    which: 'options' | 'weapon_options' | 'keys' | 'map_objects',
   ) => {
-    if (!component) return null;
-    const existing = component[which];
+    const owner = component ?? doc.components[doc.components.length - 1] ?? null;
+    if (!owner) return null;
+    component = owner;
+    const existing = owner[which];
     const list = (Array.isArray(existing) ? existing : []) as unknown as Record<
       string,
       TomlValue
     >[];
-    component[which] = list as unknown as TomlValue;
+    owner[which] = list as unknown as TomlValue;
     list.push(table);
     return table;
   };
@@ -233,7 +266,7 @@ export function parseToml(source: string): TomlDocument {
 
     if (pending) {
       pending.text += ` ${line.trim()}`;
-      if ((pending.text.match(/\[/g) || []).length <= (pending.text.match(/\]/g) || []).length) {
+      if (bracketBalance(pending.text) <= 0) {
         assign(pending.key, parseValue(pending.text));
         pending = null;
       }
@@ -248,14 +281,21 @@ export function parseToml(source: string): TomlDocument {
       spritePath = null;
       suggestsTable = null;
       exportsTable = null;
-      optionTable = null;
+      subTable = null;
+      ignoreSection = false;
       if (path[0] === 'components') {
         // A nested array-of-tables belongs to the component before it, and must
         // not start a new component: `[[components.options]]` used to become a
         // phantom component and lose every option.
         const which = path.length === 2 ? path[1] : '';
-        if (which === 'options' || which === 'weapon_options') {
-          optionTable = componentOptions({}, which);
+        if (
+          which === 'options' ||
+          which === 'weapon_options' ||
+          which === 'keys' ||
+          which === 'map_objects'
+        ) {
+          subTable = pushComponentArrayItem({}, which);
+          if (!subTable) ignoreSection = true;
           continue;
         }
         if (path.length === 1) {
@@ -263,9 +303,15 @@ export function parseToml(source: string): TomlDocument {
           doc.components.push(component);
           continue;
         }
+        // Unknown `[[components.<other>]]`: ignore its keys without forgetting
+        // which component owns any following `[[components.*]]` sections.
+        ignoreSection = true;
+        continue;
       }
-      // Anything else is a section this reader does not model.
+      // Anything else is a top-level array section this reader does not model:
+      // ignore its keys so they never clobber top-level bundle fields.
       component = null;
+      ignoreSection = true;
       continue;
     }
 
@@ -273,9 +319,10 @@ export function parseToml(source: string): TomlDocument {
     if (tableHeader) {
       const path = splitSection(tableHeader[1]);
       doc.sections.push(path.join('.'));
-      optionTable = null;
+      subTable = null;
       suggestsTable = null;
       component = null;
+      ignoreSection = false;
       spritePath = path[0] === 'sprites' && path.length > 1 ? path.slice(1).join('.') : null;
       spriteTable = spritePath ? {} : null;
       if (spritePath && spriteTable) doc.spriteDecls[spritePath] = spriteTable;
@@ -290,6 +337,29 @@ export function parseToml(source: string): TomlDocument {
           component = last;
         }
       }
+      // `[components.map_objects.preview]` belongs to the last map_object of
+      // the last component.
+      if (
+        !spritePath &&
+        path[0] === 'components' &&
+        path[1] === 'map_objects' &&
+        path[2] === 'preview' &&
+        path.length === 3
+      ) {
+        const last = doc.components[doc.components.length - 1];
+        const mapObjects = Array.isArray(last?.map_objects)
+          ? (last.map_objects as unknown as Record<string, TomlValue>[])
+          : null;
+        const lastMapObject = mapObjects?.[mapObjects.length - 1];
+        if (last && lastMapObject) {
+          subTable = {};
+          lastMapObject.preview = subTable;
+          component = last;
+        }
+      }
+      if (!spriteTable && !exportsTable && !suggestsTable && !subTable) {
+        ignoreSection = true;
+      }
       continue;
     }
 
@@ -300,7 +370,7 @@ export function parseToml(source: string): TomlDocument {
     if (!key || key.includes('.')) continue;
 
     const valueText = line.slice(eq + 1).trim();
-    if (valueText.startsWith('[') && !valueText.includes(']')) {
+    if (valueText.startsWith('[') && bracketBalance(valueText) > 0) {
       pending = { key, text: valueText };
       continue;
     }

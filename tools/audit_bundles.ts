@@ -111,6 +111,13 @@ let canvasSkipped = 0;
 let donorFixed = 0;
 const failures: string[] = [];
 
+try {
+  readdirSync(MODS);
+} catch {
+  console.log(`audit_bundles: mods folder not readable (${MODS}); pass a path as argv[2] to run.`);
+  process.exit(0);
+}
+
 for (const root of bundleRoots(MODS).sort()) {
   const label = relative(MODS, root).split('\\').join('/');
   const files = readTree(root);

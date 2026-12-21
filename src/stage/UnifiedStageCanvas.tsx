@@ -88,6 +88,7 @@ import {
 import { hitTestWorm, moveWormTo, presetCenter, type StageWormHit } from './layout';
 import { renderStageBackdrop, type CraterHole } from './render/backdropRenderer';
 import { renderShooterWorm, renderTargetWorm, type TargetWormVisualState } from './render/actorRenderer';
+import { actorSpriteAnchorShift, type ActorSpriteFeetPlatform } from './render/actorSpriteAnchor';
 import {
   beamShotJitterDeg,
   renderContactAuraBeams,
@@ -147,6 +148,76 @@ import {
   thrownSequenceTotalTicks,
 } from '../utils/thrownFireAnim';
 import { t as __t, useLocale } from '../i18n';
+
+const actorStripFeetCache = new WeakMap<HTMLImageElement, Map<string, ActorSpriteFeetPlatform | null>>();
+
+/**
+ * Strip-wide feet platform matching WormBench's `feet_platform` in
+ * `crates/gfx/src/lib.rs`: lowest opaque row across all frames in the strip,
+ * plus horizontal bounds on those bottom rows.
+ */
+function actorStripFeetPlatform(
+  img: HTMLImageElement,
+  strip: { frames: number; cellW: number; cellH: number; orientation: 'horizontal' | 'vertical' },
+): ActorSpriteFeetPlatform | null {
+  const key = `${strip.orientation},${strip.frames},${strip.cellW},${strip.cellH}`;
+  let cache = actorStripFeetCache.get(img);
+  if (!cache) {
+    cache = new Map();
+    actorStripFeetCache.set(img, cache);
+  }
+  if (cache.has(key)) return cache.get(key) ?? null;
+  try {
+    const w = Math.max(1, Math.round(strip.cellW));
+    const h = Math.max(1, Math.round(strip.cellH));
+    const frameCount = Math.max(1, Math.round(strip.frames));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx2d) {
+      cache.set(key, null);
+      return null;
+    }
+    let y = -1;
+    let x0 = w;
+    let x1 = -1;
+    for (let f = 0; f < frameCount; f += 1) {
+      const sx = strip.orientation === 'horizontal' ? f * strip.cellW : 0;
+      const sy = strip.orientation === 'vertical' ? f * strip.cellH : 0;
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.drawImage(img, sx, sy, strip.cellW, strip.cellH, 0, 0, w, h);
+      const data = ctx2d.getImageData(0, 0, w, h).data;
+      let row = -1;
+      let left = w;
+      let right = -1;
+      for (let py = h - 1; py >= 0; py -= 1) {
+        let found = false;
+        for (let px = 0; px < w; px += 1) {
+          if (data[(py * w + px) * 4 + 3] > 0) {
+            found = true;
+            if (px < left) left = px;
+            if (px > right) right = px;
+          }
+        }
+        if (found) {
+          row = py;
+          break;
+        }
+      }
+      if (row < 0) continue;
+      if (row > y) y = row;
+      if (left < x0) x0 = left;
+      if (right > x1) x1 = right;
+    }
+    const feet = y >= 0 && x1 >= x0 ? { width: w, height: h, y, x0, x1 } : null;
+    cache.set(key, feet);
+    return feet;
+  } catch {
+    cache.set(key, null);
+    return null;
+  }
+}
 
 interface EmitterSimEntry {
  sim: PxEmitterSim;
@@ -1576,35 +1647,46 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
           const actorArt = mergeActorArtConfig(cfg.art);
           const states = actorArt.states;
           const mode = s.aiState;
+          const customImg = cfg.spriteMode === 'custom' ? actorSpriteImgRef.current : null;
+          const hasCustomMain = !!(customImg && customImg.complete && customImg.naturalWidth > 0);
           const pickStateKey = (): keyof typeof states | undefined => {
             if (mode in states && states[mode as keyof typeof states]) {
               return mode as keyof typeof states;
             }
-            if (mode === 'chase' || mode === 'orbit' || mode === 'dive' || mode === 'alert') {
-              for (const k of ['chase', 'fly', 'walk', 'idle'] as const) {
-                if (states[k]) return k;
+            if (hasCustomMain) {
+              if (mode === 'chase' || mode === 'orbit' || mode === 'dive' || mode === 'alert') {
+                const isFly = cfg.ai?.mode === 'fly' || cfg.ai?.mode === 'walk_fly';
+                const chain: (keyof typeof states)[] = isFly
+                  ? ['chase', 'fly']
+                  : ['chase', 'walk'];
+                for (const k of chain) {
+                  if (states[k]) return k;
+                }
               }
-            } else if (mode === 'jump') {
-              for (const k of ['jump', 'walk', 'idle'] as const) {
-                if (states[k]) return k;
-              }
-            } else if (mode === 'walk' || mode === 'fly') {
-              if (states[mode]) return mode;
-              if (states.idle) return 'idle';
-            } else if (states.idle) {
-              return 'idle';
+              return undefined;
             }
-            return undefined;
+            if (mode === 'chase' || mode === 'orbit' || mode === 'dive' || mode === 'alert') {
+              for (const k of ['chase', 'fly', 'walk'] as const) {
+                if (states[k]) return k;
+              }
+              return states.idle ? 'idle' : undefined;
+            }
+            if (mode === 'jump') {
+              for (const k of ['jump', 'walk'] as const) {
+                if (states[k]) return k;
+              }
+              return states.idle ? 'idle' : undefined;
+            }
+            return states.idle ? 'idle' : undefined;
           };
           const resolvedKey = pickStateKey();
           const stSpec = resolvedKey ? states[resolvedKey] : undefined;
 
           const stateImg = resolvedKey ? actorStateImgsRef.current.get(resolvedKey) ?? null : null;
-          const customImg = cfg.spriteMode === 'custom' ? actorSpriteImgRef.current : null;
           const chosenImg =
             stateImg && stateImg.complete && stateImg.naturalWidth > 0
               ? stateImg
-              : customImg && customImg.complete && customImg.naturalWidth > 0
+              : hasCustomMain
                 ? customImg
                 : null;
 
@@ -1624,7 +1706,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
               stateImg === chosenImg
                 ? stSpec?.fps ?? stockMeta?.fps ?? 12
                 : cfg.spriteFps;
-            const scale = stateImg === chosenImg ? stSpec?.scale ?? 1 : 1;
+            const scale = (stateImg === chosenImg ? stSpec?.scale ?? 1 : 1) * (cfg.scale || 1);
             const strip = resolvePreviewSpriteStrip(
               chosenImg.naturalWidth,
               chosenImg.naturalHeight,
@@ -1658,11 +1740,23 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
 
             const dw = strip.cellW * scale;
             const dh = strip.cellH * scale;
-            const oy =
-              actorArt.offsetY +
-              (cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0);
             const sx = strip.orientation === 'horizontal' ? frame * strip.cellW : 0;
             const sy = strip.orientation === 'vertical' ? frame * strip.cellH : 0;
+            const feetPlatform =
+              cfg.origin === 'bottom' && !isStock
+                ? actorStripFeetPlatform(chosenImg, strip)
+                : null;
+            const anchorShift = actorSpriteAnchorShift(
+              cfg.origin,
+              isStock,
+              strip.cellH,
+              dh,
+              feetPlatform,
+            );
+            const oy =
+              actorArt.offsetY +
+              (cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0) +
+              anchorShift;
 
             ctx.save();
             ctx.imageSmoothingEnabled = false;

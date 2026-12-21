@@ -59,12 +59,34 @@ function shortArc(curDeg: number, targetDeg: number): number {
   return ((((targetDeg - curDeg + 180) % 360) + 360) % 360) - 180;
 }
 
-function sampleSolidAt(x: number, y: number, showWall: boolean): boolean {
-  if (y >= GROUND_Y - 12) return true;
+/**
+ * Resting height of an actor's physics origin (a.y) above solid ground.
+ * Mirrors WormBench collision shape hotspots (crates/game/src/offsets.rs):
+ * - worm (shape 3): 9x16 block, hotspot (4, 9) -> bottom row 15 is 6 px below y.
+ * - missile (shape 2): 7x5 block, hotspot (3, 2) -> bottom row 4 is 2 px below y.
+ * - sprite (bottom origin) / none: anchored at bottom row / point.
+ */
+export function actorFloorOffset(cfg: Pick<ActorBaseConfig, 'bodyShape' | 'origin'>): number {
+  switch (cfg.bodyShape) {
+    case 'worm':
+      return 7;
+    case 'missile':
+      return 3;
+    case 'sprite':
+      return cfg.origin === 'bottom' ? 1 : 7;
+    case 'none':
+      return 1;
+    default:
+      return 7;
+  }
+}
+
+function sampleSolidAt(x: number, y: number, showWall: boolean, restOff: number): boolean {
+  if (y >= GROUND_Y - restOff) return true;
   if (
     x >= LEDGE.x &&
     x <= LEDGE.x + LEDGE.w &&
-    y >= LEDGE.y - 10 &&
+    y >= LEDGE.y - restOff &&
     y <= LEDGE.y + LEDGE.h
   ) {
     return true;
@@ -111,7 +133,9 @@ export function simulateActorPlan(
   const grav = (cfg.physics === 'flying' ? 0 : cfg.gravity) * 0.24;
   const rightBound = showWall ? WALL_X - 18 : WORLD_W - 48;
   const leftBound = 48;
-  const floorY = GROUND_Y - 12;
+  const restOff = actorFloorOffset(cfg);
+  const floorY = GROUND_Y - restOff;
+  const ledgeY = LEDGE.y - restOff;
   const flyFloorY = GROUND_Y - Math.max(24, ai.waterClearance || 28);
   const ceilingY = 48;
 
@@ -263,11 +287,11 @@ export function simulateActorPlan(
       if (
         nextX >= LEDGE.x &&
         nextX <= LEDGE.x + LEDGE.w &&
-        y <= LEDGE.y - 10 &&
-        nextY >= LEDGE.y - 10 &&
+        y <= ledgeY &&
+        nextY >= ledgeY &&
         vy >= 0
       ) {
-        nextY = LEDGE.y - 10;
+        nextY = ledgeY;
         vy = cfg.physics === 'mine' && Math.abs(vy) > 2.2 && ai.mode === 'none' ? -vy * 0.35 : 0;
         if (vy === 0) {
           supported = true;
@@ -284,7 +308,7 @@ export function simulateActorPlan(
         (nextY >= floorY - 1 ||
           (nextX >= LEDGE.x &&
             nextX <= LEDGE.x + LEDGE.w &&
-            Math.abs(nextY - (LEDGE.y - 10)) <= 2))
+            Math.abs(nextY - ledgeY) <= 2))
       ) {
         supported = true;
       }
@@ -350,7 +374,7 @@ export function simulateActorPlan(
     } else if (ai.mode === 'walk' || (ai.mode === 'walk_fly' && !lockedTarget)) {
       if (ai.mode === 'walk_fly') aggroFlying = false;
       const onLedge =
-        x >= LEDGE.x && x <= LEDGE.x + LEDGE.w && Math.abs(y - (LEDGE.y - 10)) <= 2;
+        x >= LEDGE.x && x <= LEDGE.x + LEDGE.w && Math.abs(y - ledgeY) <= 2;
       if (!grounded) {
         setState(lockedTarget && ai.engageMode === 'dive' ? 'dive' : 'jump', tick);
       } else if (lockedTarget) {
@@ -393,7 +417,7 @@ export function simulateActorPlan(
                 setState('jump', tick);
               }
             } else if (hitWall) {
-              const wallClearable = !sampleSolidAt(probeX + dir * 20, y - 22, showWall);
+              const wallClearable = !sampleSolidAt(probeX + dir * 20, y - 22, showWall, restOff);
               if (jumpCd <= 0 && ai.jumpSpeed > 0 && wallClearable) {
                 applyJump(dir, false, tick);
               } else if (jumpCd <= 0 && ai.jumpSpeed > 0 && ai.onWall === 'jump') {
@@ -451,8 +475,8 @@ export function simulateActorPlan(
               (showWall && curFacing > 0 && probeX >= WALL_X - 18);
             const wallProbeY = y - Math.max(6, (ai.stepHeight || 4) + 2);
             const ledgeAhead =
-              sampleSolidAt(probeX + curFacing * 18, wallProbeY, showWall) &&
-              !sampleSolidAt(probeX + curFacing * 18, wallProbeY - 22, showWall);
+              sampleSolidAt(probeX + curFacing * 18, wallProbeY, showWall, restOff) &&
+              !sampleSolidAt(probeX + curFacing * 18, wallProbeY - 22, showWall, restOff);
             if (steppedOffLedge) {
               // Edge jump only when edgeJumpSpeed > 0 (not forced by onWall === 'jump')
               if (ai.edgeJumpSpeed > 0 && jumpCd <= 0) {
@@ -465,7 +489,7 @@ export function simulateActorPlan(
                 setState('jump', tick);
               }
             } else if (hitBound || (ledgeAhead && ai.onWall === 'jump')) {
-              const wallClearable = !sampleSolidAt(probeX + curFacing * 20, y - 22, showWall);
+              const wallClearable = !sampleSolidAt(probeX + curFacing * 20, y - 22, showWall, restOff);
               if (ai.onWall === 'jump' && jumpCd <= 0 && ai.jumpSpeed > 0) {
                 if (wallClearable) {
                   applyJump(curFacing, false, tick);

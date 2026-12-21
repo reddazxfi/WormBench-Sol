@@ -29,6 +29,7 @@ import { supportsTerrainStamp } from '../../data/terrainStamp';
 import { supportsMineLaunch } from '../../data/mineLaunch';
 import { actorBaseActive } from '../../data/actorBase';
 import { ActorBaseCard } from '../ActorBaseCard';
+import { ActorSpritesCard } from '../ActorSpritesCard';
 import { ContactAuraCard } from '../ContactAuraCard';
 import { DigLandCard } from '../DigLandCard';
 import { ImpactCard } from '../ImpactCard';
@@ -394,7 +395,22 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
     );
   }
   if (id === 'actor') {
-    return <ActorBaseCard project={project} onChange={onUpdateWeapon} />;
+    return (
+      <ActorBaseCard
+        project={project}
+        onChange={onUpdateWeapon}
+        onOpenActorSprites={() => onOpenWindow('actor_sprites')}
+      />
+    );
+  }
+  if (id === 'actor_sprites') {
+    return (
+      <ActorSpritesCard
+        project={project}
+        onChange={onUpdateWeapon}
+        onOpenActorSettings={() => onOpenWindow('actor')}
+      />
+    );
   }
   return (
     <RecordEditor

@@ -84,10 +84,52 @@ export interface ModOption {
   choices?: string[];
   min?: number;
   max?: number;
+  /** `zero`: an int option's word for 0 (`zero = "off"`). */
+  zero?: string;
+  /** `shares`: an int 0..100 option's shared-100 group name. */
+  shares?: string;
   /** `from_bool`: a choice the profile may also write as `true`/`false`. */
   fromBool?: [string, string];
   /** `data = true`: the option *is* the weapon data field of the same key. */
   data?: boolean;
+}
+
+/** One `[[components.keys]]` entry (`components.rs`, `KeyDecl`). */
+export interface ModKeyDecl {
+  key: string;
+  label: string;
+  description?: string;
+  default: string | number;
+}
+
+/** One parameter inline table inside `[[components.map_objects]]` `params = [...]`. */
+export interface ModMapObjectParam {
+  key: string;
+  type: string;
+  label?: string;
+  description?: string;
+  default?: unknown;
+  min?: number;
+  max?: number;
+  choices?: string[];
+}
+
+/** `[components.map_objects.preview]` declaration. */
+export interface ModMapObjectPreview {
+  facing?: string;
+  layers: Record<string, unknown>[];
+}
+
+/** One `[[components.map_objects]]` entry (`map_layer::ObjectDecl`). */
+export interface ModMapObject {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  category?: string;
+  placesWorms?: boolean;
+  params: ModMapObjectParam[];
+  preview?: ModMapObjectPreview;
 }
 
 export interface ModComponent {
@@ -99,12 +141,22 @@ export interface ModComponent {
   description?: string;
   row?: string;
   column?: number;
+  authors?: string[];
+  credits?: string;
+  requires?: string[];
+  conflicts?: string[];
+  launches?: string[];
+  deprecatedOptions?: string[];
   /** `[[components.options]]` for this component, in declaration order. */
   options: ModOption[];
   /** `[[components.weapon_options]]`: a feature's per-placed-weapon settings. */
   weaponOptions: ModOption[];
   /** `[components.suggests."<feature id>"]` values, by feature id. */
   suggests: Record<string, Record<string, unknown>>;
+  /** `[[components.keys]]` synchronized action keys. */
+  keys: ModKeyDecl[];
+  /** `[[components.map_objects]]` map object kinds declared by a feature component. */
+  mapObjects: ModMapObject[];
 }
 
 export interface ModBundle {
@@ -158,6 +210,24 @@ export interface ModWeapon {
   /** The component's `default_position`: the panel slot it replaces. */
   row?: string;
   column?: number;
+  /** `[[components]]` `authors = [...]` credited by the mod loader. */
+  authors?: string[];
+  /** `[[components]]` `credits = "..."` attribution text. */
+  credits?: string;
+  /** `[[components]]` `requires = [...]` component ids that must be selected with this weapon. */
+  requiresComponents?: string[];
+  /** `[[components]]` `conflicts = [...]` component ids. */
+  conflicts?: string[];
+  /** `[[components]]` `launches = [...]` weapon ids launched via `wa.weapons.launch`. */
+  launches?: string[];
+  /** `[[components]]` `deprecated_options = [...]` retired option keys. */
+  deprecatedOptions?: string[];
+  /** `[[components.keys]]` synchronized action keys declared by the component. */
+  keys?: ModKeyDecl[];
+  /** Matched `[[components.map_objects]]` declaration from a map feature in this bundle. */
+  mapObject?: ModMapObject;
+  /** `clear_with` read from a generated actor map module (`map_actor.install`), when present. */
+  mapClearWith?: string;
   /** Bundle-relative path of the Lua module the record was read from. */
   modulePath: string;
   /** How the module was found, so a miss can be told from a wrong guess. */
@@ -272,6 +342,8 @@ function optionsFrom(value: unknown): ModOption[] {
         : undefined,
       min: typeof raw.min === 'number' ? raw.min : undefined,
       max: typeof raw.max === 'number' ? raw.max : undefined,
+      zero: typeof raw.zero === 'string' && raw.zero.length > 0 ? raw.zero : undefined,
+      shares: typeof raw.shares === 'string' && raw.shares.length > 0 ? raw.shares : undefined,
       fromBool:
         Array.isArray(raw.from_bool) &&
         raw.from_bool.length === 2 &&
@@ -279,6 +351,86 @@ function optionsFrom(value: unknown): ModOption[] {
           ? ([raw.from_bool[0], raw.from_bool[1]] as [string, string])
           : undefined,
       data: raw.data === true ? true : undefined,
+    });
+  }
+  return out;
+}
+
+function stringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const list = value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  return list.length > 0 ? list : undefined;
+}
+
+/** `[[components.keys]]` entries, decoded defensively. */
+function keysFrom(value: unknown): ModKeyDecl[] {
+  if (!Array.isArray(value)) return [];
+  const out: ModKeyDecl[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const raw = entry as Record<string, unknown>;
+    const key = typeof raw.key === 'string' ? raw.key : '';
+    const label = typeof raw.label === 'string' ? raw.label : '';
+    const def = raw.default;
+    if (!key || !label || (typeof def !== 'string' && typeof def !== 'number')) continue;
+    out.push({
+      key,
+      label,
+      description: typeof raw.description === 'string' && raw.description.length > 0 ? raw.description : undefined,
+      default: def,
+    });
+  }
+  return out;
+}
+
+/** `[[components.map_objects]]` entries, decoded defensively. */
+function mapObjectsFrom(value: unknown): ModMapObject[] {
+  if (!Array.isArray(value)) return [];
+  const out: ModMapObject[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const raw = entry as Record<string, unknown>;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    if (!id) continue;
+    const params: ModMapObjectParam[] = [];
+    if (Array.isArray(raw.params)) {
+      for (const item of raw.params) {
+        if (!item || typeof item !== 'object') continue;
+        const p = item as Record<string, unknown>;
+        const key = typeof p.key === 'string' ? p.key : '';
+        if (!key) continue;
+        params.push({
+          key,
+          type: typeof p.type === 'string' ? p.type : '',
+          label: typeof p.label === 'string' ? p.label : undefined,
+          description: typeof p.description === 'string' ? p.description : undefined,
+          default: p.default,
+          min: typeof p.min === 'number' ? p.min : undefined,
+          max: typeof p.max === 'number' ? p.max : undefined,
+          choices: stringList(p.choices),
+        });
+      }
+    }
+    let preview: ModMapObjectPreview | undefined;
+    if (raw.preview && typeof raw.preview === 'object') {
+      const pr = raw.preview as Record<string, unknown>;
+      const layers = Array.isArray(pr.layers)
+        ? pr.layers.filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
+        : [];
+      preview = {
+        facing: typeof pr.facing === 'string' ? pr.facing : undefined,
+        layers,
+      };
+    }
+    out.push({
+      id,
+      label: typeof raw.label === 'string' ? raw.label : id,
+      description: typeof raw.description === 'string' ? raw.description : undefined,
+      icon: typeof raw.icon === 'string' ? raw.icon : undefined,
+      category: typeof raw.category === 'string' ? raw.category : undefined,
+      placesWorms: raw.places_worms === true ? true : undefined,
+      params,
+      preview,
     });
   }
   return out;
@@ -298,12 +450,20 @@ function componentFrom(table: Record<string, unknown>): ModComponent | null {
     description: typeof table.description === 'string' ? table.description : undefined,
     row: typeof position?.row === 'string' ? position.row : undefined,
     column: typeof position?.column === 'number' ? position.column : undefined,
+    authors: stringList(table.authors),
+    credits: typeof table.credits === 'string' && table.credits.length > 0 ? table.credits : undefined,
+    requires: stringList(table.requires),
+    conflicts: stringList(table.conflicts),
+    launches: stringList(table.launches),
+    deprecatedOptions: stringList(table.deprecated_options),
     options: optionsFrom(table.options),
     weaponOptions: optionsFrom(table.weapon_options),
     suggests:
       suggests && typeof suggests === 'object'
         ? (suggests as Record<string, Record<string, unknown>>)
         : {},
+    keys: keysFrom(table.keys),
+    mapObjects: mapObjectsFrom(table.map_objects),
   };
 }
 
@@ -349,6 +509,23 @@ export function readBundles(files: ModFile[]): ModBundle[] {
       .map(componentFrom)
       .filter((component): component is ModComponent => component !== null);
 
+    const bundleFiles = files
+      .filter((entry) => entry.path.startsWith(prefix))
+      .filter(
+        (entry) => !duplicateDirs.some((other) => entry.path.startsWith(`${other}/`)),
+      )
+      .map((entry) => entry.path.slice(prefix.length));
+    const modIconRaw = doc.values.mod_icon;
+    let modIcon: string | undefined;
+    if (typeof modIconRaw === 'string' && modIconRaw.length > 0) {
+      modIcon = modIconRaw;
+    } else if (Array.isArray(modIconRaw)) {
+      const candidates = modIconRaw.filter(
+        (item): item is string => typeof item === 'string' && item.length > 0,
+      );
+      modIcon = candidates.find((candidate) => bundleFiles.includes(candidate)) ?? candidates[0];
+    }
+
     bundles.push({
       dir,
       manifestPath: file.path,
@@ -365,14 +542,9 @@ export function readBundles(files: ModFile[]): ModBundle[] {
       exports: doc.exports,
       assetNamespace:
         typeof doc.values.asset_namespace === 'string' ? doc.values.asset_namespace : undefined,
-      modIcon: typeof doc.values.mod_icon === 'string' ? doc.values.mod_icon : undefined,
+      modIcon,
       replaces: Array.isArray(doc.values.replaces) ? (doc.values.replaces as string[]) : [],
-      files: files
-        .filter((entry) => entry.path.startsWith(prefix))
-        .filter(
-          (entry) => !duplicateDirs.some((other) => entry.path.startsWith(`${other}/`)),
-        )
-        .map((entry) => entry.path.slice(prefix.length)),
+      files: bundleFiles,
     });
     void byPath;
   }
@@ -711,9 +883,48 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
       if (text) readIndexMap(text, index);
     }
 
+    // Feature-declared `[[components.map_objects]]` in this bundle, plus any
+    // editor-generated `lib/*_map/<slug>.lua` modules (`map_actor.install{...}`)
+    // that link a weapon slug to a custom map kind id and `clear_with` setting.
+    const mapObjectsById = new Map<string, ModMapObject>();
+    for (const component of bundle.components) {
+      if (component.type !== 'feature') continue;
+      for (const mo of component.mapObjects) {
+        if (!mapObjectsById.has(mo.id)) mapObjectsById.set(mo.id, mo);
+      }
+    }
+    const actorMapBySlug = new Map<string, { kind: string; clearWith?: string }>();
+    const actorMapByKind = new Map<string, { clearWith?: string }>();
+    if (mapObjectsById.size > 0) {
+      for (const rel of bundle.files) {
+        const m = /^lib\/[^/]+_map\/([^/]+)\.lua$/i.exec(rel);
+        if (!m) continue;
+        const text = byPath.get(joinPath(bundle.dir, rel));
+        if (!text || !text.includes('map_actor.install')) continue;
+        const call = readCallTable(text, 'map_actor.install');
+        const kind = typeof call?.table.kind === 'string' ? call.table.kind : '';
+        if (!kind) continue;
+        const clearWith =
+          typeof call?.table.clear_with === 'string' && call.table.clear_with.length > 0
+            ? call.table.clear_with
+            : undefined;
+        actorMapBySlug.set(m[1].toLowerCase(), { kind, clearWith });
+        actorMapByKind.set(kind, { clearWith });
+      }
+    }
+
     const namespace = bundle.assetNamespace?.replace(/^wf-lib\//, '');
     for (const component of weaponComponents) {
       const suffix = component.id.split('.').pop() ?? component.id;
+      const slugKey = suffix.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      const mapLink = actorMapBySlug.get(slugKey);
+      const matchedMapObject =
+        (mapLink ? mapObjectsById.get(mapLink.kind) : undefined) ??
+        mapObjectsById.get(`${component.id}.map`) ??
+        mapObjectsById.get(component.id);
+      const matchedClearWith = matchedMapObject
+        ? (mapLink?.clearWith ?? actorMapByKind.get(matchedMapObject.id)?.clearWith)
+        : undefined;
       const candidates: { name: string; route: ModuleRoute }[] = [];
       const add = (name: string, route: ModuleRoute) => {
         const clean = name.replace(/^\.?\//, '').replace(/\.lua$/, '');
@@ -752,6 +963,15 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
         icon: component.icon,
         row: component.row,
         column: component.column,
+        authors: component.authors,
+        credits: component.credits,
+        requiresComponents: component.requires,
+        conflicts: component.conflicts,
+        launches: component.launches,
+        deprecatedOptions: component.deprecatedOptions,
+        keys: component.keys.length > 0 ? component.keys : undefined,
+        mapObject: matchedMapObject,
+        mapClearWith: matchedClearWith,
         modulePath: '',
         options: component.options,
         weaponOptions: component.weaponOptions.length > 0 ? component.weaponOptions : undefined,

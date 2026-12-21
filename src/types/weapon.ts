@@ -2598,6 +2598,32 @@ export interface WeaponProject {
    * passed through untouched on export.
    */
   suggests?: Record<string, Record<string, unknown>>;
+  /** `[[components]]` `authors = [...]` credited by the mod loader. */
+  authors?: string[];
+  /** `[[components]]` `credits = "..."` attribution text. */
+  credits?: string;
+  /** `[[components]]` `requires = [...]` component ids that must be selected with this weapon. */
+  requires?: string[];
+  /** `[[components]]` `conflicts = [...]` component ids that cannot be selected with this weapon. */
+  conflicts?: string[];
+  /** `[[components]]` `launches = [...]` weapon ids launched via `wa.weapons.launch`. */
+  launches?: string[];
+  /** `[[components]]` `deprecated_options = [...]` retired option keys kept for profile compatibility. */
+  deprecatedOptions?: string[];
+  /** `[[components.keys]]` synchronized, locally-remappable action keys. */
+  keys?: WeaponKeyConfig[];
+}
+
+/**
+ * One `[[components.keys]]` entry (`components.rs`, `KeyDecl`): a synchronized,
+ * locally-remappable action key declared by a component.
+ */
+export interface WeaponKeyConfig {
+  key: string;
+  label: string;
+  description?: string;
+  /** Win32 virtual-key name string (e.g. `"shift"`, `"0x4B"`) or integer `0..=255`. */
+  default: string | number;
 }
 
 /**
@@ -2621,6 +2647,10 @@ export interface WeaponOptionConfig {
   /** For `int` only. */
   min?: number;
   max?: number;
+  /** For `int` only: word shown and accepted for 0 (e.g. `"off"`, `"infinite"`). */
+  zero?: string;
+  /** For `int` 0..100 only: share group summing to 100 across sibling options. */
+  shares?: string;
   /** A `choice` the profile may also write as `true`/`false`. */
   fromBool?: [string, string];
   /** `data = true`: on a weapon, the option is its weapon data field too. */

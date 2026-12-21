@@ -8,6 +8,7 @@ import {
   ACTOR_BASE_PRESETS,
   DEFAULT_ACTOR_ART,
   DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_SOUNDS,
   actorBaseActive,
   actorMapDefaultHealth,
   actorMapKindId,
@@ -39,6 +40,8 @@ import { importBundleWeapon } from '../src/utils/modLib/importWeapon';
 import { readBundles, readWeapons } from '../src/utils/modLib/scan';
 import type { ModFile } from '../src/utils/modLib/scan';
 import type { WeaponProject } from '../src/types/weapon';
+import { actorSpriteAnchorShift } from '../src/stage/render/actorSpriteAnchor';
+import { actorFloorOffset } from '../src/stage/sim/actorSim';
 
 let failed = 0;
 const check = (name: string, ok: boolean, detail = '') => {
@@ -152,6 +155,26 @@ check(
   JSON.stringify(offsetArt),
 );
 
+const ramFeet = { y: 40 };
+check(
+  'actor preview anchors bottom-origin feet_y, leaves center and stock origins unshifted, and matches shape floor offsets',
+  actorSpriteAnchorShift('bottom', false, 60, 60, ramFeet) === 20 &&
+    actorSpriteAnchorShift('bottom', false, 60, 120, ramFeet) === 40 &&
+    actorSpriteAnchorShift('bottom', true, 60, 60, ramFeet) === 0 &&
+    actorSpriteAnchorShift('center', false, 60, 60, ramFeet) === 0 &&
+    actorSpriteAnchorShift('bottom', false, 60, 60, null) === 0 &&
+    actorFloorOffset({ bodyShape: 'worm', origin: 'bottom' }) === 7 &&
+    actorFloorOffset({ bodyShape: 'missile', origin: 'center' }) === 3 &&
+    actorFloorOffset({ bodyShape: 'sprite', origin: 'bottom' }) === 1 &&
+    actorFloorOffset({ bodyShape: 'none', origin: 'bottom' }) === 1,
+  JSON.stringify({
+    bottom: actorSpriteAnchorShift('bottom', false, 60, 60, ramFeet),
+    scaled: actorSpriteAnchorShift('bottom', false, 60, 120, ramFeet),
+    center: actorSpriteAnchorShift('center', false, 60, 60, ramFeet),
+    wormOff: actorFloorOffset({ bodyShape: 'worm', origin: 'bottom' }),
+    missileOff: actorFloorOffset({ bodyShape: 'missile', origin: 'center' }),
+  }),
+);
 // 2. Workbench panel hiding in Actor Mode
 const actorProj = makeBase({
   actorBase: mergeActorBaseConfig({ ...DEFAULT_ACTOR_BASE, enabled: true }),
@@ -177,11 +200,17 @@ check(
 );
 const codePanel = panels.find((p) => p.id === 'code');
 const actorPanel = panels.find((p) => p.id === 'actor');
+const actorSpritesPanel = panels.find((p) => p.id === 'actor_sprites');
 const fxPanel = panels.find((p) => p.id === 'effects');
+const disabledPanels = buildWorkbenchPanels(makeBase());
 check(
-  'Actor panel sits directly below Lua as top-level panel with activeDot and effects hides mine/stamp/dig/ride',
+  'Actor panel sits directly below Lua as top-level panel with activeDot, Actor Sprites shows only when enabled, and effects hides mine/stamp/dig/ride',
   panelIds.includes('actor') &&
     panelIds.indexOf('actor') === panelIds.indexOf('code') + 1 &&
+    panelIds.includes('actor_sprites') &&
+    panelIds.indexOf('actor_sprites') === panelIds.indexOf('actor') + 1 &&
+    actorSpritesPanel?.label === 'Actor Sprites' &&
+    !disabledPanels.some((p) => p.id === 'actor_sprites') &&
     actorPanel?.activeDot === true &&
     !codePanel?.subTabs?.some((t) => t.id === 'actor') &&
     !!fxPanel?.subTabs?.some((t) => t.id === 'emitter') &&
@@ -630,6 +659,30 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     weaponLua.includes('wa.weapons.replace') &&
       !weaponLua.includes('map_actor'),
     '',
+  );
+
+  const mapAssetUnit = {
+    ...mapUnit,
+    actorBase: mergeActorBaseConfig({
+      ...mapUnit.actorBase,
+      spriteMode: 'custom',
+      sounds: { ...DEFAULT_ACTOR_SOUNDS, jump: 'sounds/map_actor/ram.wav' },
+      art: mergeActorArtConfig({
+        ...mapUnit.actorBase?.art,
+        states: {
+          idle: { sprite: 'sprites/map_actor/actor_idle.png' },
+        },
+      }),
+    }),
+  };
+  const mapAssetLua = generateLuaCode(mapAssetUnit, { mapOnly: true });
+  check(
+    'mapOnly actor module loads its own pack sprites and sounds',
+    mapAssetLua.includes('wa.assets.load{') &&
+      mapAssetLua.includes('actor.png') &&
+      mapAssetLua.includes('actor_idle.png') &&
+      mapAssetLua.includes('sounds = { "sounds/map_actor/ram.wav" }'),
+    mapAssetLua,
   );
 
   const mapPack = singleWeaponPack(mapUnit);

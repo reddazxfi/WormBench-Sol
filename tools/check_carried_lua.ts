@@ -950,9 +950,10 @@ entry = "weapons/bomb.lua"
       (firstProj.carriedLua?.preamble ?? []).some((b) => b.text.includes('local function launch(')),
     carriedHookKeys,
   );
+  const exportFolder = sanitizeModFolder(firstProj.id);
   check(
     'folder-prefix literals in carried locals rewrite to the export folder',
-    (firstProj.carriedLua?.preamble ?? []).some((b) => b.text.includes('sprites/named_bomb/')),
+    (firstProj.carriedLua?.preamble ?? []).some((b) => b.text.includes(`sprites/${exportFolder}/`)),
   );
   const code = generateLuaCode(firstProj);
   const secondFiles: ModFile[] = [

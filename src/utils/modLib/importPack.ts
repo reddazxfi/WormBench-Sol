@@ -126,11 +126,17 @@ export async function importBundlePack(
   // end: applied per weapon it would rename the bundle to the first weapon's id
   // and the pack would lose the id the manifest declared.
   const entries: WeaponProject[] = [];
+  const remappedComponentIds = new Map<string, string>();
+  const matchedMapObjectIds = new Set<string>();
   for (const weapon of weapons) {
     const result = await importBundleWeapon(weapon, files);
     const project = result.project as WeaponProject;
     const wanted = weaponIdFromComponent(packId, weapon.componentId || project.id || project.name);
     const id = adoptWeaponId({ ...base, weapons: entries }, wanted);
+    if (weapon.componentId) remappedComponentIds.set(weapon.componentId, id);
+    if (weapon.mapObject && project.actorBase?.enabled) {
+      matchedMapObjectIds.add(weapon.mapObject.id);
+    }
     // The panel slot the component replaces, when the position names one: that is
     // what `default_position` is, and it is how a pack keeps its weapons where the
     // author put them instead of all landing on the donor's slot.
@@ -143,6 +149,23 @@ export async function importBundlePack(
       // importer already carries.
       panel_icon: weapon.icon && !weapon.icon.includes('/') ? weapon.icon : project.panel_icon,
     };
+    if (entry.actorBase?.map?.enabled) {
+      const origKind = weapon.mapObject?.id ?? '';
+      const defaultKind = `${id}.map`;
+      const keepKind =
+        origKind && origKind !== defaultKind && isUnderNamespace(origKind, packId)
+          ? origKind
+          : '';
+      if (entry.actorBase.map.kindId !== keepKind) {
+        entry = {
+          ...entry,
+          actorBase: {
+            ...entry.actorBase,
+            map: { ...entry.actorBase.map, kindId: keepKind },
+          },
+        };
+      }
+    }
     if (id !== wanted) {
       notes.push(
         `${weapon.componentId}: imported as ${id}, because ${weaponFolder({ id: wanted } as WeaponProject)} is already used in this bundle`,
@@ -176,7 +199,42 @@ export async function importBundlePack(
       `${weapon.name || weapon.componentId}: ${result.notes.length > 0 ? `${result.notes.length} note(s)` : 'read clean'}`,
     );
   }
-  const pack = syncPackToSoleWeapon({ ...base, weapons: entries });
+  // If any imported weapon in this pack was re-namespaced, keep intra-pack
+  // component references (`launches`, `requires`, `conflicts`) pointing at the
+  // imported ids rather than the installed bundle's ids.
+  const remapIds = (list?: string[]) =>
+    list?.map((cid) => remappedComponentIds.get(cid) ?? cid);
+  const remappedEntries = entries.map((entry) => ({
+    ...entry,
+    ...(entry.requires ? { requires: remapIds(entry.requires) } : {}),
+    ...(entry.conflicts ? { conflicts: remapIds(entry.conflicts) } : {}),
+    ...(entry.launches ? { launches: remapIds(entry.launches) } : {}),
+  }));
+  const skippedMapObjects = bundle.components
+    .filter((component) => component.type === 'feature')
+    .flatMap((component) => component.mapObjects)
+    .map((mo) => mo.id)
+    .filter((moId) => !matchedMapObjectIds.has(moId));
+  if (skippedMapObjects.length > 0) {
+    notes.push(
+      `skipped ${skippedMapObjects.length} feature map object(s) (${skippedMapObjects.join(', ')}): non-actor map features are not authored here`,
+    );
+  }
+  const pack = syncPackToSoleWeapon({ ...base, weapons: remappedEntries });
+  // `syncPackToSoleWeapon` adopts the sole weapon's id as the bundle id, so
+  // check custom map kind ids against the final bundle id.
+  const finalWeapons = pack.weapons.map((entry) => {
+    if (!entry.actorBase?.map?.enabled || !entry.actorBase.map.kindId) return entry;
+    if (isUnderNamespace(entry.actorBase.map.kindId, pack.id)) return entry;
+    return {
+      ...entry,
+      actorBase: {
+        ...entry.actorBase,
+        map: { ...entry.actorBase.map, kindId: '' },
+      },
+    };
+  });
+  const finalPack = { ...pack, weapons: finalWeapons };
 
   // The bundle's own icon, one per bundle. `mod_icon` names it in the manifest
   // and it lives in that bundle's folder, so it belongs to the pack and not to
@@ -191,7 +249,7 @@ export async function importBundlePack(
 
   return {
     pack: {
-      ...pack,
+      ...finalPack,
       ...(modIconAsset
         ? { iconFile: modIconAsset.file, iconPreview: modIconAsset.preview }
         : {}),

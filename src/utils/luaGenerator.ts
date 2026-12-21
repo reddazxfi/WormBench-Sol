@@ -2115,10 +2115,12 @@ function emitActorBaseConfigTable(
       if (ai.mode === 'fly') lines.push(`        hover_bob = ${formatNumber(ai.hoverBob)},`);
       lines.push(`        water_clearance = ${ai.waterClearance},`);
     }
-    if (ai.detectRadius > 0) {
-      lines.push(`        sense_every = ${ai.senseEvery},`);
-      lines.push(`        detect_radius = ${ai.detectRadius},`);
-      if (ai.los) lines.push('        los = true,');
+    if (ai.detectRadius > 0 || ai.aggroOn === 'damaged') {
+      if (ai.detectRadius > 0) {
+        lines.push(`        sense_every = ${ai.senseEvery},`);
+        lines.push(`        detect_radius = ${ai.detectRadius},`);
+        if (ai.los) lines.push('        los = true,');
+      }
       lines.push(`        aggro_on = ${luaQuote(ai.aggroOn)},`);
       if (ai.alertTicks > 0) lines.push(`        alert_ticks = ${ai.alertTicks},`);
       if (ai.maxHomeDist > 0) lines.push(`        max_home_dist = ${ai.maxHomeDist},`);
@@ -2381,6 +2383,40 @@ export function actorSpritePath(project: WeaponProject): string {
 /** Bundle path of an uploaded Actor Base conditional state sprite sheet. */
 export function actorStateSpritePath(project: WeaponProject, stateKey: ActorStateKey): string {
   return `sprites/${sanitizeModFolder(project.id)}/actor_${stateKey}.png`;
+}
+
+/** Pack sprite paths a standalone map actor module must load itself. */
+function actorMapPackSprites(project: WeaponProject, cfg: ActorBaseConfig): string[] {
+  const paths: string[] = [];
+  const add = (path: string | undefined | null) => {
+    if (!path) return;
+    if (!path.includes('/') && !path.includes('\\') && !path.includes('.')) return;
+    if (!paths.includes(path)) paths.push(path);
+  };
+  if (cfg.spriteMode === 'custom') add(actorSpritePath(project));
+  for (const [k, st] of Object.entries(cfg.art?.states ?? {})) {
+    if (!st) continue;
+    add(st.file ? actorStateSpritePath(project, k as ActorStateKey) : st.sprite);
+  }
+  return paths;
+}
+
+/** Pack WAV paths a standalone map actor module must load itself. */
+function actorMapPackSounds(cfg: ActorBaseConfig): string[] {
+  const sounds: string[] = [];
+  for (const val of [
+    cfg.sounds?.detect,
+    cfg.sounds?.chase,
+    cfg.sounds?.walk,
+    cfg.sounds?.jump,
+    cfg.sounds?.hurt,
+    cfg.sounds?.die,
+  ]) {
+    if (typeof val === 'string' && val.trim() !== '' && !sounds.includes(val.trim())) {
+      sounds.push(val.trim());
+    }
+  }
+  return sounds;
 }
 
 /** Bundle path of the Actor Base bare collision outline PNG (`body.shape`). */
@@ -5042,6 +5078,18 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     }
     const preamble = lines.slice(0, returnIdx);
     const body = lines.slice(installIdx + 1);
+    const mapSprites = actorMapPackSprites(project, actorBaseCfg);
+    const mapSounds = actorMapPackSounds(actorBaseCfg);
+    if (mapSprites.length > 0 || mapSounds.length > 0) {
+      const parts: string[] = [];
+      if (mapSprites.length > 0) {
+        parts.push(`sprites = { ${mapSprites.map(luaQuote).join(', ')} }`);
+      }
+      if (mapSounds.length > 0) {
+        parts.push(`sounds = { ${mapSounds.map(luaQuote).join(', ')} }`);
+      }
+      body.unshift(`    wa.assets.load{ ${parts.join(', ')} }`);
+    }
     body.push('    map_actor.install{');
     body.push(`      kind = ${luaQuote(actorMapKindId(project))},`);
     body.push(`      label = ${luaQuote(mapCfg.label.trim() || project.name || project.id)},`);
@@ -8260,6 +8308,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     lines.push('        if not live_now[id] then');
     lines.push('          local e = BIT_BOOM_LIVE[id]');
     lines.push('          BIT_BOOM_LIVE[id] = nil');
+    lines.push('          BIT_BOOM_SEEN[id] = nil');
     lines.push('          table.remove(BIT_BOOM_IDS, i)');
     lines.push('          if e and not BIT_BOOM_DONE[id] and (not water or e.y < water) then');
     lines.push('            trigger_explosion_fx(e.x, e.y, e.worm)');
@@ -8309,10 +8358,15 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       lines.push('    local trailed = {}');
       lines.push('    local function trail_live()');
-      lines.push('      for i = 1, #trailed do');
-      lines.push('        if trail.has(trailed[i]) then return true end');
+      lines.push('      local live = false');
+      lines.push('      for i = #trailed, 1, -1 do');
+      lines.push('        if trail.has(trailed[i]) then');
+      lines.push('          live = true');
+      lines.push('        else');
+      lines.push('          table.remove(trailed, i)');
+      lines.push('        end');
       lines.push('      end');
-      lines.push('      return false');
+      lines.push('      return live');
       lines.push('    end');
       lines.push('    local function trail_is_bit(m)');
       if (builderIdentity) {
@@ -8726,7 +8780,6 @@ export function autoDependenciesForProject(
   const usesDigLand = !!project.digLand?.enabled && supportsDigLand(project);
   const usesElectricAura =
     usesContactAura && mergeContactAuraConfig(project.contactAura).kind === 'taze';
-  const stampSheet = supportsTerrainStamp(project) ? terrainStampPath(project) : null;
   const usesFireSeqMissile = fireSequenceMissileActive(project);
   const hasCarriedOnFire = (project.carriedLua?.hooks ?? []).some(
     (h) => !h.disabled && h.key === 'on_fire' && hookBodyOf(h.text).body.trim().length > 0,
@@ -8886,6 +8939,24 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
   lines.push(`entry = "weapons/${weaponFileName}"`);
   lines.push(`icon = ${luaQuote(icon)}`);
   lines.push(`default_position = { row = ${luaQuote(pos.row)}, column = ${pos.column} }`);
+  if (project.authors?.length) {
+    lines.push(`authors = [${project.authors.map(luaQuote).join(', ')}]`);
+  }
+  if (project.credits) {
+    lines.push(`credits = ${luaQuote(project.credits)}`);
+  }
+  if (project.requires?.length) {
+    lines.push(`requires = [${project.requires.map(luaQuote).join(', ')}]`);
+  }
+  if (project.conflicts?.length) {
+    lines.push(`conflicts = [${project.conflicts.map(luaQuote).join(', ')}]`);
+  }
+  if (project.launches?.length) {
+    lines.push(`launches = [${project.launches.map(luaQuote).join(', ')}]`);
+  }
+  if (project.deprecatedOptions?.length) {
+    lines.push(`deprecated_options = [${project.deprecatedOptions.map(luaQuote).join(', ')}]`);
+  }
 
   // `[[components.options]]` belong to the component above them: they are the
   // settings `ctx.option(key)` reads, and an undeclared read is a load error
@@ -8916,6 +8987,8 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
       lines.push(`min = ${option.min ?? 0}`);
       lines.push(`max = ${option.max ?? 1}`);
       lines.push(`default = ${typeof declared === 'number' ? declared : (option.min ?? 0)}`);
+      if (option.zero) lines.push(`zero = ${luaQuote(option.zero)}`);
+      if (option.shares && !option.data) lines.push(`shares = ${luaQuote(option.shares)}`);
     } else {
       lines.push(`default = ${declared === true ? 'true' : 'false'}`);
     }
@@ -8942,6 +9015,20 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
       const rendered = tomlScalar(value);
       if (rendered !== null) lines.push(`${key} = ${rendered}`);
     }
+  }
+
+  for (const keyDecl of project.keys ?? []) {
+    const key = (keyDecl.key || '').trim();
+    const label = (keyDecl.label || '').trim();
+    if (!key || !label) continue;
+    lines.push('');
+    lines.push('[[components.keys]]');
+    lines.push(`key = ${luaQuote(key)}`);
+    lines.push(`label = ${luaQuote(label)}`);
+    if (keyDecl.description) lines.push(`description = ${luaQuote(keyDecl.description)}`);
+    lines.push(
+      `default = ${typeof keyDecl.default === 'number' ? Math.round(keyDecl.default) : luaQuote(keyDecl.default)}`,
+    );
   }
 
   // Sprites declarations

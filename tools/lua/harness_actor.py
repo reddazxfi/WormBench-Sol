@@ -1281,6 +1281,101 @@ check(
     f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
 )
 
+# ---------------------------------------------------------------------------
+# 9. Sprite fallback, scale, frame-count isolation, hurt state, non-AI roam
+# ---------------------------------------------------------------------------
+WORLD['ground_fn'] = None
+WORLD['feet_override'] = True
+for prev_a in list(SPAWNED_ACTORS):
+    if not prev_a.removed:
+        prev_a.remove(prev_a)
+
+# 9a. Main sprite + optional idle sprite: idle draws idle, every other state draws main sprite (never stuck on idle)
+idle_only_spec = to_lua({
+    'sprite': 'sprites/demo/main.png',
+    'frames': 16,
+    'fps': 15,
+    'scale': 2.0,
+    'hp': 50,
+    'art': {
+        'rot': 'upright',
+        'states': {
+            'idle': {'sprite': 'sprites/demo/idle.png'},
+            'hurt': {'sprite': 'sprites/demo/hurt.png', 'frames': 2, 'fps': 10},
+        },
+    },
+    'ai': {'mode': 'walk', 'walk_every': 20, 'walk_duration': 20, 'detect_radius': 0},
+})
+idle_a = actor.spawn(idle_only_spec, lua.table_from({'x': 200.0, 'y': 200.0}))
+idle_st = actor.state(idle_a)
+
+def draw_one():
+    BRUSH_QUADS.clear()
+    for fn in DRAW_HOOKS:
+        fn()
+    for sp, args in BRUSH_QUADS:
+        if sp.startswith('sprites/demo/'):
+            return {'sprite': sp, 'x': args[0], 'y': args[1], 'w': args[2], 'h': args[3], 'ang': args[4], 'frame': args[5]}
+    return None
+
+idle_st['ai_state'] = 'idle'
+WORLD['frame'] = 500
+d_idle = draw_one()
+check(
+    'main sprite + idle override draws idle sprite when idle, at 2x scale (not 4x), and frame 0 (not inheriting 16)',
+    d_idle is not None
+    and d_idle['sprite'] == 'sprites/demo/idle.png'
+    and abs(abs(d_idle['w']) - 80.0) < 0.01
+    and abs(d_idle['h'] - 80.0) < 0.01
+    and d_idle['frame'] == 0,
+    repr(d_idle),
+)
+
+for non_idle_mode in ('walk', 'jump', 'fly', 'chase', 'orbit', 'dive', 'alert'):
+    idle_st['ai_state'] = non_idle_mode
+    d_other = draw_one()
+    check(
+        f'main sprite + idle override draws main sprite during {non_idle_mode} (not hijacked by idle)',
+        d_other is not None
+        and d_other['sprite'] == 'sprites/demo/main.png'
+        and abs(abs(d_other['w']) - 80.0) < 0.01,
+        f'mode={non_idle_mode} draw={d_other!r}',
+    )
+
+# 9b. Surviving hit triggers hurt state sprite for 15 ticks then returns to normal state
+idle_st['ai_state'] = 'walk'
+WORLD['frame'] = 600
+idle_a.raw_spec['on']['hit'](idle_a, lua.table_from({'damage': 10}))
+d_hurt = draw_one()
+WORLD['frame'] = 620
+d_after_hurt = draw_one()
+check(
+    'surviving hit displays hurt state sprite briefly then returns to normal sprite',
+    d_hurt is not None and d_hurt['sprite'] == 'sprites/demo/hurt.png'
+    and d_after_hurt is not None and d_after_hurt['sprite'] == 'sprites/demo/main.png',
+    f'hurt={d_hurt!r} after={d_after_hurt!r}',
+)
+idle_a.remove(idle_a)
+
+# 9c. Non-AI actor with rot="roam" tilts while moving instead of staying locked at 0 deg
+roam_no_ai_spec = to_lua({
+    'sprite': 'sprites/demo/main.png',
+    'speed': 0,
+    'art': {'rot': 'roam', 'tilt_up': 30, 'tilt_down': 30, 'turn_rate': 1.0},
+})
+roam_a = actor.spawn(roam_no_ai_spec, lua.table_from({'x': 200.0, 'y': 200.0}))
+roam_a.vx = 4.0
+roam_a.vy = -4.0
+WORLD['frame'] = 700
+roam_a.raw_spec['on']['frame'](roam_a)
+roam_st = actor.state(roam_a)
+check(
+    'non-AI actor with rot="roam" tilts with velocity instead of locking at 0',
+    abs(float(roam_st['angle']) - (-30.0)) < 0.5,
+    f'angle={roam_st["angle"]!r}',
+)
+roam_a.remove(roam_a)
+
 if fails > 0:
     print(f'\n{fails} actor harness check(s) failed')
     sys.exit(1)

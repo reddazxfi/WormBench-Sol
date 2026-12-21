@@ -15,7 +15,7 @@ import type { CarriedLua, CarriedLuaArt, WeaponProject } from '../../types/weapo
 import { checkLua } from '../luaCheck';
 import { maskLuaCode, stripNotGeneratedMarkers } from '../luaText';
 import { parseWepBinary } from '../wepParser';
-import { copyNamespace, slugId } from '../weaponId';
+import { copyNamespace, isUnderNamespace, slugId } from '../weaponId';
 import { mapRecord } from './mapRecord';
 import { splitModule } from './splitModule';
 import { ownOutputOf } from './ownOutput';
@@ -29,6 +29,7 @@ import {
 } from '../luaGenerator';
 import { readAsset, readBundleFeatures, unmodelledClaimKeys } from './importFeatures';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../../data/defaults';
+import { mergeActorMapConfig } from '../../data/actorBase';
 import { CLAIM_FLAG_KEYS } from '../../data/luaHooks';
 import { stockDonor, stockDonorBaseline } from '../../data/stockDonors';
 import { stockSlotForPosition } from '../../data/stockWeapons';
@@ -164,7 +165,9 @@ export async function importBundleWeapon(
   // Project X bundle stays recognisable and cannot claim an installed one's ids
   // (`px.ports.import.pyro_grenade`). A bundle of one weapon is that weapon, so
   // the export's bundle id is this same id, and the author edits it whole.
-  const id = `${copyNamespace(weapon.bundleId)}.${slugId(name)}`;
+  const id = isUnderNamespace(weapon.componentId, weapon.bundleId)
+    ? weapon.componentId
+    : `${copyNamespace(weapon.bundleId)}.${slugId(name)}`;
   // A module whose `copy_from` is not a literal (PX builds its claim table at
   // load: `require("lib/weapon").merge(record, {...})`) leaves the reader with no
   // donor, and the record then starts from the editor's Grenade values. Saying
@@ -594,9 +597,49 @@ export async function importBundleWeapon(
     (mapped.roamConfig.flight_2 ?? 0) === 0 &&
     (builderWithoutRoam || explicitZeroSheep);
 
+  const restoredActorBase =
+    features.project.actorBase?.enabled && weapon.mapObject
+      ? (() => {
+          const mo = weapon.mapObject;
+          const base = features.project.actorBase;
+          const paramDefault = (key: string) =>
+            mo.params.find((param) => param.key === key)?.default;
+          const rawHealth = paramDefault('health');
+          const rawTeam = paramDefault('team');
+          const rawFacing = paramDefault('facing');
+          const defaultKind = `${weapon.componentId}.map`;
+          const customKind =
+            mo.id !== defaultKind && isUnderNamespace(mo.id, id) ? mo.id : '';
+          const defaultActorHp = Math.max(0, Math.min(10000, Math.round(base.health)));
+          const health =
+            typeof rawHealth === 'number' && Number.isFinite(rawHealth) && rawHealth !== defaultActorHp
+              ? Math.round(rawHealth)
+              : null;
+          notes.push(`map placement: ${mo.id}`);
+          return {
+            ...base,
+            map: mergeActorMapConfig({
+              enabled: true,
+              kindId: customKind,
+              label: mo.label && mo.label !== name ? mo.label : '',
+              category: mo.category || 'Actors',
+              description:
+                mo.description && mo.description !== (weapon.description ?? '')
+                  ? mo.description
+                  : '',
+              health,
+              team: typeof rawTeam === 'string' ? (rawTeam as typeof base.map extends { team: infer T } ? T : never) : undefined,
+              facing: typeof rawFacing === 'string' ? (rawFacing as typeof base.map extends { facing: infer F } ? F : never) : undefined,
+              clearWith: weapon.mapClearWith ?? '',
+            }),
+          };
+        })()
+      : features.project.actorBase;
+
   const nextProject: Partial<WeaponProject> = {
     ...project,
     ...features.project,
+    ...(restoredActorBase ? { actorBase: restoredActorBase } : {}),
     // Carried art lands here (`customSprites` is what the exporter writes and
     // `mod.toml` declares), so the map has to exist even when the project this
     // import started from did not carry one.
@@ -651,12 +694,25 @@ export async function importBundleWeapon(
         choices: option.choices,
         min: option.min,
         max: option.max,
+        zero: option.zero,
+        shares: option.shares,
         fromBool: option.fromBool,
         data: option.data,
       })),
       ...(weapon.suggests && Object.keys(weapon.suggests).length > 0
         ? { suggests: weapon.suggests }
         : {}),
+      ...(weapon.authors && weapon.authors.length > 0 ? { authors: weapon.authors } : {}),
+      ...(weapon.credits ? { credits: weapon.credits } : {}),
+      ...(weapon.requiresComponents && weapon.requiresComponents.length > 0
+        ? { requires: weapon.requiresComponents }
+        : {}),
+      ...(weapon.conflicts && weapon.conflicts.length > 0 ? { conflicts: weapon.conflicts } : {}),
+      ...(weapon.launches && weapon.launches.length > 0 ? { launches: weapon.launches } : {}),
+      ...(weapon.deprecatedOptions && weapon.deprecatedOptions.length > 0
+        ? { deprecatedOptions: weapon.deprecatedOptions }
+        : {}),
+      ...(weapon.keys && weapon.keys.length > 0 ? { keys: weapon.keys } : {}),
       // The module's own callbacks are not carried (`features.project` only
       // extracts the custom part of `on_explode`); anything else would need
       // that bundle's libraries to run.

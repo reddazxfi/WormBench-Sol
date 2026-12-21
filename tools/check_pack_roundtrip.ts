@@ -1370,6 +1370,141 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
       modExportFiles.has('sdkpack/weapons/alpha.lua'),
     modKeys.join(', '),
   );
+  // ---- Actor Base map placement + new TOML fields round-trip ----------------
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const mapActorPack: PackProject = {
+    ...pack([
+      bareProject({
+        id: 'wfws.mappack.sentry',
+        name: 'Map Sentry',
+        description: 'A deployable sentry.',
+        authors: ['Alice'],
+        credits: 'ported by Bob',
+        requires: ['core.helper'],
+        conflicts: ['core.other'],
+        launches: ['wfws.mappack.sentry'],
+        deprecatedOptions: ['legacy_opt'],
+        options: [
+          {
+            key: 'ammo_cap',
+            kind: 'int',
+            label: 'Ammo cap',
+            min: 0,
+            max: 100,
+            default: 0,
+            zero: 'infinite',
+            shares: 'budget',
+          },
+        ],
+        keys: [
+          {
+            key: 'ping',
+            label: 'Ping target',
+            description: 'Marks the closest enemy.',
+            default: 'shift',
+          },
+        ],
+        actorBase: {
+          ...bareProject().actorBase!,
+          enabled: true,
+          spriteMode: 'custom',
+          spriteFile: new File([pngBytes], 'sentry.png', { type: 'image/png' }),
+          spriteFrames: 1,
+          spriteFps: 10,
+          health: 40,
+          map: {
+            enabled: true,
+            kindId: 'wfws.mappack.custom_sentry',
+            label: 'Sentry Turret',
+            category: 'Hazards',
+            description: 'Placed sentry.',
+            health: 75,
+            team: 'Red',
+            facing: 'left',
+            clearWith: 'sentries',
+          },
+        },
+      }),
+      bareProject({
+        id: 'wfws.mappack.spare',
+        name: 'Spare Grenade',
+      }),
+    ]),
+    id: 'wfws.mappack',
+    name: 'Map Pack',
+  };
+  const mapExportFiles = await emitPackFiles(mapActorPack, {}, fetchLocalBytes);
+  const mapExportToml = String(mapExportFiles.get('mappack/mod.toml') ?? '');
+  ok(
+    'exported mod.toml includes authors, credits, requires, conflicts, launches, deprecated_options, zero, shares, keys, and map_objects',
+    mapExportToml.includes('authors = ["Alice"]') &&
+      mapExportToml.includes('credits = "ported by Bob"') &&
+      mapExportToml.includes('requires = ["core.helper"]') &&
+      mapExportToml.includes('conflicts = ["core.other"]') &&
+      mapExportToml.includes('launches = ["wfws.mappack.sentry"]') &&
+      mapExportToml.includes('deprecated_options = ["legacy_opt"]') &&
+      mapExportToml.includes('zero = "infinite"') &&
+      mapExportToml.includes('shares = "budget"') &&
+      mapExportToml.includes('[[components.keys]]') &&
+      mapExportToml.includes('key = "ping"') &&
+      mapExportToml.includes('[[components.map_objects]]') &&
+      mapExportToml.includes('id = "wfws.mappack.custom_sentry"'),
+    mapExportToml,
+  );
+
+  const mapModFiles: ModFile[] = [...mapExportFiles.entries()].map(([path, content]) =>
+    typeof content === 'string' ? { path, text: content } : { path, text: '', bytes: content },
+  );
+  const mapBundles = readBundles(mapModFiles);
+  const mapWeapons = readWeapons(mapBundles, mapModFiles);
+  const mapReimport = await importBundlePack(mapBundles[0], mapWeapons, mapModFiles);
+  const reimportedSentry = mapReimport.pack.weapons[0];
+  ok(
+    're-importing actor map pack restores actorBase.map settings and clearWith',
+    reimportedSentry?.actorBase?.map?.enabled === true &&
+      reimportedSentry.actorBase.map.kindId === 'wfws.mappack.custom_sentry' &&
+      reimportedSentry.actorBase.map.label === 'Sentry Turret' &&
+      reimportedSentry.actorBase.map.category === 'Hazards' &&
+      reimportedSentry.actorBase.map.description === 'Placed sentry.' &&
+      reimportedSentry.actorBase.map.health === 75 &&
+      reimportedSentry.actorBase.map.team === 'Red' &&
+      reimportedSentry.actorBase.map.facing === 'left' &&
+      reimportedSentry.actorBase.map.clearWith === 'sentries',
+    JSON.stringify(reimportedSentry?.actorBase?.map),
+  );
+  ok(
+    're-importing pack preserves component metadata, option zero/shares, and keys',
+    reimportedSentry?.authors?.join(',') === 'Alice' &&
+      reimportedSentry?.credits === 'ported by Bob' &&
+      reimportedSentry?.requires?.join(',') === 'core.helper' &&
+      reimportedSentry?.conflicts?.join(',') === 'core.other' &&
+      reimportedSentry?.launches?.join(',') === 'wfws.mappack.sentry' &&
+      reimportedSentry?.deprecatedOptions?.join(',') === 'legacy_opt' &&
+      reimportedSentry?.options?.[0]?.zero === 'infinite' &&
+      reimportedSentry?.options?.[0]?.shares === 'budget' &&
+      reimportedSentry?.keys?.length === 1 &&
+      reimportedSentry.keys[0].key === 'ping' &&
+      reimportedSentry.keys[0].default === 'shift',
+    JSON.stringify({
+      authors: reimportedSentry?.authors,
+      credits: reimportedSentry?.credits,
+      options: reimportedSentry?.options,
+      keys: reimportedSentry?.keys,
+    }),
+  );
+
+  const reExportFiles = await emitPackFiles(mapReimport.pack, {}, fetchLocalBytes);
+  const reExportToml = String(reExportFiles.get('mappack/mod.toml') ?? '');
+  ok(
+    're-exporting the re-imported actor map pack keeps map_objects and new TOML fields',
+    reExportToml.includes('[[components.map_objects]]') &&
+      reExportToml.includes('id = "wfws.mappack.custom_sentry"') &&
+      reExportToml.includes('[[components.keys]]') &&
+      reExportToml.includes('zero = "infinite"') &&
+      reExportToml.includes('shares = "budget"') &&
+      reExportToml.includes('authors = ["Alice"]'),
+    reExportToml,
+  );
 }
 
 if (failures > 0) {

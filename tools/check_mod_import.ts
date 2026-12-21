@@ -3380,7 +3380,7 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
   check(
     'a folder prefix expands in a stable, sorted order',
     JSON.stringify(folderImport.project.carriedLua?.art?.sprites ?? []) ===
-      JSON.stringify(['sprites/folder/aaa.png', 'sprites/folder/zzz.png']),
+      JSON.stringify(['sprites/w/aaa.png', 'sprites/w/zzz.png']),
     JSON.stringify(folderImport.project.carriedLua?.art?.sprites),
   );
 
@@ -3424,7 +3424,7 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
   const launchLua = generateLuaCode(fullProject(launchImport.project as WeaponProject, 'Launch'));
   const launchPlays = launchLua
     .split('\n')
-    .filter((line) => line.includes('wa.sound.play') && line.includes('sounds/launch/launch.wav'));
+    .filter((line) => line.includes('wa.sound.play') && line.includes('sounds/w/launch.wav'));
   check(
     'a carried on_fire that plays the launch WAV is not given a second play',
     launchPlays.length === 1 && !launchLua.includes('the launch WAV, once per trigger'),

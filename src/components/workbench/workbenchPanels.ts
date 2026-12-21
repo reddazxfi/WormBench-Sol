@@ -7,6 +7,7 @@ import {
   FileCode2,
   Flame,
   Hand,
+  Image as ImageIcon,
   ListOrdered,
   Plane,
   Rocket,
@@ -34,7 +35,7 @@ import {
   supportsIntervalSound,
   supportsLaunchSound,
   supportsRibbonTrail,
-} from '../EffectsCards';
+} from '../../data/effectsSupport';
 import type { CameraPreset } from '../../stage/types';
 
 export type WorkbenchWindowId =
@@ -46,7 +47,8 @@ export type WorkbenchWindowId =
   | 'effects'
   | 'audio'
   | 'code'
-  | 'actor';
+  | 'actor'
+  | 'actor_sprites';
 
 export interface WorkbenchSubTabDef {
   id: string;
@@ -376,6 +378,23 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     keywords: ['actor', 'turret', 'sentry', 'bee', 'drone', 'ai', 'patrol', 'walk', 'fly', 'persistent', 'spawn', 'body', 'mask', 'hp'],
   });
 
+  if (actorBaseOn) {
+    panels.push({
+      id: 'actor_sprites',
+      label: 'Actor Sprites',
+      short: 'Actor Sprites',
+      group: 'Output',
+      icon: ImageIcon,
+      hint: 'Actor display sprite, origin anchor, sprite offsets, rotation, and state-driven sprites',
+      defaultSize: 'wide',
+      cameraPreset: 'stage',
+      activeDot:
+        !!project.actorBase?.spritePreviewUrl ||
+        Object.keys(project.actorBase?.art?.states ?? {}).length > 0,
+      keywords: ['actor', 'sprites', 'origin', 'offset', 'scale', 'tint', 'rotation', 'turn', 'states', 'art'],
+    });
+  }
+
   return panels;
 }
 
@@ -397,6 +416,8 @@ export function iconForWorkbenchWindow(id: WorkbenchWindowId): React.ElementType
       return FileCode2;
     case 'actor':
       return Bot;
+    case 'actor_sprites':
+      return ImageIcon;
     case 'airstrike':
       return Plane;
     case 'beam':

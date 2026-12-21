@@ -5206,6 +5206,7 @@ for (const rel of [
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',
   'lib/wfws_actor.lua',
+  'lib/map_actor.lua',
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',

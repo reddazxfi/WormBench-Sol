@@ -223,13 +223,13 @@ console.log(`check_sprite_splitting (strip+import): ${checks - failures}/${check
     m3Fast.rot > m3Slow.rot && m3Slow.rot > 0,
   );
 
-  // Modes 4, 5, 6 (slow/medium/fast): 0.5x < 0.8x < 1.35x
+  // Mode 4 is upright (rot === 0, side-flipped only); modes 5 and 6 spin medium < fast.
   const m4 = evaluateRecordAnimation(traj, 5, 4, { frames: 1 }).rot;
   const m5 = evaluateRecordAnimation(traj, 5, 5, { frames: 1 }).rot;
   const m6 = evaluateRecordAnimation(traj, 5, 6, { frames: 1 }).rot;
   ok(
-    'record animations 4 < 5 < 6 spin strictly faster',
-    m4 > 0 && m5 > m4 && m6 > m5,
+    'record animation 4 stays upright (0) while 5 < 6 spin strictly faster',
+    m4 === 0 && m5 > 0 && m6 > m5,
     `m4=${m4.toFixed(3)}, m5=${m5.toFixed(3)}, m6=${m6.toFixed(3)}`,
   );
 }

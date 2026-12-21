@@ -328,18 +328,21 @@ end
 
 local function normalize_art_state(entry, fallback)
   if type(entry) == "string" then
+    local same = entry == fallback.sprite
     return {
       sprite = entry,
-      frames = fallback.frames,
-      fps = fallback.fps,
-      scale = fallback.scale,
+      frames = same and (fallback.frames or 1) or 1,
+      fps = same and (fallback.fps or 12) or 12,
+      scale = 1,
     }
   elseif type(entry) == "table" then
+    local custom_sprite = entry.sprite or entry.sheet
+    local same = (custom_sprite == nil) or (custom_sprite == fallback.sprite)
     return {
-      sprite = entry.sprite or entry.sheet or fallback.sprite,
-      frames = math.max(1, math.floor(tonumber(entry.frames) or fallback.frames or 1)),
-      fps = math.max(1, tonumber(entry.fps) or fallback.fps or 12),
-      scale = tonumber(entry.scale) or fallback.scale or 1,
+      sprite = custom_sprite or fallback.sprite,
+      frames = math.max(1, math.floor(tonumber(entry.frames) or (same and fallback.frames) or 1)),
+      fps = math.max(1, tonumber(entry.fps) or (same and fallback.fps) or 12),
+      scale = tonumber(entry.scale) or 1,
       width = tonumber(entry.width),
       height = tonumber(entry.height),
       offset_x = tonumber(entry.offset_x),
@@ -392,19 +395,34 @@ local function ensure_draw_hook()
       elseif st.draw_art then
         local a = st.actor
         local da = st.draw_art
-        local mode = st.ai_state or "idle"
+        local is_hurt = st.hurt_until ~= nil and now < st.hurt_until and da.states.hurt ~= nil
+        local mode = is_hurt and "hurt" or (st.ai_state or "idle")
+        local has_main = da.fallback ~= nil and type(da.fallback.sprite) == "string" and da.fallback.sprite ~= ""
         local ast = da.states[mode]
         if not ast then
-          if mode == "chase" or mode == "orbit" or mode == "dive" or mode == "alert" then
-            ast = da.states.angry or da.states.chase or da.states.fly or da.states.walk or da.states.idle
-          elseif mode == "jump" then
-            ast = da.states.jump or da.states.walk or da.states.idle
-          elseif mode == "walk" or mode == "fly" then
-            ast = da.states[mode] or da.states.idle
-          elseif mode == "hurt" then
-            ast = da.states.hurt or da.states.idle
+          if has_main then
+            -- When the actor has a main sprite, optional state overrides only
+            -- replace the states they belong to; every other state falls back
+            -- to the main sprite instead of being hijacked by `idle`.
+            if mode == "chase" or mode == "orbit" or mode == "dive" or mode == "alert" then
+              local flying = st.ai and (st.ai.mode == "fly" or (st.ai.mode == "walk_fly" and st.aggro_flying))
+              ast = da.states.angry or da.states.chase or (flying and da.states.fly or da.states.walk) or da.fallback
+            else
+              ast = da.fallback
+            end
           else
-            ast = da.states.idle
+            -- State-only actor (no main sprite): fall back across related states.
+            if mode == "chase" or mode == "orbit" or mode == "dive" or mode == "alert" then
+              ast = da.states.angry or da.states.chase or da.states.fly or da.states.walk or da.states.idle
+            elseif mode == "jump" then
+              ast = da.states.jump or da.states.walk or da.states.idle
+            elseif mode == "walk" or mode == "fly" then
+              ast = da.states[mode] or da.states.idle
+            elseif mode == "hurt" then
+              ast = da.states.hurt or da.states.idle
+            else
+              ast = da.states.idle
+            end
           end
         end
         ast = ast or da.fallback
@@ -413,7 +431,8 @@ local function ensure_draw_hook()
           if brush then
             local frames = math.max(1, ast.frames or 1)
             local fps = math.max(1, ast.fps or 12)
-            local elapsed = math.max(0, now - (st.anim_start or 0))
+            local anim_t0 = is_hurt and (st.hurt_start or now) or (st.anim_start or 0)
+            local elapsed = math.max(0, now - anim_t0)
             local frame = 0
             if frames > 1 then
               local raw = math.floor((elapsed / 50) * fps)
@@ -932,7 +951,7 @@ local function update_visual_angle(a, st)
       target_deg = wa.math.atan(vy, math.abs(vx) + 0.001) * RAD_TO_DEG
     end
   elseif da.rot == "roam" then
-    if st.ai_state == "idle" or (is_walk_mode and st.ai_state ~= "jump") then
+    if (st.ai ~= nil and st.ai_state == "idle") or (is_walk_mode and st.ai_state ~= "jump") or (math.abs(vx) < 0.05 and math.abs(vy) < 0.05) then
       target_deg = 0
     elseif vx ~= 0 or vy ~= 0 then
       local raw = wa.math.atan(vy, math.abs(vx) + 0.001) * RAD_TO_DEG
@@ -1461,7 +1480,7 @@ function M.spawn(spec, ev)
       sprite = cfg.sprite,
       frames = math.max(1, math.floor(tonumber(cfg.frames) or 1)),
       fps = math.max(1, tonumber(cfg.fps) or 12),
-      scale = tonumber(cfg.scale) or 1,
+      scale = 1,
       loop = cfg.loop ~= false,
     }
     if type(base_fb.sprite) == "string" and base_fb.sprite ~= "" then
@@ -1604,9 +1623,15 @@ function M.spawn(spec, ev)
       st.hp = st.hp - math.floor(tonumber(hit.damage) or 0)
       if st.hp <= 0 then
         actor_die(a, st)
+      else
+        st.hurt_start = cur
+        st.hurt_until = cur + 15
       end
     elseif cfg.explode_on_hit then
       actor_die(a, st)
+    elseif hit and (tonumber(hit.damage) or 0) > 0 then
+      st.hurt_start = cur
+      st.hurt_until = cur + 15
     end
     if type(cfg.on_hit) == "function" and not st.done then
       cfg.on_hit(a, hit, st)

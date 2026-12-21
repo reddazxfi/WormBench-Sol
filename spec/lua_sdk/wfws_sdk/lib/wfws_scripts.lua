@@ -88,6 +88,23 @@ local function frame_now()
   return (wa and wa.world and wa.world.frame and wa.world.frame()) or 0
 end
 
+local function make_stale_gc(last_seen, forget_fn, max_age)
+  local tick_count = 0
+  local age = max_age or 1500
+  return function(now)
+    tick_count = tick_count + 1
+    if tick_count % 256 ~= 0 then return end
+    local k = next(last_seen)
+    while k ~= nil do
+      local nxt = next(last_seen, k)
+      if now - last_seen[k] > age then
+        forget_fn(k)
+      end
+      k = nxt
+    end
+  end
+end
+
 local function turn_worm()
   if not (wa and wa.worms and wa.worms.all) then return nil end
   local all = wa.worms.all()
@@ -453,7 +470,6 @@ function M.contact_aura(spec)
   local last_seen = {}
   local hit_stamp = {}
   local claimed_mines = {}
-  local tick_count = 0
   local allow_missile, forget_role = make_missile_role_filter(target_mode, role_fn)
 
   local function forget_source(key)
@@ -464,18 +480,7 @@ function M.contact_aura(spec)
     forget_role(key)
   end
 
-  local function gc_stale(now)
-    tick_count = tick_count + 1
-    if tick_count % 256 ~= 0 then return end
-    local k = next(last_seen)
-    while k ~= nil do
-      local nxt = next(last_seen, k)
-      if now - last_seen[k] > 1500 then
-        forget_source(k)
-      end
-      k = nxt
-    end
-  end
+  local gc_stale = make_stale_gc(last_seen, forget_source, 1500)
 
   local function is_missile_allowed(m, now)
     return allow_missile(m, now)
@@ -1158,7 +1163,6 @@ function M.dig_land(spec)
 
   local alive_ticks = {}
   local last_seen = {}
-  local tick_count = 0
   local allow_missile, forget_role = make_missile_role_filter(target_mode, role_fn)
 
   local function forget_id(id)
@@ -1167,18 +1171,7 @@ function M.dig_land(spec)
     forget_role(id)
   end
 
-  local function gc_stale(now)
-    tick_count = tick_count + 1
-    if tick_count % 256 ~= 0 then return end
-    local k = next(last_seen)
-    while k ~= nil do
-      local nxt = next(last_seen, k)
-      if now - last_seen[k] > 1500 then
-        forget_id(k)
-      end
-      k = nxt
-    end
-  end
+  local gc_stale = make_stale_gc(last_seen, forget_id, 1500)
 
   if wa and wa.on and wa.on.missile_frame then
     wa.on.missile_frame(function(m)

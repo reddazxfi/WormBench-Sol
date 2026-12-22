@@ -3704,7 +3704,14 @@ export async function readBundleFeatures(args: {
     'cluster_homing_sprite',
     str(source?.cluster_homing_sprite) ?? str(sourceProj?.cluster_homing_sprite),
   );
-  setPackPath('strike_sprite', str(source?.sprite) ?? str(sourceProj?.sprite));
+  // Do not duplicate an Actor Base's own `ACTOR.sprite` into `packArt.strike_sprite`:
+  // exporting it as `body.png` lets `sheetDedupe.ts` alias `body.png` back to `actor.png`
+  // in the claim's native `sprite` slot, which forces `actor.png` out of the GPU atlas on 1.0.
+  const actorSpriteRef = project.actorBase?.enabled ? str(firstTable(scan, 'ACTOR')?.sprite) : undefined;
+  const strikeSpriteRef = str(source?.sprite) ?? str(sourceProj?.sprite);
+  if (strikeSpriteRef && strikeSpriteRef !== actorSpriteRef) {
+    setPackPath('strike_sprite', strikeSpriteRef);
+  }
   setPackPath('strike_plane', str(source?.plane));
 
   const packArt: Partial<Record<PackArtSlot, PackArtAsset>> = {};
@@ -4344,6 +4351,27 @@ export async function readBundleFeatures(args: {
     const projCopy = str(projT?.copy_from);
     if (projCopy) {
       air.payload.projectileDonor = projCopy.replace(/^stock\./, '');
+    }
+
+    // Round-trip scripted click-target homing (`air.install` `homing = { main, bit }`).
+    const homingT = isTable(t.homing) ? t.homing : undefined;
+    if (homingT && project.body) {
+      const hm = isTable(homingT.main) ? homingT.main : undefined;
+      if (hm) {
+        const hk = str(hm.kind);
+        project.action = 'homing';
+        project.body.homing = hk === 'dodge' ? 'dodge' : 'lock';
+        if (num(hm.arm) !== undefined) project.body.homing_arm_ms = Math.max(0, Math.round(num(hm.arm)!));
+        if (num(hm.time) !== undefined) project.body.homing_time_ms = Math.max(0, Math.round(num(hm.time)!));
+      }
+      const hb = isTable(homingT.bit) ? homingT.bit : undefined;
+      if (hb) {
+        const hk = str(hb.kind);
+        project.body.clustlet.bit_action = 'homing';
+        project.body.clustlet.homing = hk === 'dodge' ? 'dodge' : 'lock';
+        if (num(hb.arm) !== undefined) project.body.clustlet.homing_arm_ms = Math.max(0, Math.round(num(hb.arm)!));
+        if (num(hb.time) !== undefined) project.body.clustlet.homing_time_ms = Math.max(0, Math.round(num(hb.time)!));
+      }
     }
 
     project.airstrike = air;

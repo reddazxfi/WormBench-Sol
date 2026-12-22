@@ -1767,6 +1767,40 @@ function emitAirstrikeInstallBlock(
     lines.push(`        bullet = { ${bulletFields.join(', ')} },`);
   }
   lines.push('      },');
+  const airMainHoming =
+    p.kind === 'missile' &&
+    project.action === 'homing' &&
+    project.body.homing !== 'off';
+  const airClusterAction =
+    project.body.clustlet.bit_action ??
+    (project.body.clustlet.homing !== 'off'
+      ? 'homing'
+      : project.body.clustlet.contact === 'bounce'
+        ? 'bounce'
+        : 'none');
+  const airBitHoming =
+    p.kind === 'missile' &&
+    project.burst === 'clusters' &&
+    airClusterAction === 'homing';
+  if (airMainHoming || airBitHoming) {
+    // `wa.weapons.launch` hardcodes native homing's target to the drop point in
+    // the sky; steer in Lua toward the saved click coordinates (tx, ty) instead.
+    lines.push('      homing = {');
+    if (airMainHoming) {
+      const mKind = project.body.homing !== 'off' ? project.body.homing : 'lock';
+      lines.push(
+        `        main = { kind = ${luaQuote(mKind)}, arm = ${Math.max(0, Math.round(project.body.homing_arm_ms ?? 1000))}, time = ${Math.max(0, Math.round(project.body.homing_time_ms ?? 8000))}, speed = 13, turn = 0.5 },`,
+      );
+    }
+    if (airBitHoming) {
+      const c = project.body.clustlet;
+      const bKind = c.homing !== 'off' ? c.homing : 'lock';
+      lines.push(
+        `        bit = { kind = ${luaQuote(bKind)}, arm = ${Math.max(0, Math.round(c.homing_arm_ms ?? 1000))}, time = ${Math.max(0, Math.round(c.homing_time_ms ?? 8000))}, speed = 13, turn = 0.5 },`,
+      );
+    }
+    lines.push('      },');
+  }
   if (opts.emitterUsesPlane || opts.usesPlaneCrashFx || opts.usesPlaneCrashTaze) {
     lines.push('      effects = {');
     if (opts.emitterUsesPlane) {
@@ -5234,7 +5268,24 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // in a record takes stock ids only. `retarget_strike_sprite_id` writes the
   // strike munition (0x74) and carries the sheet into its homing sprite (0xC0)
   // and cluster sprite (0x138) when they shared the stock body.
-  if (strikeBodyArt && !usesAirstrike && !usesFireSeqNestedProj) {
+  //
+  // When an Actor Base draws its main sheet through Lua `wa.draw.brush`, keep
+  // `actor.png` out of the claim's native `sprite` slot so WormBench 1.0 (which
+  // predates GPU alias fallback in `sheet_frames`) packs it into the GPU atlas.
+  // Checking `spriteMode === 'custom'` (instead of matching `strikeBodyArt` to
+  // `actorSpritePath`) matters because `PACK_ART_STEM.strike_sprite` is `body`
+  // and `sheetDedupe.ts` rewrites byte-identical `body.png` back to `actor.png`.
+  const actorUsesGpuArt =
+    usesActorBase &&
+    !!actorBaseCfg?.art &&
+    (Object.keys(actorBaseCfg.art.states).length > 0 ||
+      actorBaseCfg.art.rot !== 'upright' ||
+      actorBaseCfg.art.turnRate < 0.999 ||
+      (actorBaseCfg.art.offsetX ?? 0) !== 0 ||
+      (actorBaseCfg.art.offsetY ?? 0) !== 0);
+  const actorDrawsMainViaBrush =
+    actorUsesGpuArt && actorBaseCfg?.spriteMode === 'custom';
+  if (strikeBodyArt && !usesAirstrike && !usesFireSeqNestedProj && !actorDrawsMainViaBrush) {
     lines.push(`      sprite = ${luaQuote(strikeBodyArt)},`);
   }
   if (strikePlaneArt && !usesAirstrike) {
@@ -5473,12 +5524,6 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // `gpu_prefix` moves every matching path to a virtual atlas id, and a body or
   // cluster sheet needs the stock id the record points at.
   const paramsParts: string[] = [];
-  const actorUsesGpuArt =
-    usesActorBase &&
-    !!actorBaseCfg?.art &&
-    (Object.keys(actorBaseCfg.art.states).length > 0 ||
-      actorBaseCfg.art.rot !== 'upright' ||
-      actorBaseCfg.art.turnRate < 0.999);
   if (
     (usesAimLayer || hasAirstrikeGpuSheets || usesMuzzleCustomSheet || actorUsesGpuArt) &&
     (usesAirstrike || (!strikeBodyArt && !strikePlaneArt && !clusterBitArt && !clusterBitHomingArt))
@@ -6210,8 +6255,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     }
 
     // Single Missile Action (only one wins: none | bounce | homing | roam | dig)
+    // Airstrike takeover missiles use scripted Lua homing toward the click
+    // coordinates (`air.install` `homing`), because `wa.weapons.launch` pins
+    // WA's native homing target to the sky drop point.
+    const emitMainAction =
+      usesAirstrikeMissile && action === 'homing' ? 'none' : action;
     if (actionChanged) {
-      lines.push(`        action = ${luaQuote(action)},`);
+      lines.push(`        action = ${luaQuote(emitMainAction)},`);
     }
     const bounceTouched =
       collisionOverridesMain ||
@@ -6318,7 +6368,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       lines.push('        },');
     } else if (
-      action === 'homing' &&
+      emitMainAction === 'homing' &&
       (!!homingState ||
         homingBuilder ||
         zeroMainHoming ||
@@ -6752,7 +6802,11 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         digState?.scope === 'bit'
       ) {
         lines.push('        bit = {');
-        if (bitActionChangedEarly) lines.push(`          action = ${luaQuote(bitAction)},`);
+        const emitBitAction =
+          usesAirstrikeMissile && bitAction === 'homing' ? 'none' : bitAction;
+        if (bitActionChangedEarly || (usesAirstrikeMissile && bitAction === 'homing')) {
+          lines.push(`          action = ${luaQuote(emitBitAction)},`);
+        }
 
         const bitNeedsMarker = builderOn && burst === 'clusters';
         if (bitNeedsMarker) {
@@ -7020,7 +7074,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
           !!project.behaviorArt?.homing_bit?.trail?.enabled &&
           (project.behaviorArt.homing_bit.trail.hideNativeTrail ?? true);
         if (
-          bitAction === 'homing' &&
+          emitBitAction === 'homing' &&
           (hideBitHomingNativeTrail ||
             !!homingBitState ||
             bitHomingBuilder ||

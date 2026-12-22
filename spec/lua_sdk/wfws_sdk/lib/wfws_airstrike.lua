@@ -24,6 +24,9 @@ local sole_weapon_id = nil
 local active_strikes = {}
 local launched_mains = {}
 local launched_born = {}
+local homing_targets = {}
+local main_targets = {}
+local homing_states = {}
 local shots = {}
 local shot_pool = {}
 local casings = {}
@@ -323,6 +326,23 @@ local function normalize_spec(weapon_id, raw)
 
     effects = r.effects or {},
     trail_lib = find_trail_lib(r),
+    homing = (function()
+      if type(r.homing) ~= "table" then return nil end
+      local function norm_h(hr)
+        if type(hr) ~= "table" then return nil end
+        return {
+          kind = opt(hr.kind, "lock"),
+          arm = math.max(0, math.floor(opt(hr.arm, 500))),
+          time = math.max(0, math.floor(opt(hr.time, 3500))),
+          speed = math.max(0.1, opt(hr.speed, 13)),
+          turn = math.max(0, math.min(1, opt(hr.turn, 0.5))),
+        }
+      end
+      local hm = norm_h(r.homing.main)
+      local hb = norm_h(r.homing.bit)
+      if hm or hb then return { main = hm, bit = hb } end
+      return nil
+    end)(),
   }
 
   -- Pre-build static per-shot missile override template so hot path never allocates.
@@ -391,6 +411,18 @@ local function prune_mains(now)
     if now - born > 500 then
       launched_mains[id] = nil
       launched_born[id] = nil
+      main_targets[id] = nil
+    end
+  end
+end
+
+local function prune_homing(now)
+  if not (wa and wa.sorted) then return end
+  local ids = wa.sorted(homing_states)
+  for _, id in ipairs(ids) do
+    local st = homing_states[id]
+    if st and now - (st.seen or 0) > 2 then
+      homing_states[id] = nil
     end
   end
 end
@@ -433,27 +465,71 @@ local function ensure_hooks()
   if wa.on.missile_frame then
     wa.on.missile_frame(function(m)
       local r = shots[m.id]
-      if not r then return end
-      if m.phase == "pre" then
-        if r.hide_sprite then m.sprite = 0 end
-        if r.steer_frames > 0 then
-          r.steer_frames = r.steer_frames - 1
-          local dx, dy = r.tx - m.x, r.ty - m.y
-          local dist = math.sqrt(dx * dx + dy * dy)
-          if dist > 0 then
-            m.vx = dx / dist * r.speed
-            m.vy = dy / dist * r.speed
+      if r then
+        if m.phase == "pre" then
+          if r.hide_sprite then m.sprite = 0 end
+          if r.steer_frames > 0 then
+            r.steer_frames = r.steer_frames - 1
+            local dx, dy = r.tx - m.x, r.ty - m.y
+            local dist = math.sqrt(dx * dx + dy * dy)
+            if dist > 0 then
+              m.vx = dx / dist * r.speed
+              m.vy = dy / dist * r.speed
+            end
           end
+          return
         end
+        r.px = r.cx ~= nil and r.cx or m.x
+        r.py = r.cy ~= nil and r.cy or m.y
+        r.cx = m.x
+        r.cy = m.y
+        r.vx = m.vx
+        r.vy = m.vy
+        r.seen = wa.world.frame()
         return
       end
-      r.px = r.cx ~= nil and r.cx or m.x
-      r.py = r.cy ~= nil and r.cy or m.y
-      r.cx = m.x
-      r.cy = m.y
-      r.vx = m.vx
-      r.vy = m.vy
-      r.seen = wa.world.frame()
+      -- Scripted click-target homing (matching WormForge-mods/px/lib/px_homing.lua):
+      -- `wa.weapons.launch` hardcodes its native target to the launch point in
+      -- the sky, so airstrike homing steers in Lua toward the saved click (tx, ty).
+      if m.phase ~= "post" or not m.weapon then return end
+      local spec = registry[m.weapon]
+      if not spec or not spec.homing then return end
+      local is_main = launched_mains[m.id] == true
+      local hcfg = is_main and spec.homing.main or spec.homing.bit
+      if not hcfg then return end
+      local now = wa.world.frame()
+      local hs = homing_states[m.id]
+      if not hs then
+        local tgt = (is_main and main_targets[m.id]) or homing_targets[m.weapon]
+        if not tgt or tgt.tx == nil or tgt.ty == nil then return end
+        local arm_ticks = math.max(0, math.floor(hcfg.arm / 20))
+        local home_ticks = math.max(0, math.floor(hcfg.time / 20))
+        hs = {
+          tx = tgt.tx,
+          ty = tgt.ty,
+          wait = arm_ticks,
+          left = arm_ticks + home_ticks,
+          speed = hcfg.speed,
+          turn = hcfg.turn,
+          seen = now,
+        }
+        homing_states[m.id] = hs
+      end
+      hs.seen = now
+      if not hs.tx or hs.left <= 0 then return end
+      hs.left = hs.left - 1
+      if hs.wait > 0 then
+        hs.wait = hs.wait - 1
+        return
+      end
+      hs.wait = 1
+      local dx, dy = hs.tx - m.x, hs.ty - m.y
+      local dist = math.sqrt(dx * dx + dy * dy)
+      if dist > 0 then
+        dx, dy = dx / dist, dy / dist
+      end
+      m.vx = m.vx + (dx * hs.speed - m.vx) * hs.turn
+      m.vy = m.vy + (dy * hs.speed - m.vy) * hs.turn
     end)
   end
 
@@ -927,6 +1003,7 @@ local function spawn_one_payload(s, drop_x, drop_y, item_idx)
     local now = wa.world.frame()
     prune_mains(now)
     prune_shots(now)
+    prune_homing(now)
 
     LAUNCH_REQ.weapon = pay.weapon
     LAUNCH_REQ.owner = s.owner
@@ -959,6 +1036,7 @@ local function spawn_one_payload(s, drop_x, drop_y, item_idx)
     if id then
       launched_mains[id] = true
       launched_born[id] = now
+      main_targets[id] = { tx = s.tx, ty = s.ty, weapon = spec.weapon }
 
       local st = spec.strafe
       if is_strafe and (st.steer_frames > 0 or st.art_sheet ~= nil or st.trail ~= nil) then
@@ -1781,6 +1859,7 @@ function M.strike(ev, explicit_weapon_id)
   }
 
   active_strikes[spec.weapon] = s
+  homing_targets[spec.weapon] = { tx = ev.x, ty = ev.y }
 
   -- Instant click-only payload delivery for single-phase strikes when windup == 0 and cadence is instant
   if is_payload_only and #stages == 1 and active_rel.windup == 0 and (active_rel.frames_between == 0 or active_rel.count <= 1 or active_rel.pattern == "burst" or active_rel.pattern == "offsets") then

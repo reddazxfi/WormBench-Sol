@@ -1229,6 +1229,33 @@ check("case 9c: boom_plane guards against synchronous blast -> hull on.hit recur
       len(STATE["blasts"]) == 1 and len(boom_fx_calls) == 1 and len(done_calls) == 1 and len(FIRES) == 2 and ACTORS[1]["dead"],
       f"blasts={len(STATE['blasts'])}, fx={len(boom_fx_calls)}, done={len(done_calls)}, fires={len(FIRES)}")
 
+# ---- Case 10: Scripted click-target homing (WF 74 cluster bits & main missiles) ----
+py_reset(map_w=1920)
+w_hm = "test.air.homing_bits"
+h_hm = air.install(to_lua({"id": w_hm}), to_lua({
+    "entry": {"mode": "above", "y": -200},
+    "speed": {"cruise": 16},
+    "release": {"mode": "drop", "count": 1, "cadence_unit": "frames", "frames_between": 0, "lead": False},
+    "homing": {
+        "bit": {"kind": "lock", "arm": 40, "time": 2000, "speed": 13, "turn": 0.5},
+    },
+}))
+h_hm.strike(to_lua({"worm": wrm_re, "x": 1100, "y": 500, "sky": -200, "vx": 1, "weapon": w_hm}))
+step_until_done(h_hm, max_ticks=60)
+# Simulate a spawned cluster bit (id not in launched_mains) at (700, 100):
+# arm = 40 ms = 2 ticks, then steer toward saved cursor click (1100, 500), NOT sky (1100, -200).
+bit_ev = lua.table_from({
+    "id": 99001, "weapon": w_hm, "phase": "post",
+    "x": 700.0, "y": 100.0, "vx": 0.0, "vy": -2.0,
+})
+for _ in range(4):
+    STATE["frame"] += 1
+    for cb in list(HOOKS["missile_frame"]):
+        cb(bit_ev)
+check("case 10: airstrike cluster bit homes toward saved click (1100, 500), not sky dropoff",
+      bit_ev["vx"] > 2.0 and bit_ev["vy"] > 2.0,
+      f"bit vx={bit_ev['vx']:.2f}, vy={bit_ev['vy']:.2f}")
+
 print()
 if failures:
     print(f"FAILED ({len(failures)}):")

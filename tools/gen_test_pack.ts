@@ -4660,7 +4660,14 @@ const EXTRA_TESTS: TestCase[] = [
         ...DEFAULT_ACTOR_BASE,
         ...(ACTOR_BASE_PRESETS.find((p) => p.id === 'walking_guard')!.patch),
         enabled: true,
-        spriteMode: 'none',
+        ...(TARGET_WORMBENCH_1_0
+          ? {
+              spriteMode: 'custom' as const,
+              spriteFile: file(SHEEP_PNG, 'walking_guard.png'),
+              spriteFrames: 1,
+              spriteFps: 10,
+            }
+          : { spriteMode: 'none' as const }),
         sounds: {
           detect: 42,
           chase: 50,

@@ -367,9 +367,10 @@ step(1)
 check("aiming draws the hold", len(QUADS) > 0, "%d quad(s)" % len(QUADS))
 check("engine sheet muted while drawing", ("mute", 1) in EVENTS)
 
-# Space: the swing takes the worm on the same frame and starts drawing.
+# Space: the swing starts on the same frame and draws without taking/releasing
+# the worm (calling `worm:release` forces WA state 0x7E and ends the turn).
 step(2, space=True)
-check("Space takes the worm", ("take", True, True) in EVENTS)
+check("Space does not take the worm", not any(e[0] == "take" for e in EVENTS))
 check("the press frame draws the swing", len(QUADS) > 0, "%d quad(s)" % len(QUADS))
 
 # Hold Space for the whole clip: WA would repeat the key, but the swing ignores it.
@@ -380,24 +381,22 @@ check("the strike pushed through the callback",
       any(e[0] == "hit" and e[1] == 2 and e[2] == 24 for e in EVENTS),
       str([e for e in EVENTS if e[0] == "hit"][:2]))
 check("inside the box, one hit only", len([e for e in EVENTS if e[0] == "hit"]) == 1)
-check("no second take while swinging", len([e for e in EVENTS if e[0] == "take"]) == 1)
+check("no take while swinging", not any(e[0] == "take" for e in EVENTS))
 
 for n in range(12, 20):
     step(n, space=True)
-check("the clip releases the worm", ("release", 0, 0) in EVENTS)
+check("the clip never releases the worm into state 0x7E", not any(e[0] == "release" for e in EVENTS))
 check("a melee swing never touches the turn clock", ("turn_clock", 0) not in EVENTS)
-check("one take, one release",
-      len([e for e in EVENTS if e[0] == "release"]) == 1,
-      str([e for e in EVENTS if e[0] in ("take", "release")]))
+check("swing logs completion", any("swing done:" in line for line in LOG))
 
-# A taken worm is not guaranteed to keep WA's aim state, and the clip must not
-# depend on it: the swing is its own clock, so the art keeps drawing with the
-# worm in a plain standing state.
+# The clip is its own clock and must not depend on WA's aim state: the art
+# keeps drawing with the worm in a plain standing state.
 EVENTS.clear()
+LOG.clear()
 WORM["state"] = "standing"
 step(50)
 step(51, space=True)
-check("a press starts the swing in a non-aim state", ("take", True, True) in EVENTS)
+check("a press starts the swing in a non-aim state", any("swing at tick 51" in line for line in LOG))
 draws = 0
 for n in range(52, 60):
     step(n, space=True)
@@ -405,13 +404,13 @@ for n in range(52, 60):
 check("the clip draws without an aim state", draws > 0, "%d quad(s) over 8 frames" % draws)
 for n in range(60, 68):
     step(n, space=True)
-check("the clip still ends in a non-aim state", ("release", 0, 0) in EVENTS)
+check("the clip still ends in a non-aim state", any("swing done:" in line for line in LOG))
 WORM["state"] = "ready"
 
-# WA may stop reporting our weapon during the clip (the worm is taken, its
-# selection can drift). The swing is its own clock, so it must still draw and
-# still land its hit.
+# WA may stop reporting our weapon during the clip (its selection can drift).
+# The swing is its own clock, so it must still draw and still land its hit.
 EVENTS.clear()
+LOG.clear()
 VICTIM["x"] = 1024
 VICTIM["hp"] = 100
 step(80)
@@ -425,7 +424,7 @@ check("the clip draws after the selection drifts", draws > 0, "%d quad(s)" % dra
 check("the strike still lands after the drift", VICTIM["hp"] < 100, "victim hp %d" % VICTIM["hp"])
 for n in range(90, 100):
     step(n, space=True)
-check("the clip still ends after the drift", ("release", 0, 0) in EVENTS)
+check("the clip still ends after the drift", any("swing done:" in line for line in LOG))
 WORM["weapon"] = "test.bat"
 
 # A sheet turned 40 degrees is still the same weapon: `weap_rotation` is a drawing
@@ -492,12 +491,13 @@ VICTIM["x"], VICTIM["y"] = 1024, 1000
 
 # A swing that misses: the victim leaves the box, and the press still plays.
 EVENTS.clear()
+LOG.clear()
 VICTIM["x"] = 1400
 step(30)
 step(31, space=True)
 for n in range(32, 48):
     step(n, space=True)
-check("a miss still runs the whole clip", ("take", True, True) in EVENTS and ("release", 0, 0) in EVENTS)
+check("a miss still runs the whole clip", any("swing at tick 31" in line for line in LOG) and any("swing done:" in line for line in LOG))
 check("a miss deals no damage", not [e for e in EVENTS if e[0] == "hit"])
 
 # The "Space did nothing" line is only for our own weapon. A press while the

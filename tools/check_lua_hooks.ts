@@ -22,6 +22,7 @@
  * otherwise): their registrations, their filters, their hooks, and that every
  * event they register is one the engine binds.
  */
+import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,15 +49,19 @@ const lines = (...rows: string[]) => rows.join(nl);
   const events = WA_ON_EVENTS.map((entry) => entry.event);
   check('every wa.on event is listed once', new Set(events).size === events.length);
   check(
-    'worm_message, body_move, and missile_contact take options',
-    [...WA_ON_EVENTS_WITH_OPTIONS].sort().join(',') === 'body_move,missile_contact,worm_message',
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: only worm_message and body_move take options'
+      : 'worm_message, body_move, and missile_contact take options',
+    [...WA_ON_EVENTS_WITH_OPTIONS].sort().join(',') ===
+      (TARGET_WORMBENCH_1_0 ? 'body_move,worm_message' : 'body_move,missile_contact,worm_message'),
     [...WA_ON_EVENTS_WITH_OPTIONS].join(','),
   );
   check(
     'the filter keys match the engine event option names',
     WA_ON_EVENTS.find((e) => e.event === 'worm_message')?.options?.key === 'msgs' &&
       WA_ON_EVENTS.find((e) => e.event === 'body_move')?.options?.key === 'kinds' &&
-      WA_ON_EVENTS.find((e) => e.event === 'missile_contact')?.options?.key === 'weapons',
+      (TARGET_WORMBENCH_1_0 ||
+        WA_ON_EVENTS.find((e) => e.event === 'missile_contact')?.options?.key === 'weapons'),
   );
   check(
     'every event says what it takes',
@@ -784,10 +789,14 @@ const lines = (...rows: string[]) => rows.join(nl);
   );
   const outOwn = ownOutputOf(splitModule(ownCollision));
   check(
-    'generated wa.on.missile_contact and impact_thrower worm_message are claimed as own output',
-    outOwn.foreign.length === 0 &&
-      outOwn.own.some((o) => o.emission.feature === 'collision-effect') &&
-      outOwn.own.some((o) => o.emission.feature === 'collision-thrower'),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: wa.on.missile_contact and impact_thrower stay foreign (not claimed as own output)'
+      : 'generated wa.on.missile_contact and impact_thrower worm_message are claimed as own output',
+    TARGET_WORMBENCH_1_0
+      ? outOwn.own.length === 0 && outOwn.foreign.length === 2
+      : outOwn.foreign.length === 0 &&
+          outOwn.own.some((o) => o.emission.feature === 'collision-effect') &&
+          outOwn.own.some((o) => o.emission.feature === 'collision-thrower'),
     `own=${outOwn.own.map((o) => o.emission.feature).join(',')} foreign=${outOwn.foreign.length}`,
   );
 }

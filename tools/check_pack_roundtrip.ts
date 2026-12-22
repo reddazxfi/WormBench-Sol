@@ -18,6 +18,7 @@
  *    present in the map. A declared sprite without its file fails the whole
  *    bundle at load, and one bad component takes the other N-1 with it.
  */
+import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import { readBundles, readWeapons, type ModFile } from '../src/utils/modLib/scan';
 import { importBundleWeapon } from '../src/utils/modLib/importWeapon';
 import { existsSync, readFileSync } from 'node:fs';
@@ -1436,7 +1437,9 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
   const mapExportFiles = await emitPackFiles(mapActorPack, {}, fetchLocalBytes);
   const mapExportToml = String(mapExportFiles.get('mappack/mod.toml') ?? '');
   ok(
-    'exported mod.toml includes authors, credits, requires, conflicts, launches, deprecated_options, zero, shares, keys, and map_objects',
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: exported mod.toml keeps metadata/zero/shares and omits keys and map_objects'
+      : 'exported mod.toml includes authors, credits, requires, conflicts, launches, deprecated_options, zero, shares, keys, and map_objects',
     mapExportToml.includes('authors = ["Alice"]') &&
       mapExportToml.includes('credits = "ported by Bob"') &&
       mapExportToml.includes('requires = ["core.helper"]') &&
@@ -1445,10 +1448,13 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
       mapExportToml.includes('deprecated_options = ["legacy_opt"]') &&
       mapExportToml.includes('zero = "infinite"') &&
       mapExportToml.includes('shares = "budget"') &&
-      mapExportToml.includes('[[components.keys]]') &&
-      mapExportToml.includes('key = "ping"') &&
-      mapExportToml.includes('[[components.map_objects]]') &&
-      mapExportToml.includes('id = "wfws.mappack.custom_sentry"'),
+      (TARGET_WORMBENCH_1_0
+        ? !mapExportToml.includes('[[components.keys]]') &&
+          !mapExportToml.includes('[[components.map_objects]]')
+        : mapExportToml.includes('[[components.keys]]') &&
+          mapExportToml.includes('key = "ping"') &&
+          mapExportToml.includes('[[components.map_objects]]') &&
+          mapExportToml.includes('id = "wfws.mappack.custom_sentry"')),
     mapExportToml,
   );
 
@@ -1460,20 +1466,26 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
   const mapReimport = await importBundlePack(mapBundles[0], mapWeapons, mapModFiles);
   const reimportedSentry = mapReimport.pack.weapons[0];
   ok(
-    're-importing actor map pack restores actorBase.map settings and clearWith',
-    reimportedSentry?.actorBase?.map?.enabled === true &&
-      reimportedSentry.actorBase.map.kindId === 'wfws.mappack.custom_sentry' &&
-      reimportedSentry.actorBase.map.label === 'Sentry Turret' &&
-      reimportedSentry.actorBase.map.category === 'Hazards' &&
-      reimportedSentry.actorBase.map.description === 'Placed sentry.' &&
-      reimportedSentry.actorBase.map.health === 75 &&
-      reimportedSentry.actorBase.map.team === 'Red' &&
-      reimportedSentry.actorBase.map.facing === 'left' &&
-      reimportedSentry.actorBase.map.clearWith === 'sentries',
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: re-importing actor pack keeps map placement off'
+      : 're-importing actor map pack restores actorBase.map settings and clearWith',
+    TARGET_WORMBENCH_1_0
+      ? reimportedSentry?.actorBase?.map?.enabled === false
+      : reimportedSentry?.actorBase?.map?.enabled === true &&
+          reimportedSentry.actorBase.map.kindId === 'wfws.mappack.custom_sentry' &&
+          reimportedSentry.actorBase.map.label === 'Sentry Turret' &&
+          reimportedSentry.actorBase.map.category === 'Hazards' &&
+          reimportedSentry.actorBase.map.description === 'Placed sentry.' &&
+          reimportedSentry.actorBase.map.health === 75 &&
+          reimportedSentry.actorBase.map.team === 'Red' &&
+          reimportedSentry.actorBase.map.facing === 'left' &&
+          reimportedSentry.actorBase.map.clearWith === 'sentries',
     JSON.stringify(reimportedSentry?.actorBase?.map),
   );
   ok(
-    're-importing pack preserves component metadata, option zero/shares, and keys',
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: re-importing pack preserves component metadata and option zero/shares without keys'
+      : 're-importing pack preserves component metadata, option zero/shares, and keys',
     reimportedSentry?.authors?.join(',') === 'Alice' &&
       reimportedSentry?.credits === 'ported by Bob' &&
       reimportedSentry?.requires?.join(',') === 'core.helper' &&
@@ -1482,9 +1494,11 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
       reimportedSentry?.deprecatedOptions?.join(',') === 'legacy_opt' &&
       reimportedSentry?.options?.[0]?.zero === 'infinite' &&
       reimportedSentry?.options?.[0]?.shares === 'budget' &&
-      reimportedSentry?.keys?.length === 1 &&
-      reimportedSentry.keys[0].key === 'ping' &&
-      reimportedSentry.keys[0].default === 'shift',
+      (TARGET_WORMBENCH_1_0
+        ? (reimportedSentry?.keys?.length ?? 0) === 0
+        : reimportedSentry?.keys?.length === 1 &&
+          reimportedSentry.keys[0].key === 'ping' &&
+          reimportedSentry.keys[0].default === 'shift'),
     JSON.stringify({
       authors: reimportedSentry?.authors,
       credits: reimportedSentry?.credits,
@@ -1496,10 +1510,15 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
   const reExportFiles = await emitPackFiles(mapReimport.pack, {}, fetchLocalBytes);
   const reExportToml = String(reExportFiles.get('mappack/mod.toml') ?? '');
   ok(
-    're-exporting the re-imported actor map pack keeps map_objects and new TOML fields',
-    reExportToml.includes('[[components.map_objects]]') &&
-      reExportToml.includes('id = "wfws.mappack.custom_sentry"') &&
-      reExportToml.includes('[[components.keys]]') &&
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: re-exporting keeps metadata/zero/shares and omits map_objects and keys'
+      : 're-exporting the re-imported actor map pack keeps map_objects and new TOML fields',
+    (TARGET_WORMBENCH_1_0
+      ? !reExportToml.includes('[[components.map_objects]]') &&
+        !reExportToml.includes('[[components.keys]]')
+      : reExportToml.includes('[[components.map_objects]]') &&
+        reExportToml.includes('id = "wfws.mappack.custom_sentry"') &&
+        reExportToml.includes('[[components.keys]]')) &&
       reExportToml.includes('zero = "infinite"') &&
       reExportToml.includes('shares = "budget"') &&
       reExportToml.includes('authors = ["Alice"]'),

@@ -37,6 +37,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
+import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import {
   WeaponProject,
   PackArtSlot,
@@ -5206,7 +5207,7 @@ for (const rel of [
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',
   'lib/wfws_actor.lua',
-  'lib/map_actor.lua',
+  ...(TARGET_WORMBENCH_1_0 ? [] : ['lib/map_actor.lua']),
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',

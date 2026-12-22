@@ -1,3 +1,5 @@
+import { TARGET_WORMBENCH_1_0 } from './targetVersion';
+
 export interface RecordFieldKind {
   type: 'int' | 'bool' | 'sprite' | 'enum' | 'mask' | 'scale';
   enumOptions?: Record<string, number>;
@@ -233,18 +235,25 @@ export const RECORD_FIELDS: RecordFieldDef[] = [
     path: 'fires.subtype',
     label: 'Fire Subtype',
     group: 'fires',
-    description: 'Subtype selector for special weapons and utilities. On a placed or thrown record the same byte is the herding flag, so use Herd instead.',
+    description: TARGET_WORMBENCH_1_0
+      ? 'Subtype selector for special weapons and utilities.'
+      : 'Subtype selector for special weapons and utilities. On a placed or thrown record the same byte is the herding flag, so use Herd instead.',
     kind: { type: 'int' },
     families: ['missile', 'gun', 'arrow', 'spray', 'mine', 'strike', 'special'],
   },
-  {
-    path: 'fires.herd',
-    label: 'Herding',
-    group: 'fires',
-    description: 'Places several bodies from one use. The player picks 1 to 5 with the herd keys and the herd size shows on the HUD.',
-    kind: { type: 'bool' },
-    families: ['missile', 'mine'],
-  },
+  ...(TARGET_WORMBENCH_1_0
+    ? []
+    : [
+        {
+          path: 'fires.herd',
+          label: 'Herding',
+          group: 'fires',
+          description:
+            'Places several bodies from one use. The player picks 1 to 5 with the herd keys and the herd size shows on the HUD.',
+          kind: { type: 'bool' as const },
+          families: ['missile' as const, 'mine' as const],
+        },
+      ]),
 
   // Handling
   {

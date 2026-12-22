@@ -27,6 +27,7 @@ import type {
 } from '../types/weapon';
 import { stockDonor } from './stockDonors';
 import { DEFAULT_ROAM_TILT } from './spriteBuilder';
+import { TARGET_WORMBENCH_1_0 } from './targetVersion';
 
 export const DEFAULT_ACTOR_HITS: ActorHitsConfig = {
   land: true,
@@ -148,7 +149,7 @@ export const ACTOR_MAP_FACINGS: ActorMapFacing[] = ['auto', 'left', 'right'];
 export const ACTOR_MAP_CLEAR_WITH: string[] = ['', 'bees', 'sentries', 'mines', 'drums', 'magnets'];
 
 export const DEFAULT_ACTOR_MAP_PLACEMENT: ActorMapPlacementConfig = {
-  enabled: true,
+  enabled: !TARGET_WORMBENCH_1_0,
   kindId: '',
   label: '',
   category: 'Actors',
@@ -365,9 +366,11 @@ export const ACTOR_BASE_PRESETS: ActorBasePreset[] = [
   {
     id: 'walking_guard',
     label: 'Walking Guard AI',
-    hint: 'Patrolling grounded unit using native worm sprites, weighted walk intervals, wall turnaround, and moved-target aggro.',
+    hint: TARGET_WORMBENCH_1_0
+      ? 'Patrolling grounded unit using a custom PNG/GIF strip, weighted walk intervals, wall turnaround, and moved-target aggro.'
+      : 'Patrolling grounded unit using native worm sprites, weighted walk intervals, wall turnaround, and moved-target aggro.',
     patch: {
-      spriteMode: 'none',
+      spriteMode: TARGET_WORMBENCH_1_0 ? 'custom' : 'none',
       origin: 'center',
       teamColorMod: true,
       physics: 'gravity',
@@ -414,12 +417,14 @@ export const ACTOR_BASE_PRESETS: ActorBasePreset[] = [
         ...DEFAULT_ACTOR_ART,
         rot: 'upright',
         turnRate: 1.0,
-        states: {
-          idle: { sprite: 'wbrth1', frames: 20, fps: 14 },
-          walk: { sprite: 'wwalk', frames: 15, fps: 20 },
-          jump: { sprite: 'wflylnk', frames: 7, fps: 25 },
-          chase: { sprite: 'wwalk', frames: 15, fps: 25 },
-        },
+        states: TARGET_WORMBENCH_1_0
+          ? {}
+          : {
+              idle: { sprite: 'wbrth1', frames: 20, fps: 14 },
+              walk: { sprite: 'wwalk', frames: 15, fps: 20 },
+              jump: { sprite: 'wflylnk', frames: 7, fps: 25 },
+              chase: { sprite: 'wwalk', frames: 15, fps: 25 },
+            },
       },
     },
   },
@@ -608,13 +613,25 @@ export function mergeActorArtConfig(raw?: Partial<ActorArtConfig> | null): Actor
     for (const key of ACTOR_STATE_KEYS) {
       const entry = s.states[key];
       if (entry && (entry.sprite.trim() !== '' || !!entry.file || !!entry.previewUrl)) {
+        const trimmed = entry.sprite.trim();
+        const isBareStock =
+          trimmed !== '' &&
+          !trimmed.includes('/') &&
+          !trimmed.includes('\\') &&
+          !trimmed.includes('.');
+        if (TARGET_WORMBENCH_1_0 && isBareStock && !entry.file && !entry.previewUrl) {
+          continue;
+        }
         states[key] = {
-          sprite: entry.sprite.trim(),
+          sprite: trimmed,
           frames: entry.frames !== undefined ? clampInt(Number(entry.frames), 1, 256) : undefined,
           fps: entry.fps !== undefined ? clampInt(Number(entry.fps), 1, 50) : undefined,
           scale: entry.scale !== undefined ? clampNum(Number(entry.scale), 0.1, 8) : undefined,
           ...(entry.feetY !== undefined && Number.isFinite(Number(entry.feetY))
             ? { feetY: Math.max(0, Math.round(Number(entry.feetY))) }
+            : {}),
+          ...(entry.cellW !== undefined && Number.isFinite(Number(entry.cellW)) && Number(entry.cellW) > 0
+            ? { cellW: Math.max(1, Math.round(Number(entry.cellW))) }
             : {}),
           ...(entry.cellH !== undefined && Number.isFinite(Number(entry.cellH)) && Number(entry.cellH) > 0
             ? { cellH: Math.max(1, Math.round(Number(entry.cellH))) }
@@ -658,6 +675,7 @@ export function mergeActorSoundsConfig(raw?: Partial<ActorSoundsConfig> | null):
 }
 
 export function actorArtNeedsAssets(art?: ActorArtConfig | null): boolean {
+  if (TARGET_WORMBENCH_1_0) return false;
   if (!art) return false;
   return Object.values(art.states).some(
     (st) => !!st?.sprite && !st.sprite.includes('/') && !st.sprite.includes('\\') && !st.sprite.includes('.'),
@@ -710,6 +728,7 @@ export function actorMapKindId(project: WeaponProject): string {
 
 /** Whether this actor exports Map Studio placement metadata and a spawner. */
 export function actorMapPlacementActive(project: WeaponProject): boolean {
+  if (TARGET_WORMBENCH_1_0) return false;
   return actorBaseActive(project) && mergeActorMapConfig(project.actorBase?.map).enabled;
 }
 

@@ -14,6 +14,7 @@
  *    custom `on_explode` with "the end" in a comment was truncated and the rest
  *    of the snippet was emitted as broken Lua.
  */
+import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import {
   parseCustomLua,
   hookBodyOf,
@@ -3985,8 +3986,12 @@ local afterHook = 42`;
   });
   const mineLua = generateLuaCode(mine);
   check(
-    'a placed record emits fires.herd and no fires.subtype',
-    mineLua.includes('herd = true,') && !mineLua.includes('subtype = '),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: placed record omits fires.herd'
+      : 'a placed record emits fires.herd and no fires.subtype',
+    TARGET_WORMBENCH_1_0
+      ? !mineLua.includes('herd =')
+      : mineLua.includes('herd = true,') && !mineLua.includes('subtype = '),
     mineLua,
   );
 
@@ -3996,8 +4001,12 @@ local afterHook = 42`;
   });
   const countedLua = generateLuaCode(counted);
   check(
-    'a fires.herd count from an older project is written as true',
-    countedLua.includes('herd = true,') && !countedLua.includes('herd = 3,'),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: numeric fires.herd is not emitted'
+      : 'a fires.herd count from an older project is written as true',
+    TARGET_WORMBENCH_1_0
+      ? !countedLua.includes('herd =')
+      : countedLua.includes('herd = true,') && !countedLua.includes('herd = 3,'),
     countedLua,
   );
 
@@ -4012,8 +4021,10 @@ local afterHook = 42`;
   });
   const cowLua = generateLuaCode(cow);
   check(
-    'a thrown record can turn an inherited herd flag off',
-    cowLua.includes('herd = false,'),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: thrown record omits fires.herd'
+      : 'a thrown record can turn an inherited herd flag off',
+    TARGET_WORMBENCH_1_0 ? !cowLua.includes('herd =') : cowLua.includes('herd = false,'),
     cowLua,
   );
 
@@ -4210,21 +4221,28 @@ local afterHook = 42`;
   const mainLint = checkLua(mainLua, { mode: 'module' }).filter((r) => r.severity === 'error');
   const mainDeps = autoDependenciesForProject(mainProj).map((d) => d.id);
   check(
-    'collisionEffect main emits IMPACT, limit=5, alive & bit guard, bounce overrides, impact_fx/owner/clusters, impact_carriers guards, wf.sdk, and 0 Lua errors',
-    mainLua.includes('limit = 5,') &&
-      mainLua.includes('if not m.alive then return end') &&
-      mainLua.includes('if IMPACT.scope == "main" and is_bit then return end') &&
-      mainLua.includes('max_bounces = 5,') &&
-      mainLua.includes('contact_sides = 31,') &&
-      mainLua.includes('action = "bounce",') &&
-      mainLua.includes('wa.sound.play({ x = x, y = y }, 70)') &&
-      mainLua.includes('local owner = impact_owner(m.team)') &&
-      mainLua.includes('wa.fire.spawn({') &&
-      mainLua.includes('impact_carriers[cid] = true') &&
-      mainLua.includes('if ev.missile and impact_carriers[ev.missile] then impact_carriers[ev.missile] = nil; return end') &&
-      mainLua.includes('if impact_carriers[m.id] then return end') &&
-      mainDeps.includes('wf.sdk') &&
-      mainLint.length === 0,
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: collisionEffect main emits no IMPACT, missile_contact, or point sound'
+      : 'collisionEffect main emits IMPACT, limit=5, alive & bit guard, bounce overrides, impact_fx/owner/clusters, impact_carriers guards, wf.sdk, and 0 Lua errors',
+    TARGET_WORMBENCH_1_0
+      ? !mainLua.includes('local IMPACT =') &&
+          !mainLua.includes('missile_contact') &&
+          !mainLua.includes('wa.sound.play({ x =') &&
+          mainLint.length === 0
+      : mainLua.includes('limit = 5,') &&
+          mainLua.includes('if not m.alive then return end') &&
+          mainLua.includes('if IMPACT.scope == "main" and is_bit then return end') &&
+          mainLua.includes('max_bounces = 5,') &&
+          mainLua.includes('contact_sides = 31,') &&
+          mainLua.includes('action = "bounce",') &&
+          mainLua.includes('wa.sound.play({ x = x, y = y }, 70)') &&
+          mainLua.includes('local owner = impact_owner(m.team)') &&
+          mainLua.includes('wa.fire.spawn({') &&
+          mainLua.includes('impact_carriers[cid] = true') &&
+          mainLua.includes('if ev.missile and impact_carriers[ev.missile] then impact_carriers[ev.missile] = nil; return end') &&
+          mainLua.includes('if impact_carriers[m.id] then return end') &&
+          mainDeps.includes('wf.sdk') &&
+          mainLint.length === 0,
     `${JSON.stringify(mainLint)}\n---\n${mainLua}`,
   );
 
@@ -4247,13 +4265,19 @@ local afterHook = 42`;
   const fxOffDeps = autoDependenciesForProject(fxOffLua.length ? fxOffClusterProj : fxOffClusterProj).map((d) => d.id);
   const fxOffLint = checkLua(fxOffLua, { mode: 'module' }).filter((r) => r.severity === 'error');
   check(
-    'collisionEffect scope=clusters + impact.enabled=false + limit=0 omits wf.sdk and fx.burst, configures clusters.bit bounce, and passes checkLua',
-    fxOffLua.includes('limit = 0,') &&
-      fxOffLua.includes('scope = "clusters",') &&
-      !fxOffLua.includes('local function impact_fx') &&
-      !fxOffDeps.includes('wf.sdk') &&
-      fxOffLua.includes('impact_carriers[cid] = true') &&
-      fxOffLint.length === 0,
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: collisionEffect clusters emits no IMPACT or missile_contact'
+      : 'collisionEffect scope=clusters + impact.enabled=false + limit=0 omits wf.sdk and fx.burst, configures clusters.bit bounce, and passes checkLua',
+    TARGET_WORMBENCH_1_0
+      ? !fxOffLua.includes('local IMPACT =') &&
+          !fxOffLua.includes('missile_contact') &&
+          fxOffLint.length === 0
+      : fxOffLua.includes('limit = 0,') &&
+          fxOffLua.includes('scope = "clusters",') &&
+          !fxOffLua.includes('local function impact_fx') &&
+          !fxOffDeps.includes('wf.sdk') &&
+          fxOffLua.includes('impact_carriers[cid] = true') &&
+          fxOffLint.length === 0,
     `${JSON.stringify(fxOffLint)}\nDeps: ${fxOffDeps.join(',')}\n---\n${fxOffLua}`,
   );
 
@@ -4274,10 +4298,14 @@ local afterHook = 42`;
   });
   const bothLua = generateLuaCode(bothProj);
   check(
-    'collisionEffect scope=both overrides both main and clusters.bit to bounce and emits no impact_clusters',
-    bothLua.includes('scope = "both",') &&
-      !bothLua.includes('local function impact_clusters') &&
-      bothLua.includes('wa.random(69, 71)'),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: collisionEffect both emits no IMPACT or missile_contact'
+      : 'collisionEffect scope=both overrides both main and clusters.bit to bounce and emits no impact_clusters',
+    TARGET_WORMBENCH_1_0
+      ? !bothLua.includes('local IMPACT =') && !bothLua.includes('missile_contact')
+      : bothLua.includes('scope = "both",') &&
+          !bothLua.includes('local function impact_clusters') &&
+          bothLua.includes('wa.random(69, 71)'),
     bothLua,
   );
 }
@@ -4347,9 +4375,13 @@ local afterHook = 42`;
   });
   const expWaLua = generateLuaCode(expWaProj);
   check(
-    'explosionEffect waExplosion emits wa_explosion = true in burst and fx.install',
-    expWaLua.includes('wa_explosion = true,') &&
-      /fx\.install\{[^}]*wa_explosion = true/.test(expWaLua),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: explosionEffect waExplosion is suppressed'
+      : 'explosionEffect waExplosion emits wa_explosion = true in burst and fx.install',
+    TARGET_WORMBENCH_1_0
+      ? !expWaLua.includes('wa_explosion')
+      : expWaLua.includes('wa_explosion = true,') &&
+          /fx\.install\{[^}]*wa_explosion = true/.test(expWaLua),
     expWaLua,
   );
 
@@ -4362,9 +4394,13 @@ local afterHook = 42`;
   });
   const impactWaLua = generateLuaCode(impactWaProj);
   check(
-    'collisionEffect impact waExplosion emits wa_explosion = true and installs wa_explosion',
-    impactWaLua.includes('wa_explosion = true,') &&
-      /fx\.install\{[^}]*wa_explosion = true/.test(impactWaLua),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: collisionEffect impact waExplosion is suppressed'
+      : 'collisionEffect impact waExplosion emits wa_explosion = true and installs wa_explosion',
+    TARGET_WORMBENCH_1_0
+      ? !impactWaLua.includes('wa_explosion')
+      : impactWaLua.includes('wa_explosion = true,') &&
+          /fx\.install\{[^}]*wa_explosion = true/.test(impactWaLua),
     impactWaLua,
   );
 
@@ -4378,9 +4414,13 @@ local afterHook = 42`;
   });
   const muzzleWaLua = generateLuaCode(muzzleWaProj);
   check(
-    'muzzleFlash burst waExplosion emits wa_explosion = true and installs wa_explosion',
-    muzzleWaLua.includes('wa_explosion = true,') &&
-      /fx\.install\{[^}]*wa_explosion = true/.test(muzzleWaLua),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: muzzleFlash burst waExplosion is suppressed'
+      : 'muzzleFlash burst waExplosion emits wa_explosion = true and installs wa_explosion',
+    TARGET_WORMBENCH_1_0
+      ? !muzzleWaLua.includes('wa_explosion')
+      : muzzleWaLua.includes('wa_explosion = true,') &&
+          /fx\.install\{[^}]*wa_explosion = true/.test(muzzleWaLua),
     muzzleWaLua,
   );
 
@@ -4404,9 +4444,13 @@ local afterHook = 42`;
   });
   const airWaLua = generateLuaCode(airWaProj);
   check(
-    'airstrike plane boomFxBurst waExplosion emits wa_explosion = true and installs wa_explosion',
-    airWaLua.includes('wa_explosion = true,') &&
-      /fx\.install\{[^}]*wa_explosion = true/.test(airWaLua),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: airstrike plane boomFxBurst waExplosion is suppressed'
+      : 'airstrike plane boomFxBurst waExplosion emits wa_explosion = true and installs wa_explosion',
+    TARGET_WORMBENCH_1_0
+      ? !airWaLua.includes('wa_explosion')
+      : airWaLua.includes('wa_explosion = true,') &&
+          /fx\.install\{[^}]*wa_explosion = true/.test(airWaLua),
     airWaLua,
   );
 
@@ -4435,9 +4479,13 @@ local afterHook = 42`;
   });
   const beamIbWaLua = generateLuaCode(beamIbWaProj);
   check(
-    'legacy beam.impactBurst waExplosion emits wa_explosion = true and installs wa_explosion',
-    beamIbWaLua.includes('wa_explosion = true') &&
-      /fx\.install\{[^}]*wa_explosion = true/.test(beamIbWaLua),
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: legacy beam.impactBurst waExplosion is suppressed'
+      : 'legacy beam.impactBurst waExplosion emits wa_explosion = true and installs wa_explosion',
+    TARGET_WORMBENCH_1_0
+      ? !beamIbWaLua.includes('wa_explosion')
+      : beamIbWaLua.includes('wa_explosion = true') &&
+          /fx\.install\{[^}]*wa_explosion = true/.test(beamIbWaLua),
     beamIbWaLua,
   );
 }

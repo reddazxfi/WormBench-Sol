@@ -1,3 +1,4 @@
+import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import {
   WeaponProject,
   FireType,
@@ -802,7 +803,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   if (!isCanister) {
     recordOverrides['fires.creates_projectile'] = (rawOffsets[0x20] ?? 0) !== 0;
   }
-  if (isPlacedRecord) {
+  if (isPlacedRecord && !TARGET_WORMBENCH_1_0) {
     recordOverrides['fires.herd'] = subtype !== 0;
   }
 

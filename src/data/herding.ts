@@ -1,5 +1,6 @@
 import type { WeaponProject } from '../types/weapon';
 import { stockDonor } from './stockDonors';
+import { TARGET_WORMBENCH_1_0 } from './targetVersion';
 
 /**
  * Whether this record is one WA places or throws as a herd (`fires.type = 2`).
@@ -10,6 +11,7 @@ import { stockDonor } from './stockDonors';
  * carries the same field.
  */
 export function supportsHerding(project: WeaponProject): boolean {
+  if (TARGET_WORMBENCH_1_0) return false;
   if (project.fireType === 'drop') return true;
   const baseline = project.useWepFile ? project.wepBaseline : project.donorBaseline;
   if (baseline?.recordOverrides?.['fires.herd'] !== undefined) return true;

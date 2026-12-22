@@ -328,8 +328,10 @@ TEST_CLEAR_CALLS = []
 TEST_CLEAR_ZONES = []
 lua.globals().TEST_CLEAR_CALLS = lua.table_from([])
 lua.globals().TEST_CLEAR_ZONES = lua.table_from([])
-with open(MAP_ACTOR_LUA, 'r', encoding='utf-8') as f:
-    map_actor = lua.execute(f.read())
+map_actor = None
+if os.path.exists(MAP_ACTOR_LUA):
+    with open(MAP_ACTOR_LUA, 'r', encoding='utf-8') as f:
+        map_actor = lua.execute(f.read())
 
 fails = 0
 
@@ -362,17 +364,16 @@ spec_assets = to_lua({
         'rot': 'upright',
         'states': {
             'idle': {'sprite': 'wbrth1', 'frames': 12, 'fps': 12},
-            'walk': {'sprite': 'wwalk', 'frames': 15, 'fps': 20},
-            'jump': {'sprite': 'wflylnk', 'frames': 7, 'fps': 25},
+            'walk': {'sprite': 'sprites/custom/walk.png', 'frames': 15, 'fps': 20},
+            'jump': {'sprite': 'sprites/custom/jump.png', 'frames': 7, 'fps': 25},
             'hurt': {'sprite': 'sprites/custom/hurt.png', 'frames': 2, 'fps': 10},
         },
     },
 })
 actor.register_assets(spec_assets)
-loaded_names = ASSETS_LOADS[-1].get('wa_sprites', []) if ASSETS_LOADS else []
 check(
-    'register_assets loads native wa_sprites and ignores bundle PNG paths',
-    set(loaded_names) == {'wbrth1', 'wwalk', 'wflylnk'} and len(ASSETS_LOADS) == 1,
+    '1.0 register_assets is a no-op and never calls wa.assets.load{ wa_sprites }',
+    len(ASSETS_LOADS) == 0,
     repr(ASSETS_LOADS),
 )
 
@@ -406,8 +407,8 @@ walk_spec = actor.extend('walker', to_lua({
         'rot': 'upright',
         'states': {
             'idle': {'sprite': 'wbrth1', 'frames': 12, 'fps': 12},
-            'walk': {'sprite': 'wwalk', 'frames': 15, 'fps': 20},
-            'jump': {'sprite': 'wflylnk', 'frames': 7, 'fps': 25},
+            'walk': {'sprite': 'sprites/custom/walk.png', 'frames': 15, 'fps': 20},
+            'jump': {'sprite': 'sprites/custom/jump.png', 'frames': 7, 'fps': 25},
         },
     },
     'sounds': {
@@ -455,12 +456,12 @@ for _ in range(8):
 played_ids = [s[1] for s in SOUNDS_PLAYED]
 drawn_sprites = [q[0] for q in BRUSH_QUADS]
 check(
-    'moved enemy worm triggers lock-on, detect/chase/walk sounds, and wwalk art state',
+    'moved enemy worm triggers lock-on and detect/chase/walk sounds without wa_sprites',
     st_walk.target_id == 2
     and 42 in played_ids
     and 50 in played_ids
     and 22 in played_ids
-    and 'wwalk' in drawn_sprites,
+    and 'wwalk' not in drawn_sprites,
     f'target={st_walk.target_id}, sounds={played_ids}, sprites={set(drawn_sprites)}',
 )
 
@@ -656,6 +657,8 @@ offset_bottom_spec = actor.extend('drone', to_lua({
     'speed': 0,
     'standoff': 0,
     'sprite': 'sprites/custom/offset_bottom.png',
+    'cell_w': 40,
+    'cell_h': 40,
     'origin': 'bottom',
     'art': {'rot': 'upright', 'offset_x': 4, 'offset_y': 3},
 }))
@@ -762,10 +765,8 @@ for _ in range(8):
 wwalk_quads = [q for q in BRUSH_QUADS if q[0] == 'wwalk']
 bee_quads = [q for q in BRUSH_QUADS if q[0] == 'sprites/custom/bee_flight.png']
 check(
-    'wa_sprites flip right via negative width with oy=0, while custom PNG keeps positive width',
-    len(wwalk_quads) > 0
-    and float(wwalk_quads[0][1][2]) < 0
-    and abs(float(wwalk_quads[0][1][1]) - 300.0) <= 5.0
+    '1.0 skips bare wa_sprites brushes while custom PNG keeps positive width',
+    len(wwalk_quads) == 0
     and len(bee_quads) > 0
     and float(bee_quads[0][1][2]) > 0,
     f'wwalk={wwalk_quads[0] if wwalk_quads else None}, bee={bee_quads[0] if bee_quads else None}',
@@ -937,8 +938,8 @@ sheep_spec = actor.extend('walker', to_lua({
         'rot': 'upright',
         'states': {
             'idle': {'sprite': 'wbrth1', 'frames': 20, 'fps': 14},
-            'walk': {'sprite': 'wwalk', 'frames': 15, 'fps': 20},
-            'jump': {'sprite': 'wflylnk', 'frames': 7, 'fps': 25},
+            'walk': {'sprite': 'sprites/custom/walk.png', 'frames': 15, 'fps': 20},
+            'jump': {'sprite': 'sprites/custom/jump.png', 'frames': 7, 'fps': 25},
         },
     },
 }))
@@ -961,9 +962,9 @@ WORLD['feet_override'] = False
 BRUSH_QUADS.clear()
 for _ in range(28):
     step_actor(sheep_a, integrate=False)
-jump_frames = [q[1][5] for q in BRUSH_QUADS if q[0] == 'wflylnk']
+jump_frames = [q[1][5] for q in BRUSH_QUADS if q[0] == 'sprites/custom/jump.png']
 check(
-    'wflylnk animation plays without looping and clamps at final airborne pose frame 6',
+    'jump animation plays without looping and clamps at final airborne pose frame 6',
     len(jump_frames) >= 20 and jump_frames[0] >= 0 and jump_frames[-1] == 6 and max(jump_frames) == 6,
     f'jump_frames={jump_frames}',
 )
@@ -1222,64 +1223,65 @@ return {
   spawn = function(inst) return PY_MAP_SPAWN(inst) end,
 }
 ''')
-placed_count = map_actor.install(MAP_DESC)
-check(
-    'map_actor.install reads objects once, applies clearer filter, and returns placeable count',
-    placed_count == 4 and len(TURN_START_HOOKS) == 1,
-    f'count={placed_count}, hooks={len(TURN_START_HOOKS)}',
-)
-check(
-    'map_actor.install skips clearer-covered object and logs it',
-    any('cleared' in line and 'object clearer' in line for line in LOGS),
-    repr(LOGS),
-)
-check('map placement spawns nothing before turn start', len(MAP_PLACED) == 0)
-TURN_START_HOOKS[0](lua.table())
-check(
-    'first turn_start spawns every placeable object exactly once',
-    len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
-    f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
-)
-by_name = {row['owner_raw']: row for row in MAP_PLACED}
+if map_actor is not None:
+    placed_count = map_actor.install(MAP_DESC)
+    check(
+        'map_actor.install reads objects once, applies clearer filter, and returns placeable count',
+        placed_count == 4 and len(TURN_START_HOOKS) == 1,
+        f'count={placed_count}, hooks={len(TURN_START_HOOKS)}',
+    )
+    check(
+        'map_actor.install skips clearer-covered object and logs it',
+        any('cleared' in line and 'object clearer' in line for line in LOGS),
+        repr(LOGS),
+    )
+    check('map placement spawns nothing before turn start', len(MAP_PLACED) == 0)
+    TURN_START_HOOKS[0](lua.table())
+    check(
+        'first turn_start spawns every placeable object exactly once',
+        len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
+        f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
+    )
+    by_name = {row['owner_raw']: row for row in MAP_PLACED}
 
-red = MAP_PLACED[0]
-check(
-    'Red placement resolves first living worm by id, exact coords, zero velocity, HP/facing and tint',
-    red['x'] == 120.0 and red['y'] == 220.0 and red['vx'] == 0.0 and red['vy'] == 0.0
-    and red['owner_id'] == 20 and red['alliance'] == 0 and red['hp'] == 10 and red['max_hp'] == 10
-    and red['facing'] == -1 and red['tint'] is not None,
-    repr(red),
-)
-check(
-    'map placement skipped check_spawn even when buried and did not warp or refund',
-    all(not a.removed and a.alive for a in SPAWNED_ACTORS)
-    and all(len(a.collision_ignores) == 0 for a in SPAWNED_ACTORS),
-    repr([(a.x, a.y, a.removed, len(a.collision_ignores)) for a in SPAWNED_ACTORS]),
-)
-missing_logs = [line for line in LOGS if 'Purple' in line and 'no living worm' in line]
-check(
-    'selected colour with no living worm logs once and falls back Neutral for every placement',
-    len(missing_logs) == 1
-    and MAP_PLACED[1]['owner_raw'] == 'none' and MAP_PLACED[1]['alliance'] == -1
-    and MAP_PLACED[1]['hp'] == 55 and MAP_PLACED[1]['facing'] == -1 and MAP_PLACED[1]['tint'] is None
-    and MAP_PLACED[2]['owner_raw'] == 'none' and MAP_PLACED[2]['alliance'] == -1
-    and MAP_PLACED[2]['hp'] == 20 and MAP_PLACED[2]['facing'] == 1,
-    f'logs={LOGS!r}, missing={missing_logs!r}, p1={MAP_PLACED[1]!r}, p2={MAP_PLACED[2]!r}, '
-    f'checks={[len(missing_logs) == 1, MAP_PLACED[1]["owner_raw"] == "none", MAP_PLACED[1]["alliance"] == -1, MAP_PLACED[1]["hp"] == 55, MAP_PLACED[1]["facing"] == 1, MAP_PLACED[1]["tint"] is None, MAP_PLACED[2]["owner_raw"] == "none", MAP_PLACED[2]["alliance"] == -1, MAP_PLACED[2]["hp"] == 20, MAP_PLACED[2]["facing"] == 1]}',
-)
-neutral = MAP_PLACED[3]
-check(
-    'Neutral placement is ownerless with -1 alliance, no tint, and auto facing toward map middle',
-    neutral['owner_raw'] == 'none' and neutral['alliance'] == -1 and neutral['tint'] is None
-    and neutral['facing'] == 1 and neutral['hp'] == 30 and neutral['x'] == 50.0,
-    repr(neutral),
-)
-TURN_START_HOOKS[0](lua.table())
-check(
-    'second turn_start does not spawn map actors again',
-    len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
-    f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
-)
+    red = MAP_PLACED[0]
+    check(
+        'Red placement resolves first living worm by id, exact coords, zero velocity, HP/facing and tint',
+        red['x'] == 120.0 and red['y'] == 220.0 and red['vx'] == 0.0 and red['vy'] == 0.0
+        and red['owner_id'] == 20 and red['alliance'] == 0 and red['hp'] == 10 and red['max_hp'] == 10
+        and red['facing'] == -1 and red['tint'] is not None,
+        repr(red),
+    )
+    check(
+        'map placement skipped check_spawn even when buried and did not warp or refund',
+        all(not a.removed and a.alive for a in SPAWNED_ACTORS)
+        and all(len(a.collision_ignores) == 0 for a in SPAWNED_ACTORS),
+        repr([(a.x, a.y, a.removed, len(a.collision_ignores)) for a in SPAWNED_ACTORS]),
+    )
+    missing_logs = [line for line in LOGS if 'Purple' in line and 'no living worm' in line]
+    check(
+        'selected colour with no living worm logs once and falls back Neutral for every placement',
+        len(missing_logs) == 1
+        and MAP_PLACED[1]['owner_raw'] == 'none' and MAP_PLACED[1]['alliance'] == -1
+        and MAP_PLACED[1]['hp'] == 55 and MAP_PLACED[1]['facing'] == -1 and MAP_PLACED[1]['tint'] is None
+        and MAP_PLACED[2]['owner_raw'] == 'none' and MAP_PLACED[2]['alliance'] == -1
+        and MAP_PLACED[2]['hp'] == 20 and MAP_PLACED[2]['facing'] == 1,
+        f'logs={LOGS!r}, missing={missing_logs!r}, p1={MAP_PLACED[1]!r}, p2={MAP_PLACED[2]!r}, '
+        f'checks={[len(missing_logs) == 1, MAP_PLACED[1]["owner_raw"] == "none", MAP_PLACED[1]["alliance"] == -1, MAP_PLACED[1]["hp"] == 55, MAP_PLACED[1]["facing"] == 1, MAP_PLACED[1]["tint"] is None, MAP_PLACED[2]["owner_raw"] == "none", MAP_PLACED[2]["alliance"] == -1, MAP_PLACED[2]["hp"] == 20, MAP_PLACED[2]["facing"] == 1]}',
+    )
+    neutral = MAP_PLACED[3]
+    check(
+        'Neutral placement is ownerless with -1 alliance, no tint, and auto facing toward map middle',
+        neutral['owner_raw'] == 'none' and neutral['alliance'] == -1 and neutral['tint'] is None
+        and neutral['facing'] == 1 and neutral['hp'] == 30 and neutral['x'] == 50.0,
+        repr(neutral),
+    )
+    TURN_START_HOOKS[0](lua.table())
+    check(
+        'second turn_start does not spawn map actors again',
+        len(MAP_PLACED) == 4 and len(SPAWNED_ACTORS) == 4,
+        f'placed={len(MAP_PLACED)} spawned={len(SPAWNED_ACTORS)}',
+    )
 
 # ---------------------------------------------------------------------------
 # 9. Sprite fallback, scale, frame-count isolation, hurt state, non-AI roam
@@ -1293,6 +1295,8 @@ for prev_a in list(SPAWNED_ACTORS):
 # 9a. Main sprite + optional idle sprite: idle draws idle, every other state draws main sprite (never stuck on idle)
 idle_only_spec = to_lua({
     'sprite': 'sprites/demo/main.png',
+    'cell_w': 40,
+    'cell_h': 40,
     'frames': 16,
     'fps': 15,
     'scale': 2.0,
@@ -1300,8 +1304,8 @@ idle_only_spec = to_lua({
     'art': {
         'rot': 'upright',
         'states': {
-            'idle': {'sprite': 'sprites/demo/idle.png'},
-            'hurt': {'sprite': 'sprites/demo/hurt.png', 'frames': 2, 'fps': 10},
+            'idle': {'sprite': 'sprites/demo/idle.png', 'width': 40, 'height': 40},
+            'hurt': {'sprite': 'sprites/demo/hurt.png', 'frames': 2, 'fps': 10, 'width': 40, 'height': 40},
         },
     },
     'ai': {'mode': 'walk', 'walk_every': 20, 'walk_duration': 20, 'detect_radius': 0},

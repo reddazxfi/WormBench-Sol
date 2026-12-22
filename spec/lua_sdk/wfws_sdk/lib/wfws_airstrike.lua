@@ -1641,7 +1641,8 @@ function M.install(ctx, spec)
   if norm.strafe.art_sheet then
     norm._strafe_brush = make_brush(norm.strafe.art_sheet, opt(norm.strafe.art_depth, depth_obj - 1))
   end
-  if norm.plane.fade_out_frames > 0 and norm.plane.sprite then
+  if norm.plane.fade_out_frames > 0 and type(norm.plane.sprite) == "string"
+    and (string.find(norm.plane.sprite, "/", 1, true) or string.find(norm.plane.sprite, ".", 1, true)) then
     norm._fade_brush = make_brush(norm.plane.sprite, opt(norm.plane.depth, depth_obj + 2))
   end
   registry[weapon_id] = norm

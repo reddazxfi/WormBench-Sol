@@ -50,7 +50,7 @@ export function actorSpriteAnchorShift(
 export async function measureSpriteFeetPlatform(
   source: Blob | string,
   hintFrames = 1,
-): Promise<{ feetY: number; cellH: number } | null> {
+): Promise<{ feetY: number; cellW: number; cellH: number } | null> {
   if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
   const isBlob = typeof source !== 'string';
   const url: string = isBlob ? URL.createObjectURL(source) : source;
@@ -97,7 +97,7 @@ export async function measureSpriteFeetPlatform(
         }
       }
     }
-    return lowestY >= 0 ? { feetY: lowestY, cellH: h } : null;
+    return lowestY >= 0 ? { feetY: lowestY, cellW: w, cellH: h } : null;
   } catch {
     return null;
   } finally {

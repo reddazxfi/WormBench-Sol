@@ -25,6 +25,7 @@ import type {
 } from '../../types/weapon';
 import type { LuaTable, LuaValue } from './luaTable';
 import { herdFlag } from '../../data/herding';
+import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import { stockSpriteId } from '../../data/stockSprites';
 import {
   ARMAGEDDON_METEOR_FIELDS,
@@ -802,8 +803,10 @@ export function mapRecord(
       // count (`herd = 3`) is read as "on" instead of crashing the install on
       // the next export.
       if (group === 'fires' && field === 'herd') {
-        const flag = herdFlag(value);
-        if (flag !== undefined) overrides[`${group}.${field}`] = flag;
+        if (!TARGET_WORMBENCH_1_0) {
+          const flag = herdFlag(value);
+          if (flag !== undefined) overrides[`${group}.${field}`] = flag;
+        }
       } else {
         overrides[`${group}.${field}`] = value;
       }

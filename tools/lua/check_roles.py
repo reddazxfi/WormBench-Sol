@@ -23,16 +23,18 @@ TRAIL = ROOT / "spec" / "lua_sdk" / "wfws_sdk" / "lib" / "wfws_trail.lua"
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 
+NOW = 1
 lua.execute(
     r"""
 hook = nil
+FRAME = 1
 wa = {
   log = function() end,
   msg = { FRAME_FINISH = 2 },
   math = { sin = math.sin, cos = math.cos, atan = function(x, y) return math.atan(x, y) end },
   world = {
     keys = function() return { space = false } end,
-    frame = function() return 1 end,
+    frame = function() return FRAME end,
   },
   worms = { all = function() return {} end },
   on = {
@@ -86,17 +88,16 @@ def check(name, ok, detail=""):
         failures.append(name)
 
 
-def pre(mid, sprite, weapon="test.roles"):
-    # This check is about the remembered identity, not the proximity heuristic
-    # that tells a burst bit from a second shot, so mark the bit explicitly the
-    # way a build with MissileEntity+0x150 would.
+def pre(mid, sprite, weapon="test.roles", frame=1):
+    lua.globals().FRAME = frame
+    # WormBench 1.0 has no m.is_bit: bits are identified by appearing near
+    # where the main round was last seen, within bit_window frames.
     m = lua.table_from(
         {
             "id": mid,
             "weapon": weapon,
             "phase": "pre",
             "sprite": sprite,
-            "is_bit": sprite != 0,
             "x": 100.0,
             "y": 100.0,
             "vx": 1.0,
@@ -106,12 +107,12 @@ def pre(mid, sprite, weapon="test.roles"):
     hook(m)
 
 
-# The fired round: the builder zeroes the record sprite, so it is seen as 0.
-pre(11, 0)
-# A cluster bit: born with the record's cluster sprite, nonzero.
-pre(12, 245)
+# The fired round: seen on frame 1 at (100, 100).
+pre(11, 0, frame=1)
+# A cluster bit: born on frame 2 at the round's last position after the round ended.
+pre(12, 245, frame=2)
 # Once classified, the answer survives the sprite being zeroed afterwards.
-pre(11, 0)
+pre(11, 0, frame=3)
 
 check("the round answers main", sb.role(11) == "main", repr(sb.role(11)))
 check("a bit answers bit", sb.role(12) == "bit", repr(sb.role(12)))
@@ -130,7 +131,7 @@ check("another weapon is not classified", sb.role(13) is None, repr(sb.role(13))
 
 # Bounded memory: 300 distinct missiles must not grow the table for ever.
 for mid in range(1000, 1300):
-    pre(mid, 245)
+    pre(mid, 245, frame=4)
 check("the role memory is bounded", sb.role(1001) is None, repr(sb.role(1001)))
 check("recent ids are still known", sb.role(1299) == "bit", repr(sb.role(1299)))
 

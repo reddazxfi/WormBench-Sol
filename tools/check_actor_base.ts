@@ -4,6 +4,7 @@
  *
  *   bun run tools/check_actor_base.ts
  */
+import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import {
   ACTOR_BASE_PRESETS,
   DEFAULT_ACTOR_ART,
@@ -445,7 +446,9 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     availableRequires: availableRequiresForCheck(lua, depIds),
   });
   check(
-    `${presetId} emits wfws_actor AI, art, wa_sprites/register_assets, sounds, and 0 Lua errors`,
+    TARGET_WORMBENCH_1_0
+      ? `${presetId} emits wfws_actor AI, art, sounds without wa_sprites/register_assets and 0 Lua errors`
+      : `${presetId} emits wfws_actor AI, art, wa_sprites/register_assets, sounds, and 0 Lua errors`,
     lua.includes('local actor = require("wf-lib/wfws_actor")') &&
       lua.includes(isWalk ? 'mode = "walk"' : 'mode = "fly"') &&
       lua.includes('aggro_on = "moved"') &&
@@ -457,11 +460,14 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
       (isWalk || lua.includes('turn_rate = 0.25')) &&
       lua.includes(`offset_x = ${isWalk ? 4 : -3}`) &&
       lua.includes(`offset_y = ${isWalk ? -6 : 2}`) &&
-      (!isWalk || lua.includes('actor.register_assets(ACTOR)')) &&
+      (TARGET_WORMBENCH_1_0
+        ? !lua.includes('actor.register_assets(ACTOR)') && !lua.includes('wwalk')
+        : (!isWalk || lua.includes('actor.register_assets(ACTOR)')) &&
+          (isWalk ? lua.includes('wwalk') : lua.includes('rot = "roam"'))) &&
       lua.includes('detect =') &&
       lua.includes('chase =') &&
       lua.includes('chase_every = 16') &&
-      (isWalk ? lua.includes('wwalk') : lua.includes('rot = "roam"')) &&
+      (isWalk || lua.includes('rot = "roam"')) &&
       findings.filter((f) => f.severity === 'error').length === 0,
     JSON.stringify({ errors: findings.filter((f) => f.severity === 'error') }),
   );
@@ -486,7 +492,7 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
         ab.art?.offsetX === (isWalk ? 4 : -3) &&
         ab.art?.offsetY === (isWalk ? -6 : 2) &&
         (isWalk
-          ? ab.art?.states.walk?.sprite === 'wwalk' &&
+          ? (TARGET_WORMBENCH_1_0 || ab.art?.states.walk?.sprite === 'wwalk') &&
             ab.ai?.stepHeight === 4 &&
             ab.ai?.jumpAngleDeg === 25 &&
             ab.ai?.jumpSpeed === 6
@@ -583,8 +589,10 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
   const defaultMap = mergeActorMapConfig();
   const explicitOffMap = mergeActorMapConfig({ enabled: false });
   check(
-    'mergeActorMapConfig defaults placement on, preserves explicit off, validates fields, and keeps null health',
-    defaultMap.enabled === true &&
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: mergeActorMapConfig defaults placement off, validates fields, and keeps null health'
+      : 'mergeActorMapConfig defaults placement on, preserves explicit off, validates fields, and keeps null health',
+    defaultMap.enabled === (TARGET_WORMBENCH_1_0 ? false : true) &&
       explicitOffMap.enabled === false &&
       mergedMap.team === 'Red' &&
       mergedMap.facing === 'left' &&
@@ -610,21 +618,38 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     }),
   });
   const mapCfg = mergeActorMapConfig(mapUnit.actorBase?.map);
-  check(
-    'map placement derives namespaced kind id, honors custom kind id, and resolves default health',
-    actorMapPlacementActive(mapUnit) &&
-      actorMapKindId(mapUnit) === 'wfws.check.map_actor.map' &&
-      actorMapKindId({
-        ...mapUnit,
-        actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, kindId: 'wfws.check.custom.actor' } },
-      }) === 'wfws.check.custom.actor' &&
-      actorMapDefaultHealth(mapUnit) === 80 &&
-      actorMapDefaultHealth({
-        ...mapUnit,
-        actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, health: 25 } },
-      }) === 25,
-    JSON.stringify({ kind: actorMapKindId(mapUnit), hp: actorMapDefaultHealth(mapUnit) }),
-  );
+  if (TARGET_WORMBENCH_1_0) {
+    const mapPack = singleWeaponPack(mapUnit);
+    const mapToml = generatePackToml(mapPack);
+    const mapEntryFiles = generateActorMapEntry(mapPack);
+    const mapFiles = await emitPackFiles(mapPack, {});
+    const emittedToml = String(mapFiles.get('map_actor/mod.toml') ?? '');
+    check(
+      'WormBench 1.0: actor map placement stays inactive and emits no map_objects or _map.lua',
+      !actorMapPlacementActive(mapUnit) &&
+        mapEntryFiles === null &&
+        !mapToml.includes('[[components.map_objects]]') &&
+        !emittedToml.includes('[[components.map_objects]]') &&
+        ![...mapFiles.keys()].some((path) => path.includes('_map.lua') || path.includes('/lib/')),
+      [...mapFiles.keys()].join(', '),
+    );
+  } else {
+    check(
+      'map placement derives namespaced kind id, honors custom kind id, and resolves default health',
+      actorMapPlacementActive(mapUnit) &&
+        actorMapKindId(mapUnit) === 'wfws.check.map_actor.map' &&
+        actorMapKindId({
+          ...mapUnit,
+          actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, kindId: 'wfws.check.custom.actor' } },
+        }) === 'wfws.check.custom.actor' &&
+        actorMapDefaultHealth(mapUnit) === 80 &&
+        actorMapDefaultHealth({
+          ...mapUnit,
+          actorBase: { ...mapUnit.actorBase!, map: { ...mapCfg, health: 25 } },
+        }) === 25,
+      JSON.stringify({ kind: actorMapKindId(mapUnit), hp: actorMapDefaultHealth(mapUnit) }),
+    );
+  }
 
   const mapOnlyLua = generateLuaCode(mapUnit, { mapOnly: true });
   const mapOnlyFindings = checkLua(mapOnlyLua, {
@@ -632,24 +657,33 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     availableRequires: availableRequiresForCheck(mapOnlyLua, ['wf.sdk', 'wfws.sdk']),
   });
   check(
-    'mapOnly actor module keeps the actor definition, calls map_actor.install, and omits the weapon claim',
-    mapOnlyLua.includes('local ACTOR = {') &&
-      mapOnlyLua.includes('local actor = require("wf-lib/wfws_actor")') &&
-      mapOnlyLua.includes('local map_actor = require("wf-lib/map_actor")') &&
-      mapOnlyLua.includes('map_actor.install{') &&
-      mapOnlyLua.includes('kind = "wfws.check.map_actor.map"') &&
-      mapOnlyLua.includes('label = "Map Turret"') &&
-      mapOnlyLua.includes('clear_with = "sentries"') &&
-      mapOnlyLua.includes('default_health = 80') &&
-      mapOnlyLua.includes('default_team = "Red"') &&
-      mapOnlyLua.includes('default_facing = "left"') &&
-      mapOnlyLua.includes('map = true') &&
-      mapOnlyLua.includes('x = inst.x, y = inst.y, vx = 0, vy = 0') &&
-      mapOnlyLua.includes('owner = inst.owner or "none"') &&
-      mapOnlyLua.includes('hp = inst.health') &&
-      !mapOnlyLua.includes('defaults =') &&
-      !mapOnlyLua.includes('wa.weapons.replace') &&
-      mapOnlyFindings.filter((finding) => finding.severity === 'error').length === 0,
+    TARGET_WORMBENCH_1_0
+      ? 'WormBench 1.0: luaCheck flags require("wf-lib/map_actor") as undeclared-require'
+      : 'mapOnly actor module keeps the actor definition, calls map_actor.install, and omits the weapon claim',
+    TARGET_WORMBENCH_1_0
+      ? mapOnlyFindings.some(
+          (finding) =>
+            finding.severity === 'error' &&
+            finding.rule === 'undeclared-require' &&
+            finding.message.includes('wf-lib/map_actor'),
+        )
+      : mapOnlyLua.includes('local ACTOR = {') &&
+          mapOnlyLua.includes('local actor = require("wf-lib/wfws_actor")') &&
+          mapOnlyLua.includes('local map_actor = require("wf-lib/map_actor")') &&
+          mapOnlyLua.includes('map_actor.install{') &&
+          mapOnlyLua.includes('kind = "wfws.check.map_actor.map"') &&
+          mapOnlyLua.includes('label = "Map Turret"') &&
+          mapOnlyLua.includes('clear_with = "sentries"') &&
+          mapOnlyLua.includes('default_health = 80') &&
+          mapOnlyLua.includes('default_team = "Red"') &&
+          mapOnlyLua.includes('default_facing = "left"') &&
+          mapOnlyLua.includes('map = true') &&
+          mapOnlyLua.includes('x = inst.x, y = inst.y, vx = 0, vy = 0') &&
+          mapOnlyLua.includes('owner = inst.owner or "none"') &&
+          mapOnlyLua.includes('hp = inst.health') &&
+          !mapOnlyLua.includes('defaults =') &&
+          !mapOnlyLua.includes('wa.weapons.replace') &&
+          mapOnlyFindings.filter((finding) => finding.severity === 'error').length === 0,
     JSON.stringify({ errors: mapOnlyFindings.filter((f) => f.severity === 'error') }),
   );
 
@@ -685,6 +719,7 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
     mapAssetLua,
   );
 
+  if (!TARGET_WORMBENCH_1_0) {
   const mapPack = singleWeaponPack(mapUnit);
   const mapToml = generatePackToml(mapPack);
   const mapEntryFiles = generateActorMapEntry(mapPack)!;
@@ -779,6 +814,7 @@ for (const presetId of ['walking_guard', 'bee_drone_ai'] as const) {
       ![...offFiles.keys()].some((path) => path.includes('_map.lua') || path.includes('/lib/')),
     keyList(offFiles),
   );
+  }
 }
 
 if (failed > 0) {

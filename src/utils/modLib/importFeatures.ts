@@ -16,6 +16,7 @@
  * Art and sounds are attached as `File`s, so re-exporting writes the same
  * pixels/samples instead of the default art.
  */
+import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import type {
   ActorAiActiveOn,
   ActorAiAggroOn,
@@ -996,7 +997,9 @@ function readBurstRows(table: LuaTable, config: ExplosionEffectConfig): Explosio
     ellipseX: num(ellipse?.['1']) ?? num(ellipse?.x) ?? config.ellipseX,
     ellipseY: num(ellipse?.['2']) ?? num(ellipse?.y) ?? config.ellipseY,
     smoke: isTable(smoke) ? true : bool(smoke) ?? false,
-    waExplosion: isTable(table.wa_explosion) || bool(table.wa_explosion) === true,
+    waExplosion: TARGET_WORMBENCH_1_0
+      ? false
+      : isTable(table.wa_explosion) || bool(table.wa_explosion) === true,
     rebuffer: isTable(rebuffer) ? true : bool(rebuffer) ?? false,
     ...(rbTable && num(rbTable.at) !== undefined ? { rebufferAt: Math.round(num(rbTable.at)!) } : {}),
     ...(rbMode ? { rebufferMode: rbMode } : {}),
@@ -2574,7 +2577,7 @@ export async function readBundleFeatures(args: {
   }
 
   // ---- Collision / Impact (`IMPACT` + `wa.on.missile_contact`) -----------
-  const impactTable = firstTable(scan, 'IMPACT');
+  const impactTable = TARGET_WORMBENCH_1_0 ? null : firstTable(scan, 'IMPACT');
   if (impactTable && /\bwa\.on\.missile_contact\b/.test(maskLuaCode(moduleText))) {
     const rawScope = str(impactTable.scope);
     const scope = rawScope === 'clusters' || rawScope === 'both' ? rawScope : 'main';
@@ -3528,7 +3531,7 @@ export async function readBundleFeatures(args: {
             rebufferAt: ibRb && num(ibRb.at) !== undefined ? Math.round(num(ibRb.at)!) : 12,
             starPoints: num(ibTbl.points) !== undefined ? Math.round(num(ibTbl.points)!) : 5,
             spin: num(ibTbl.spin) ?? 0.18,
-            ...(isTable(ibTbl.wa_explosion) || bool(ibTbl.wa_explosion) === true ? { waExplosion: true } : {}),
+            ...(!TARGET_WORMBENCH_1_0 && (isTable(ibTbl.wa_explosion) || bool(ibTbl.wa_explosion) === true) ? { waExplosion: true } : {}),
             ...(ibCenterGlow ? { centerGlow: ibCenterGlow } : {}),
           };
         }
@@ -4121,7 +4124,7 @@ export async function readBundleFeatures(args: {
         const radM = /\bradius\s*=\s*(\d+)/.exec(body);
         const rgbM = /\br\s*=\s*(\d+)\s*,\s*g\s*=\s*(\d+)\s*,\s*b\s*=\s*(\d+)/.exec(body);
         const smokeFalse = /\bsmoke\s*=\s*false/.test(body);
-        const waExpTrue = /\bwa_explosion\s*=\s*true/.test(body);
+        const waExpTrue = !TARGET_WORMBENCH_1_0 && /\bwa_explosion\s*=\s*true/.test(body);
         air.plane.boomFxBurst = {
           enabled: true,
           radius: radM ? Number(radM[1]) : air.plane.boomFxBurst.radius,

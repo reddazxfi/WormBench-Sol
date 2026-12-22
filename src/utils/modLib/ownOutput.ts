@@ -31,6 +31,7 @@
  * author's own choice.
  */
 import type { LuaRegistration, SplitModule } from './splitModule';
+import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 
 export type OwnFeature =
   | 'ribbon-trail'
@@ -138,12 +139,14 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
     return 'missile_frame ticking sound_ticks and playing SOUND.path';
   },
   'collision-effect': (registration, split) => {
+    if (TARGET_WORMBENCH_1_0) return null;
     if (registration.event !== 'missile_contact') return null;
     if (!declares(split, 'local IMPACT = {')) return null;
     if (!registration.handler.includes('IMPACT.min_speed')) return null;
     return 'missile_contact using IMPACT table for custom bounce and FX';
   },
   'collision-thrower': (registration, split) => {
+    if (TARGET_WORMBENCH_1_0) return null;
     if (registration.event !== 'worm_message') return null;
     if (!registration.options?.includes('WEAPON_RELEASED')) return null;
     if (!declares(split, 'local IMPACT = {')) return null;

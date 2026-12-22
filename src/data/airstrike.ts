@@ -160,7 +160,7 @@ export const DEFAULT_AIRSTRIKE: AirstrikeConfig = {
     kind: 'missile',
     projectileDonor: 'bazooka',
     inheritVx: 0.25,
-    vx: 1,
+    vx: 0,
     vy: 0,
     spreadVx: 0,
     spreadVy: 0,
@@ -267,9 +267,12 @@ export function nativeAirstrikeConfig(project: WeaponProject): AirstrikeConfig {
   const count = Math.max(1, Math.min(24, Math.round(Number(recordField(project, 'strike.count', 5)))));
   const spacing = Math.max(4, Number(recordField(project, 'strike.spacing', 32)));
   const munition = Math.round(Number(recordField(project, 'strike.munition', 2)));
-  const munitionSpeed = Math.max(0.2, Number(recordField(project, 'strike.munition_speed', 1)));
+  const munitionSpeed = Math.max(0, Number(recordField(project, 'strike.munition_speed', 1)));
+  const windPct = Number(recordField(project, 'body.wind_pct', project.body.wind_pct ?? 0)) || 0;
   const planeRaw = recordField(project, 'strike.plane', 87);
+  const hasPlane = Number(planeRaw) !== 0;
   const plane = stockSpritePreviewFor(planeRaw);
+  const planeSpeed = Math.max(4, Math.min(64, spacing));
   const kind: AirstrikePayloadKind =
     munition === 0 ? 'mine' : munition === 1 ? 'actor' : 'missile';
 
@@ -279,7 +282,7 @@ export function nativeAirstrikeConfig(project: WeaponProject): AirstrikeConfig {
     enabled: true,
     direction: 'right',
     defaultDir: 1,
-    entry: { ...base.entry, mode: 'offmap', spawnAt: 'sky', y: null },
+    entry: { ...base.entry, mode: hasPlane ? 'offmap' : 'payload', spawnAt: 'sky', y: null },
     plane: {
       ...base.plane,
       spriteMode: 'stock',
@@ -292,30 +295,30 @@ export function nativeAirstrikeConfig(project: WeaponProject): AirstrikeConfig {
     },
     speed: {
       ...base.speed,
-      cruise: 10,
-      release: 10,
-      min: 10,
-      exit: 10,
+      cruise: planeSpeed,
+      release: planeSpeed,
+      min: planeSpeed,
+      exit: planeSpeed,
       decel: 0,
       damping: 1,
     },
     release: {
       ...base.release,
       mode: 'drop',
-      pattern: 'sequential',
+      pattern: hasPlane ? 'sequential' : 'burst',
       count,
       cadenceUnit: 'distance',
       spacing,
-      framesBetween: 1,
-      lead: false,
+      framesBetween: hasPlane ? 1 : 0,
+      lead: windPct === 0,
       windup: 0,
     },
     payload: {
       ...base.payload,
       kind,
       inheritVx: 0,
-      vx: 0,
-      vy: Math.max(0.6, munitionSpeed * 1.5),
+      vx: munitionSpeed * 4,
+      vy: 0,
       spreadVx: 0,
       spreadVy: 0,
     },

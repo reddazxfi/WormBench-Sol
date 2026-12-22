@@ -17,7 +17,7 @@ interface WorkbenchHelpModalProps {
   onClose: () => void;
 }
 
-export const WORMBENCH_SOL_VERSION = 'WormBench Sol v6-12-26';
+export const WORMBENCH_SOL_VERSION = 'WormBench Sol v22/12/26';
 export const DISCORD_HANDLE = '@reddaz';
 
 export const WorkbenchHelpModal: React.FC<WorkbenchHelpModalProps> = ({ open, onClose }) => {

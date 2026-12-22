@@ -434,7 +434,7 @@ export const SpriteHoldGizmo: React.FC<SpriteHoldGizmoProps> = ({
         const totalAimFrames = Math.max(1, Math.round(wormImg.naturalHeight / CELL_SIZE));
         const frameIdx = Math.min(
           totalAimFrames - 1,
-          Math.max(0, Math.round((1 - g.aimDrawn) * (totalAimFrames - 1))),
+          Math.max(0, Math.round(g.aimDrawn * (totalAimFrames - 1))),
         );
         // Flip horizontally so the worm faces right
         octx.save();

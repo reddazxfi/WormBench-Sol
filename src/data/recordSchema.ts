@@ -835,7 +835,7 @@ export const RECORD_FIELDS: RecordFieldDef[] = [
     path: 'strike.munition_speed',
     label: 'Munition Forward Speed',
     group: 'strike',
-    description: 'Initial horizontal velocity inherited from plane in px/frame.',
+    description: 'Initial horizontal drop velocity multiplier (4 × value px/tick; 1.0 = 4.0 px/tick stock).',
     kind: { type: 'scale', scaleFactor: 100 },
     families: ['strike'],
   },

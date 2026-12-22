@@ -33,6 +33,7 @@ export const DEFAULT_COLLISION_IMPACT: ExplosionEffectConfig = {
   ellipseY: 1,
   rebuffer: false,
   smoke: false,
+  waExplosion: false,
   rainbow: false,
   fireSpawn: {
     enabled: false,
@@ -80,6 +81,7 @@ export function mergeCollisionImpactConfig(
     damageType: 'blast',
     poisonPower: 0,
     excludeOwner: false,
+    waExplosion: !!merged.waExplosion,
     fireSpawn: {
       enabled: false,
       count: 5,

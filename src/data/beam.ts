@@ -559,6 +559,7 @@ export function mergeBeamConfig(raw?: Partial<BeamConfig> | null): BeamConfig {
         rebufferAt: Math.max(2, Math.min(60, Math.round(Number(ib.rebufferAt ?? DEFAULT_BEAM_IMPACT_BURST.rebufferAt) || 12))),
         starPoints: Math.max(3, Math.min(12, Math.round(Number(ib.starPoints ?? DEFAULT_BEAM_IMPACT_BURST.starPoints) || 5))),
         spin: Math.max(-1, Math.min(1, Number(ib.spin ?? DEFAULT_BEAM_IMPACT_BURST.spin) || 0)),
+        ...(ib.waExplosion ? { waExplosion: true } : {}),
         ...(centerGlow ? { centerGlow } : {}),
       };
     })(),

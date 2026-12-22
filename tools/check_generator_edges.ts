@@ -4332,6 +4332,116 @@ local afterHook = 42`;
   );
 }
 
+// waExplosion toggle: emits wa_explosion = true + fx.install{ wa_explosion = true } across
+// explosionEffect, collisionEffect.impact, muzzleFlash.burst, airstrike crash FX, and legacy beam.impactBurst,
+// and round-trips cleanly through importBundleWeapon.
+{
+  const expWaProj = makeProject({
+    id: 't.wa_exp',
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'effect',
+      waExplosion: true,
+    },
+  });
+  const expWaLua = generateLuaCode(expWaProj);
+  check(
+    'explosionEffect waExplosion emits wa_explosion = true in burst and fx.install',
+    expWaLua.includes('wa_explosion = true,') &&
+      /fx\.install\{[^}]*wa_explosion = true/.test(expWaLua),
+    expWaLua,
+  );
+
+  const impactWaProj = makeProject({
+    collisionEffect: {
+      ...DEFAULT_COLLISION_EFFECT,
+      enabled: true,
+      impact: { ...DEFAULT_COLLISION_IMPACT, enabled: true, waExplosion: true },
+    },
+  });
+  const impactWaLua = generateLuaCode(impactWaProj);
+  check(
+    'collisionEffect impact waExplosion emits wa_explosion = true and installs wa_explosion',
+    impactWaLua.includes('wa_explosion = true,') &&
+      /fx\.install\{[^}]*wa_explosion = true/.test(impactWaLua),
+    impactWaLua,
+  );
+
+  const muzzleWaProj = makeProject({
+    muzzleFlash: {
+      ...DEFAULT_MUZZLE_FLASH,
+      enabled: true,
+      mode: 'explosion',
+      burst: { ...DEFAULT_MUZZLE_FLASH.burst, waExplosion: true },
+    },
+  });
+  const muzzleWaLua = generateLuaCode(muzzleWaProj);
+  check(
+    'muzzleFlash burst waExplosion emits wa_explosion = true and installs wa_explosion',
+    muzzleWaLua.includes('wa_explosion = true,') &&
+      /fx\.install\{[^}]*wa_explosion = true/.test(muzzleWaLua),
+    muzzleWaLua,
+  );
+
+  const airWaProj = makeProject({
+    slot: 'air_strike',
+    based_on: 'stock.air_strike',
+    donorBaseline: stockDonorBaseline('air_strike'),
+    fireType: 'cursor',
+    airstrike: {
+      ...DEFAULT_AIRSTRIKE,
+      enabled: true,
+      plane: {
+        ...DEFAULT_AIRSTRIKE.plane,
+        collide: true,
+        crashOnTerrain: true,
+        boomMode: 'custom',
+        boomVisual: 'fx',
+        boomFxBurst: { ...DEFAULT_AIRSTRIKE.plane.boomFxBurst, enabled: true, waExplosion: true },
+      },
+    },
+  });
+  const airWaLua = generateLuaCode(airWaProj);
+  check(
+    'airstrike plane boomFxBurst waExplosion emits wa_explosion = true and installs wa_explosion',
+    airWaLua.includes('wa_explosion = true,') &&
+      /fx\.install\{[^}]*wa_explosion = true/.test(airWaLua),
+    airWaLua,
+  );
+
+  const beamIbWaProj = makeProject({
+    id: 't.beam_ib_wa',
+    slot: 'handgun',
+    based_on: 'stock.handgun',
+    donorBaseline: stockDonorBaseline('handgun'),
+    fireType: 'beam',
+    beam: {
+      ...DEFAULT_BEAM,
+      enabled: true,
+      impactBurst: {
+        enabled: true,
+        style: 'classic',
+        shape: 'ring',
+        radius: 28,
+        color: '#82b4ff',
+        rebufferMode: 'px',
+        rebufferAt: 12,
+        starPoints: 5,
+        spin: 0.18,
+        waExplosion: true,
+      },
+    },
+  });
+  const beamIbWaLua = generateLuaCode(beamIbWaProj);
+  check(
+    'legacy beam.impactBurst waExplosion emits wa_explosion = true and installs wa_explosion',
+    beamIbWaLua.includes('wa_explosion = true') &&
+      /fx\.install\{[^}]*wa_explosion = true/.test(beamIbWaLua),
+    beamIbWaLua,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

@@ -861,6 +861,10 @@ export interface ActorArtStateSpec {
   frames?: number;
   fps?: number;
   scale?: number;
+  /** Lowest opaque pixel row inside a cell (0-based), for bottom-origin Lua draw parity with actor.rs. */
+  feetY?: number;
+  /** Cell height in pixels corresponding to `feetY`. */
+  cellH?: number;
   file?: File;
   previewUrl?: string;
   fileName?: string;
@@ -984,6 +988,10 @@ export interface ActorBaseConfig {
   spritePreviewUrl?: string;
   spriteFrames: number;
   spriteFps: number;
+  /** Lowest opaque pixel row inside a cell (0-based), for bottom-origin Lua draw parity with actor.rs. */
+  spriteFeetY?: number;
+  /** Cell height in pixels corresponding to `spriteFeetY`. */
+  spriteCellH?: number;
   loop: boolean;
   origin: 'center' | 'bottom';
   scale: number;
@@ -1017,6 +1025,8 @@ export interface ActorBaseConfig {
   includeTouchedStub: boolean;
   includeContactStub: boolean;
   sleepIdle: boolean;
+  /** Collects crates on collision during the actor's alliance turn by warping them onto the active allied worm. */
+  collectsCrates?: boolean;
   ai?: ActorAiConfig;
   art?: ActorArtConfig;
   sounds?: ActorSoundsConfig;
@@ -1187,6 +1197,8 @@ export interface ExplosionEffectConfig {
   /** Spawn real WA flames (`wa.fire.spawn`) at explosion center. */
   fireSpawn?: ExplosionFireSpawnConfig;
   smoke: boolean;
+  /** Spawn pure draw-only native WA explosion particles (tiered flashes, comic word, smoke rings, embers). */
+  waExplosion?: boolean;
 }
 
 export type CollisionScope = 'main' | 'clusters' | 'both';
@@ -1483,6 +1495,7 @@ export interface MuzzleBurstConfig {
   spin?: number;
   centerGlow?: BurstGlowConfig;
   smoke: boolean;
+  waExplosion?: boolean;
   depth: FlightTrailDepth;
 }
 
@@ -2065,6 +2078,7 @@ export interface AirstrikeConfig {
       color: string;
       radius: number;
       smoke: boolean;
+      waExplosion?: boolean;
     };
     exitMargin: number;
     timeoutFrames: number;
@@ -2272,6 +2286,7 @@ export interface BeamImpactBurstConfig {
   starPoints: number;
   spin: number;
   centerGlow?: BurstGlowConfig;
+  waExplosion?: boolean;
 }
 
 export interface BeamFireConfig {

@@ -334,6 +334,8 @@ local function normalize_art_state(entry, fallback)
       frames = same and (fallback.frames or 1) or 1,
       fps = same and (fallback.fps or 12) or 12,
       scale = 1,
+      feet_y = same and fallback.feet_y or nil,
+      cell_h = same and fallback.cell_h or nil,
     }
   elseif type(entry) == "table" then
     local custom_sprite = entry.sprite or entry.sheet
@@ -347,6 +349,8 @@ local function normalize_art_state(entry, fallback)
       height = tonumber(entry.height),
       offset_x = tonumber(entry.offset_x),
       offset_y = tonumber(entry.offset_y),
+      feet_y = tonumber(entry.feet_y) or (same and fallback.feet_y) or nil,
+      cell_h = tonumber(entry.cell_h) or (same and fallback.cell_h) or nil,
       loop = entry.loop,
     }
   end
@@ -468,7 +472,13 @@ local function ensure_draw_hook()
             local ox = tonumber(ast.offset_x or da.offset_x) or 0
             local oy = tonumber(ast.offset_y or da.offset_y) or 0
             if da.origin == "bottom" and not is_stock_sprite_name(ast.sprite) then
-              oy = oy - bh * 0.5
+              local fy = tonumber(ast.feet_y) or (brush.feet_y and tonumber(brush.feet_y)) or nil
+              local ch = tonumber(ast.cell_h) or brush.height or st.spec.cell_h
+              if fy ~= nil and ch ~= nil and ch > 0 then
+                oy = oy - ((fy / ch) - 0.5) * bh
+              else
+                oy = oy - bh * 0.5
+              end
             end
             local ax, ay = a.x or 0, a.y or 0
             local raw_x, raw_y = st.last_frame_x, st.last_frame_y
@@ -677,27 +687,81 @@ local function set_ai_state(st, next_state, now)
   st.anim_start = now
 end
 
+local function alliance_turn_worm(st)
+  if not st or st.alliance == nil or st.alliance < 0 then return nil end
+  local owner = st.owner
+  if owner and owner ~= "none" and owner.alive ~= false and owner.turn == true then
+    return owner
+  end
+  if wa and wa.worms and wa.worms.all then
+    local worms = wa.worms.all()
+    for i = 1, #worms do
+      local w = worms[i]
+      if w and w.turn == true and (w.hp or 0) > 0 and w.alliance == st.alliance then
+        return w
+      end
+    end
+  end
+  return nil
+end
+
+local function try_collect_crate(st, crate)
+  if not st or not st.spec or st.spec.collects_crates ~= true then return false end
+  if not crate or crate.kind ~= "crate" or crate.alive == false then return false end
+  local recipient = alliance_turn_worm(st)
+  if not recipient then return false end
+  if crate.warp then
+    pcall(crate.warp, crate, { x = recipient.x, y = recipient.y - 10 })
+    return true
+  end
+  return false
+end
+
 local function object_blocked(a, st, x, y)
   if not (wa and wa.world and wa.world.collides) then return false end
   local body = st and st.spec and st.spec.body
   local hits = type(body) == "table" and type(body.hits) == "table" and body.hits or nil
   if not hits then return false end
+  local collects = st and st.spec and st.spec.collects_crates == true
   local with_list = {}
   if hits.objects then with_list[#with_list + 1] = "oil" end
-  if hits.crates then with_list[#with_list + 1] = "crates" end
+  if hits.crates and not collects then with_list[#with_list + 1] = "crates" end
   if hits.mines then with_list[#with_list + 1] = "mines" end
   if hits.worms then with_list[#with_list + 1] = "worms" end
   if hits.actors then with_list[#with_list + 1] = "actors" end
-  if #with_list == 0 then return false end
   local rad = (body.shape == "missile") and 4 or 7
-  local ok, hit = pcall(wa.world.collides, {
-    x = x,
-    y = y,
-    radius = rad,
-    with = with_list,
-    ignore = a and { a } or nil,
-  })
-  return ok and hit == true
+  local ignore = a and { a } or nil
+  if #with_list > 0 then
+    local ok, hit = pcall(wa.world.collides, {
+      x = x,
+      y = y,
+      radius = rad,
+      with = with_list,
+      ignore = ignore,
+    })
+    if ok and hit == true then return true end
+  end
+  if collects and hits.crates then
+    local ok_c, hit_c = pcall(wa.world.collides, {
+      x = x,
+      y = y,
+      radius = rad,
+      with = { "crates" },
+      ignore = ignore,
+    })
+    if ok_c and hit_c == true then
+      local recipient = alliance_turn_worm(st)
+      if recipient and wa.crates and wa.crates.all then
+        local nearby = wa.crates.all({ near = { x, y, rad + 16 } })
+        for i = 1, #nearby do
+          try_collect_crate(st, nearby[i])
+        end
+        return false
+      end
+      return true
+    end
+  end
+  return false
 end
 
 local function can_fit(a, x, y, st)
@@ -760,6 +824,29 @@ local function is_grounded(a, ax, ay, st, now)
     return false
   end
   return true
+end
+
+-- Derive motion state when AI is absent or gated off so assigning `art.states.idle`
+-- only shows while actually settled rather than overriding the main sprite in flight.
+local function sync_motion_state(a, st, now)
+  local vx = a.vx or 0
+  local vy = a.vy or 0
+  local moving = math.abs(vx) > 0.15 or math.abs(vy) > 0.15
+  local has_grav = (tonumber(st.spec.gravity) or 1) ~= 0
+  if has_grav then
+    local grounded = is_grounded(a, a.x or 0, a.y or 0, st, now)
+    if not grounded or moving then
+      set_ai_state(st, "jump", now)
+    else
+      set_ai_state(st, "idle", now)
+    end
+  else
+    if moving then
+      set_ai_state(st, "fly", now)
+    else
+      set_ai_state(st, "idle", now)
+    end
+  end
 end
 
 -- Direct position write avoids calling a:warp() every walk frame (which calls
@@ -989,7 +1076,7 @@ local function step_ai(a, st, now)
   local ai = st.ai
   if not ai or not ai_active(st) then
     if st.aggro_flying then set_aggro_flight(a, st, false) end
-    set_ai_state(st, "idle", now)
+    sync_motion_state(a, st, now)
     return
   end
 
@@ -1481,6 +1568,8 @@ function M.spawn(spec, ev)
       frames = math.max(1, math.floor(tonumber(cfg.frames) or 1)),
       fps = math.max(1, tonumber(cfg.fps) or 12),
       scale = 1,
+      feet_y = tonumber(cfg.feet_y),
+      cell_h = tonumber(cfg.cell_h),
       loop = cfg.loop ~= false,
     }
     if type(base_fb.sprite) == "string" and base_fb.sprite ~= "" then
@@ -1546,7 +1635,7 @@ function M.spawn(spec, ev)
     angle = 0,
     target_angle = 0,
     ai = type(cfg.ai) == "table" and cfg.ai or nil,
-    ai_state = "idle",
+    ai_state = (math.abs(vx) > 0.15 or math.abs(vy) > 0.15) and (((tonumber(cfg.gravity) or 1) ~= 0) and "jump" or "fly") or "idle",
     aggro_flying = false,
     base_gravity = cfg.gravity ~= nil and cfg.gravity or 1,
     patrol_phase = "idle",
@@ -1638,10 +1727,12 @@ function M.spawn(spec, ev)
     end
   end
 
-  spawn_spec.on.touched = function(a, other)
+  spawn_spec.on.touched = function(a, tev)
     if st.done then return end
+    local other = (type(tev) == "table" and tev.other) or tev
+    if try_collect_crate(st, other) then return end
     if type(cfg.on_touched) == "function" then
-      cfg.on_touched(a, other, st)
+      cfg.on_touched(a, tev, st)
     end
   end
 
@@ -1650,6 +1741,7 @@ function M.spawn(spec, ev)
   if body_has_hits(cfg.body) then
     spawn_spec.on.contact = function(a, cev)
       if st.done then return end
+      if cev and try_collect_crate(st, cev.other) then return end
       local cur = (wa.world and wa.world.frame and wa.world.frame()) or now
       if cev and (cev.ny or 0) < -0.25 then
         st.contact_support_frame = cur
@@ -1754,9 +1846,12 @@ function M.spawn(spec, ev)
     end
     if st.ai then
       step_ai(a, st, cur)
-    elseif cfg.sleep_idle and not st.ignore_until and a.sleep then
-      if math.abs(a.vx or 0) < 0.05 and math.abs(a.vy or 0) < 0.05 then
-        a:sleep(25, { near = 360 })
+    else
+      sync_motion_state(a, st, cur)
+      if cfg.sleep_idle and not st.ignore_until and a.sleep then
+        if math.abs(a.vx or 0) < 0.05 and math.abs(a.vy or 0) < 0.05 then
+          a:sleep(25, { near = 360 })
+        end
       end
     end
     if st.draw_art and not st.done then

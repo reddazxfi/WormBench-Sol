@@ -193,6 +193,7 @@ export const DEFAULT_MUZZLE_BURST: MuzzleBurstConfig = {
     color: '',
   },
   smoke: false,
+  waExplosion: false,
   depth: 'FRONT',
 };
 
@@ -273,6 +274,7 @@ export function mergeMuzzleBurstConfig(
       ? { ...d.centerGlow, ...raw.centerGlow }
       : { ...d.centerGlow! },
     smoke: raw?.smoke ?? d.smoke,
+    waExplosion: raw?.waExplosion ?? d.waExplosion,
     depth: raw?.depth ?? d.depth,
   };
 }

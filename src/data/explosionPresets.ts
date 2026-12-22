@@ -142,5 +142,6 @@ export const DEFAULT_EXPLOSION_EFFECT: ExplosionEffectConfig = {
   excludeOwner: false,
   poisonPower: 0,
   preset: 'electric',
+  waExplosion: false,
   ...EXPLOSION_PRESETS.electric.patch,
 } as ExplosionEffectConfig;

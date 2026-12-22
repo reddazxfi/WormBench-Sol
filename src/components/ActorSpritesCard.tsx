@@ -19,6 +19,7 @@ import { actorSpritePath, actorStateSpritePath } from '../utils/luaGenerator';
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
+import { measureSpriteFeetPlatform } from '../stage/render/actorSpriteAnchor';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SectionHeader, TooltipLabel, UnitNumberInput } from './RecordEditor';
 import { t as __t } from '../i18n';
@@ -112,6 +113,8 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
         delete nextSpec.file;
         delete nextSpec.previewUrl;
         delete nextSpec.fileName;
+        delete nextSpec.feetY;
+        delete nextSpec.cellH;
       }
       const stock = stockSpritePreviewFor(patch.sprite.trim());
       if (stock) {
@@ -132,17 +135,36 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
     if (cfg.spritePreviewUrl) URL.revokeObjectURL(cfg.spritePreviewUrl);
     const previewUrl = URL.createObjectURL(file);
     const isGif = /\.gif$/i.test(file.name);
-    update({ spriteFile: file, spritePreviewUrl: previewUrl, spriteMode: 'custom' });
-    if (!isGif) {
-      void imagePixelSize(previewUrl)
-        .then(({ width, height }) => {
+    update({
+      spriteFile: file,
+      spritePreviewUrl: previewUrl,
+      spriteMode: 'custom',
+      spriteFeetY: undefined,
+      spriteCellH: undefined,
+    });
+    void (async () => {
+      try {
+        let detectedFrames = cfg.spriteFrames;
+        if (!isGif) {
+          const { width, height } = await imagePixelSize(previewUrl);
           const layout = resolveEngineSpriteStrip(width, height, { columns: 1 });
-          if (layout.frames > 1) {
-            update({ spriteFile: file, spritePreviewUrl: previewUrl, spriteMode: 'custom', spriteFrames: layout.frames });
-          }
-        })
-        .catch(() => {});
-    }
+          if (layout.frames > 1) detectedFrames = layout.frames;
+        }
+        const feet = await measureSpriteFeetPlatform(previewUrl, detectedFrames);
+        if (detectedFrames !== cfg.spriteFrames || feet) {
+          update({
+            spriteFile: file,
+            spritePreviewUrl: previewUrl,
+            spriteMode: 'custom',
+            spriteFrames: detectedFrames,
+            spriteFeetY: feet?.feetY,
+            spriteCellH: feet?.cellH,
+          });
+        }
+      } catch {
+        // Ignore decode errors for malformed uploads
+      }
+    })();
   };
 
   const handleArtStateFile = (key: ActorStateKey, file: File) => {
@@ -151,31 +173,42 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
     const previewUrl = URL.createObjectURL(file);
     const outPath = actorStateSpritePath(project, key);
     const isGif = /\.gif$/i.test(file.name);
+    const fps = prev?.fps ?? (key === 'jump' ? 25 : 15);
     updateArtState(key, {
       sprite: outPath,
       file,
       previewUrl,
       fileName: file.name,
       frames: 1,
-      fps: prev?.fps ?? (key === 'jump' ? 25 : 15),
+      fps,
+      feetY: undefined,
+      cellH: undefined,
     });
-    if (!isGif) {
-      void imagePixelSize(previewUrl)
-        .then(({ width, height }) => {
+    void (async () => {
+      try {
+        let detectedFrames = 1;
+        if (!isGif) {
+          const { width, height } = await imagePixelSize(previewUrl);
           const layout = resolveEngineSpriteStrip(width, height, { columns: 1 });
-          if (layout.frames > 1) {
-            updateArtState(key, {
-              sprite: outPath,
-              file,
-              previewUrl,
-              fileName: file.name,
-              frames: layout.frames,
-              fps: prev?.fps ?? (key === 'jump' ? 25 : 15),
-            });
-          }
-        })
-        .catch(() => {});
-    }
+          if (layout.frames > 1) detectedFrames = layout.frames;
+        }
+        const feet = await measureSpriteFeetPlatform(previewUrl, detectedFrames);
+        if (detectedFrames > 1 || feet) {
+          updateArtState(key, {
+            sprite: outPath,
+            file,
+            previewUrl,
+            fileName: file.name,
+            frames: detectedFrames,
+            fps,
+            feetY: feet?.feetY,
+            cellH: feet?.cellH,
+          });
+        }
+      } catch {
+        // Ignore decode errors for malformed uploads
+      }
+    })();
   };
 
   const clearArtStateFile = (key: ActorStateKey) => {
@@ -190,6 +223,8 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
       delete cleaned.file;
       delete cleaned.previewUrl;
       delete cleaned.fileName;
+      delete cleaned.feetY;
+      delete cleaned.cellH;
       nextStates[key] = cleaned;
     }
     updateArt({ states: nextStates });
@@ -394,7 +429,13 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
                         type="button"
                         onClick={() => {
                           if (cfg.spritePreviewUrl) URL.revokeObjectURL(cfg.spritePreviewUrl);
-                          update({ spriteFile: undefined, spritePreviewUrl: undefined, spriteFrames: 1 });
+                          update({
+                            spriteFile: undefined,
+                            spritePreviewUrl: undefined,
+                            spriteFrames: 1,
+                            spriteFeetY: undefined,
+                            spriteCellH: undefined,
+                          });
                         }}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
                         title={__t('Clear uploaded sprite')}

@@ -750,6 +750,31 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
                 </span>
               </label>
 
+              <label
+                className={`flex items-center gap-2 text-xs font-semibold ${
+                  cfg.bodyShape === 'none'
+                    ? 'cursor-not-allowed text-stone-400 dark:text-stone-500'
+                    : 'cursor-pointer text-stone-700 dark:text-stone-300'
+                }`}
+              >
+                <input
+                  id="actor-collects-crates"
+                  type="checkbox"
+                  disabled={cfg.bodyShape === 'none'}
+                  checked={!!cfg.collectsCrates}
+                  onChange={(e) =>
+                    update({
+                      collectsCrates: e.target.checked,
+                      ...(e.target.checked ? { hits: { ...cfg.hits, crates: true } } : {}),
+                    })
+                  }
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span title={__t('Collects crates on collision during the actor\'s alliance turn (enables body.hits.crates; outside the alliance\'s turn, crate collision runs normally).')}>
+                  {__t('Collects Crates (Alliance Turn)')}
+                </span>
+              </label>
+
               <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
                 <input
                   id="actor-touched-stub"

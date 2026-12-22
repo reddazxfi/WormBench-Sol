@@ -1461,6 +1461,15 @@ export const MuzzleFlashModal: React.FC<MuzzleFlashModalProps> = ({
                         />
                         {__t("Smoke Puffs")}
                       </label>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300">
+                        <input
+                          type="checkbox"
+                          checked={!!mf.burst.waExplosion}
+                          onChange={(event) => updateBurst({ waExplosion: event.target.checked })}
+                          className="h-3.5 w-3.5 cursor-pointer rounded text-forge-600 focus:ring-forge-500"
+                        />
+                        {__t("WA Explosion Particles")}
+                      </label>
                     </div>
                   </div>
                 </div>

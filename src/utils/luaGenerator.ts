@@ -1082,6 +1082,7 @@ function burstParamRows(
     ellipseY: number;
     segments: number;
     smoke: boolean;
+    waExplosion?: boolean;
     rainbow: boolean;
     style?: ExplosionEffectConfig['style'];
     shape?: ExplosionEffectConfig['shape'];
@@ -1119,6 +1120,7 @@ function burstParamRows(
       ? `${pad}smoke = { count = 7, kinds = 2, r = ${r}, g = ${g}, b = ${b} },`
       : `${pad}smoke = false,`,
   );
+  if (e.waExplosion) rows.push(`${pad}wa_explosion = true,`);
   if (e.rainbow) rows.push(`${pad}rainbow = true,`);
   if (e.style && e.style !== 'classic') {
     rows.push(`${pad}style = ${luaQuote(e.style)},`);
@@ -1795,6 +1797,9 @@ function emitAirstrikeInstallBlock(
         } else {
           lines.push('            smoke = false,');
         }
+        if (air.plane.boomFxBurst?.waExplosion) {
+          lines.push('            wa_explosion = true,');
+        }
         lines.push('          })');
       }
       lines.push('        end,');
@@ -2000,6 +2005,12 @@ function emitActorBaseConfigTable(
       lines.push(`      frames = ${cfg.spriteFrames},`);
       lines.push(`      fps = ${cfg.spriteFps},`);
     }
+    if (cfg.spriteFeetY !== undefined) {
+      lines.push(`      feet_y = ${Math.round(cfg.spriteFeetY)},`);
+      if (cfg.spriteCellH !== undefined && cfg.spriteCellH > 0) {
+        lines.push(`      cell_h = ${Math.round(cfg.spriteCellH)},`);
+      }
+    }
   } else {
     lines.push('      sprite = false,');
   }
@@ -2023,7 +2034,7 @@ function emitActorBaseConfigTable(
     lines.push(`        shape = ${shapeVal},`);
     lines.push(`        layer = ${luaQuote(cfg.bodyLayer)},`);
     const hitKeys = (['land', 'worms', 'mines', 'crates', 'objects', 'missiles'] as const).filter(
-      (k) => cfg.hits[k],
+      (k) => cfg.hits[k] || (k === 'crates' && !!cfg.collectsCrates),
     );
     lines.push(`        hits = { ${hitKeys.map((k) => `${k} = true`).join(', ')} },`);
     if (cfg.hitByAll) {
@@ -2067,6 +2078,7 @@ function emitActorBaseConfigTable(
     lines.push(`      explode = { damage = ${cfg.deathDamage}, id = 100, native = true },`);
   }
   if (cfg.sleepIdle) lines.push('      sleep_idle = true,');
+  if (cfg.collectsCrates) lines.push('      collects_crates = true,');
   if (cfg.includeTouchedStub) {
     lines.push('      on_touched = function(a, tev)');
     lines.push('        -- Extend custom body-contact logic here (tev.other, tev.nx, tev.ny).');
@@ -2169,6 +2181,10 @@ function emitActorBaseConfigTable(
         if (st.frames !== undefined) parts.push(`frames = ${st.frames}`);
         if (st.fps !== undefined) parts.push(`fps = ${st.fps}`);
         if (st.scale !== undefined && st.scale !== 1) parts.push(`scale = ${formatNumber(st.scale)}`);
+        if (st.feetY !== undefined) {
+          parts.push(`feet_y = ${Math.round(st.feetY)}`);
+          if (st.cellH !== undefined && st.cellH > 0) parts.push(`cell_h = ${Math.round(st.cellH)}`);
+        }
         lines.push(`          ${k} = { ${parts.join(', ')} },`);
       }
       lines.push('        },');
@@ -4653,6 +4669,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       const ibGlow = burstGlowExpr(ib.centerGlow, ib.shape);
       if (ibGlow) ibParts.push(`glow = ${ibGlow}`);
+      if (ib.waExplosion) ibParts.push('wa_explosion = true');
       if (ib.rebufferMode === 'none') {
         ibParts.push('rebuffer = false');
       } else {
@@ -4925,14 +4942,22 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     // what it should cover; the smoke stays on its own band behind it.
     // Either ribbon card installs the shared sampler and draw callback.
     const sdkTrail = usesRibbonTrail || emitterRibbon || usesAirstrikeStrafeTrail;
+    const usesWaExplosionFx =
+      (usesExplosionEffect && !!explosionEffect?.waExplosion) ||
+      (usesBeamExplosion && !!explosionEffect?.waExplosion) ||
+      (usesCollisionImpactFx && !!collisionCfg?.impact.waExplosion) ||
+      (usesMuzzleExplosion && !!muzzleCfg?.burst.waExplosion) ||
+      (usesPlaneCrashFx && !!airstrikeCfg?.plane.boomFxBurst?.waExplosion) ||
+      (usesBeamImpactBurst && !!beamCfg?.impactBurst?.waExplosion);
     const muzzleOnlyBurst =
       usesMuzzleExplosion &&
       !usesExplosionEffect &&
       !usesBeamExplosion &&
       !usesBeamImpactBurst;
     const burstDepth = muzzleOnlyBurst ? muzzleCfg!.burst.depth : 'FRONT';
+    const waExpPart = usesWaExplosionFx ? ', wa_explosion = true' : '';
     lines.push(
-      `    fx.install{ trail = ${sdkTrail ? 'true' : 'false'}, depth = { burst = ${luaDepthExpr(burstDepth)} } }`,
+      `    fx.install{ trail = ${sdkTrail ? 'true' : 'false'}${waExpPart}, depth = { burst = ${luaDepthExpr(burstDepth)} } }`,
     );
   }
   if (usesCollisionClusters) {

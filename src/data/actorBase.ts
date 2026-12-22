@@ -195,6 +195,7 @@ export const DEFAULT_ACTOR_BASE: ActorBaseConfig = {
   includeTouchedStub: false,
   includeContactStub: false,
   sleepIdle: false,
+  collectsCrates: false,
 };
 
 export interface ActorBasePreset {
@@ -612,6 +613,12 @@ export function mergeActorArtConfig(raw?: Partial<ActorArtConfig> | null): Actor
           frames: entry.frames !== undefined ? clampInt(Number(entry.frames), 1, 256) : undefined,
           fps: entry.fps !== undefined ? clampInt(Number(entry.fps), 1, 50) : undefined,
           scale: entry.scale !== undefined ? clampNum(Number(entry.scale), 0.1, 8) : undefined,
+          ...(entry.feetY !== undefined && Number.isFinite(Number(entry.feetY))
+            ? { feetY: Math.max(0, Math.round(Number(entry.feetY))) }
+            : {}),
+          ...(entry.cellH !== undefined && Number.isFinite(Number(entry.cellH)) && Number(entry.cellH) > 0
+            ? { cellH: Math.max(1, Math.round(Number(entry.cellH))) }
+            : {}),
           ...(entry.file ? { file: entry.file } : {}),
           ...(entry.previewUrl ? { previewUrl: entry.previewUrl } : {}),
           ...(entry.fileName ? { fileName: entry.fileName } : {}),
@@ -787,6 +794,7 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
     includeTouchedStub: src.includeTouchedStub ?? DEFAULT_ACTOR_BASE.includeTouchedStub,
     includeContactStub: src.includeContactStub ?? DEFAULT_ACTOR_BASE.includeContactStub,
     sleepIdle: src.sleepIdle ?? DEFAULT_ACTOR_BASE.sleepIdle,
+    collectsCrates: src.collectsCrates ?? DEFAULT_ACTOR_BASE.collectsCrates,
     ...(src.ai ? { ai: mergeActorAiConfig(src.ai) } : {}),
     ...(src.art ? { art: mergeActorArtConfig(src.art) } : {}),
     ...(src.sounds ? { sounds: mergeActorSoundsConfig(src.sounds) } : {}),

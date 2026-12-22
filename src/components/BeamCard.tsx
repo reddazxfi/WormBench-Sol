@@ -1287,6 +1287,7 @@ export const BeamCard: React.FC<BeamCardProps> = ({
                     rebufferAt: legacyIb.rebufferAt,
                     starPoints: legacyIb.starPoints,
                     spin: legacyIb.spin,
+                    ...(legacyIb.waExplosion ? { waExplosion: true } : {}),
                     ...(legacyIb.centerGlow ? { centerGlow: { ...legacyIb.centerGlow } } : {}),
                   },
                   beam: {

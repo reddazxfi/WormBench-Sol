@@ -996,6 +996,7 @@ function readBurstRows(table: LuaTable, config: ExplosionEffectConfig): Explosio
     ellipseX: num(ellipse?.['1']) ?? num(ellipse?.x) ?? config.ellipseX,
     ellipseY: num(ellipse?.['2']) ?? num(ellipse?.y) ?? config.ellipseY,
     smoke: isTable(smoke) ? true : bool(smoke) ?? false,
+    waExplosion: isTable(table.wa_explosion) || bool(table.wa_explosion) === true,
     rebuffer: isTable(rebuffer) ? true : bool(rebuffer) ?? false,
     ...(rbTable && num(rbTable.at) !== undefined ? { rebufferAt: Math.round(num(rbTable.at)!) } : {}),
     ...(rbMode ? { rebufferMode: rbMode } : {}),
@@ -3234,6 +3235,7 @@ export async function readBundleFeatures(args: {
       includeContactStub:
         (bool(at.contact_stub) ?? false) || /\bon_contact\s*=/.test(moduleText),
       sleepIdle: bool(at.sleep_idle) ?? false,
+      collectsCrates: bool(at.collects_crates) ?? false,
       ...(importedAi ? { ai: importedAi } : {}),
       ...(importedArt ? { art: importedArt } : {}),
       ...(importedSounds ? { sounds: importedSounds } : {}),
@@ -3526,6 +3528,7 @@ export async function readBundleFeatures(args: {
             rebufferAt: ibRb && num(ibRb.at) !== undefined ? Math.round(num(ibRb.at)!) : 12,
             starPoints: num(ibTbl.points) !== undefined ? Math.round(num(ibTbl.points)!) : 5,
             spin: num(ibTbl.spin) ?? 0.18,
+            ...(isTable(ibTbl.wa_explosion) || bool(ibTbl.wa_explosion) === true ? { waExplosion: true } : {}),
             ...(ibCenterGlow ? { centerGlow: ibCenterGlow } : {}),
           };
         }
@@ -4118,6 +4121,7 @@ export async function readBundleFeatures(args: {
         const radM = /\bradius\s*=\s*(\d+)/.exec(body);
         const rgbM = /\br\s*=\s*(\d+)\s*,\s*g\s*=\s*(\d+)\s*,\s*b\s*=\s*(\d+)/.exec(body);
         const smokeFalse = /\bsmoke\s*=\s*false/.test(body);
+        const waExpTrue = /\bwa_explosion\s*=\s*true/.test(body);
         air.plane.boomFxBurst = {
           enabled: true,
           radius: radM ? Number(radM[1]) : air.plane.boomFxBurst.radius,
@@ -4125,6 +4129,7 @@ export async function readBundleFeatures(args: {
             ? hexColor(Number(rgbM[1]), Number(rgbM[2]), Number(rgbM[3]))
             : air.plane.boomFxBurst.color,
           smoke: !smokeFalse,
+          waExplosion: waExpTrue,
         };
       }
 
@@ -4548,6 +4553,7 @@ export async function readBundleFeatures(args: {
         spin: converted.spin,
         centerGlow: converted.centerGlow,
         smoke: converted.smoke,
+        waExplosion: converted.waExplosion,
         depth: depthBand,
       });
       project.muzzleFlash = mergeMuzzleFlashConfig({

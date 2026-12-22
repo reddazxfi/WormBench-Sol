@@ -171,7 +171,11 @@ export function simulateActorPlan(
       ? 'fly'
       : (ai.mode === 'walk' || ai.mode === 'walk_fly') && grav > 0
         ? 'jump'
-        : 'idle';
+        : Math.abs(vx) > 0.15 || Math.abs(vy) > 0.15
+          ? grav > 0
+            ? 'jump'
+            : 'fly'
+          : 'idle';
   let stateStartTick = 0;
   let angleDeg = 0;
 
@@ -650,6 +654,14 @@ export function simulateActorPlan(
             curFacing = pickPatrolDir(burstCounter);
           }
         }
+      }
+    }
+    if (ai.mode === 'none') {
+      const moving = Math.abs(vx) > 0.15 || Math.abs(vy) > 0.15;
+      if (grav > 0) {
+        setState(!grounded || moving ? 'jump' : 'idle', tick);
+      } else {
+        setState(moving ? 'fly' : 'idle', tick);
       }
     }
 

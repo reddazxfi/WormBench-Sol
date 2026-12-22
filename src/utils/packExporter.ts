@@ -6,6 +6,7 @@
 // app-side wrapper that supplies the versions from `spec/` and the `fetch` an
 // export needs for the effects SDK's sheets.
 import { PackProject, WeaponProject } from '../types/weapon';
+import { measureSpriteFeetPlatform } from '../stage/render/actorSpriteAnchor';
 import {
   actorMaskPath,
   actorSpritePath,
@@ -266,21 +267,53 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
   }
 
   // Actor Base display sprite and optional bare mask PNG.
+  let luaProject = project;
   if (actorBaseActive(project)) {
     const ab = mergeActorBaseConfig(project.actorBase);
+    let nextAb = ab;
+    let abChanged = false;
     if (ab.spriteMode === 'custom') {
       const blob =
         ab.spriteFile ??
         (await createDefaultMissileSheet(project, 'none', ab.spriteFrames));
       addSheet(actorSpritePath(project), blob);
+      if (ab.origin === 'bottom' && ab.spriteFeetY === undefined) {
+        const feet = await measureSpriteFeetPlatform(blob, ab.spriteFrames);
+        if (feet) {
+          nextAb = { ...nextAb, spriteFeetY: feet.feetY, spriteCellH: feet.cellH };
+          abChanged = true;
+        }
+      }
     }
     if (ab.bodyShape === 'mask_png' && ab.maskFile) {
       plain.push({ path: actorMaskPath(project), source: ab.maskFile });
     }
-    for (const [k, st] of Object.entries(ab.art?.states ?? {})) {
-      if (st?.file) {
-        addSheet(actorStateSpritePath(project, k as import('../types/weapon').ActorStateKey), st.file);
+    if (ab.art?.states) {
+      let nextStates = ab.art.states;
+      let statesChanged = false;
+      for (const [k, st] of Object.entries(ab.art.states)) {
+        if (st?.file) {
+          const key = k as import('../types/weapon').ActorStateKey;
+          addSheet(actorStateSpritePath(project, key), st.file);
+          if (ab.origin === 'bottom' && st.feetY === undefined) {
+            const feet = await measureSpriteFeetPlatform(st.file, st.frames ?? 1);
+            if (feet) {
+              if (!statesChanged) {
+                nextStates = { ...ab.art.states };
+                statesChanged = true;
+              }
+              nextStates[key] = { ...st, feetY: feet.feetY, cellH: feet.cellH };
+            }
+          }
+        }
       }
+      if (statesChanged) {
+        nextAb = { ...nextAb, art: { ...ab.art, states: nextStates } };
+        abChanged = true;
+      }
+    }
+    if (abChanged) {
+      luaProject = { ...project, actorBase: nextAb };
     }
   }
 
@@ -415,7 +448,7 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
     if (cs.file && safe) addSheet(safe, cs.file);
   }
 
-  return { lua: generateLuaCode(project), plain, sheets };
+  return { lua: generateLuaCode(luaProject), plain, sheets };
 }
 
 /** Text stays text; a `File`/`Blob` is read once. */

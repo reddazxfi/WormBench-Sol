@@ -5,13 +5,13 @@
  * - `origin === 'center'`: both native (`crates/engine/src/actor.rs`) and Lua
  *   draw (`wfws_actor.lua`) draw the cell center at `(a.x, a.y)` with no
  *   opaque-pixel shift.
- * - `origin === 'bottom'` via Lua draw (`art_uses_lua_draw` in
- *   `wfws_actor.lua`): draws cell bottom at `a.y + offset_y` for custom
- *   sprites (`oy = offset_y - bh * 0.5`), or cell center for stock sprites.
- * - `origin === 'bottom'` via native draw (`actor.rs`): reads the strip-wide
- *   `feet_platform()` (`crates/gfx/src/lib.rs`) and aligns row `feet_y` to
- *   `a.y` via `blit_y = y - (feet_y - h / 2)`.
+ * - `origin === 'bottom'` via native draw (`actor.rs`) and Lua draw with
+ *   `feet_y`/`cell_h` (`wfws_actor.lua`): reads the strip-wide `feet_platform()`
+ *   (`crates/gfx/src/lib.rs`) and aligns row `feet_y` to `a.y` via
+ *   `blit_y = y - (feet_y - h / 2)`.
  */
+import { resolvePreviewSpriteStrip } from '../../utils/sheetFrames';
+
 export interface ActorSpriteFeetPlatform {
   width: number;
   height: number;
@@ -40,4 +40,67 @@ export function actorSpriteAnchorShift(
   const feetY = Math.max(0, Math.min(cellHeight - 1, feet.y));
   // Matches actor.rs: blit_y = y - (feet_y - h / 2) = y - h / 2 + (h - feet_y)
   return ((cellHeight - feetY) / cellHeight) * renderedHeight;
+}
+
+/**
+ * Measure the strip-wide lowest opaque row (`feetY`) and cell height (`cellH`)
+ * of a custom sprite sheet Blob or image URL in a browser environment.
+ * Returns `null` when DOM canvas/Image decoding is unavailable (e.g. Node CLI).
+ */
+export async function measureSpriteFeetPlatform(
+  source: Blob | string,
+  hintFrames = 1,
+): Promise<{ feetY: number; cellH: number } | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  const isBlob = typeof source !== 'string';
+  const url: string = isBlob ? URL.createObjectURL(source) : source;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = url;
+    });
+    if (!img.naturalWidth || !img.naturalHeight) return null;
+    const strip = resolvePreviewSpriteStrip(
+      img.naturalWidth,
+      img.naturalHeight,
+      hintFrames,
+      { columns: 1 },
+    );
+    const w = Math.max(1, Math.round(strip.cellW));
+    const h = Math.max(1, Math.round(strip.cellH));
+    const frameCount = Math.max(1, Math.round(strip.frames));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx2d) return null;
+    let lowestY = -1;
+    for (let f = 0; f < frameCount; f += 1) {
+      const sx = strip.orientation === 'horizontal' ? f * strip.cellW : 0;
+      const sy = strip.orientation === 'vertical' ? f * strip.cellH : 0;
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.drawImage(img, sx, sy, strip.cellW, strip.cellH, 0, 0, w, h);
+      const data = ctx2d.getImageData(0, 0, w, h).data;
+      for (let py = h - 1; py >= 0; py -= 1) {
+        let found = false;
+        for (let px = 0; px < w; px += 1) {
+          if (data[(py * w + px) * 4 + 3] > 0) {
+            found = true;
+            break;
+          }
+        }
+        if (found) {
+          if (py > lowestY) lowestY = py;
+          break;
+        }
+      }
+    }
+    return lowestY >= 0 ? { feetY: lowestY, cellH: h } : null;
+  } catch {
+    return null;
+  } finally {
+    if (isBlob) URL.revokeObjectURL(url);
+  }
 }

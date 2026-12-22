@@ -1056,18 +1056,33 @@ export function ExplosionEffectCard({ project, onChange, hidePreview = false, on
 
           {/* Flags & Customizable Rebuffer */}
           <div className="space-y-2.5 pt-1">
-            <label
-              title={buildTooltip('Spawns tinted smoke puffs underneath the shockwave ring.', 'fx.SMOKE')}
-              className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
-            >
-              <input
-                type="checkbox"
-                checked={fx.smoke}
-                onChange={(e) => update({ smoke: e.target.checked, preset: 'custom' })}
-                className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
-              />
-              <span>{__t("Add Smoke Cloud")}</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-4">
+              <label
+                title={buildTooltip('Spawns tinted smoke puffs underneath the shockwave ring.', 'fx.SMOKE')}
+                className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
+              >
+                <input
+                  type="checkbox"
+                  checked={fx.smoke}
+                  onChange={(e) => update({ smoke: e.target.checked, preset: 'custom' })}
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span>{__t("Add Smoke Cloud")}</span>
+              </label>
+
+              <label
+                title={buildTooltip('Spawns pure draw-only native WA explosion particles (tiered circle/ellipse flashes, FOOM/BIFF/POOT/POW word, 2 light smoke rings, and flying embers with dark smoke trails). No extra damage or crater.', 'wa_explosion')}
+                className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
+              >
+                <input
+                  type="checkbox"
+                  checked={!!fx.waExplosion}
+                  onChange={(e) => update({ waExplosion: e.target.checked, preset: 'custom' })}
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span>{__t("WA Explosion Particles")}</span>
+              </label>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
               <div className="sm:col-span-2">

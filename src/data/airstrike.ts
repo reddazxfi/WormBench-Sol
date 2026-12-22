@@ -68,6 +68,7 @@ export const DEFAULT_AIRSTRIKE: AirstrikeConfig = {
       color: '#ff7a2f',
       radius: 64,
       smoke: true,
+      waExplosion: false,
     },
     exitMargin: 64,
     timeoutFrames: 900,

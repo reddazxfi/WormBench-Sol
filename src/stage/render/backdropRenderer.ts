@@ -764,10 +764,20 @@ function propOpaqueBounds(canvas: HTMLCanvasElement): PropOpaqueBounds {
   return bounds;
 }
 
-/** Draws a floor object with its lowest opaque row on the ground line. */
+/**
+ * Draws a floor object tucked slightly into the ground line, matching WA's
+ * `fit_mask` solid band (`max((cellsW + cellsH) / 16, 1) * 8` px) and the
+ * website Jungle scene so floor props root into the grass instead of sitting
+ * on top of it.
+ */
 function floorPropY(canvas: HTMLCanvasElement): number {
   const bounds = propOpaqueBounds(canvas);
-  return GROUND_Y - (bounds.bottom + 1);
+  const artHeight = Math.max(1, bounds.bottom - bounds.top + 1);
+  const cellsW = Math.ceil(canvas.width / 8);
+  const cellsH = Math.ceil(canvas.height / 8);
+  const solidBandPx = Math.max(1, Math.floor((cellsW + cellsH) / 16)) * 8;
+  const sink = Math.min(Math.round(artHeight * 0.24), Math.max(12, solidBandPx + 4));
+  return GROUND_Y + sink - (bounds.bottom + 1);
 }
 
 /** Keeps a grounded side object tucked slightly into the ground by its art. */
@@ -778,14 +788,46 @@ function sidePropGroundY(canvas: HTMLCanvasElement): number {
 }
 
 /**
- * Deterministic display placement for WA theme objects. The real game scatters
- * objects during land generation using each object's `.inf` location, weight
- * and normal/mirrored copies. The preview keeps the fixed playable geometry
- * but packs the same kinds of objects around it: floor objects stand on the
- * ground line and under the ledge, ceiling objects hang from the top/ceiling
- * cavity, and side objects hug the left and right edges. Floor and grounded
- * side objects align by their lowest opaque row so transparent bottom padding
- * in the source art never leaves them hovering above the ground.
+ * Picks a compact floor prop (<= 120px opaque height and <= 160px wide, matching
+ * the website's Jungle floor pool) so oversized 220px+ scenery props don't tower
+ * over the worms on the 1280x640 preview stage. Falls back to the smallest
+ * available floor props if a theme has no compact ones.
+ */
+function pickFloorProp(
+  props: StagePropAsset[],
+  seed: number,
+  exclude: Set<StagePropAsset>,
+): StagePropAsset | null {
+  const allFloor = props.filter((p) => propLocation(p) === 3 && !exclude.has(p));
+  if (allFloor.length === 0) return null;
+  const compact = allFloor.filter((p) => {
+    const b = propOpaqueBounds(p.canvas);
+    const artH = Math.max(1, b.bottom - b.top + 1);
+    return artH <= 120 && p.canvas.width <= 160;
+  });
+  const pool =
+    compact.length > 0
+      ? compact
+      : [...allFloor].sort(
+          (a, b) => a.canvas.width * a.canvas.height - b.canvas.width * b.canvas.height,
+        ).slice(0, Math.min(4, allFloor.length));
+  let total = 0;
+  for (const p of pool) total += propWeight(p);
+  let r = hash01(seed) * total;
+  for (const p of pool) {
+    r -= propWeight(p);
+    if (r <= 0) return p;
+  }
+  return pool[pool.length - 1];
+}
+
+/**
+ * Deterministic display placement for WA theme objects at native 1:1 pixel
+ * scale (matching WA landgen and the website). Floor props are kept sparse,
+ * filtered to compact art (<= 120px tall), sunk into the grass fringe, and
+ * placed in open gaps away from the shooter and target worms with non-overlap
+ * guards. Ceiling objects hang from the top/ceiling cavity, and side objects
+ * hug the left and right edges.
  */
 function buildPropPlacements(theme: StageTheme, showWall: boolean): PropPlacement[] {
   const props = theme.props;
@@ -799,16 +841,23 @@ function buildPropPlacements(theme: StageTheme, showWall: boolean): PropPlacemen
     used.add(prop);
   };
 
-  // Floor objects: sit on the ground top, spread across the main island.
+  // Floor objects: sparse, compact, non-overlapping props in open gaps away
+  // from the shooter (x=248), Target #1 (306), Ledge (560..708), and Target #3 (842).
   if (hasLocation(3)) {
-    const anchors = [76, 260, 452, 704, 900, 1108, 1200];
+    const anchors = showWall ? [86, 446, 956] : [86, 446, 956, 1164];
+    const maxRight = showWall ? WALL_X - 8 : WORLD_W - 16;
+    let lastRight = -9999;
     for (let i = 0; i < anchors.length; i += 1) {
       const seedBase = 0x1000 + i * 97 + Math.round(hash01(i * 41 + 3) * 1000);
-      const prop = pickProp(props, 3, seedBase, used);
+      const prop = pickFloorProp(props, seedBase, used);
       if (!prop) break;
       const w = prop.canvas.width;
-      const x = anchors[i] - w / 2;
+      let x = anchors[i] - w / 2;
+      if (x < 16) x = 16;
+      if (x + w > maxRight) x = maxRight - w;
+      if (x < lastRight + 32) continue;
       add(prop, x, floorPropY(prop.canvas));
+      lastRight = x + w;
     }
   }
 
@@ -844,14 +893,6 @@ function buildPropPlacements(theme: StageTheme, showWall: boolean): PropPlacemen
     const second = pickProp(props, 1, 0x4101, used);
     if (second) {
       add(second, WORLD_W - second.canvas.width * 0.55, 140);
-    }
-  }
-
-  // A couple of neutral floor props can also sit tucked behind the right wall.
-  if (showWall && hasLocation(3)) {
-    const prop = pickProp(props, 3, 0x5001, used);
-    if (prop) {
-      add(prop, WALL_X + 156, floorPropY(prop.canvas));
     }
   }
 

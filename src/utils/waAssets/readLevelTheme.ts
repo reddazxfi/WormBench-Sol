@@ -1,16 +1,89 @@
 import type { StagePropAsset, StageTheme } from '../../stage/types';
 import { parseWaDir } from './readDir';
-import { decodeWaImg, imgToCanvas } from './readImg';
+import { decodeWaImg, imgToCanvas, type DecodedWaImg } from './readImg';
 import { decodeWaSpr, sprToSheet, type WaSprSheet } from './readSpr';
+
+function decodeEntryImage(
+  entries: Map<string, Uint8Array>,
+  name: string,
+): DecodedWaImg | undefined {
+  const raw = entries.get(name.toLowerCase());
+  if (!raw) return undefined;
+  return decodeWaImg(raw) ?? undefined;
+}
+
+/** True when any index or 1bpp bit is set in the decoded image. */
+export function waImgHasVisiblePixels(img: DecodedWaImg): boolean {
+  if (img.bpp !== 8) {
+    const rowBytes = Math.floor((img.width + 7) / 8);
+    for (let y = 0; y < img.height; y += 1) {
+      const row = y * img.stride;
+      for (let x = 0; x < rowBytes; x += 1) {
+        if (img.pixels[row + x] !== 0) return true;
+      }
+    }
+    return false;
+  }
+  for (let y = 0; y < img.height; y += 1) {
+    const row = y * img.stride;
+    for (let x = 0; x < img.width; x += 1) {
+      if (img.pixels[row + x] !== 0) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * True when grass.img has any opaque pixel in its 0..127 top/root fringe
+ * columns. A strip with only the 128..135 fill swatch is a placeholder.
+ */
+export function waGrassHasFringe(img: DecodedWaImg): boolean {
+  if (img.bpp !== 8) return waImgHasVisiblePixels(img);
+  const fringeCols = Math.min(128, img.width);
+  for (let y = 0; y < img.height; y += 1) {
+    const row = y * img.stride;
+    for (let x = 0; x < fringeCols; x += 1) {
+      if (img.pixels[row + x] !== 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Reads the first solid colour from grass.img columns 128..135. */
+export function sampleWaGrassFillColor(img: DecodedWaImg): string | undefined {
+  if (img.bpp !== 8 || img.width <= 128) return undefined;
+  const last = Math.min(img.width, 136);
+  for (let y = 0; y < img.height; y += 1) {
+    const row = y * img.stride;
+    for (let x = 128; x < last; x += 1) {
+      const index = img.pixels[row + x];
+      if (index === 0) continue;
+      const palette = img.palette;
+      if (palette && index * 3 <= palette.length) {
+        const offset = (index - 1) * 3;
+        return `rgb(${palette[offset]}, ${palette[offset + 1]}, ${palette[offset + 2]})`;
+      }
+      return `rgb(${index}, ${index}, ${index})`;
+    }
+  }
+  return undefined;
+}
 
 function decodeEntryCanvas(
   entries: Map<string, Uint8Array>,
   name: string,
 ): HTMLCanvasElement | undefined {
-  const raw = entries.get(name.toLowerCase());
-  if (!raw) return undefined;
-  const decoded = decodeWaImg(raw);
+  const decoded = decodeEntryImage(entries, name);
   if (!decoded) return undefined;
+  return imgToCanvas(decoded);
+}
+
+function decodeVisibleEntryCanvas(
+  entries: Map<string, Uint8Array>,
+  name: string,
+): HTMLCanvasElement | undefined {
+  const decoded = decodeEntryImage(entries, name);
+  if (!decoded || !waImgHasVisiblePixels(decoded)) return undefined;
   return imgToCanvas(decoded);
 }
 
@@ -151,12 +224,15 @@ export function loadWaLevelTheme(
   const back2 = decodeEntrySpriteSheet(entries, 'back2.spr');
   const front = decodeEntrySpriteSheet(entries, 'front.spr');
   const debris = decodeEntrySpriteSheet(entries, 'debris.spr');
-  const terrainTile = decodeEntryCanvas(entries, 'text.img');
-  const soilTile = decodeEntryCanvas(entries, 'soil.img');
-  const grassStrip = decodeEntryCanvas(entries, 'grass.img');
-  const bridgeLeft = decodeEntryCanvas(entries, 'bridge-l.img');
-  const bridgeMid = decodeEntryCanvas(entries, 'bridge.img');
-  const bridgeRight = decodeEntryCanvas(entries, 'bridge-r.img');
+  const grassImage = decodeEntryImage(entries, 'grass.img');
+  const grassFillColor = grassImage ? sampleWaGrassFillColor(grassImage) : undefined;
+  const grassStrip =
+    grassImage && waGrassHasFringe(grassImage) ? imgToCanvas(grassImage) : undefined;
+  const terrainTile = decodeVisibleEntryCanvas(entries, 'text.img');
+  const soilTile = decodeVisibleEntryCanvas(entries, 'soil.img');
+  const bridgeLeft = decodeVisibleEntryCanvas(entries, 'bridge-l.img');
+  const bridgeMid = decodeVisibleEntryCanvas(entries, 'bridge.img');
+  const bridgeRight = decodeVisibleEntryCanvas(entries, 'bridge-r.img');
   const props = loadObjects(entries);
 
   const slug = name
@@ -195,7 +271,10 @@ export function loadWaLevelTheme(
     debrisCellW: debris?.cellW,
     debrisCellH: debris?.cellH,
     terrainTile,
+    terrainColor: terrainTile ? undefined : grassFillColor,
+    terrainCrustColor: grassStrip ? undefined : grassFillColor,
     soilTile,
+    soilColor: grassFillColor,
     grassStrip,
     bridgeLeft,
     bridgeMid,

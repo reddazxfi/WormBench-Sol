@@ -186,6 +186,50 @@ function paintTiledLayer(
   ctx.restore();
 }
 
+interface CanvasInkInfo {
+  hasAny: boolean;
+  hasFringe: boolean;
+  swatchColor?: string;
+}
+
+const canvasInkCache = new WeakMap<HTMLCanvasElement, CanvasInkInfo>();
+
+/**
+ * Inspects a small theme canvas (terrain, grass, bridge) for real pixels.
+ * World Party Aqua level.dir archives carry blank text/soil/bridge images and
+ * a grass strip whose only colour is the 128..135 fill swatch, so callers need
+ * to distinguish placeholders from usable art.
+ */
+function inspectThemeCanvas(canvas: HTMLCanvasElement): CanvasInkInfo {
+  const cached = canvasInkCache.get(canvas);
+  if (cached) return cached;
+  const info: CanvasInkInfo = { hasAny: false, hasFringe: false };
+  try {
+    const ctx = canvas.getContext('2d');
+    if (ctx && canvas.width > 0 && canvas.height > 0) {
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const fringeLimit = Math.min(128, canvas.width);
+      scan: for (let y = 0; y < canvas.height; y += 1) {
+        for (let x = 0; x < canvas.width; x += 1) {
+          const d = (y * canvas.width + x) * 4;
+          if (data[d + 3] <= 16) continue;
+          info.hasAny = true;
+          if (x < fringeLimit) {
+            info.hasFringe = true;
+          } else if (!info.swatchColor && x >= 128 && x < 136) {
+            info.swatchColor = `rgb(${data[d]}, ${data[d + 1]}, ${data[d + 2]})`;
+          }
+          if (info.hasFringe && info.swatchColor) break scan;
+        }
+      }
+    }
+  } catch {
+    // Unreadable canvases fall through as empty.
+  }
+  canvasInkCache.set(canvas, info);
+  return info;
+}
+
 const degenerateBackdropCache = new WeakMap<HTMLCanvasElement, boolean>();
 
 /**
@@ -1049,10 +1093,18 @@ function paintStaticTerrain(
   // overwrites their pixels where the terrain is solid, matching WA mode 3.
   paintPropLayer(ctx, placements, false);
 
-  if (theme.terrainTile) {
-    fillTiledMask(ctx, theme.terrainTile, mask);
+  const terrainTile = theme.terrainTile;
+  const terrainInk = terrainTile ? inspectThemeCanvas(terrainTile) : null;
+  const grassInk = theme.grassStrip ? inspectThemeCanvas(theme.grassStrip) : null;
+  const fallbackTerrainColor =
+    theme.terrainColor ?? grassInk?.swatchColor ?? '#162844';
+  const fallbackCrustColor =
+    theme.terrainCrustColor ?? grassInk?.swatchColor ?? '#38bdf8';
+
+  if (terrainTile && terrainInk?.hasAny) {
+    fillTiledMask(ctx, terrainTile, mask);
   } else {
-    fillMask(ctx, mask, theme.terrainColor ?? '#162844');
+    fillMask(ctx, mask, fallbackTerrainColor);
     // Low-poly facets on built-in ground
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
@@ -1094,7 +1146,7 @@ function paintStaticTerrain(
   }
 
   // WA grass fringe over the combined solid mask.
-  if (theme.grassStrip) {
+  if (theme.grassStrip && grassInk?.hasFringe) {
     const grassPixels = getGrassPixels(theme.grassStrip);
     if (grassPixels) {
       const img = ctx.getImageData(0, 0, WORLD_W, WORLD_H);
@@ -1106,7 +1158,7 @@ function paintStaticTerrain(
     }
   } else {
     // Flat crust line for built-in themes / themes without grass art.
-    ctx.fillStyle = theme.terrainCrustColor ?? '#38bdf8';
+    ctx.fillStyle = fallbackCrustColor;
     ctx.fillRect(0, GROUND_Y, WORLD_W, 4);
     ctx.fillRect(LEDGE.x, LEDGE.y, LEDGE.w, 3);
     if (showWall) {
@@ -1223,13 +1275,20 @@ function paintMapTerrain(
       if (mapMask[idx]) fallbackMask[idx] = 0;
     }
   }
-  if (theme.terrainTile) {
-    fillTiledMask(ctx, theme.terrainTile, fallbackMask);
+  const mapTerrainTile = theme.terrainTile;
+  const mapTerrainInk = mapTerrainTile ? inspectThemeCanvas(mapTerrainTile) : null;
+  const mapGrassInk = theme.grassStrip ? inspectThemeCanvas(theme.grassStrip) : null;
+  if (mapTerrainTile && mapTerrainInk?.hasAny) {
+    fillTiledMask(ctx, mapTerrainTile, fallbackMask);
   } else {
-    fillMask(ctx, fallbackMask, theme.terrainColor ?? '#081222');
+    fillMask(
+      ctx,
+      fallbackMask,
+      theme.terrainColor ?? mapGrassInk?.swatchColor ?? '#081222',
+    );
   }
 
-  if (theme.grassStrip) {
+  if (theme.grassStrip && mapGrassInk?.hasFringe) {
     const grassPixels = getGrassPixels(theme.grassStrip);
     if (grassPixels) {
       const img = ctx.getImageData(0, 0, WORLD_W, WORLD_H);

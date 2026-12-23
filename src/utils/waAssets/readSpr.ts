@@ -4,6 +4,8 @@
  * Matches the reference `wa-spritetool` SpriteFile semantics:
  * - optional NUL-terminated description before flags when `u16(8) & 0x8000` is clear
  * - compressed (0x4000) stream table layouts A / B / C, up to 4096 streams
+ * - compressed streams try Team17 LZ77 first, then the World Party Aqua
+ *   fallback encoder used by its backdrops and gradients
  * - uncompressed frames use full 32-bit offset `selector * 65536 + data_pos`
  * - signed frame boxes (a frame may hang off the left/top of its cell)
  * - cell height 0 inferred from max frame bottom
@@ -81,7 +83,11 @@ function readU32(bytes: Uint8Array, offset: number): number {
   );
 }
 
-function decompressSpriteStream(src: Uint8Array, start: number, decodedLength: number): Uint8Array | null {
+function decompressTeam17SpriteStream(
+  src: Uint8Array,
+  start: number,
+  decodedLength: number,
+): Uint8Array | null {
   if (decodedLength <= 0) return new Uint8Array(0);
   const out = new Uint8Array(decodedLength);
   let si = start;
@@ -120,6 +126,61 @@ function decompressSpriteStream(src: Uint8Array, start: number, decodedLength: n
     si += 3;
   }
   return di === decodedLength ? out : null;
+}
+
+/**
+ * Worms World Party Aqua's second per-stream compression (used by its level
+ * backdrops, gradients and loading images). The header does not distinguish
+ * it from Team17 compression, so callers try Team17 first and fall back here.
+ *
+ * 0xFF distHi distLo length  copy `length` bytes from `dist` back
+ * 0xFF 0 0 0                 end of stream
+ * n, then n bytes            emit n literal bytes unchanged
+ */
+function decompressAquaSpriteStream(
+  src: Uint8Array,
+  start: number,
+  decodedLength: number,
+): Uint8Array | null {
+  if (decodedLength <= 0) return new Uint8Array(0);
+  const out = new Uint8Array(decodedLength);
+  let si = start;
+  let di = 0;
+  while (si < src.length && di < decodedLength) {
+    const b = src[si];
+    if (b !== 0xff) {
+      si += 1;
+      if (si + b > src.length) return null;
+      if (di + b > decodedLength) return null;
+      out.set(src.subarray(si, si + b), di);
+      di += b;
+      si += b;
+      continue;
+    }
+    if (si + 3 >= src.length) return null;
+    const distance = (src[si + 1] << 8) | src[si + 2];
+    const length = src[si + 3];
+    si += 4;
+    if (distance === 0 && length === 0) break;
+    if (distance === 0 || distance > di) return null;
+    if (di + length > decodedLength) return null;
+    for (let i = 0; i < length; i += 1) {
+      out[di] = out[di - distance];
+      di += 1;
+    }
+  }
+  return di === decodedLength ? out : null;
+}
+
+function decompressSpriteStream(
+  src: Uint8Array,
+  start: number,
+  decodedLength: number,
+): Uint8Array | null {
+  return (
+    decompressTeam17SpriteStream(src, start, decodedLength) ??
+    decompressAquaSpriteStream(src, start, decodedLength)
+  );
 }
 
 interface FrameHeader {

@@ -1,8 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseWaDir } from '../src/utils/waAssets/readDir';
 import { decodeWaImg } from '../src/utils/waAssets/readImg';
 import { decodeWaSpr } from '../src/utils/waAssets/readSpr';
-import { parseWaObjectInf } from '../src/utils/waAssets/readLevelTheme';
+import {
+  parseWaObjectInf,
+  sampleWaGrassFillColor,
+  waGrassHasFringe,
+  waImgHasVisiblePixels,
+} from '../src/utils/waAssets/readLevelTheme';
 import { analyzeWaGrassPixels } from '../src/utils/waAssets/sliceGrass';
 
 function assert(cond: unknown, msg: string): void {
@@ -113,6 +118,37 @@ function buildSyntheticDir(entries: { name: string; data: Uint8Array }[]): Uint8
   return out;
 }
 
+function buildSyntheticAquaSpr(): Uint8Array {
+  // Compressed 2x2 SPR with one stream using Aqua's literal + back-reference
+  // commands: pixels [1, 2, 1, 2].
+  const out = new Uint8Array(75);
+  const view = new DataView(out.buffer);
+  out.set([0x53, 0x50, 0x52, 0x1a], 0);
+  view.setUint32(4, out.length, true);
+  view.setUint16(8, 0xc008, true);
+  view.setUint16(10, 4, true);
+  out.set([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0], 12);
+  view.setUint32(24, 1, true);
+  // Layout A stream table: position, unused, decompressed length, then 2 pad.
+  view.setUint32(28, 0, true);
+  view.setUint32(32, 0, true);
+  view.setUint32(36, 4, true);
+  view.setUint16(42, 0, true);
+  view.setUint16(44, 1, true);
+  view.setUint16(46, 2, true);
+  view.setUint16(48, 2, true);
+  view.setUint16(50, 1, true);
+  // Frame 0: data_pos 0, stream selector 0, box 0,0..2,2.
+  view.setUint16(52, 0, true);
+  view.setUint16(54, 0, true);
+  view.setUint16(56, 0, true);
+  view.setUint16(58, 0, true);
+  view.setUint16(60, 2, true);
+  view.setUint16(62, 2, true);
+  out.set([0x02, 0x01, 0x02, 0xff, 0x00, 0x02, 0x02, 0xff, 0x00, 0x00, 0x00], 64);
+  return out;
+}
+
 // 1. Test synthetic RAW 8bpp named IMG with palette
 const rawImgBytes = buildSyntheticImg({
   width: 3,
@@ -140,6 +176,50 @@ const rleImgBytes = buildSyntheticImg({
 const rleDecoded = decodeWaImg(rleImgBytes);
 assert(rleDecoded !== null, 'rleDecoded should not be null');
 assert(rleDecoded!.pixels[0] === 1 && rleDecoded!.pixels[1] === 2 && rleDecoded!.pixels[2] === 1 && rleDecoded!.pixels[3] === 0, 'rle pixels mismatch');
+
+// 2b. Blank terrain detection and grass fill swatch fallback (WWPA level.dir)
+const blankImg = decodeWaImg(
+  buildSyntheticImg({
+    width: 2,
+    height: 2,
+    bpp: 8,
+    palette: [1, 2, 3],
+    pixels: [0, 0, 0, 0],
+  }),
+);
+assert(blankImg !== null && !waImgHasVisiblePixels(blankImg!), 'blank IMG should have no visible pixels');
+const filledImg = decodeWaImg(
+  buildSyntheticImg({
+    width: 2,
+    height: 2,
+    bpp: 8,
+    palette: [1, 2, 3],
+    pixels: [0, 1, 0, 0],
+  }),
+);
+assert(filledImg !== null && waImgHasVisiblePixels(filledImg!), 'filled IMG should have visible pixels');
+const swatchGrass = decodeWaImg(
+  buildSyntheticImg({
+    width: 136,
+    height: 1,
+    bpp: 8,
+    palette: [192, 142, 82],
+    pixels: [...new Array(128).fill(0), ...new Array(8).fill(1)],
+  }),
+);
+assert(swatchGrass !== null, 'synthetic grass should decode');
+assert(!waGrassHasFringe(swatchGrass!), 'swatch-only grass has no fringe');
+assert(sampleWaGrassFillColor(swatchGrass!) === 'rgb(192, 142, 82)', 'grass fill swatch colour');
+const fringedGrass = decodeWaImg(
+  buildSyntheticImg({
+    width: 136,
+    height: 1,
+    bpp: 8,
+    palette: [192, 142, 82],
+    pixels: [1, ...new Array(127).fill(0), ...new Array(8).fill(0)],
+  }),
+);
+assert(fringedGrass !== null && waGrassHasFringe(fringedGrass!), 'fringed grass detected');
 
 // 3. Test synthetic 1bpp IMG
 const monoBytes = buildSyntheticImg({
@@ -180,6 +260,21 @@ assert(synMetrics.minTop === 4, `expected synthetic minTop 4, got ${synMetrics.m
 assert(synMetrics.maxBot === 11, `expected synthetic maxBot 11, got ${synMetrics.maxBot}`);
 assert(synMetrics.topFirst[0] === 0 && synMetrics.topLast[0] === 7, 'synthetic top column normalised');
 assert(synMetrics.bottomFirst[0] === 8 && synMetrics.bottomLast[0] === 15, 'synthetic root column normalised');
+
+// 5b. Test World Party Aqua compressed SPR fallback (Team17 first, Aqua second).
+const aquaDecoded = decodeWaSpr(buildSyntheticAquaSpr());
+assert(aquaDecoded !== null, 'Aqua compressed SPR should decode');
+assert(aquaDecoded!.compressed, 'Aqua sprite should report compressed');
+assert(
+  aquaDecoded!.width === 2 &&
+    aquaDecoded!.height === 2 &&
+    aquaDecoded!.frames.length === 1 &&
+    aquaDecoded!.frames[0].pixels[0] === 1 &&
+    aquaDecoded!.frames[0].pixels[1] === 2 &&
+    aquaDecoded!.frames[0].pixels[2] === 1 &&
+    aquaDecoded!.frames[0].pixels[3] === 2,
+  'Aqua compressed SPR pixels mismatch',
+);
 
 // 6. Optional check against local WA Lowpoly & Art/Forest themes if installed on this machine
 const localLowpoly = 'D:\\Worms Armageddon\\DATA\\Level\\Lowpoly #7c5719\\level.dir';
@@ -287,6 +382,55 @@ if (existsSync(gfx0)) {
   if (checked > 0) stockSummaries.push(`Gfx0 uncompressed=${checked}`);
 }
 
+// Optional World Party Aqua fixture sweep: every level.dir sprite must decode,
+// including compressed Aqua backdrops and gradients.
+let wwpaSummary = 'skipped (not present)';
+const wwpaFixtureRoots = [
+  process.env.WWPA_FIXTURE_ROOT,
+  'C:\\Users\\lucia\\Documents\\GitHub\\WormKit Extreme\\tmp\\Worms-master\\src\\test\\Syroot.Worms.Test\\Files\\Archives\\WWPA',
+].filter((p): p is string => Boolean(p));
+for (const root of wwpaFixtureRoots) {
+  if (!existsSync(root)) continue;
+  let maps = 0;
+  let sprites = 0;
+  let compressedBacks = 0;
+  for (const dirName of readdirSync(root)) {
+    const levelPath = [`${root}\\${dirName}\\level.dir`, `${root}\\${dirName}\\Level.dir`].find((p) =>
+      existsSync(p),
+    );
+    if (!levelPath) continue;
+    const map = parseWaDir(new Uint8Array(readFileSync(levelPath)));
+    maps += 1;
+    for (const [entryName, raw] of map) {
+      if (!entryName.endsWith('.spr')) continue;
+      const spr = decodeWaSpr(raw);
+      assert(spr !== null, `WWPA ${dirName} ${entryName} should decode`);
+      assert(spr!.frames.length > 0, `WWPA ${dirName} ${entryName} should have frames`);
+      sprites += 1;
+      if (entryName === 'back.spr' && spr!.compressed) compressedBacks += 1;
+    }
+    if (dirName.toLowerCase() === 'tmap01') {
+      const back = decodeWaSpr(map.get('back.spr')!);
+      assert(back !== null && back.compressed, 'WWPA Tmap01 back.spr compressed');
+      assert(back!.width === 1920 && back!.height === 681, 'WWPA Tmap01 back.spr 1920x681');
+      const debris = decodeWaSpr(map.get('debris.spr')!);
+      assert(debris !== null && debris.width === 100 && debris.frames.length === 32, 'WWPA Tmap01 debris 100x100/32');
+      const textImg = decodeWaImg(map.get('text.img')!);
+      const soilImg = decodeWaImg(map.get('soil.img')!);
+      const grassImg = decodeWaImg(map.get('grass.img')!);
+      assert(textImg !== null && !waImgHasVisiblePixels(textImg!), 'WWPA Tmap01 text.img is a blank placeholder');
+      assert(soilImg !== null && !waImgHasVisiblePixels(soilImg!), 'WWPA Tmap01 soil.img is a blank placeholder');
+      assert(grassImg !== null && !waGrassHasFringe(grassImg!), 'WWPA Tmap01 grass.img has no fringe');
+      assert(
+        sampleWaGrassFillColor(grassImg!) === 'rgb(192, 142, 82)',
+        'WWPA Tmap01 grass fill swatch colour',
+      );
+    }
+  }
+  wwpaSummary = `WWPA fixtures maps=${maps} sprites=${sprites} compressedBacks=${compressedBacks}`;
+  break;
+}
+
 console.log(
-  `check_wa_assets: OK (synthetic DIR+IMG+grass passed; local Lowpoly: ${localSummary}; ${stockSummaries.join('; ')})`,
+  `check_wa_assets: OK (synthetic DIR+IMG+grass+Aqua passed; local Lowpoly: ${localSummary}; ${stockSummaries.join('; ')}; ${wwpaSummary})`,
 );

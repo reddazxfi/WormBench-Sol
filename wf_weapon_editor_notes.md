@@ -5678,6 +5678,12 @@ A Worm Strike keeps only the native flyover editable. `RecordEditor.tsx` detects
 - This entry supersedes the earlier backdrop notes (the old 2x tile heuristic, grid packing, arbitrary five-prop spread, and sky-drifting debris are removed).
 - `tools/check_wa_assets.ts` asserts synthetic DIR/IMG/grass fixtures plus local stock Jungle, CoralReef, Art, and Lowpoly `.spr` dimensions/frame counts, grass metrics, and index object `.img`/`.inf` decoding. The Gfx0 uncompressed check only runs when that archive is present.
 
+### World Party Aqua level.dir preview
+
+- World Party Aqua stores compressed `back.spr` and several `gradient.spr` files with a second per-stream compression (`0xFF distHi distLo length` back-references and literal runs). Team17 decompression rejected those streams, so `loadWaLevelTheme` dropped the backdrop and only the uncompressed `debris.spr` particles appeared over the sky gradient. `readSpr.ts` now tries Team17 first and falls back to the Aqua decoder per stream, matching `wa-spritetool`'s `decompress_stream` order.
+- All 18 WWPA fixture maps decode every `.spr` entry: backdrops report their real cell sizes (for example Tmap01 `back.spr` is 1920x681 compressed, not a missing layer), gradients decode, and `debris.spr` remains its authored 100x100 cell with 32 frames. `tools/check_wa_assets.ts` covers the Aqua fallback with a synthetic compressed SPR and an optional fixture sweep over the WWPA archives.
+- WWPA `level.dir` archives carry placeholder ground files: `text.img`, `soil.img`, and the bridge images decompress to all-transparent pixels, and `grass.img` holds only its columns 128..135 fill swatch (Tmap01 supplies `rgb(192, 142, 82)`). `loadWaLevelTheme` now drops blank terrain/soil/bridge canvases and fringe-less grass strips, while `renderStageBackdrop` also ignores blank tiles and fringe-less grass on previously saved themes. The ground mask falls back to the grass fill swatch colour, so WWPA themes show the brown island and ledge instead of vanishing into transparent pixels. `tools/check_wa_assets.ts` asserts those placeholder conditions on the Tmap01 fixture.
+
 ### Sub-0.1 anim speed and a standing-still ribbon trail
 
 - The flight role and hold `anim_speed` boxes now accept 0.001 to 10 in 0.001 steps instead of clamping to 0.1. `formatNumber` already writes four decimals, so 0.05, 0.025 and 0.001 survive export unchanged.

@@ -6,8 +6,10 @@
   > Maintenance and hand-off notes live in [AGENTS.md](AGENTS.md).
 </p>
 
-#  Preview
- <img width="1794" height="857" alt="Screenshot_13-12-2026_2018_reddazxfi github io" src="https://github.com/user-attachments/assets/a3e4f0ce-b2fb-4681-abad-6676078dae50" /> 
+#  Previews
+<img width="1794" height="889" alt="Laser and Stage" src="https://github.com/user-attachments/assets/e7a7e187-f4c4-4ee2-9549-aba6dbfee43c" />
+
+<img width="1794" height="857" alt="Sprite Builder" src="https://github.com/user-attachments/assets/05867f1d-c43e-4ddb-920a-5d4b2dcb11a0" />
 
  
 ## Features

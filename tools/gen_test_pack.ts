@@ -991,7 +991,7 @@ const TESTS: TestCase[] = [
     project: makeOp({
       id: 'wftest.12_strike_bits',
       name: 'WF 12 Strike Bits',
-      slot: 'mine_strike',
+      slot: 'air_strike',
       fireType: 'cursor',
       burst: 'clusters',
       body: { sprite: 'grenade' },

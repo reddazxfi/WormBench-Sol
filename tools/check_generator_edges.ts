@@ -4490,6 +4490,74 @@ local afterHook = 42`;
   );
 }
 
+// On WormBench 1.0, Mine Strike (0) keeps only its strike.* flyover editable
+// (emitting no mine/missile/clusters tables) and Worm Strike (1) does the same.
+{
+  const mineStrikeBase = stockDonorBaseline('mine_strike')!;
+  const untouchedMineStrike = makeProject({
+    id: 't.mine_strike_untouched',
+    slot: 'mine_strike',
+    based_on: 'stock.mine_strike',
+    fireType: 'cursor',
+    donorBaseline: mineStrikeBase,
+    body: {
+      ...DEFAULT_BODY,
+      ...(mineStrikeBase.body ?? {}),
+      clustlet: { ...DEFAULT_BODY.clustlet },
+    },
+    action: mineStrikeBase.action ?? 'none',
+    burst: mineStrikeBase.burst ?? 'nothing',
+    recordOverrides: { ...(mineStrikeBase.recordOverrides ?? {}) },
+  });
+  const untouchedLua = generateLuaCode(untouchedMineStrike);
+  check(
+    'untouched mine_strike emits no missile, clusters, mine, or strike diff',
+    !untouchedLua.includes('missile = {') &&
+      !untouchedLua.includes('clusters = {') &&
+      !untouchedLua.includes('mine = {') &&
+      !untouchedLua.includes('strike = {'),
+    untouchedLua,
+  );
+
+  const editedMineStrike = makeProject({
+    ...untouchedMineStrike,
+    id: 't.mine_strike_edited',
+    body: { ...untouchedMineStrike.body, proximity: 64, damage: 65 },
+    recordOverrides: { ...untouchedMineStrike.recordOverrides, 'strike.count': 7 },
+  });
+  const editedLua = generateLuaCode(editedMineStrike);
+  check(
+    'edited mine_strike emits strike.* only (no mine/missile/clusters on 1.0)',
+    editedLua.includes('strike = {') &&
+      editedLua.includes('count = 7,') &&
+      !editedLua.includes('mine = {') &&
+      !editedLua.includes('missile = {') &&
+      !editedLua.includes('clusters = {'),
+    editedLua,
+  );
+
+  const wormStrike = makeProject({
+    ...untouchedMineStrike,
+    id: 't.worm_strike',
+    recordOverrides: {
+      ...untouchedMineStrike.recordOverrides,
+      'strike.munition': 1,
+      'strike.count': 8,
+    },
+  });
+  const wormLua = generateLuaCode(wormStrike);
+  check(
+    'worm_strike emits strike.munition = 1 and no mine/missile/clusters table',
+    wormLua.includes('strike = {') &&
+      wormLua.includes('munition = 1,') &&
+      wormLua.includes('count = 8,') &&
+      !wormLua.includes('mine = {') &&
+      !wormLua.includes('missile = {') &&
+      !wormLua.includes('clusters = {'),
+    wormLua,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

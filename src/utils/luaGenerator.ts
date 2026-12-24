@@ -5892,6 +5892,24 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     }
   }
 
+  const parseMunitionNum = (raw: unknown): number =>
+    raw === 'mines'
+      ? 0
+      : raw === 'worms'
+        ? 1
+        : raw === 'missiles'
+          ? 2
+          : raw === undefined || raw === null || raw === ''
+            ? 2
+            : Number(raw);
+  const isNativeStrike = project.fireType === 'cursor' && !project.teleport;
+  const strikeMunitionNum = isNativeStrike
+    ? parseMunitionNum(project.recordOverrides['strike.munition'] ?? baseOverrides['strike.munition'])
+    : 2;
+  const isMineStrike = isNativeStrike && strikeMunitionNum === 0;
+  const isWormStrike = isNativeStrike && strikeMunitionNum === 1;
+  const isMissileStrike = isNativeStrike && !isMineStrike && !isWormStrike;
+
   if (!usesActorBase && project.fireType === 'drop' && !body.fuse && !usesFireSeqNestedProj) {
     const mineTouched =
       silencesMainBlast ||
@@ -5955,12 +5973,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       // shot is one (see `meleeGhost`).
       meleeGhost ||
       (project.fireType === 'drop' && body.fuse) ||
-      // An air strike is a missile record too: the engine reads the munition
-      // body 0x14 bytes further in (record.rs STRIKE_SHIFT), and every
-      // `missile.*` / `clusters.*` name resolves to that shifted slab.
-      // Under Lua airstrike takeover, non-missile payloads emit no missile table,
-      // while missile payloads wrap `missile` / `clusters` inside `projectile`.
-      (project.fireType === 'cursor' && !project.teleport && (!usesAirstrike || usesAirstrikeMissile)))
+      // Only a missile strike (`strike.munition = 2`) carries a missile body
+      // 0x14 bytes further in (`record.rs` STRIKE_SHIFT). Mine Strike (0)
+      // carries a shifted mine body (which WormBench 1.0 cannot patch via
+      // Lua record keys) and Worm Strike (1) ignores the body slab, so neither
+      // emits `missile` or `clusters`. Under Lua airstrike takeover, only
+      // missile payloads emit the wrapped `projectile` table.
+      (isNativeStrike && (usesAirstrikeMissile || (!usesAirstrike && isMissileStrike))))
   ) {
     // Missile family only. Arrow, spray and special records have their own
     // layouts; giving them `missile` tables is refused by the engine.
@@ -7280,59 +7299,6 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       lines.push('      },');
     }
 
-    // Air strike header: the plane drops `strike.count` munitions, whose body
-    // is the `missile` / `clusters` tables above (the engine reads them from
-    // the shifted strike slab). `strike.plane` is the plane's sprite.
-    // Omitted under Lua airstrike takeover because `wfws_airstrike` owns the
-    // aircraft and drops, and missile rounds move into `projectile = { ... }`.
-    if (project.fireType === 'cursor' && !usesAirstrike) {
-      const strikeTouched =
-        !baseline ||
-        overrideTouched(
-          'strike.count',
-          'strike.spacing',
-          'strike.munition_speed',
-          'strike.plane',
-          'strike.plane_sound',
-          'strike.munition'
-        );
-      if (strikeTouched) {
-        lines.push('      strike = {');
-        const count = override('strike.count');
-        if (count !== undefined) lines.push(`        count = ${count},`);
-        const spacing = override('strike.spacing');
-        if (spacing !== undefined) lines.push(`        spacing = ${spacing},`);
-        const munitionSpeed = override('strike.munition_speed');
-        if (munitionSpeed !== undefined) {
-          lines.push(`        munition_speed = ${munitionSpeed},`);
-        }
-        const plane = override('strike.plane');
-        if (plane !== undefined) {
-          if (plane === '' || plane === '0') lines.push('        plane = 0,');
-          else if (!isNaN(Number(plane))) lines.push(`        plane = ${Number(plane)},`);
-          else lines.push(`        plane = ${luaQuote(String(plane))},`);
-        }
-        const planeSound = override('strike.plane_sound');
-        if (planeSound !== undefined) lines.push(`        plane_sound = ${planeSound},`);
-        const munition = override('strike.munition');
-        if (munition !== undefined) {
-          if (munition === 0 || munition === 'mines') {
-            lines.push('        munition = "mines",');
-          } else if (munition === 1 || munition === 'worms') {
-            // 1 is the native Worm Strike munition. The engine's MUNITIONS
-            // enum names only 0 and 2 yet accepts raw numbers, so emit 1
-            // instead of a name it would refuse.
-            lines.push('        munition = 1,');
-          } else if (munition === 2 || munition === 'missiles') {
-            lines.push('        munition = "missiles",');
-          } else {
-            lines.push(`        munition = ${munition},`);
-          }
-        }
-        lines.push('      },');
-      }
-    }
-
     if ((usesAirstrikeMissile && airstrikeCfg) || usesFireSeqNestedProj) {
       const innerLines = lines.splice(projLinesStart);
       const rawDonor =
@@ -7353,6 +7319,57 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       for (const inner of innerLines) {
         lines.push(inner ? `  ${inner}` : '');
+      }
+      lines.push('      },');
+    }
+  }
+
+  // Air strike header: emitted outside the missile branch so Mine Strike (0)
+  // and Worm Strike (1) keep their flyover header without emitting invalid
+  // missile/clusters/mine tables on WormBench 1.0.
+  if (isNativeStrike && !usesAirstrike) {
+    const strikeTouched =
+      !baseline ||
+      overrideTouched(
+        'strike.count',
+        'strike.spacing',
+        'strike.munition_speed',
+        'strike.plane',
+        'strike.plane_sound',
+        'strike.munition'
+      );
+    if (strikeTouched) {
+      lines.push('      strike = {');
+      const count = override('strike.count');
+      if (count !== undefined) lines.push(`        count = ${count},`);
+      const spacing = override('strike.spacing');
+      if (spacing !== undefined) lines.push(`        spacing = ${spacing},`);
+      const munitionSpeed = override('strike.munition_speed');
+      if (munitionSpeed !== undefined) {
+        lines.push(`        munition_speed = ${munitionSpeed},`);
+      }
+      const plane = override('strike.plane');
+      if (plane !== undefined) {
+        if (plane === '' || plane === '0') lines.push('        plane = 0,');
+        else if (!isNaN(Number(plane))) lines.push(`        plane = ${Number(plane)},`);
+        else lines.push(`        plane = ${luaQuote(String(plane))},`);
+      }
+      const planeSound = override('strike.plane_sound');
+      if (planeSound !== undefined) lines.push(`        plane_sound = ${planeSound},`);
+      const munition = override('strike.munition');
+      if (munition !== undefined) {
+        if (munition === 0 || munition === 'mines') {
+          lines.push('        munition = "mines",');
+        } else if (munition === 1 || munition === 'worms') {
+          // 1 is the native Worm Strike munition. The engine's MUNITIONS
+          // enum names only 0 and 2 yet accepts raw numbers, so emit 1
+          // instead of a name it would refuse.
+          lines.push('        munition = 1,');
+        } else if (munition === 2 || munition === 'missiles') {
+          lines.push('        munition = "missiles",');
+        } else {
+          lines.push(`        munition = ${munition},`);
+        }
       }
       lines.push('      },');
     }

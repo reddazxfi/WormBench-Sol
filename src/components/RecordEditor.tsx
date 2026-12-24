@@ -394,7 +394,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         : strikeMunitionRaw === 'missiles'
           ? 2
           : Number(strikeMunitionRaw);
+  const isMineStrike = isStrike && strikeMunition === 0;
   const isWormStrike = isStrike && strikeMunition === 1;
+  const isNativeMineStrike = isMineStrike && !project.airstrike?.enabled;
 
   const bitAction = bitActionOf(clustlet);
 
@@ -409,9 +411,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
     !!project.canister
   );
   // A Worm Strike still uses the flyover header, but WA ignores the dropped
-  // body (physics, action, burst, sprite). Keep those values in the project so
-  // switching back to mines or missiles restores them, and only show the tabs
-  // that can actually change what the engine reads.
+  // body (physics, action, burst, sprite). A native Mine Strike carries a
+  // shifted mine body (+0x50..+0x68) that WormBench 1.0 cannot patch through
+  // Lua record keys, so hide the missile tabs and body edits here too.
   const visibleTabs = isWormStrike
     ? [
         ...(project.airstrike?.enabled
@@ -425,7 +427,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }))),
         ...baseTabs.filter((tab) => tab.id === 'airstrike' || tab.id === 'callbacks'),
       ]
-    : baseTabs;
+    : isNativeMineStrike
+      ? [
+          ...baseTabs
+            .filter((tab) => tab.id === 'missile')
+            .map((tab) => ({
+              ...tab,
+              label: 'Strike Flyover',
+              hint: 'Native Mine Strike flyover; dropped mine body is read-only on WormBench 1.0',
+            })),
+          ...baseTabs.filter((tab) => tab.id === 'airstrike' || tab.id === 'callbacks'),
+        ]
+      : baseTabs;
 
   // Normalize any legacy or transitional tab id cleanly so panels never blank out.
   const normalizedTab: RecordTabId = (() => {
@@ -1111,13 +1124,24 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 {__t("Worm Strike drops live worms, so WA does not read the dropped-bomb record body. Only the flyover fields above are used; physics, action, burst and sprite controls do not apply.")}
                 </p>
               )}
+              {isNativeMineStrike && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3.5 py-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200 space-y-1.5">
+                  <p className="font-semibold">
+                    {__t("Dropped mine parameters are hidden on WormBench 1.0")}
+                  </p>
+                  <p>
+                    {__t("A Mine Strike stores a shifted mine body (+0x50..+0x68), not missile physics, and WormBench 1.0 does not accept mine.* record keys on air strikes. Only the flyover header above is editable here. To customize the dropped mines, create the weapon in PXL Editor and import its .wep / .pxl, or switch to the Airstrike tab for a Lua takeover with a Mine payload.")}
+                  </p>
+                </div>
+              )}
             </div>
           ) : null}
 
-          {/* The native Worm Strike ignores the dropped body. Keep its values in the
-              project so switching back to mines or missiles restores them, but do
-              not offer edits the engine will discard. */}
-          {!isWormStrike && (
+          {/* Native Worm Strike ignores the dropped body, and native Mine Strike
+              uses a shifted mine body that WormBench 1.0 cannot patch via Lua
+              record keys. Keep hidden values in the project so switching back to
+              Missiles restores them, without offering invalid edits. */}
+          {!isWormStrike && !isNativeMineStrike && (
             <>
           <div className="space-y-3.5">
             <SectionHeader

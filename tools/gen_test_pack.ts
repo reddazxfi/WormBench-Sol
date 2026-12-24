@@ -37,7 +37,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import {
   WeaponProject,
   PackArtSlot,
@@ -4660,14 +4659,7 @@ const EXTRA_TESTS: TestCase[] = [
         ...DEFAULT_ACTOR_BASE,
         ...(ACTOR_BASE_PRESETS.find((p) => p.id === 'walking_guard')!.patch),
         enabled: true,
-        ...(TARGET_WORMBENCH_1_0
-          ? {
-              spriteMode: 'custom' as const,
-              spriteFile: file(SHEEP_PNG, 'walking_guard.png'),
-              spriteFrames: 1,
-              spriteFps: 10,
-            }
-          : { spriteMode: 'none' as const }),
+        spriteMode: 'none',
         sounds: {
           detect: 42,
           chase: 50,
@@ -5214,7 +5206,7 @@ for (const rel of [
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',
   'lib/wfws_actor.lua',
-  ...(TARGET_WORMBENCH_1_0 ? [] : ['lib/map_actor.lua']),
+  'lib/map_actor.lua',
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',

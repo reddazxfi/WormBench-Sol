@@ -7,7 +7,6 @@
 // export needs for the effects SDK's sheets.
 import { PackProject, WeaponProject } from '../types/weapon';
 import { measureSpriteFeetPlatform } from '../stage/render/actorSpriteAnchor';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import {
   actorMaskPath,
   actorSpritePath,
@@ -278,18 +277,10 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
         ab.spriteFile ??
         (await createDefaultMissileSheet(project, 'none', ab.spriteFrames));
       addSheet(actorSpritePath(project), blob);
-      if (
-        (ab.origin === 'bottom' && ab.spriteFeetY === undefined) ||
-        (TARGET_WORMBENCH_1_0 && (ab.spriteCellW === undefined || ab.spriteCellH === undefined))
-      ) {
+      if (ab.origin === 'bottom' && ab.spriteFeetY === undefined) {
         const feet = await measureSpriteFeetPlatform(blob, ab.spriteFrames);
         if (feet) {
-          nextAb = {
-            ...nextAb,
-            spriteFeetY: feet.feetY,
-            spriteCellW: feet.cellW,
-            spriteCellH: feet.cellH,
-          };
+          nextAb = { ...nextAb, spriteFeetY: feet.feetY, spriteCellH: feet.cellH };
           abChanged = true;
         }
       }
@@ -304,22 +295,14 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
         if (st?.file) {
           const key = k as import('../types/weapon').ActorStateKey;
           addSheet(actorStateSpritePath(project, key), st.file);
-          if (
-            (ab.origin === 'bottom' && st.feetY === undefined) ||
-            (TARGET_WORMBENCH_1_0 && (st.cellW === undefined || st.cellH === undefined))
-          ) {
+          if (ab.origin === 'bottom' && st.feetY === undefined) {
             const feet = await measureSpriteFeetPlatform(st.file, st.frames ?? 1);
             if (feet) {
               if (!statesChanged) {
                 nextStates = { ...ab.art.states };
                 statesChanged = true;
               }
-              nextStates[key] = {
-                ...st,
-                feetY: feet.feetY,
-                cellW: feet.cellW,
-                cellH: feet.cellH,
-              };
+              nextStates[key] = { ...st, feetY: feet.feetY, cellH: feet.cellH };
             }
           }
         }

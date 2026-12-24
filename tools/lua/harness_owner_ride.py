@@ -450,18 +450,17 @@ STATE["keys"] = {"digit": 0}
 emit_missile_frame(602, "test.dkey_digit", 124, 290, 4.0, 0.0)
 check("dismount_key='digit' treats digit=0 as pressed (~= nil)", not ride["active"]() and len(RELEASES) == 1)
 
-# ------------------------------------------------------------ 7. 1.0 burst-window guard skips bits after explode ---
+# ------------------------------------------------------------ 7. Default m.is_bit exclusion when opts.is_bit is omitted ---
 reset(space=False)
 owner = make_worm(24, x=100, y=300)
 WORMS.append(owner)
 ride = scripts.owner_ride(lua.eval('{ weapon = "test.native_bit" }'))
 MISSILES.append(lua.table_from({"id": 701, "weapon": "test.native_bit"}))
-emit_missile_frame(701, "test.native_bit", 120, 290, 4.0, 0.0)
-check("owner_ride mounts main missile without m.is_bit", bool(ride["active"]()) and len(TAKES) == 1)
-ride["on_explode"](lua.table_from({"missile": 701, "x": 120, "y": 290}))
+emit_missile_frame(701, "test.native_bit", 120, 290, 4.0, 0.0, is_bit=True)
+check("owner_ride without opts.is_bit skips m.is_bit=True cluster bits", not ride["active"]() and len(TAKES) == 0)
 MISSILES.append(lua.table_from({"id": 702, "weapon": "test.native_bit"}))
-emit_missile_frame(702, "test.native_bit", 126, 294, 2.0, -2.0)
-check("1.0 owner_ride burst guard skips cluster bit spawned at detonation", not ride["active"]() and len(TAKES) == 1)
+emit_missile_frame(702, "test.native_bit", 120, 290, 4.0, 0.0, is_bit=False)
+check("owner_ride without opts.is_bit mounts m.is_bit=False main missile", bool(ride["active"]()) and len(TAKES) == 1)
 
 print()
 if FAILED:

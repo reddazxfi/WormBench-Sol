@@ -30,7 +30,6 @@ import {
 import { STOCK_WEAPONS, getStockPanelPosition } from '../data/stockWeapons';
 import { stockDonor, stockDonorBaseline } from '../data/stockDonors';
 import { herdFlag, supportsHerding } from '../data/herding';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import {
   HOLD_FIRE_MODE_SUBTYPES,
   wepWeaponSpriteToStockDonor,
@@ -1121,7 +1120,7 @@ function burstParamRows(
       ? `${pad}smoke = { count = 7, kinds = 2, r = ${r}, g = ${g}, b = ${b} },`
       : `${pad}smoke = false,`,
   );
-  if (!TARGET_WORMBENCH_1_0 && e.waExplosion) rows.push(`${pad}wa_explosion = true,`);
+  if (e.waExplosion) rows.push(`${pad}wa_explosion = true,`);
   if (e.rainbow) rows.push(`${pad}rainbow = true,`);
   if (e.style && e.style !== 'classic') {
     rows.push(`${pad}style = ${luaQuote(e.style)},`);
@@ -1832,7 +1831,7 @@ function emitAirstrikeInstallBlock(
         } else {
           lines.push('            smoke = false,');
         }
-        if (!TARGET_WORMBENCH_1_0 && air.plane.boomFxBurst?.waExplosion) {
+        if (air.plane.boomFxBurst?.waExplosion) {
           lines.push('            wa_explosion = true,');
         }
         lines.push('          })');
@@ -2040,14 +2039,11 @@ function emitActorBaseConfigTable(
       lines.push(`      frames = ${cfg.spriteFrames},`);
       lines.push(`      fps = ${cfg.spriteFps},`);
     }
-    if (cfg.spriteCellW !== undefined && cfg.spriteCellW > 0) {
-      lines.push(`      cell_w = ${Math.round(cfg.spriteCellW)},`);
-    }
-    if (cfg.spriteCellH !== undefined && cfg.spriteCellH > 0) {
-      lines.push(`      cell_h = ${Math.round(cfg.spriteCellH)},`);
-    }
     if (cfg.spriteFeetY !== undefined) {
       lines.push(`      feet_y = ${Math.round(cfg.spriteFeetY)},`);
+      if (cfg.spriteCellH !== undefined && cfg.spriteCellH > 0) {
+        lines.push(`      cell_h = ${Math.round(cfg.spriteCellH)},`);
+      }
     }
   } else {
     lines.push('      sprite = false,');
@@ -2215,18 +2211,10 @@ function emitActorBaseConfigTable(
       for (const [k, st] of Object.entries(art.states)) {
         if (!st?.sprite && !st?.file) continue;
         const resolvedSprite = st.file ? actorStateSpritePath(project, k as ActorStateKey) : st.sprite;
-        const isBareStock =
-          resolvedSprite !== '' &&
-          !resolvedSprite.includes('/') &&
-          !resolvedSprite.includes('\\') &&
-          !resolvedSprite.includes('.');
-        if (TARGET_WORMBENCH_1_0 && isBareStock && !st.file) continue;
         const parts = [`sprite = ${luaQuote(resolvedSprite)}`];
         if (st.frames !== undefined) parts.push(`frames = ${st.frames}`);
         if (st.fps !== undefined) parts.push(`fps = ${st.fps}`);
         if (st.scale !== undefined && st.scale !== 1) parts.push(`scale = ${formatNumber(st.scale)}`);
-        if (st.cellW !== undefined && st.cellW > 0) parts.push(`width = ${Math.round(st.cellW)}`);
-        if (st.cellH !== undefined && st.cellH > 0) parts.push(`height = ${Math.round(st.cellH)}`);
         if (st.feetY !== undefined) {
           parts.push(`feet_y = ${Math.round(st.feetY)}`);
           if (st.cellH !== undefined && st.cellH > 0) parts.push(`cell_h = ${Math.round(st.cellH)}`);
@@ -2281,7 +2269,7 @@ function emitActorBaseHooks(
     explosionSoundPath,
     explosionSoundPriority,
   } = opts;
-  if (!TARGET_WORMBENCH_1_0 && cfg.art && actorArtNeedsAssets(cfg.art)) {
+  if (cfg.art && actorArtNeedsAssets(cfg.art)) {
     lines.push('    actor.register_assets(ACTOR)');
   }
   if (usesActorTrail || usesActorEmitter || usesActorAura) {
@@ -4715,7 +4703,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       const ibGlow = burstGlowExpr(ib.centerGlow, ib.shape);
       if (ibGlow) ibParts.push(`glow = ${ibGlow}`);
-      if (!TARGET_WORMBENCH_1_0 && ib.waExplosion) ibParts.push('wa_explosion = true');
+      if (ib.waExplosion) ibParts.push('wa_explosion = true');
       if (ib.rebufferMode === 'none') {
         ibParts.push('rebuffer = false');
       } else {
@@ -4989,13 +4977,12 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     // Either ribbon card installs the shared sampler and draw callback.
     const sdkTrail = usesRibbonTrail || emitterRibbon || usesAirstrikeStrafeTrail;
     const usesWaExplosionFx =
-      !TARGET_WORMBENCH_1_0 &&
-      ((usesExplosionEffect && !!explosionEffect?.waExplosion) ||
-        (usesBeamExplosion && !!explosionEffect?.waExplosion) ||
-        (usesCollisionImpactFx && !!collisionCfg?.impact.waExplosion) ||
-        (usesMuzzleExplosion && !!muzzleCfg?.burst.waExplosion) ||
-        (usesPlaneCrashFx && !!airstrikeCfg?.plane.boomFxBurst?.waExplosion) ||
-        (usesBeamImpactBurst && !!beamCfg?.impactBurst?.waExplosion));
+      (usesExplosionEffect && !!explosionEffect?.waExplosion) ||
+      (usesBeamExplosion && !!explosionEffect?.waExplosion) ||
+      (usesCollisionImpactFx && !!collisionCfg?.impact.waExplosion) ||
+      (usesMuzzleExplosion && !!muzzleCfg?.burst.waExplosion) ||
+      (usesPlaneCrashFx && !!airstrikeCfg?.plane.boomFxBurst?.waExplosion) ||
+      (usesBeamImpactBurst && !!beamCfg?.impactBurst?.waExplosion);
     const muzzleOnlyBurst =
       usesMuzzleExplosion &&
       !usesExplosionEffect &&
@@ -8371,19 +8358,12 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     } else {
       lines.push('      local now = wa.world.frame() or 0');
       lines.push('      local is_bit = false');
-      if (TARGET_WORMBENCH_1_0) {
-        lines.push('      if BIT_BOOM_MAIN and now - BIT_BOOM_MAIN.frame <= 8 then');
-        lines.push('        local dx, dy = (m.x or 0) - BIT_BOOM_MAIN.x, (m.y or 0) - BIT_BOOM_MAIN.y');
-        lines.push('        if dx * dx + dy * dy <= 4096 then is_bit = true end');
-        lines.push('      end');
-      } else {
-        lines.push('      if m.is_bit ~= nil then');
-        lines.push('        is_bit = m.is_bit and true or false');
-        lines.push('      elseif BIT_BOOM_MAIN and now - BIT_BOOM_MAIN.frame <= 8 then');
-        lines.push('        local dx, dy = (m.x or 0) - BIT_BOOM_MAIN.x, (m.y or 0) - BIT_BOOM_MAIN.y');
-        lines.push('        if dx * dx + dy * dy <= 4096 then is_bit = true end');
-        lines.push('      end');
-      }
+      lines.push('      if m.is_bit ~= nil then');
+      lines.push('        is_bit = m.is_bit and true or false');
+      lines.push('      elseif BIT_BOOM_MAIN and now - BIT_BOOM_MAIN.frame <= 8 then');
+      lines.push('        local dx, dy = (m.x or 0) - BIT_BOOM_MAIN.x, (m.y or 0) - BIT_BOOM_MAIN.y');
+      lines.push('        if dx * dx + dy * dy <= 4096 then is_bit = true end');
+      lines.push('      end');
       lines.push('      BIT_BOOM_SEEN[m.id] = true');
       lines.push('      if is_bit then');
       lines.push('        local owner = (BIT_BOOM_MAIN and BIT_BOOM_MAIN.worm) or bit_boom_worm()');
@@ -9116,20 +9096,18 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
     }
   }
 
-  if (!TARGET_WORMBENCH_1_0) {
-    for (const keyDecl of project.keys ?? []) {
-      const key = (keyDecl.key || '').trim();
-      const label = (keyDecl.label || '').trim();
-      if (!key || !label) continue;
-      lines.push('');
-      lines.push('[[components.keys]]');
-      lines.push(`key = ${luaQuote(key)}`);
-      lines.push(`label = ${luaQuote(label)}`);
-      if (keyDecl.description) lines.push(`description = ${luaQuote(keyDecl.description)}`);
-      lines.push(
-        `default = ${typeof keyDecl.default === 'number' ? Math.round(keyDecl.default) : luaQuote(keyDecl.default)}`,
-      );
-    }
+  for (const keyDecl of project.keys ?? []) {
+    const key = (keyDecl.key || '').trim();
+    const label = (keyDecl.label || '').trim();
+    if (!key || !label) continue;
+    lines.push('');
+    lines.push('[[components.keys]]');
+    lines.push(`key = ${luaQuote(key)}`);
+    lines.push(`label = ${luaQuote(label)}`);
+    if (keyDecl.description) lines.push(`description = ${luaQuote(keyDecl.description)}`);
+    lines.push(
+      `default = ${typeof keyDecl.default === 'number' ? Math.round(keyDecl.default) : luaQuote(keyDecl.default)}`,
+    );
   }
 
   // Sprites declarations
@@ -9410,7 +9388,6 @@ export function weaponManifestPart(project: WeaponProject): WeaponManifestPart {
  * emits exactly the same manifest as before.
  */
 export function actorMapManifestPart(pack: PackProject): WeaponManifestPart | null {
-  if (TARGET_WORMBENCH_1_0) return null;
   const placeable = pack.weapons.filter(actorMapPlacementActive);
   if (placeable.length === 0) return null;
   const packFolder = sanitizeModFolder(pack.id);
@@ -9475,7 +9452,6 @@ export function generateActorMapEntry(pack: PackProject): {
   entryLua: string;
   modules: { path: string; lua: string }[];
 } | null {
-  if (TARGET_WORMBENCH_1_0) return null;
   const placeable = pack.weapons.filter(actorMapPlacementActive);
   if (placeable.length === 0) return null;
   const packFolder = sanitizeModFolder(pack.id);

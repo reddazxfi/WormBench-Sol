@@ -1,5 +1,4 @@
 import React, { useRef } from 'react';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import {
   ChevronDown,
   Crosshair,
@@ -2287,24 +2286,22 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             />
                             {__t("Include Smoke Plume")}
                           </label>
-                          {!TARGET_WORMBENCH_1_0 && (
-                            <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">
-                              <input
-                                type="checkbox"
-                                checked={!!air.plane.boomFxBurst.waExplosion}
-                                onChange={(e) =>
-                                  updatePlane({
-                                    boomFxBurst: {
-                                      ...air.plane.boomFxBurst,
-                                      waExplosion: e.target.checked,
-                                    },
-                                  })
-                                }
-                                className="h-3.5 w-3.5 rounded text-forge-600"
-                              />
-                              {__t("WA Explosion Particles")}
-                            </label>
-                          )}
+                          <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">
+                            <input
+                              type="checkbox"
+                              checked={!!air.plane.boomFxBurst.waExplosion}
+                              onChange={(e) =>
+                                updatePlane({
+                                  boomFxBurst: {
+                                    ...air.plane.boomFxBurst,
+                                    waExplosion: e.target.checked,
+                                  },
+                                })
+                              }
+                              className="h-3.5 w-3.5 rounded text-forge-600"
+                            />
+                            {__t("WA Explosion Particles")}
+                          </label>
                         </div>
                       )}
 

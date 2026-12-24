@@ -11,7 +11,6 @@
  * mapping into the panels is the next step; until then the panels show the
  * `.wep`/donor values and the export still writes what the bundle declared.
  */
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import type { CarriedLua, CarriedLuaArt, WeaponProject } from '../../types/weapon';
 import { checkLua } from '../luaCheck';
 import { maskLuaCode, stripNotGeneratedMarkers } from '../luaText';
@@ -620,7 +619,7 @@ export async function importBundleWeapon(
           return {
             ...base,
             map: mergeActorMapConfig({
-              enabled: !TARGET_WORMBENCH_1_0,
+              enabled: true,
               kindId: customKind,
               label: mo.label && mo.label !== name ? mo.label : '',
               category: mo.category || 'Actors',

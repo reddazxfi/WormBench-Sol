@@ -23,7 +23,6 @@ import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fire
 import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
 import { supportsCollisionEffect } from '../../data/collisionEffects';
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
@@ -241,13 +240,9 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       short: 'Libs',
       group: 'FX',
       icon: Sparkles,
-      hint: TARGET_WORMBENCH_1_0
-        ? CONTACT_AURA_UI_ENABLED
-          ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land, owner ride & contact aura'
-          : 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land & owner ride'
-        : CONTACT_AURA_UI_ENABLED
-          ? 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land, owner ride & contact aura'
-          : 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land & owner ride',
+      hint: CONTACT_AURA_UI_ENABLED
+        ? 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land, owner ride & contact aura'
+        : 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land & owner ride',
       defaultSize: 'wide',
       cameraPreset: 'targets',
       activeDot:

@@ -1,6 +1,7 @@
--- wfws_actor: shared WormBench 1.0 API 5 runtime for Actor Base entities,
--- projectile/persistent presets, state-driven pack sprite sheets (with smooth
--- turn_rate), sound states, and lockstep patrol / aggro / engagement AI.
+-- wfws_actor: shared WormBench API 5 runtime for Actor Base entities,
+-- projectile/persistent presets, state-driven actor sprites (including native
+-- WA stock sprites via wa_sprites and smooth turn_rate), sound states, and
+-- lockstep patrol / aggro / engagement AI.
 
 local M = {}
 
@@ -212,6 +213,7 @@ local ACTORS = {}
 local ACTOR_IDS = {}
 local BRUSHES = {}
 local DRAW_HOOKED = false
+local REGISTERED_STOCK_SPRITES = {}
 
 local function clone_val(v)
   if type(v) ~= "table" then return v end
@@ -259,9 +261,34 @@ local function is_stock_sprite_name(s)
   return true
 end
 
--- WormBench 1.0 does not support wa.assets.load{ wa_sprites }; kept as a no-op
--- stub so older generated Lua calls remain harmless.
-function M.register_assets(_spec)
+-- Collect bare Gfx.dir sprite names from spec.art.states and pre-load via wa.assets.load.
+-- Safe inside component install(ctx).
+function M.register_assets(spec)
+  if type(spec) ~= "table" then return end
+  local art = type(spec.art) == "table" and spec.art or nil
+  if not art then return end
+  local list = {}
+  local seen = {}
+  local function add_name(s)
+    if is_stock_sprite_name(s) and not seen[s] and not REGISTERED_STOCK_SPRITES[s] then
+      seen[s] = true
+      REGISTERED_STOCK_SPRITES[s] = true
+      list[#list + 1] = s
+    end
+  end
+  if is_stock_sprite_name(spec.sprite) then add_name(spec.sprite) end
+  if type(art.states) == "table" then
+    for _, st in next, art.states do
+      if type(st) == "string" then
+        add_name(st)
+      elseif type(st) == "table" then
+        add_name(st.sprite or st.sheet)
+      end
+    end
+  end
+  if #list > 0 and wa and wa.assets and wa.assets.load then
+    wa.assets.load({ wa_sprites = list })
+  end
 end
 
 local function play_sound(target, snd, priority)
@@ -307,8 +334,6 @@ local function normalize_art_state(entry, fallback)
       frames = same and (fallback.frames or 1) or 1,
       fps = same and (fallback.fps or 12) or 12,
       scale = 1,
-      width = same and fallback.cell_w or nil,
-      height = same and fallback.cell_h or nil,
       feet_y = same and fallback.feet_y or nil,
       cell_h = same and fallback.cell_h or nil,
     }
@@ -320,8 +345,8 @@ local function normalize_art_state(entry, fallback)
       frames = math.max(1, math.floor(tonumber(entry.frames) or (same and fallback.frames) or 1)),
       fps = math.max(1, tonumber(entry.fps) or (same and fallback.fps) or 12),
       scale = tonumber(entry.scale) or 1,
-      width = tonumber(entry.width) or tonumber(entry.cell_w) or (same and fallback.cell_w) or nil,
-      height = tonumber(entry.height) or tonumber(entry.cell_h) or (same and fallback.cell_h) or nil,
+      width = tonumber(entry.width),
+      height = tonumber(entry.height),
       offset_x = tonumber(entry.offset_x),
       offset_y = tonumber(entry.offset_y),
       feet_y = tonumber(entry.feet_y) or (same and fallback.feet_y) or nil,
@@ -346,8 +371,6 @@ end
 -- belong to the spawning bundle (wa.draw.brush captures running_id).
 local function get_brush(sprite, owner_key)
   if type(sprite) ~= "string" or sprite == "" then return nil end
-  -- WormBench 1.0 cannot bind bare WA stock sprite names to wa.draw.brush.
-  if is_stock_sprite_name(sprite) then return nil end
   local key = (owner_key or (wa and wa._mod) or "") .. "|" .. sprite
   local b = BRUSHES[key]
   if b ~= nil then return b end
@@ -421,8 +444,8 @@ local function ensure_draw_hook()
               frame = not do_loop and math.min(frames - 1, raw) or (raw % frames)
             end
             local sc = (ast.scale or 1) * (st.spec.scale or 1)
-            local bw = (ast.width or st.spec.cell_w or 60) * sc
-            local bh = (ast.height or st.spec.cell_h or 60) * sc
+            local bw = (ast.width or brush.width or st.spec.cell_w or 60) * sc
+            local bh = (ast.height or brush.height or st.spec.cell_h or 60) * sc
             local facing = st.facing < 0 and -1 or 1
             local faces_left
             if type(ast.faces_left) == "boolean" then
@@ -430,7 +453,7 @@ local function ensure_draw_hook()
             elseif type(da.faces_left) == "boolean" then
               faces_left = da.faces_left
             else
-              faces_left = false
+              faces_left = is_stock_sprite_name(ast.sprite)
             end
             local draw_sign = faces_left and -facing or facing
             local col = 0xFFFFFFFF
@@ -448,9 +471,9 @@ local function ensure_draw_hook()
             end
             local ox = tonumber(ast.offset_x or da.offset_x) or 0
             local oy = tonumber(ast.offset_y or da.offset_y) or 0
-            if da.origin == "bottom" then
-              local fy = tonumber(ast.feet_y)
-              local ch = tonumber(ast.cell_h) or tonumber(ast.height) or st.spec.cell_h
+            if da.origin == "bottom" and not is_stock_sprite_name(ast.sprite) then
+              local fy = tonumber(ast.feet_y) or (brush.feet_y and tonumber(brush.feet_y)) or nil
+              local ch = tonumber(ast.cell_h) or brush.height or st.spec.cell_h
               if fy ~= nil and ch ~= nil and ch > 0 then
                 oy = oy - ((fy / ch) - 0.5) * bh
               else
@@ -1545,9 +1568,8 @@ function M.spawn(spec, ev)
       frames = math.max(1, math.floor(tonumber(cfg.frames) or 1)),
       fps = math.max(1, tonumber(cfg.fps) or 12),
       scale = 1,
-      cell_w = tonumber(cfg.cell_w),
-      cell_h = tonumber(cfg.cell_h),
       feet_y = tonumber(cfg.feet_y),
+      cell_h = tonumber(cfg.cell_h),
       loop = cfg.loop ~= false,
     }
     if type(base_fb.sprite) == "string" and base_fb.sprite ~= "" then

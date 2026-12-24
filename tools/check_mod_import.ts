@@ -9,7 +9,6 @@
  *
  * Run: `bun run tools/check_mod_import.ts` (exits 1 on a failure).
  */
-import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1829,23 +1828,13 @@ entry = "weapons/mine.lua"
     const imported = await importBundleWeapon(herdWeapon, herdFiles);
     const p = imported.project as WeaponProject;
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: placed record drops fires.herd on import'
-        : 'a placed record imports fires.herd without a fires.subtype',
-      TARGET_WORMBENCH_1_0
-        ? p.recordOverrides?.['fires.herd'] === undefined &&
-            p.recordOverrides?.['fires.subtype'] === undefined
-        : p.recordOverrides?.['fires.herd'] === true &&
-            p.recordOverrides?.['fires.subtype'] === undefined,
+      'a placed record imports fires.herd without a fires.subtype',
+      p.recordOverrides?.['fires.herd'] === true && p.recordOverrides?.['fires.subtype'] === undefined,
       JSON.stringify(p.recordOverrides),
     );
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: and does not re-emit fires.herd'
-        : 'and re-emits the herd flag',
-      TARGET_WORMBENCH_1_0
-        ? !generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd =')
-        : generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
+      'and re-emits the herd flag',
+      generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
     );
   }
 
@@ -1878,14 +1867,10 @@ entry = "weapons/mine.lua"
     const p = imported.project as WeaponProject;
     const countLua = generateLuaCode(fullProject(p, 'Herd Count Mine'));
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: old numeric fires.herd is dropped on import and not emitted'
-        : 'an old numeric fires.herd reads as on and re-emits true',
-      TARGET_WORMBENCH_1_0
-        ? p.recordOverrides?.['fires.herd'] === undefined && !countLua.includes('herd =')
-        : p.recordOverrides?.['fires.herd'] === true &&
-            countLua.includes('herd = true,') &&
-            !countLua.includes('herd = 3,'),
+      'an old numeric fires.herd reads as on and re-emits true',
+      p.recordOverrides?.['fires.herd'] === true &&
+        countLua.includes('herd = true,') &&
+        !countLua.includes('herd = 3,'),
       JSON.stringify(p.recordOverrides),
     );
   }
@@ -3533,26 +3518,22 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
     const ce = imp.project.collisionEffect;
     const expected = c.collisionEffect!;
     check(
-      TARGET_WORMBENCH_1_0
-        ? `WormBench 1.0: collisionEffect (${c.label}) emits no IMPACT or missile_contact`
-        : `collisionEffect round-trips (${c.label}) without carriedLua or explosionEffect hijacking`,
-      TARGET_WORMBENCH_1_0
-        ? !lua.includes('local IMPACT =') && !lua.includes('missile_contact')
-        : !!ce?.enabled &&
-            ce.scope === expected.scope &&
-            ce.limit === expected.limit &&
-            ce.minSpeed === expected.minSpeed &&
-            ce.triggers.land === expected.triggers.land &&
-            ce.triggers.worms === expected.triggers.worms &&
-            ce.triggers.objects === expected.triggers.objects &&
-            ce.spawnClusters.enabled === expected.spawnClusters.enabled &&
-            ce.spawnClusters.count === expected.spawnClusters.count &&
-            ce.impact.enabled === expected.impact.enabled &&
-            ce.impact.sound === expected.impact.sound &&
-            (ce.impact.fireSpawn?.enabled ?? false) === (expected.impact.fireSpawn?.enabled ?? false) &&
-            !imp.project.explosionEffect?.enabled &&
-            (imp.project.carriedLua?.hooks?.length ?? 0) === 0 &&
-            (imp.project.carriedLua?.registrations?.length ?? 0) === 0,
+      `collisionEffect round-trips (${c.label}) without carriedLua or explosionEffect hijacking`,
+      !!ce?.enabled &&
+        ce.scope === expected.scope &&
+        ce.limit === expected.limit &&
+        ce.minSpeed === expected.minSpeed &&
+        ce.triggers.land === expected.triggers.land &&
+        ce.triggers.worms === expected.triggers.worms &&
+        ce.triggers.objects === expected.triggers.objects &&
+        ce.spawnClusters.enabled === expected.spawnClusters.enabled &&
+        ce.spawnClusters.count === expected.spawnClusters.count &&
+        ce.impact.enabled === expected.impact.enabled &&
+        ce.impact.sound === expected.impact.sound &&
+        (ce.impact.fireSpawn?.enabled ?? false) === (expected.impact.fireSpawn?.enabled ?? false) &&
+        !imp.project.explosionEffect?.enabled &&
+        (imp.project.carriedLua?.hooks?.length ?? 0) === 0 &&
+        (imp.project.carriedLua?.registrations?.length ?? 0) === 0,
       JSON.stringify({ ce, ex: imp.project.explosionEffect?.enabled, carried: imp.project.carriedLua }),
     );
   }

@@ -126,10 +126,7 @@ export interface WaOnEvent {
   count: number;
 }
 
-import { TARGET_WORMBENCH_1_0 } from './targetVersion';
-
-export const WA_ON_EVENTS: readonly WaOnEvent[] = (
-  [
+export const WA_ON_EVENTS: readonly WaOnEvent[] = [
   {
     event: 'worm_message',
     takes: 'worm (returning "eat" swallows the message)',
@@ -177,8 +174,7 @@ export const WA_ON_EVENTS: readonly WaOnEvent[] = (
   },
   { event: 'oil_explode', takes: 'event: x, y', count: 0 },
   { event: 'skim', takes: 'event: x, y', count: 0 },
-] as const
-).filter((entry) => !(TARGET_WORMBENCH_1_0 && entry.event === 'missile_contact'));
+];
 
 export const WA_ON_EVENT_NAMES: readonly string[] = WA_ON_EVENTS.map((entry) => entry.event);
 

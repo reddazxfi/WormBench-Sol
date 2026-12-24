@@ -20,7 +20,6 @@ import { imagePixelSize } from '../utils/imagePixelSize';
 import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
 import { measureSpriteFeetPlatform } from '../stage/render/actorSpriteAnchor';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import { SheetFrameWarning } from './SheetFrameWarning';
 import { SectionHeader, TooltipLabel, UnitNumberInput } from './RecordEditor';
 import { t as __t } from '../i18n';
@@ -141,7 +140,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
       spritePreviewUrl: previewUrl,
       spriteMode: 'custom',
       spriteFeetY: undefined,
-      spriteCellW: undefined,
       spriteCellH: undefined,
     });
     void (async () => {
@@ -160,7 +158,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
             spriteMode: 'custom',
             spriteFrames: detectedFrames,
             spriteFeetY: feet?.feetY,
-            spriteCellW: feet?.cellW,
             spriteCellH: feet?.cellH,
           });
         }
@@ -185,7 +182,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
       frames: 1,
       fps,
       feetY: undefined,
-      cellW: undefined,
       cellH: undefined,
     });
     void (async () => {
@@ -206,7 +202,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
             frames: detectedFrames,
             fps,
             feetY: feet?.feetY,
-            cellW: feet?.cellW,
             cellH: feet?.cellH,
           });
         }
@@ -439,7 +434,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
                             spritePreviewUrl: undefined,
                             spriteFrames: 1,
                             spriteFeetY: undefined,
-                            spriteCellW: undefined,
                             spriteCellH: undefined,
                           });
                         }}
@@ -592,11 +586,7 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
           <ActorCollapsibleSection
             title={__t('State Sprites')}
             code="ACTOR.art.states"
-            desc={
-              TARGET_WORMBENCH_1_0
-                ? __t('Optional state-driven sprites using uploaded PNG/GIF pack sprite sheets.')
-                : __t('Optional state-driven sprites using native stock names (wbrth1, wwalk, wjump, wflylnk) or bundle sprite paths.')
-            }
+            desc={__t('Optional state-driven sprites using native stock names (wbrth1, wwalk, wjump, wflylnk) or bundle sprite paths.')}
             badge={configuredStateCount > 0 ? `${configuredStateCount}` : undefined}
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -622,20 +612,14 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
                           style={{ imageRendering: 'pixelated' }}
                         />
                       )}
-                      {TARGET_WORMBENCH_1_0 ? (
-                        <div className="min-w-0 flex-1 truncate rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 font-mono text-[11px] text-stone-600 dark:border-stone-700 dark:bg-stone-950/60 dark:text-stone-400">
-                          {spec?.fileName || spec?.sprite || __t('Upload PNG/GIF')}
-                        </div>
-                      ) : (
-                        <input
-                          id={`actor-art-state-${row.key}`}
-                          type="text"
-                          placeholder={row.key === 'idle' ? __t('wbrth1 or sprites/...') : row.key === 'walk' ? 'wwalk' : row.key === 'jump' ? 'wflylnk' : __t('optional')}
-                          value={spec?.sprite ?? ''}
-                          onChange={(e) => updateArtState(row.key, { sprite: e.target.value })}
-                          className={`${selectClass} min-w-0 flex-1 font-mono`}
-                        />
-                      )}
+                      <input
+                        id={`actor-art-state-${row.key}`}
+                        type="text"
+                        placeholder={row.key === 'idle' ? __t('wbrth1 or sprites/...') : row.key === 'walk' ? 'wwalk' : row.key === 'jump' ? 'wflylnk' : __t('optional')}
+                        value={spec?.sprite ?? ''}
+                        onChange={(e) => updateArtState(row.key, { sprite: e.target.value })}
+                        className={`${selectClass} min-w-0 flex-1 font-mono`}
+                      />
                       <input
                         ref={(el) => {
                           stateFileRefs.current[row.key] = el;

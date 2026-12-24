@@ -970,6 +970,141 @@ check(
 wa.worms.all = orig_worms_all
 wa.world.blast = orig_world_blast
 
+# ---------------------------------------------------------------------------
+# fx.wa_explosion: per-mod sprite claim, wa.world.gravity()/water() functions,
+# tier selection, deterministic smoke layering, fx.burst & blast.explode hooks
+# ---------------------------------------------------------------------------
+asset_loads = []
+wa.assets = lua.table()
+wa.assets.load = lambda spec: asset_loads.append(
+    (str(wa._mod or ''), [spec['wa_sprites'][i] for i in range(1, len(spec['wa_sprites']) + 1)])
+)
+
+orig_mod = wa._mod
+wa._mod = 'waexp.mod_a'
+fx.install(lua_table('{ trail = false, wa_explosion = true }'))
+fx.install(lua_table('{ trail = false, wa_explosion = true }'))  # idempotent for mod_a
+wa._mod = 'waexp.mod_b'
+fx.install(lua_table('{ trail = false, wa_explosion = true }'))  # must still claim for mod_b
+check(
+    'fx.register_wa_explosion loads wa_sprites once per component mod (not globally skipped for mod_b)',
+    len(asset_loads) == 2
+    and asset_loads[0][0] == 'waexp.mod_a'
+    and asset_loads[1][0] == 'waexp.mod_b'
+    and len(asset_loads[0][1]) == 19
+    and 'circle50' in asset_loads[1][1],
+    f'loads={[(m, len(s)) for m, s in asset_loads]}',
+)
+
+wa._mod = orig_mod
+orig_gravity = wa.world.gravity if wa.world else None
+orig_water = wa.world.water if wa.world else None
+wa.world.gravity = lambda: 0.5
+wa.world.water = lambda: 420.0
+
+# Clear any lingering actors/quads before WA explosion checks
+for _ in range(40):
+    tick_actors()
+STATE['quads'].clear()
+
+wb45 = fx.wa_explosion(lua_table('{ x = 500, y = 400, size = 45, owner = WORM }'))
+# Tick 3 frames so embers drop trails and experience wa.world.gravity() / water()
+init_vy = float(wb45['embers'][1]['vy']) if wb45 and len(wb45['embers']) > 0 else 0.0
+tick_actors()
+after_vy = float(wb45['embers'][1]['vy']) if wb45 and len(wb45['embers']) > 0 else 0.0
+check(
+    'fx.wa_explosion reads wa.world.gravity() as a function for ember acceleration',
+    wb45 is not None and abs((after_vy - init_vy) - 0.5) < 1e-6,
+    f'init_vy={init_vy}, after_vy={after_vy}',
+)
+
+for _ in range(4):
+    tick_actors()
+STATE['quads'].clear()
+draw()
+wa_sprites_drawn = [q['sprite'] for q in STATE['quads']]
+wa_blends = {q['blend'] for q in STATE['quads']}
+smklt_indices = [i for i, s in enumerate(wa_sprites_drawn) if s.startswith('smklt')]
+smkdrk_indices = [i for i, s in enumerate(wa_sprites_drawn) if s.startswith('smkdrk')]
+check(
+    'fx.wa_explosion(size=45) draws alpha-blended circle50, elipse50, comic word, smklt75, and flame1',
+    'circle50' in wa_sprites_drawn
+    and 'elipse50' in wa_sprites_drawn
+    and any(w in wa_sprites_drawn for w in ('exfoom', 'exbiff', 'expoot', 'expow'))
+    and 'smklt75' in wa_sprites_drawn
+    and 'flame1' in wa_sprites_drawn
+    and wa_blends == {'alpha'},
+    f'sprites={set(wa_sprites_drawn)}, blends={wa_blends}',
+)
+check(
+    'fx.wa_explosion draws light smoke rings before dark ember smoke trails',
+    (not smkdrk_indices) or (smklt_indices and max(smklt_indices) < min(smkdrk_indices)),
+    f'smklt={smklt_indices[:3]}, smkdrk={smkdrk_indices[:3]}',
+)
+
+# Embers crossing wa.world.water() are culled immediately
+wb_water = fx.wa_explosion(lua_table('{ x = 500, y = 419, size = 45, flashes = false, smoke = false, owner = WORM }'))
+for _ in range(8):
+    tick_actors()
+# Force any remaining upward embers below water and tick once
+if wb_water is not None:
+    for idx in range(1, len(wb_water['embers']) + 1):
+        wb_water['embers'][idx]['y'] = 425.0
+    tick_actors()
+check(
+    'fx.wa_explosion culls embers below wa.world.water() function result',
+    wb_water is not None and len(wb_water['embers']) == 0,
+    f'remaining_embers={len(wb_water["embers"]) if wb_water else None}',
+)
+
+# Small tier (< 40): circle25/elipse25/smklt25 and no comic word
+if wb45 is not None:
+    wb45['remove'](wb45)
+if wb_water is not None:
+    wb_water['remove'](wb_water)
+tick_actors()
+STATE['quads'].clear()
+wb25 = fx.wa_explosion(lua_table('{ x = 500, y = 300, size = 25, owner = WORM }'))
+draw()
+small_sprites = {q['sprite'] for q in STATE['quads']}
+check(
+    'fx.wa_explosion(size=25) uses circle25/elipse25/smklt25 and omits comic word',
+    'circle25' in small_sprites
+    and 'elipse25' in small_sprites
+    and 'smklt25' in small_sprites
+    and not any(w in small_sprites for w in ('exfoom', 'exbiff', 'expoot', 'expow')),
+    f'sprites={small_sprites}',
+)
+if wb25 is not None:
+    wb25['remove'](wb25)
+tick_actors()
+
+# fx.burst{ wa_explosion = true } and blast.explode{ effect = false, wa_explosion = true }
+STATE['quads'].clear()
+burst_wa = fx.burst(lua_table('{ x = 500, y = 300, radius = 65, duration = 6, live = 6, smoke = false, wa_explosion = true, owner = WORM }'))
+draw()
+burst_wa_sprites = {q['sprite'] for q in STATE['quads']}
+check(
+    'fx.burst with wa_explosion = true spawns tier-3 circle75/elipse75 WA explosion',
+    burst_wa is not None and 'circle75' in burst_wa_sprites and 'elipse75' in burst_wa_sprites,
+    f'sprites={burst_wa_sprites}',
+)
+for _ in range(100):
+    tick_actors()
+
+STATE['quads'].clear()
+blast.explode(lua_table('{ x = 500, y = 300, radius = 50, damage = 85, hole = 0, effect = false, sound = false, wa_explosion = true, owner = WORM }'))
+draw()
+blast_wa_sprites = {q['sprite'] for q in STATE['quads']}
+check(
+    'blast.explode with effect = false and wa_explosion = true spawns tier-4 circl100/elips100 without PX ring',
+    'circl100' in blast_wa_sprites and 'elips100' in blast_wa_sprites,
+    f'sprites={blast_wa_sprites}',
+)
+
+wa.world.gravity = orig_gravity
+wa.world.water = orig_water
+
 print()
 if FAILED:
     print(f'{len(FAILED)} check(s) failed')

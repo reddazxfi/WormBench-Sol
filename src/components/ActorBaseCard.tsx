@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import { Bot, Image as ImageIcon, MapPin, Shield, Trash2, Upload } from 'lucide-react';
 import type {
   ActorAiActiveOn,
@@ -232,25 +231,23 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
                 <span>{__t('Actor Sprites')}</span>
               </button>
             )}
-            {!TARGET_WORMBENCH_1_0 && (
-              <button
-                type="button"
-                onClick={() => setMapOpen(true)}
-                disabled={!supported}
-                title={__t('Configure how this actor is placed in Map Studio.')}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  mapCfg.enabled
-                    ? 'border-sky-400/70 bg-sky-50/70 text-sky-900 dark:border-sky-600/60 dark:bg-sky-950/35 dark:text-sky-100'
-                    : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600'
-                }`}
-              >
-                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="font-semibold">{__t('Map placement')}</span>
-                <span className="max-w-28 truncate rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-white/10 dark:text-stone-300">
-                  {mapStatus}
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setMapOpen(true)}
+              disabled={!supported}
+              title={__t('Configure how this actor is placed in Map Studio.')}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                mapCfg.enabled
+                  ? 'border-sky-400/70 bg-sky-50/70 text-sky-900 dark:border-sky-600/60 dark:bg-sky-950/35 dark:text-sky-100'
+                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:border-stone-600'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-semibold">{__t('Map placement')}</span>
+              <span className="max-w-28 truncate rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-white/10 dark:text-stone-300">
+                {mapStatus}
+              </span>
+            </button>
             <label
               className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
                 cfg.enabled

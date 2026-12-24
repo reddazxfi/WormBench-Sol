@@ -863,8 +863,6 @@ export interface ActorArtStateSpec {
   scale?: number;
   /** Lowest opaque pixel row inside a cell (0-based), for bottom-origin Lua draw parity with actor.rs. */
   feetY?: number;
-  /** Cell width in pixels for WormBench 1.0 brush draws without brush.width. */
-  cellW?: number;
   /** Cell height in pixels corresponding to `feetY`. */
   cellH?: number;
   file?: File;
@@ -992,8 +990,6 @@ export interface ActorBaseConfig {
   spriteFps: number;
   /** Lowest opaque pixel row inside a cell (0-based), for bottom-origin Lua draw parity with actor.rs. */
   spriteFeetY?: number;
-  /** Cell width in pixels for WormBench 1.0 brush draws without brush.width. */
-  spriteCellW?: number;
   /** Cell height in pixels corresponding to `spriteFeetY`. */
   spriteCellH?: number;
   loop: boolean;

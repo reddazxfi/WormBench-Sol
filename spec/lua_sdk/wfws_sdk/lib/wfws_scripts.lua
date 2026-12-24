@@ -194,6 +194,9 @@ local function make_missile_role_filter(target_mode, role_fn)
         if r == nil then return false end
         role = (r == "main") and "main" or "bit"
         classified[mid] = role
+      elseif m.is_bit ~= nil then
+        role = m.is_bit and "bit" or "main"
+        classified[mid] = role
       else
         local other_main = false
         local mk = next(main_seen)
@@ -881,7 +884,6 @@ function M.owner_ride(opts)
 
   local ride = nil
   local saw_missiles = {}
-  local last_end = nil
 
   local function restore_visible(w, cur)
     if cur and cur.hidden and w then
@@ -903,9 +905,6 @@ function M.owner_ride(opts)
 
     local tx = tonumber(x) or cur.last_safe_x
     local ty = tonumber(y) or cur.last_safe_y
-    if reason == "explode" then
-      last_end = { frame = frame_now(), x = tx, y = ty }
-    end
     local lx, ly
     if terrain_guard then
       lx, ly = find_safe_landing(w, tx, ty, 96)
@@ -955,13 +954,8 @@ function M.owner_ride(opts)
         saw_missiles[mid] = true
         if is_bit then
           if is_bit(mid) then return end
-        elseif last_end ~= nil then
-          local now = frame_now()
-          if now - last_end.frame <= 8 then
-            local dx = (tonumber(m.x) or 0) - last_end.x
-            local dy = (tonumber(m.y) or 0) - last_end.y
-            if dx * dx + dy * dy <= 4096 then return end
-          end
+        elseif m.is_bit == true then
+          return
         end
         local w = turn_worm()
         if not w or worm_dead(w) then return end
@@ -1074,7 +1068,6 @@ function M.owner_ride(opts)
       wa.on.turn_cleanup(function()
         if ride then end_ride(ride.last_safe_x, ride.last_safe_y, true) end
         saw_missiles = {}
-        last_end = nil
       end)
     end
     if wa.on.death then

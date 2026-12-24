@@ -81,7 +81,7 @@ export const StockSpriteInput: React.FC<{
   const decoded = decodeRecordId(Number(raw));
   const resolved = resolveStockSprite(raw === '' ? undefined : raw);
   const list = options ?? STOCK_SPRITE_OPTIONS;
-  const tooltip = [desc, code ? `Field: ${code}` : undefined].filter(Boolean).join('\n') || undefined;
+  const tooltip = [desc, code ? __t('Field: {code}', { code }) : undefined].filter(Boolean).join('\n') || undefined;
 
   const handle = (text: string) => {
     if (!numeric) {
@@ -133,7 +133,10 @@ export const StockSpriteInput: React.FC<{
       </datalist>
       {decoded.flagged && (
         <p className="text-[10px] text-amber-700 dark:text-amber-300">
-          0x{Number(raw).toString(16).toUpperCase()} is 0x10000 + {decoded.id} (id {decoded.id}).
+          {__t('0x{hex} is 0x10000 + {id} (id {id}).', {
+            hex: Number(raw).toString(16).toUpperCase(),
+            id: decoded.id,
+          })}
         </p>
       )}
       {raw !== '' && resolved === null ? (
@@ -147,7 +150,7 @@ export const StockSpriteInput: React.FC<{
           <p className="text-[10px] text-stone-500 dark:text-stone-400">
             →{' '}
             {typeof resolved === 'number'
-              ? `${stockSpriteName(resolved) ?? 'unknown'} (#${resolved})`
+              ? `${stockSpriteName(resolved) ?? __t('unknown')} (#${resolved})`
               : `${resolved} (#${stockSpriteId(resolved) ?? '?'})`}
           </p>
         )

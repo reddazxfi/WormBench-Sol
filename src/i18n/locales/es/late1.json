@@ -89,7 +89,7 @@
   "The flight builder is off, or it owns no cluster-bit art, so nothing can tell a frag from the round: this choice draws no ribbon. Choose Main Round or Every Part.": "El constructor de vuelo está desactivado o no controla arte de fragmentos de racimo, así que nada distingue un fragmento del proyectil principal: esta opción no dibuja estela. Elige Proyectil principal o Cada parte.",
   "This weapon doesn't burst into clusters, so there is nothing to trail and this choice draws no ribbon. Choose Main Round or Every Part.": "Esta arma no estalla en racimos, así que no hay fragmentos que seguir y esta opción no dibuja estela. Elige Proyectil principal o Cada parte.",
   "Beam Impact Explosion": "Explosión de impacto del rayo",
-  "Explosion Burst": "Explosión personalizada",
+  "Explosion Burst": "Estallido",
   "Enable Impact Explosion": "Activar explosión de impacto",
   "Replace WAV": "Reemplazar WAV",
   "Upload WAV": "Subir WAV",

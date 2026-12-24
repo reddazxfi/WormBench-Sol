@@ -75,11 +75,13 @@ function M.clip_pose(clip, t)
   local first, last = keys[1], keys[#keys]
   if t <= first.t then
     return { angle = first.angle or 0, dx = first.dx or 0, dy = first.dy or 0,
-      scale = first.scale or 1, frame = first.frame, alpha = first.alpha or 1 }
+      scale = first.scale or 1, frame = first.frame, alpha = first.alpha or 1,
+      mirror = first.mirror == true }
   end
   if t >= last.t then
     return { angle = last.angle or 0, dx = last.dx or 0, dy = last.dy or 0,
-      scale = last.scale or 1, frame = last.frame, alpha = last.alpha or 1 }
+      scale = last.scale or 1, frame = last.frame, alpha = last.alpha or 1,
+      mirror = last.mirror == true }
   end
   local i = 1
   while i < #keys and keys[i + 1].t <= t do i = i + 1 end
@@ -101,6 +103,7 @@ function M.clip_pose(clip, t)
     -- previous value for the segment, then land on this key's. A snap-back (the
     -- art returning to the worm after a cut) must not fade on the way.
     alpha = b.fade == false and a_alpha or clip_lerp(a_alpha, b_alpha, f),
+    mirror = ((raw >= 1) and b.mirror or a.mirror) == true,
   }
 end
 

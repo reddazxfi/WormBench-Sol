@@ -200,9 +200,9 @@ export function drawPxExplosionBurst(
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, alpha);
-    for (let i = 0; i < points.length; i += 1) {
+    for (let i = 0; i < points.length - 1; i += 1) {
       const a = points[i];
-      const next = points[(i + 1) % points.length];
+      const next = points[i + 1];
       const dx = next.x - a.x;
       const dy = next.y - a.y;
       const length = Math.hypot(dx, dy);
@@ -219,8 +219,8 @@ export function drawPxExplosionBurst(
     ctx.restore();
   };
 
-  // Smoke lives under the ring, as the SDK draws it first.
-  if (config.smoke && age <= live) {
+  // Smoke lives under the ring, as the SDK draws it first, and outlives `live` until `particle.life`.
+  if (config.smoke) {
     const particles = smokeParticles(seed, color.r, color.g, color.b);
     const drag = 0.1;
     const cloud = getTinted('cloud');
@@ -234,7 +234,7 @@ export function drawPxExplosionBurst(
       const size = Math.max(2, particle.size * scale);
       if (cloud) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * 0.55;
+        ctx.globalAlpha = alpha;
         ctx.drawImage(cloud, px - size / 2, py - size / 2, size, size);
       } else {
         const gradient = ctx.createRadialGradient(px, py, 1, px, py, size / 2);
@@ -261,7 +261,7 @@ export function drawPxExplosionBurst(
     if (isStar && segments < starPts * 4) segments = Math.min(255, starPts * 4);
     const epoch = rebuffered ? rebufferAt + Math.floor((age - rebufferAt) / 3) : Math.floor(age / 3);
     const noiseValues: number[] = [];
-    for (let i = 0; i <= segments; i += 1) {
+    for (let i = 0; i < segments; i += 1) {
       noiseValues.push(randRange(seed, epoch, i, -1, 1));
     }
 
@@ -270,7 +270,7 @@ export function drawPxExplosionBurst(
       const rRot = lens ? -rot : rot;
       for (let i = 0; i <= segments; i += 1) {
         const angle = (i / segments) * Math.PI * 2;
-        const jitter = (noiseValues[i % noiseValues.length] ?? 0) * currentRadius * 0.08 * noise;
+        const jitter = (noiseValues[i % segments] ?? 0) * currentRadius * 0.08 * noise;
         const starMul = isStar ? 1 + 0.38 * Math.cos(angle * starPts) : 1;
         const rx = lens
           ? isStar
@@ -304,7 +304,7 @@ export function drawPxExplosionBurst(
             : getTinted('glow');
 
       const thickness = Math.max(0.5, config.thickness);
-      const core = config.core && config.core > 0 ? Math.max(2.5, config.core) : 0;
+      const core = config.core && config.core > 0 ? config.core : 0;
       const half = core > 0 ? Math.max(core * env, 1.25) : Math.max(0.9 * thickness * env, 1.8);
       const lensHalf = core > 0 ? Math.max(core * env, 1.25) : Math.max(thickness * env, 1.4);
       const ringPoints = ring(false);
@@ -329,7 +329,8 @@ export function drawPxExplosionBurst(
     if (glowCfg && glowCfg.shape !== 'none') {
       const glowKey: PxExplosionSheetKey = glowCfg.shape === 'orb' ? 'orb' : 'star';
       const rawGlow = sheets[glowKey];
-      const glowColor = glowCfg.color && glowCfg.color.trim() ? glowCfg.color.trim() : activeHex;
+      const glowColor =
+        !config.rainbow && glowCfg.color && glowCfg.color.trim() ? glowCfg.color.trim() : activeHex;
       const tintedGlow = getTinted(glowKey, glowColor);
       if (tintedGlow && rawGlow && rawGlow.complete && rawGlow.naturalWidth > 0) {
         const glowScale = Math.max(0.1, glowCfg.scale ?? 2.1);

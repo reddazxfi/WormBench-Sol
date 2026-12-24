@@ -855,16 +855,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
   const tabWhisper = (id: RecordTabId): string | null => {
     if (id === 'airstrike' && project.airstrike?.enabled) {
-      return 'on';
+      return __t('on');
     }
     if (id === 'action' && project.action && project.action !== 'none') {
-      return project.action;
+      return __t(project.action);
     }
     if (id === 'burst' && project.burst && project.burst !== 'nothing') {
-      return project.burst;
+      return __t(project.burst);
     }
     if (id === 'callbacks' && project.enableCustomLua) {
-      return 'on';
+      return __t('on');
     }
     return null;
   };
@@ -1110,7 +1110,23 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <option value="2">{__t("Missiles")}</option>
                   </select>
                 </div>
-                {numField('strike.plane', 'Plane Sprite ID', 86, 'Stock sprite ID or name of the aircraft (default 86).')}
+                <StockSpriteInput
+                  id="strike-plane"
+                  label={__t("Plane Sprite ID")}
+                  code="strike.plane"
+                  numeric
+                  placeholder="86"
+                  value={field('strike.plane', 86)}
+                  onChange={(v) => {
+                    if (v === '') {
+                      updateOverride('strike.plane', undefined);
+                      return;
+                    }
+                    const n = Number(v);
+                    if (Number.isFinite(n)) updateOverride('strike.plane', n);
+                  }}
+                  desc={__t("Stock sprite ID or name of the aircraft (default 86).")}
+                />
                 {numField('strike.spacing', 'Drop Spacing', 0, 'Distance between consecutive dropped munitions.')}
                 {numField('strike.munition_speed', 'Drop Forward Speed', 0, 'Horizontal speed multiplier inherited from the aircraft.', { step: 0.01 })}
                 {numField('strike.plane_sound', 'Plane Sound ID', 0, 'Native sound ID played for the flyover aircraft.')}
@@ -1857,37 +1873,47 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <TooltipLabel label={__t("Dive Sprite")} code="missile.dig.dive_sprite" desc={__t("Stock sprite ID shown while diving into terrain.")} />
-                    <NumberInput
-                      value={project.digConfig.dive_sprite}
-                      onChange={(e) =>
-                        onChange({ digConfig: { ...project.digConfig, dive_sprite: Number(e.target.value) } })
+                  <StockSpriteInput
+                    id="dig-dive-sprite"
+                    label={__t("Dive Sprite")}
+                    code="missile.dig.dive_sprite"
+                    numeric
+                    placeholder="0"
+                    value={project.digConfig.dive_sprite}
+                    onChange={(v) => {
+                      if (v === '') {
+                        onChange({ digConfig: { ...project.digConfig, dive_sprite: 0 } });
+                        return;
                       }
-                      className={inputClass}
-                    />
-                  </div>
+                      const n = Number(v);
+                      if (Number.isFinite(n)) {
+                        onChange({ digConfig: { ...project.digConfig, dive_sprite: n } });
+                      }
+                    }}
+                    desc={__t("Stock sprite ID shown while diving into terrain.")}
+                  />
 
                   {([1, 2, 3] as const).map((n) => (
-                    <div key={n}>
-                      <TooltipLabel
-                        label={__t("Digging Frame {n}", { n })}
-                        code={`missile.dig.sprite_${n}`}
-                        desc={__t("Native digging sprite frame {n}.", { n })}
-                      />
-                      <NumberInput
-                        value={project.digConfig[`sprite_${n}` as 'sprite_1' | 'sprite_2' | 'sprite_3']}
-                        onChange={(e) =>
-                          onChange({
-                            digConfig: {
-                              ...project.digConfig,
-                              [`sprite_${n}`]: Number(e.target.value),
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
+                    <StockSpriteInput
+                      key={n}
+                      id={`dig-sprite-${n}`}
+                      label={__t("Digging Frame {n}", { n })}
+                      code={`missile.dig.sprite_${n}`}
+                      numeric
+                      placeholder="0"
+                      value={project.digConfig[`sprite_${n}` as 'sprite_1' | 'sprite_2' | 'sprite_3']}
+                      onChange={(v) => {
+                        const val = v === '' ? 0 : Number(v);
+                        if (!Number.isFinite(val)) return;
+                        onChange({
+                          digConfig: {
+                            ...project.digConfig,
+                            [`sprite_${n}`]: val,
+                          },
+                        });
+                      }}
+                      desc={__t("Native digging sprite frame {n}.", { n })}
+                    />
                   ))}
                 </div>
               </div>
@@ -2171,46 +2197,26 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                             </div>
 
                             {!bitBuilderOwnsBits && (
-                              <>
-                                <div>
-                                  <TooltipLabel
-                                    label={__t("Bit Sprite")}
-                                    code="clusters.bit.sprite"
-                                    desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
-                                  />
-                                  <input
-                                    type="text"
-                                    value={clustlet.sprite}
-                                    onChange={(e) => updateClustlet({ sprite: e.target.value })}
-                                    placeholder={'clustlet / 54'}
-                                    className={inputClass}
-                                  />
-                                </div>
-                              </>
+                              <StockSpriteInput
+                                id="cluster-bit-sprite"
+                                label={__t("Bit Sprite")}
+                                code="clusters.bit.sprite"
+                                placeholder="clustlet / 54"
+                                value={clustlet.sprite}
+                                onChange={(v) => updateClustlet({ sprite: v })}
+                                desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
+                              />
                             )}
 
-                            <div>
-                              <TooltipLabel
-                                label={__t("Bit Smoke Trail")}
-                                code="clusters.bit.trail.sprite"
-                                desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
-                              />
-                              <select
-                                value={clustlet.trail}
-                                onChange={(e) => updateClustlet({ trail: e.target.value })}
-                                className={selectClass}
-                              >
-                                <option value="">{__t("None")}</option>
-                                <option value="smklt25">{__t("Light Smoke")}</option>
-                                <option value="smklt50">{__t("Medium Smoke")}</option>
-                                <option value="smklt75">{__t("Dense Smoke")}</option>
-                                <option value="smklt100">{__t("Heavy Smoke")}</option>
-                                <option value="skdsmoke">{__t("Skid Smoke")}</option>
-                                {!['', 'smklt25', 'smklt50', 'smklt75', 'smklt100', 'skdsmoke'].includes(clustlet.trail) && (
-                                  <option value={clustlet.trail}>{clustlet.trail}</option>
-                                )}
-                              </select>
-                            </div>
+                            <StockSpriteInput
+                              id="cluster-bit-trail-sprite"
+                              label={__t("Bit Smoke Trail")}
+                              code="clusters.bit.trail.sprite"
+                              placeholder="smklt25"
+                              value={clustlet.trail}
+                              onChange={(v) => updateClustlet({ trail: v })}
+                              desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
+                            />
 
                             {!bitBuilderOwnsBits &&
                               bitAnimField('animation', 'Bit Animation Mode', 'clusters.bit.animation', 0)}
@@ -2458,9 +2464,33 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         </div>
                         {bitNum('homing_arm_ms', 'Arming Delay', 'clusters.bit.homing.arm', 1000, 'Milliseconds before homing steering begins.', { min: 0, step: 250, unit: 'ms' })}
                         {bitNum('homing_time_ms', 'Guidance Duration', 'clusters.bit.homing.time', 8000, 'How long homing steering lasts.', { min: 0, step: 500, unit: 'ms' })}
-                        {bitNum('homing_sprite', 'Homing Sprite ID', 'clusters.bit.homing.sprite', 0, 'Native stock sprite ID shown while homing.')}
+                        <StockSpriteInput
+                          id="cluster-bit-homing-sprite"
+                          label={__t("Homing Sprite ID")}
+                          code="clusters.bit.homing.sprite"
+                          numeric
+                          placeholder="0"
+                          value={clustlet.homing_sprite ?? 0}
+                          onChange={(v) => {
+                            const val = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(val)) updateClustlet({ homing_sprite: val });
+                          }}
+                          desc={__t("Native stock sprite ID shown while homing.")}
+                        />
                         {bitAnimField('homing_animation', 'Homing Animation Mode', 'clusters.bit.homing.animation', 0)}
-                        {bitNum('homing_trail_sprite', 'Homing Trail ID', 'clusters.bit.homing.trail.sprite', 0, 'Native stock trail sprite ID while homing.')}
+                        <StockSpriteInput
+                          id="cluster-bit-homing-trail-sprite"
+                          label={__t("Homing Trail ID")}
+                          code="clusters.bit.homing.trail.sprite"
+                          numeric
+                          placeholder="0"
+                          value={clustlet.homing_trail_sprite ?? 0}
+                          onChange={(v) => {
+                            const val = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(val)) updateClustlet({ homing_trail_sprite: val });
+                          }}
+                          desc={__t("Native stock trail sprite ID while homing.")}
+                        />
                         {bitNum('homing_trail_power', 'Homing Trail Density', 'clusters.bit.homing.trail.power', 0, 'Particle trail density while homing.')}
                         {bitNum('homing_trail_speed', 'Homing Trail Speed', 'clusters.bit.homing.trail.speed', 0, 'Particle ejection speed while homing.')}
                         {bitNum('homing_trail_bubbles', 'Homing Bubbles / sec', 'clusters.bit.homing.trail.bubbles_per_second', 0, 'Underwater bubble rate while homing.')}
@@ -2554,10 +2584,31 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
                       <SubSectionTitle title={__t("Bit Digging Settings")} code="clusters.bit.dig" />
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                        {bitDigNum('dive_sprite', 'Dive Sprite', 'clusters.bit.dig.dive_sprite', 'Stock sprite ID shown while diving into terrain.')}
-                        {bitDigNum('sprite_1', 'Digging Frame 1', 'clusters.bit.dig.sprite_1', 'Native digging sprite frame 1.')}
-                        {bitDigNum('sprite_2', 'Digging Frame 2', 'clusters.bit.dig.sprite_2', 'Native digging sprite frame 2.')}
-                        {bitDigNum('sprite_3', 'Digging Frame 3', 'clusters.bit.dig.sprite_3', 'Native digging sprite frame 3.')}
+                        {([
+                          { key: 'dive_sprite', label: 'Dive Sprite', code: 'clusters.bit.dig.dive_sprite', desc: 'Stock sprite ID shown while diving into terrain.' },
+                          { key: 'sprite_1', label: 'Digging Frame 1', code: 'clusters.bit.dig.sprite_1', desc: 'Native digging sprite frame 1.' },
+                          { key: 'sprite_2', label: 'Digging Frame 2', code: 'clusters.bit.dig.sprite_2', desc: 'Native digging sprite frame 2.' },
+                          { key: 'sprite_3', label: 'Digging Frame 3', code: 'clusters.bit.dig.sprite_3', desc: 'Native digging sprite frame 3.' },
+                        ] as const).map((item) => {
+                          const d = clustlet.dig ?? DEFAULT_BIT_DIG;
+                          return (
+                            <StockSpriteInput
+                              key={item.key}
+                              id={`cluster-bit-dig-${item.key}`}
+                              label={__t(item.label)}
+                              code={item.code}
+                              numeric
+                              placeholder="0"
+                              value={d[item.key] ?? 0}
+                              onChange={(v) => {
+                                const val = v === '' ? 0 : Number(v);
+                                if (!Number.isFinite(val)) return;
+                                updateClustlet({ dig: { ...d, [item.key]: val } });
+                              }}
+                              desc={__t(item.desc)}
+                            />
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -2783,21 +2834,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <TooltipLabel
+                            <StockSpriteInput
+                              id="missile-sprite-raw"
                               label={__t("Raw Sprite Name or ID")}
                               code="missile.sprite"
-                              desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
-                            />
-                            <input
-                              type="text"
                               placeholder={__t("0 or bazooka")}
                               value={
                                 project.recordOverrides['missile.sprite'] !== undefined
                                   ? String(project.recordOverrides['missile.sprite'])
                                   : ''
                               }
-                              onChange={(e) => {
-                                const val = e.target.value.trim();
+                              onChange={(rawVal) => {
+                                const val = rawVal.trim();
                                 if (val === '') {
                                   updateOverride('missile.sprite', undefined);
                                 } else if (!isNaN(Number(val))) {
@@ -2806,16 +2854,17 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                                   updateOverride('missile.sprite', val);
                                 }
                               }}
-                              className={inputClass}
+                              desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
                             />
-                            <StockSpriteThumb
-                              value={
-                                project.recordOverrides['missile.sprite'] ??
-                                (project.missileSprite?.enabled && project.missileSprite?.hideStock
-                                  ? 0
-                                  : field('missile.sprite', project.body.sprite))
-                              }
-                            />
+                            {project.recordOverrides['missile.sprite'] === undefined && (
+                              <StockSpriteThumb
+                                value={
+                                  project.missileSprite?.enabled && project.missileSprite?.hideStock
+                                    ? 0
+                                    : field('missile.sprite', project.body.sprite)
+                                }
+                              />
+                            )}
                           </div>
                           {animField('missile.animation', 'Flight Animation', 0)}
                         </div>

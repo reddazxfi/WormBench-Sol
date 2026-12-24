@@ -60,7 +60,7 @@ export type WorkbenchWindowAction =
   | { type: 'PRUNE'; validIds: Set<WorkbenchWindowId> }
   | { type: 'SET_SUB_TAB'; id: WorkbenchWindowId; subTab: string };
 
-/** Derived pin-dock visibility — eliminates manual `pinDockOpen` desyncs on prune/close. */
+/** Derived pin-dock visibility, eliminates manual `pinDockOpen` desyncs on prune/close. */
 export function isPinDockOpen(state: WorkbenchWindowState): boolean {
   const hasPinned = state.windows.some((w) => w.pinned);
   return hasPinned ? !state.pinDockUserCollapsed : state.pinDockForceOpen;

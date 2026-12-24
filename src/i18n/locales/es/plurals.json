@@ -43,17 +43,9 @@
     "biblioteca",
     "bibliotecas"
   ],
-  "asset": [
-    "recurso",
-    "recursos"
-  ],
   "menuHeading": [
     "encabezado de menú",
     "encabezados de menú"
-  ],
-  "item": [
-    "elemento",
-    "elementos"
   ],
   "frame": [
     "fotograma",
@@ -74,14 +66,6 @@
   "declaration": [
     "declaración",
     "declaraciones"
-  ],
-  "sheet": [
-    "hoja",
-    "hojas"
-  ],
-  "sound": [
-    "sonido",
-    "sonidos"
   ],
   "boxTest": [
     "prueba de caja",

@@ -78,7 +78,7 @@ export function rebaseToDonor(project: WeaponProject, donorSlot: string): Weapon
     // A donor the table does not know: keep every value and let the generator
     // treat it as "no baseline" (it writes the whole record rather than
     // silently inheriting a donor nobody can diff against).
-    return { ...project, based_on: donorSlot, canister: undefined };
+    return { ...project, based_on: donorSlot, donorBaseline: undefined, canister: undefined };
   }
 
   const old: WepBaseline | undefined = project.donorBaseline;
@@ -89,15 +89,22 @@ export function rebaseToDonor(project: WeaponProject, donorSlot: string): Weapon
 
   // The Armageddon donor is the formal route: picking it sets special subtype 24
   // (the engine reads the meteor body only for 24) and switches the fire family
-  // to special, so the meteor panel and the subtype never disagree.
+  // to special, so the meteor panel and the subtype never disagree. Leaving it
+  // restores the destination donor's fire family.
   const armageddon = donorId === 'armageddon';
+  const leavingArmageddon =
+    !armageddon && project.specialSubtype === ARMAGEDDON_SUBTYPE && project.fireType === 'special';
 
   return {
     ...project,
     based_on: donorSlot,
     donorBaseline: next,
     canister: undefined,
-    fireType: armageddon ? 'special' : project.fireType,
+    fireType: armageddon
+      ? 'special'
+      : leavingArmageddon && donor.fireType
+        ? donor.fireType
+        : project.fireType,
     body: { ...body, clustlet },
     action: rebaseValue(next.action, project.action, old?.action),
     burst: rebaseValue(next.burst, project.burst, old?.burst),

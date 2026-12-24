@@ -20,7 +20,6 @@
   "Herding": "Rebanho (Herd)",
   "Places 1 to 5 bodies from one use. The herd keys pick the count and the HUD shows it.": "Coloca de 1 a 5 corpos em um único uso. As teclas de quantidade definem o número e o HUD exibe.",
   "Places 1 to 5 mines from one use. The herd keys pick the count and the HUD shows it.": "Coloca de 1 a 5 minas em um único uso. As teclas de quantidade definem o número e o HUD exibe.",
-  "FX Libraries": "Bibliotecas FX",
   "Subtype selector for special weapons and utilities. On a placed or thrown record the same byte is the herding flag, so use Herd instead.": "Seletor de subtipo para armas especiais e utilitários. Em um registro colocado ou lançado o mesmo byte indica grupo múltiplo, então use Herd.",
   "Places several bodies from one use. The player picks 1 to 5 with the herd keys and the herd size shows on the HUD.": "Coloca vários corpos em um uso. O jogador escolhe de 1 a 5 com as teclas de grupo e o HUD mostra a quantidade.",
   "Draw Scale": "Escala de desenho",

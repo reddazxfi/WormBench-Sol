@@ -20,7 +20,6 @@
   "Herding": "Стая (Herd)",
   "Places 1 to 5 bodies from one use. The herd keys pick the count and the HUD shows it.": "Размещает от 1 до 5 тел за одно применение. Клавиши выбора задают количество и показывают его на HUD.",
   "Places 1 to 5 mines from one use. The herd keys pick the count and the HUD shows it.": "Размещает от 1 до 5 мин за одно применение. Клавиши выбора задают количество и показывают его на HUD.",
-  "FX Libraries": "Библиотеки FX",
   "Subtype selector for special weapons and utilities. On a placed or thrown record the same byte is the herding flag, so use Herd instead.": "Выбор подтипа для особого оружия и утилит. В размещаемой или метательной записи этот байт задаёт режим стаи, используйте Herd.",
   "Places several bodies from one use. The player picks 1 to 5 with the herd keys and the herd size shows on the HUD.": "Размещает несколько тел за раз. Игрок выбирает от 1 до 5 клавишами, а количество отображается на HUD.",
   "Draw Scale": "Масштаб отрисовки",

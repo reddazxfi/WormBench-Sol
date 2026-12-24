@@ -149,7 +149,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
       rawOffsets: {},
       projectState: {},
       summary: [],
-      error: 'File is too small to be a valid .wep binary (requires at least 468 bytes).',
+      error: __t('File is too small to be a valid .wep binary (requires at least 468 bytes).'),
     };
   }
 

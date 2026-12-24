@@ -117,9 +117,11 @@ The `src-tauri/` project is included, so desktop installers can be built locally
 
 | Key | Action |
 |---|---|
-| `1` | Switch to **Weapon Record** |
-| `2` | Switch to **Hold & Sprite Builder** |
-| `3` | Switch to **Bundle Code Preview** |
+| `Space` | Fire weapon preview |
+| `P` | Play / Pause 50 Hz preview |
+| `Ctrl+K` | Quick-Find any tool, sub-tab, or setting |
+| `1`-`6` | Toggle workbench tool windows |
+| `Esc` | Close the topmost floating window or modal |
 
 ## Mod Layout Output
 When clicking **Export Mod (.zip)**, the archive contains:
@@ -141,7 +143,7 @@ Drop the extracted folder into `WormBench/Mods/` next to `wf-lib/` and launch Wo
 ### Credits
 
 - **WormBench modding engine:** [Eule](https://github.com/EdLud)
-- **Original Project XSprite Builder:** PyroMan - Thoroughly extended by me
+- **Original Project X Sprite Builder:** PyroMan - Thoroughly extended by me
 - **Terrain Stamp idea (Project X):** Zed
 - **WormBench Sol Weapon Studio:** all other features, previews, SDK extensions and ideas by the project author
 

@@ -73,7 +73,7 @@ const AngleConePreview: React.FC<{ fromDeg: number; toDeg: number }> = ({ fromDe
 
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-stone-200 bg-stone-50/80 p-2 dark:border-stone-700/70 dark:bg-stone-950/40">
-      <svg viewBox="0 0 220 98" className="h-24 w-full max-w-[220px]" aria-label="Launch angle cone preview">
+      <svg viewBox="0 0 220 98" className="h-24 w-full max-w-[220px]" aria-label={__t('Launch angle cone preview')}>
         <line x1={cx - 88} y1={cy} x2={cx + 88} y2={cy} stroke="currentColor" strokeOpacity={0.2} strokeWidth={1} />
         <line
           x1={cx}
@@ -92,7 +92,7 @@ const AngleConePreview: React.FC<{ fromDeg: number; toDeg: number }> = ({ fromDe
         )}
         <circle cx={cx} cy={cy} r={3} fill="#f97316" />
         <text x={cx} y={96} textAnchor="middle" className="fill-stone-500 text-[9px] font-mono">
-          0° (down) | {lo}° to {hi}°
+          {__t('0° (down) | {lo}° to {hi}°', { lo, hi })}
         </text>
       </svg>
     </div>

@@ -164,6 +164,28 @@ export function retargetWeaponArt(
     customSprites[key] = asset ? { ...asset, path: move(asset.path) ?? asset.path } : asset;
   }
 
+  const actorBase = project.actorBase?.art?.states
+    ? {
+        ...project.actorBase,
+        art: {
+          ...project.actorBase.art,
+          states: Object.fromEntries(
+            Object.entries(project.actorBase.art.states).map(([key, spec]) => [
+              key,
+              spec ? { ...spec, sprite: move(spec.sprite) ?? spec.sprite } : spec,
+            ]),
+          ),
+        },
+      }
+    : project.actorBase;
+
+  const fireSequence = project.fireSequence?.actorSprite
+    ? {
+        ...project.fireSequence,
+        actorSprite: move(project.fireSequence.actorSprite) ?? project.fireSequence.actorSprite,
+      }
+    : project.fireSequence;
+
   const carriedArt = project.carriedLua?.art;
   const carriedLua = project.carriedLua
     ? {
@@ -197,7 +219,16 @@ export function retargetWeaponArt(
       }
     : project.carriedLua;
 
-  return { ...project, hold, missileSprite, muzzleFlash, customSprites, carriedLua };
+  return {
+    ...project,
+    hold,
+    missileSprite,
+    muzzleFlash,
+    customSprites,
+    actorBase,
+    fireSequence,
+    carriedLua,
+  };
 }
 
 /**

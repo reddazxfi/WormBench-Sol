@@ -43,17 +43,9 @@
     "biblioteca",
     "bibliotecas"
   ],
-  "asset": [
-    "recurso",
-    "recursos"
-  ],
   "menuHeading": [
     "cabeçalho de menu",
     "cabeçalhos de menu"
-  ],
-  "item": [
-    "item",
-    "itens"
   ],
   "frame": [
     "quadro",
@@ -74,14 +66,6 @@
   "declaration": [
     "declaração",
     "declarações"
-  ],
-  "sheet": [
-    "folha",
-    "folhas"
-  ],
-  "sound": [
-    "som",
-    "sons"
   ],
   "boxTest": [
     "teste de caixa",

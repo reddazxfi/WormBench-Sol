@@ -292,7 +292,7 @@ function createSim(cfg: EmitterConfig, flies: boolean, seed: number, noAim: bool
       Math.round(lo + (hi - lo) * rand01(seed, i)) + (i - 1) * cos.preset.bolts.stagger;
   }
   const ringSegments = Math.max(8, Math.round(cfg.ring.segments));
-  for (let i = 0; i <= ringSegments; i += 1) sim.ringNoise[i] = rand01(seed, i + 500) * 2 - 1;
+  for (let i = 0; i < ringSegments; i += 1) sim.ringNoise[i] = rand01(seed, i + 500) * 2 - 1;
   // A projectile-exclusive / round emitter never aims: it starts on the round the trigger fired.
   if (flies && noAim) {
     sim.aim = AIM_START + AIM_SWEEP;
@@ -349,6 +349,14 @@ function stepSim(sim: Sim, cfg: EmitterConfig, seed: number, flies: boolean, noA
     }
   } else if (sim.dead) {
     sim.shed += 1;
+  }
+
+  if (sim.t % 2 === 0) {
+    const ringSegments = Math.max(8, Math.round(cfg.ring.segments));
+    sim.ringNoise.length = ringSegments;
+    for (let i = 0; i < ringSegments; i += 1) {
+      sim.ringNoise[i] = rand01(seed + sim.t, i + 500) * 2 - 1;
+    }
   }
 
   const spark = cos.preset.spark;
@@ -848,7 +856,7 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
           const points: RibbonPoint[] = [];
           const n = bolt.segments;
           const dome = width * 0.5;
-          for (let i = 1; i <= n; i += 1) {
+          for (let i = 1; i <= n + 1; i += 1) {
             const t = ((i - 1) / n) * bolt.progress;
             const p = boltPoint(bolt, t);
             const ahead = boltPoint(bolt, t + 0.02);
@@ -902,10 +910,16 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
       const colour = hexOf(ringRgb.r, ringRgb.g, ringRgb.b);
       const ringIsStar = ring.shape === 'star';
       const ringStarPts = Math.max(3, Math.min(12, Math.round(ring.starPoints ?? 5)));
-      const build = (radiusScale: number, styleWidth: (w: number) => number, tintColour: string) => {
+      const build = (
+        radiusScale: number,
+        styleWidth: (w: number) => number,
+        tintColour: string,
+        noiseScale = 1,
+      ) => {
         const points: RibbonPoint[] = [];
         for (let i = 0; i <= segments; i += 1) {
-          const j = (state.ringNoise[i % Math.max(1, state.ringNoise.length)] ?? 0) * ring.noise;
+          const j =
+            (state.ringNoise[i % Math.max(1, state.ringNoise.length)] ?? 0) * ring.noise * noiseScale;
           const a = i * ((Math.PI * 2) / segments);
           const starMul = ringIsStar ? 1 + 0.34 * Math.cos(a * ringStarPts) : 1;
           const ux = Math.cos(a) * ex * starMul;
@@ -926,14 +940,14 @@ export function EmitterPreview({ config, roundOk }: EmitterPreviewProps) {
         }
         return points;
       };
+      const flare = hexOf(ringRgb.r * 0.72, ringRgb.g * 0.72, ringRgb.b * 0.72);
       if (!ring.thin) {
         // PX's flare under the core: 0.85 of the radius in the dimmed colour.
-        const flare = hexOf(ringRgb.r * 0.72, ringRgb.g * 0.72, ringRgb.b * 0.72);
-        ribbon(build(0.85, (f) => f * widths.coreW, flare), 'beam', true);
+        ribbon(build(0.85, (f) => f * widths.coreW, flare, 0.5), 'beam', false);
       }
-      ribbon(build(1, (f) => f * widths.coreW, colour), 'beam', true);
+      ribbon(build(1, (f) => f * widths.coreW, colour, 1), 'beam', false);
       if (widths.glowW > 0 && !ring.thin) {
-        ribbon(build(1, (f) => f * widths.glowW, colour), 'glow', true);
+        ribbon(build(1, (f) => f * widths.glowW, flare, 1), 'glow', false);
       }
     }
 

@@ -10,6 +10,7 @@ import {
 import type { FlightRoleArt, MissileAnimType } from '../types/weapon';
 import { t as __t , Rich } from '../i18n';
 import { MAX_SHEET_FRAMES } from '../utils/sheetFrames';
+import { SheetFrameWarning } from './SheetFrameWarning';
 
 const ANIM_OPTIONS: { id: MissileAnimType; label: string }[] = [
   { id: 'track', label: 'Track trajectory' },
@@ -196,6 +197,10 @@ export const FlightRoleEditor: React.FC<FlightRoleEditorProps> = ({
               {!role.sheetFile && <span className="text-stone-400">{__t("(default art)")}</span>}
             </div>
           </div>
+
+          {role.sheetPreview && !/\.gif$/i.test(role.sheetFile?.name || '') && (
+            <SheetFrameWarning preview={role.sheetPreview} frames={role.frames} />
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="space-y-1">

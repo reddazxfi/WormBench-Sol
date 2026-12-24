@@ -851,17 +851,21 @@ export function validateBundle(
     for (const slot of w.armageddon.payloads ?? []) {
       if (slot.source !== 'bundle') continue;
       if (!slot.weaponId) {
-        problems.push(`${w.id}: Armageddon bundle payload has no weapon selected`);
+        problems.push(__t('{id}: Armageddon bundle payload has no weapon selected', { id: w.id }));
         continue;
       }
       if (slot.weaponId === w.id) {
-        problems.push(`${w.id}: Armageddon bundle payload cannot reference itself`);
+        problems.push(__t('{id}: Armageddon bundle payload cannot reference itself', { id: w.id }));
         continue;
       }
       const cls = classifyArmageddonSlot(slot, siblings);
       if (cls.kind === 'unsupported') {
         problems.push(
-          `${w.id}: Armageddon payload "${slot.weaponId}" is ${cls.label.toLowerCase()}`,
+          __t('{id}: Armageddon payload "{weaponId}" is {reason}', {
+            id: w.id,
+            weaponId: slot.weaponId,
+            reason: __t(cls.label).toLowerCase(),
+          }),
         );
       }
     }

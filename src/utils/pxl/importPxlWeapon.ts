@@ -18,6 +18,7 @@ import type {
   PxlWeapon,
 } from '../../types/pxl';
 import { DEFAULT_ID_NAMESPACE, slugId } from '../weaponId';
+import { t as __t } from '../../i18n';
 import { parseWepBinary } from '../wepParser';
 import { holdFireModeForSubtype } from '../../data/fireSubtypes';
 import {
@@ -151,7 +152,7 @@ export function importPxlWeapon(
   if (!parsed.success) {
     return {
       success: false,
-      error: parsed.error || `Failed to decode ${weapon.name}`,
+      error: parsed.error || __t('Failed to decode {name}', { name: weapon.name }),
       summary: [],
       offeredSounds: [],
     };

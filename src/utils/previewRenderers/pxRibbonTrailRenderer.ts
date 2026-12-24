@@ -1,7 +1,6 @@
 import type { RibbonTrailConfig } from '../../types/weapon';
 import { assetUrl } from '../assetUrl';
 import { getCachedCanvas, normalizeTintHex, quantizeTintHex, setCachedCanvas, tintedSheet } from '../sheetTint';
-import { pxRainbowHex } from './pxExplosionRenderer';
 
 export const PX_TRAIL_SHEETS = {
   beam: assetUrl('assets/effects/beam.png'),
@@ -14,6 +13,17 @@ export const PX_TRAIL_SHEETS = {
 
 export type PxTrailSheetKey = keyof typeof PX_TRAIL_SHEETS;
 export type PxTrailSheets = Partial<Record<PxTrailSheetKey, HTMLImageElement | null | undefined>>;
+
+function trailRainbowHex(hue: number): string {
+  // Matches trail.lua hue_hex (48-bucket quantization for tint-cache reuse).
+  const bucket = Math.round((((hue % 1) + 1) % 1) * 48) / 48;
+  const rad = bucket * Math.PI * 2;
+  const ch = (offset: number) =>
+    Math.max(0, Math.min(255, Math.round(180 + 75 * Math.sin(rad + offset))))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch(0)}${ch(2.0943951)}${ch(4.1887902)}`;
+}
 
 function trailNoiseAt(idx: number): number {
   const h = (((idx % 256) + 1) * 1103515245 + 12345) % 2147483648;
@@ -41,7 +51,7 @@ export function drawPxRibbonTrail(
   if (rawPts.length < 2) return;
 
   const baseHex = config.rainbow
-    ? pxRainbowHex(tick * 2)
+    ? trailRainbowHex(tick * 0.012)
     : normalizeTintHex(config.color || '#ffffff');
 
   const getTinted = (key: PxTrailSheetKey, hex = baseHex): HTMLCanvasElement | undefined => {
@@ -105,7 +115,7 @@ export function drawPxRibbonTrail(
       const alpha = Math.min(1, f);
       const segW = Math.max(0.5, f * baseWidth);
       if (alpha <= 0.005 || len < 0.1 || segW <= 0) continue;
-      const segHex = config.rainbow ? pxRainbowHex(tick * 2 + f * 30) : baseHex;
+      const segHex = config.rainbow ? trailRainbowHex(tick * 0.012 + f * 0.35) : baseHex;
       const sheet = getTinted(sheetKey, segHex) ?? getTinted(fallbackKey, segHex);
       if (!sheet) continue;
       const cos = dx / len;

@@ -1,7 +1,7 @@
 {
   "Exclude Owner": "Excluir o portador",
   "Protect the firing worm from this custom blast (damage, knockback, and poison) while still harming enemy worms and objects. Requires Replace Game Blast mode.": "Protege a minhoca que atirou desta explosão personalizada (dano, repulsão e veneno) enquanto continua atingindo inimigos e objetos. Requer o modo Substituir explosão do jogo.",
-  "Owner Ride": "Montaria do portador",
+  "Owner Ride": "Montaria",
   "Have the firing worm ride the projectile or teleport on impact": "Faz a minhoca que atirou montar no projétil ou se teletransportar no impacto",
   "Owner Ride requires a primary projectile": "Montaria do portador requer um projétil principal",
   "Attach Owner Ride or Teleport to Power projectile weapons (excluding gas canisters and melee weapons).": "Anexe Montaria do portador ou Teleporte a armas de projétil com barra de força (exceto cilindros de gás e corpo a corpo).",

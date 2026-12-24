@@ -1116,6 +1116,8 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
       headPx = 0,
       uFrom = 0,
       uTo = 1,
+      minWidth = 0.5,
+      longFade = 0,
     ) => {
       if (points.length < 2 || passAlpha <= 0.01) return;
       ctx.save();
@@ -1135,9 +1137,11 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
           fadePx > 0
             ? smooth(Math.max(0, Math.min(1, Math.min(midD, headPx - midD) / fadePx)))
             : 1;
-        let w = Math.max(0.5, (wStart + (wEnd - wStart) * midFrac) * widthScale);
+        let w = (wStart + (wEnd - wStart) * midFrac) * widthScale;
         if (fadePx > 0) w *= 0.45 + 0.55 * k;
-        ctx.globalAlpha = Math.max(0, Math.min(1, passAlpha * (fadePx > 0 ? k : 1)));
+        w = Math.max(minWidth, w);
+        const alphaFade = longFade > 0 ? 1 - longFade * midFrac : 1;
+        ctx.globalAlpha = Math.max(0, Math.min(1, passAlpha * (fadePx > 0 ? k : 1) * alphaFade));
 
         if (sheet) {
           const span = Math.max(1, points.length - 1);
@@ -1254,10 +1258,40 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               });
             }
             if (pbCfg.glowWidth > 0) {
-              drawRibbonStrip(pts, pbCfg.glowWidth, glowEnd, wScale, glowTint, pbHex, pbAlpha * 0.55);
+              drawRibbonStrip(
+                pts,
+                pbCfg.glowWidth,
+                glowEnd,
+                wScale,
+                glowTint,
+                pbHex,
+                pbAlpha * 0.55,
+                0,
+                false,
+                0,
+                0,
+                1,
+                1,
+                0.35,
+              );
             }
             if (pbCfg.coreWidth > 0) {
-              drawRibbonStrip(pts, pbCfg.coreWidth, pbCfg.tipWidth, wScale, coreTint, pbHex, pbAlpha);
+              drawRibbonStrip(
+                pts,
+                pbCfg.coreWidth,
+                pbCfg.tipWidth,
+                wScale,
+                coreTint,
+                pbHex,
+                pbAlpha,
+                0,
+                false,
+                0,
+                0,
+                1,
+                0.5,
+                0.25,
+              );
               if (pbCfg.coreWidth * wScale >= 3) {
                 drawRibbonStrip(
                   pts,
@@ -1267,6 +1301,13 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
                   hotTint,
                   '#ffffff',
                   pbAlpha * 0.78,
+                  0,
+                  false,
+                  0,
+                  0,
+                  1,
+                  0.5,
+                  0.2,
                 );
               }
             }
@@ -1284,7 +1325,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         if (pbCfg.showOrb) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const sc = Math.max(0.25, pbCfg.orbScale);
+          const sc = Math.max(0.1, pbCfg.orbScale);
           const pulseScale = 0.85 + 0.15 * Math.sin(simState.bf * 0.65);
           const orbR = (4 + p * Math.min(20, Math.max(4, beam.coreWidth) * 0.35 + 6)) * pulseScale * sc;
           const orbHalo = getTinted(rawOrbImg, pbHex);
@@ -1309,8 +1350,16 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
           for (let i = 0; i < motes; i += 1) {
             const ang = (i / Math.max(1, motes)) * Math.PI * 2 + simState.bf * 0.28;
             const r = (1 - p) * 26 * sc + 3 * sc;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(ox + Math.cos(ang) * r - 1, oy + Math.sin(ang) * r - 1, 2.5 * sc, 2.5 * sc);
+            const mx = ox + Math.cos(ang) * r;
+            const my = oy + Math.sin(ang) * r;
+            if (orbHalo) {
+              const mSz = 9 * sc;
+              ctx.globalAlpha = 0.7 + 0.25 * p;
+              ctx.drawImage(orbHalo, mx - mSz * 0.5, my - mSz * 0.5, mSz, mSz);
+            } else {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(mx - 1, my - 1, 2.5 * sc, 2.5 * sc);
+            }
           }
           ctx.restore();
         }
@@ -1328,18 +1377,18 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
     for (const inst of simState.activeBeams) {
       if (inst.headNow <= 1) continue;
       const instColorHex = beam.rainbow
-        ? hslToHex(((tick + inst.shotIdx * 37 + inst.pelletIdx * 19) * 11) % 360)
+        ? hslToHex(((tick + inst.shotIdx * 37 + inst.pelletIdx * 19) * 14.4) % 360)
         : activeColorHex;
       const coreTint = getTinted(beamCoreRef.current, instColorHex);
       const glowTint = getTinted(beamGlowRef.current, instColorHex);
       const endTint = getTinted(beamEndRef.current, instColorHex);
 
-      const { ox, oy, dx, dy, headNow } = inst;
+      const { ox, oy, dx, dy } = inst;
+      let headNow = inst.headNow;
       const nx = -dy;
       const ny = dx;
 
       let alpha = 1;
-      let tailFrac = 0;
       let widthScale = 1;
       let extraNoise = 0;
 
@@ -1348,8 +1397,8 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         if (beam.fadeMode === 'fade') {
           alpha = Math.max(0, 1 - t);
         } else if (beam.fadeMode === 'retract') {
-          tailFrac = Math.min(0.98, t);
-          alpha = Math.max(0.15, 1 - t * 0.5);
+          headNow = Math.max(1, headNow * (1 - Math.min(1, t)));
+          alpha = 1;
         } else if (beam.fadeMode === 'dissolve') {
           alpha = Math.max(0, 1 - t);
           widthScale = Math.max(0.15, 1 - t * 0.65);
@@ -1364,7 +1413,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         alpha *= Math.min(1, pulse);
       }
 
-      const startDist = headNow * tailFrac;
+      const minW = inst.phase === 'fade' ? 0.5 : 3;
       // Three times the path resolution, as `wfws_firing` draws it: `points` is
       // how many kinks the bolt has, which on a long beam is ~29 px apart, far
       // too coarse for an end that fades over ~20 px.
@@ -1373,23 +1422,22 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
 
       for (let i = 0; i <= segs; i += 1) {
         const u = i / segs;
-        const d = startDist + (headNow - startDist) * u;
+        const d = headNow * u;
         let lat = 0;
-        const pin = Math.sin(u * Math.PI);
+        const ta = inst.effectiveMaxDist > 0 ? Math.min(1, d / inst.effectiveMaxDist) : u;
         // `wfws_firing`'s `beam_jag`: the shot's kink table read at the point's
         // place along the whole bolt, pinned at both ends.
-        const jagAt = (ta: number, amp: number) => {
-          if (amp <= 0 || ta <= 0 || ta >= 1) return 0;
-          return beamKinkAt(inst.jagVals, ta) * Math.sin(ta * Math.PI) * amp;
+        const jagAt = (tAlong: number, amp: number) => {
+          if (amp <= 0 || tAlong <= 0 || tAlong >= 1) return 0;
+          return beamKinkAt(inst.jagVals, tAlong) * Math.sin(tAlong * Math.PI) * amp;
         };
         if (beam.path === 'arc') {
           // +bulge arches UP along (dy, -dx) = (-nx, -ny), matching `beam_arc_normal` in Lua
-          const ta = inst.effectiveMaxDist > 0 ? Math.min(1, d / inst.effectiveMaxDist) : u;
           lat -= Math.sin(ta * Math.PI) * beam.bulge;
         } else if (beam.path === 'jagged') {
-          lat += jagAt(u, beam.noise + extraNoise);
+          lat += jagAt(ta, beam.noise + extraNoise);
         } else if (extraNoise > 0) {
-          lat += jagAt(u, extraNoise);
+          lat += jagAt(ta, extraNoise);
         }
         pts.push({
           x: ox + dx * d + nx * lat,
@@ -1427,6 +1475,12 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
           glowTint,
           instColorHex,
           alpha * 0.55,
+          0,
+          false,
+          0,
+          0,
+          1,
+          minW,
         );
         if (hasCaps && endTint) {
           if (k0 > 0) {
@@ -1445,6 +1499,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               0,
               1,
               0,
+              minW,
             );
           }
           if (k1 < pts.length - 1) {
@@ -1461,6 +1516,7 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
               0,
               0,
               1,
+              minW,
             );
           }
         }
@@ -1482,6 +1538,9 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         coreFadePx,
         false,
         headNow,
+        0,
+        1,
+        minW,
       );
       // Blazing white-hot inner filament pass (matches `RIBS.hot` in wfws_firing.lua)
       const hotTint = getTinted(beamCoreRef.current, '#ffffff');
@@ -1496,6 +1555,9 @@ export const BeamPreview: React.FC<BeamPreviewProps> = ({
         coreFadePx,
         false,
         headNow,
+        0,
+        1,
+        minW,
       );
 
       // Secondary lightning forks (the library draws them for any `look`)

@@ -156,7 +156,7 @@
   "Played when each beam releases.": "Se reproduce al soltarse cada rayo.",
   "Played when the beam strikes terrain.": "Se reproduce cuando el rayo golpea el terreno.",
   "Pneumatic Drill (Shaft)": "Taladro neumático (pozo)",
-  "Pre-Buffer Beam": "Rayo de precarga",
+  "Pre-Buffer Beam": "Haz de precarga",
   "Pre-Buffer Presets": "Preajustes de precarga",
   "Pulse": "Pulso",
   "Push Impulse": "Impulso de empuje",
@@ -230,7 +230,6 @@
   "Sprite drawn while the canister flies. Project X overrides slot 556 with canon.png.": "Sprite dibujado mientras el bote vuela. Project X sobrescribe la ranura 556 con canon.png.",
   "Disease Points": "Puntos de enfermedad",
   "Poison or disease applied by one exposure to the gas. 0 leaves worms unharmed by the cloud.": "Veneno o enfermedad aplicados por cada exposición al gas. 0 deja ilesos a los gusanos en la nube.",
-  "Max Damage": "Daño máximo",
   "The most damage one canister can deal. The shipped record uses 50, matching the observed hit.": "El daño máximo que puede causar un bote. El registro incluido usa 50, coincidiendo con el impacto observado.",
   "The <code>.wep</code> records these as <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> and <code>MaxDamage</code>. They are patched at export, not written as Lua record overrides, because WormBench's missile keys land in bytes a canister never reads.": "El <code>.wep</code> guarda estos valores como <code>SpriteInactive</code>, <code>SpriteActive</code>, <code>DiseasePoints</code> y <code>MaxDamage</code>. Se parchan al exportar y no se escriben como sobrescrituras Lua, porque las claves de misil de WormBench caen en bytes que un bote nunca lee."
 }

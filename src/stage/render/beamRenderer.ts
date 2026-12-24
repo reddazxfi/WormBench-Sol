@@ -440,12 +440,12 @@ export function renderUnifiedBeam(
       }
       const growFrac =
         beam.growFrames > 0 ? beamEaseGrow((age + 1) / beam.growFrames, beam.growEase) : 1;
-      const headNow = Math.max(1, ray.maxDist * growFrac);
+      let headNow = Math.max(1, ray.maxDist * growFrac);
       if (headNow <= 1) continue;
 
       const instKey = s * 100 + p;
       const instColorHex = beam.rainbow
-        ? hslToHex(((clockTick + s * 37 + p * 19) * 11) % 360)
+        ? hslToHex(((clockTick + s * 37 + p * 19) * 14.4) % 360)
         : mainHex;
       const coreTint = getTinted(tintCache, mainStyle.core, instColorHex);
       const glowTint = getTinted(tintCache, mainStyle.glow, instColorHex);
@@ -458,7 +458,6 @@ export function renderUnifiedBeam(
 
       const fadeAge = age - (beam.growFrames + beam.holdFrames);
       let alpha = 1;
-      let tailFrac = 0;
       let widthScale = 1;
       let extraNoise = 0;
 
@@ -467,8 +466,8 @@ export function renderUnifiedBeam(
         if (beam.fadeMode === 'fade') {
           alpha = Math.max(0, 1 - t);
         } else if (beam.fadeMode === 'retract') {
-          tailFrac = Math.min(0.98, t);
-          alpha = Math.max(0.15, 1 - t * 0.5);
+          headNow = Math.max(1, headNow * (1 - Math.min(1, t)));
+          alpha = 1;
         } else if (beam.fadeMode === 'dissolve') {
           alpha = Math.max(0, 1 - t);
           widthScale = Math.max(0.15, 1 - t * 0.65);
@@ -481,7 +480,6 @@ export function renderUnifiedBeam(
         alpha *= Math.min(1, pulse);
       }
 
-      const startDist = headNow * tailFrac;
       const segs = Math.min(64, Math.max(2, beam.points * 3));
       const jagStep = Math.floor(age / 2);
       const jagVals = beamKinks(s * 131 + p * 977 + jagStep * 37, JAG_N);
@@ -489,19 +487,19 @@ export function renderUnifiedBeam(
 
       for (let i = 0; i <= segs; i += 1) {
         const u = i / segs;
-        const d = startDist + (headNow - startDist) * u;
+        const d = headNow * u;
         let lat = 0;
-        const jagAt = (ta: number, amp: number) => {
-          if (amp <= 0 || ta <= 0 || ta >= 1) return 0;
-          return beamKinkAt(jagVals, ta) * Math.sin(ta * Math.PI) * amp;
+        const ta = ray.maxDist > 0 ? Math.min(1, d / ray.maxDist) : u;
+        const jagAt = (tAlong: number, amp: number) => {
+          if (amp <= 0 || tAlong <= 0 || tAlong >= 1) return 0;
+          return beamKinkAt(jagVals, tAlong) * Math.sin(tAlong * Math.PI) * amp;
         };
         if (beam.path === 'arc') {
-          const ta = ray.maxDist > 0 ? Math.min(1, d / ray.maxDist) : u;
           lat -= Math.sin(ta * Math.PI) * beam.bulge;
         } else if (beam.path === 'jagged') {
-          lat += jagAt(u, beam.noise + extraNoise);
+          lat += jagAt(ta, beam.noise + extraNoise);
         } else if (extraNoise > 0) {
-          lat += jagAt(u, extraNoise);
+          lat += jagAt(ta, extraNoise);
         }
         pts.push({
           x: ox + dx * d + nx * lat,

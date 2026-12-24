@@ -1528,7 +1528,8 @@ local function hold_draw_aim(entry, w, ws, pose, firing_hold, alpha_mul, blend, 
   local cx, cy, ang, half_w, half_h, facing, frame, alpha, base, rot, a, static =
     hold_weapon_pose(entry, w, ws, pose, firing_hold, alpha_mul, aim_ov, facing_ov, full_size)
   local sheet_brush = (blend == "add") and entry.echo_brush or entry.sheet_brush
-  hold_quad(entry.sheet, cx, cy, ang, half_w, half_h, facing, frame, w, alpha, blend, sheet_brush)
+  local weap_facing = (pose and pose.mirror) and -facing or facing
+  hold_quad(entry.sheet, cx, cy, ang, half_w, half_h, weap_facing, frame, w, alpha, blend, sheet_brush)
 
   if not weapon_only and entry.hand and entry.draw_hand ~= false then
     local rot_h = rot - pi * entry.hand_radial_rotation
@@ -1959,10 +1960,11 @@ local function hold_ensure_hook()
                       if ghost then
                         local gcx, gcy, gang, ghw, ghh, gf, gframe, galpha =
                           hold_weapon_pose(entry, w, ws, ghost, false, echo.fade ^ k, aim_ov, face_ov, true)
+                        local ghost_facing = (ghost and ghost.mirror) and -gf or gf
                         local o = echo_out * 7
                         HOLD_ECHO_BUF[o + 1] = gcx
                         HOLD_ECHO_BUF[o + 2] = gcy
-                        HOLD_ECHO_BUF[o + 3] = ghw * 2 * (gf < 0 and -1 or 1)
+                        HOLD_ECHO_BUF[o + 3] = ghw * 2 * (ghost_facing < 0 and -1 or 1)
                         HOLD_ECHO_BUF[o + 4] = ghh * 2
                         HOLD_ECHO_BUF[o + 5] = gang
                         HOLD_ECHO_BUF[o + 6] = math.floor(gframe or 0)

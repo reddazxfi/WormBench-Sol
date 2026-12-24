@@ -42,6 +42,7 @@ import { DEFAULT_EMITTER } from '../data/emitter';
 import { STOCK_WEAPONS } from '../data/stockWeapons';
 import { AirstrikePreview } from './AirstrikePreview';
 import { NumberInput } from './NumberInput';
+import { SheetFrameWarning } from './SheetFrameWarning';
 import { SoundUpload } from './EffectsCards';
 import { SpritePickButton } from './SpritePickButton';
 import { recordField } from '../utils/recordField';
@@ -67,9 +68,10 @@ const SheetUploadRow: React.FC<{
   id: string;
   label: string;
   asset?: AirstrikeSheetAsset;
+  frames?: number;
   onPick: (asset: AirstrikeSheetAsset) => void;
   onRemove: () => void;
-}> = ({ id, label, asset, onPick, onRemove }) => {
+}> = ({ id, label, asset, frames, onPick, onRemove }) => {
   const ref = useRef<HTMLInputElement>(null);
   const revokeIfBlob = (u?: string) => {
     if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
@@ -94,69 +96,79 @@ const SheetUploadRow: React.FC<{
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 dark:border-stone-700 dark:bg-stone-950/40">
-      <input
-        ref={ref}
-        id={id}
-        type="file"
-        accept="image/png,image/gif"
-        className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) acceptFile(f);
-        }}
-      />
-      {asset?.previewUrl ? (
-        <img
-          src={asset.previewUrl}
-          alt={label}
-          className="h-9 w-9 shrink-0 rounded border border-stone-300 bg-stone-900 object-contain p-0.5 dark:border-stone-600"
-          style={{ imageRendering: 'pixelated' }}
+    <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 dark:border-stone-700 dark:bg-stone-950/40">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={ref}
+          id={id}
+          type="file"
+          accept="image/png,image/gif"
+          className="sr-only"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) acceptFile(f);
+          }}
         />
-      ) : (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-dashed border-stone-300 text-stone-400 dark:border-stone-700">
-          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        {asset?.previewUrl ? (
+          <img
+            src={asset.previewUrl}
+            alt={label}
+            className="h-9 w-9 shrink-0 rounded border border-stone-300 bg-stone-900 object-contain p-0.5 dark:border-stone-600"
+            style={{ imageRendering: 'pixelated' }}
+          />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-dashed border-stone-300 text-stone-400 dark:border-stone-700">
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-semibold text-stone-800 dark:text-stone-200">
+            {asset?.fileName || __t('Upload {label}', { label })}
+          </div>
+          <div className="text-[10px] text-stone-500 dark:text-stone-400">
+            {asset?.width && asset?.height
+              ? `${asset.width}×${asset.height} px`
+              : __t('Vertical PNG strip (or single frame)')}
+          </div>
         </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-xs font-semibold text-stone-800 dark:text-stone-200">
-          {asset?.fileName || __t('Upload {label}', { label })}
-        </div>
-        <div className="text-[10px] text-stone-500 dark:text-stone-400">
-          {asset?.width && asset?.height
-            ? `${asset.width}×${asset.height} px`
-            : __t('Vertical PNG strip (or single frame)')}
-        </div>
-      </div>
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={() => ref.current?.click()}
-          className="rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-        >
-          {asset?.file ? __t('Replace') : __t('Browse')}
-        </button>
-        <SpritePickButton
-          accept="image"
-          compact
-          label={__t("Pick {label} from .pxl", { label })}
-          onPick={acceptFile}
-        />
-        {asset?.file && (
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => {
-              revokeIfBlob(asset?.previewUrl);
-              onRemove();
-            }}
-            title={__t("Remove {label}", { label })}
-            className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+            onClick={() => ref.current?.click()}
+            className="rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            {asset?.file ? __t('Replace') : __t('Browse')}
           </button>
-        )}
+          <SpritePickButton
+            accept="image"
+            compact
+            label={__t("Pick {label} from .pxl", { label })}
+            onPick={acceptFile}
+          />
+          {asset?.file && (
+            <button
+              type="button"
+              onClick={() => {
+                revokeIfBlob(asset?.previewUrl);
+                onRemove();
+              }}
+              title={__t("Remove {label}", { label })}
+              className="rounded-md p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
+      {frames !== undefined && asset?.previewUrl && !/\.gif$/i.test(asset.fileName || '') && (
+        <SheetFrameWarning
+          preview={asset.previewUrl}
+          width={asset.width}
+          height={asset.height}
+          frames={frames}
+        />
+      )}
     </div>
   );
 };
@@ -1795,6 +1807,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                         id="air-plane-sheet"
                         label={__t("Aircraft Sheet")}
                         asset={air.plane.sheet}
+                        frames={air.plane.frames}
                         onPick={(sheet) => updatePlane({ sheet })}
                         onRemove={() => updatePlane({ sheet: undefined })}
                       />
@@ -2437,6 +2450,7 @@ export const AirstrikeCard: React.FC<AirstrikeCardProps> = ({
                             id={`air-part-${idx}`}
                             label={__t("{part} Sheet", { part: __t(part.label) })}
                             asset={part.sheet}
+                            frames={part.frames}
                             onPick={(sheet) => patchPart(idx, { sheet, spriteMode: 'custom' })}
                             onRemove={() => patchPart(idx, { sheet: undefined })}
                           />

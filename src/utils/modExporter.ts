@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { PackProject, WeaponProject } from '../types/weapon';
 import { singleWeaponPack } from './luaGenerator';
 import { emitPackFiles } from './packExporter';
+import { t as __t } from '../i18n';
 
 export {
   emitPackFiles,
@@ -87,7 +88,7 @@ export async function saveExportBlob(blob: Blob, fileName: string): Promise<Expo
     }
     const selected = await save({
       defaultPath,
-      filters: [{ name: 'WormBench bundle', extensions: ['zip'] }],
+      filters: [{ name: __t('WormBench bundle'), extensions: ['zip'] }],
     });
     if (!selected) return { path: null, cancelled: true };
     const path = /\.zip$/i.test(selected) ? selected : `${selected}.zip`;

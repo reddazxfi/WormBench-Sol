@@ -174,6 +174,7 @@ def make_brush(spec):
             "tint": color,
             "x": x,
             "y": y,
+            "w": w,
         })
 
     def boxes_fn(_self, lst, count=None, _vis=None):
@@ -186,6 +187,7 @@ def make_brush(spec):
                 "tint": lst[base + 7],
                 "x": lst[base + 1],
                 "y": lst[base + 2],
+                "w": lst[base + 3],
             })
 
     return lua.table_from({"box": box_fn, "boxes": boxes_fn})
@@ -1015,6 +1017,45 @@ ACTORS.clear()
 CRATES.clear()
 OIL.clear()
 MINES.clear()
+WORM["weapon"] = "test.bat"
+
+# Test clip key `mirror = true` flips weapon quad width sign while keeping hand unflipped.
+QUADS.clear()
+mirror_spec = build_spec(weapon="test.mirror_clip")
+mirror_spec["hand"] = "hand_rad.png"
+mirror_spec["swing"] = lua.table_from({
+    "ticks": 6,
+    "keys": lua.table_from([
+        lua.table_from({"t": 0, "angle": 0, "dx": 0, "dy": 0, "mirror": True}),
+        lua.table_from({"t": 4, "angle": 0, "dx": 0, "dy": 0, "mirror": False}),
+    ]),
+})
+sb.hold(ctx, mirror_spec)
+WORM["weapon"] = "test.mirror_clip"
+WORM["facing"] = 1
+WORLD["frame"] = 1300
+step(1300)
+step(1301, space=True)
+QUADS.clear()
+step(1302)
+weap_t1 = [q for q in QUADS if q["sheet"] == "sprites/test.bat/hold.png"]
+hand_t1 = [q for q in QUADS if q["sheet"] != "sprites/test.bat/hold.png"]
+
+for n in range(1303, 1306):
+    step(n)
+QUADS.clear()
+step(1306)
+weap_t4 = [q for q in QUADS if q["sheet"] == "sprites/test.bat/hold.png"]
+hand_t4 = [q for q in QUADS if q["sheet"] != "sprites/test.bat/hold.png"]
+
+check(
+    "clip key mirror=true flips weapon quad width sign and keeps hand unflipped",
+    len(weap_t1) > 0 and weap_t1[-1]["w"] < 0
+    and len(hand_t1) > 0 and hand_t1[-1]["w"] > 0
+    and len(weap_t4) > 0 and weap_t4[-1]["w"] > 0
+    and len(hand_t4) > 0 and hand_t4[-1]["w"] > 0,
+    f"weap_t1={weap_t1[-1:] if weap_t1 else []}, hand_t1={hand_t1[-1:] if hand_t1 else []}, weap_t4={weap_t4[-1:] if weap_t4 else []}",
+)
 WORM["weapon"] = "test.bat"
 
 print()

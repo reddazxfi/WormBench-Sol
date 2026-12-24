@@ -393,7 +393,9 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         : strikeMunitionRaw === 'missiles'
           ? 2
           : Number(strikeMunitionRaw);
+  const isMineStrike = isStrike && strikeMunition === 0;
   const isWormStrike = isStrike && strikeMunition === 1;
+  const isNativeMineStrike = isMineStrike && !project.airstrike?.enabled;
 
   const bitAction = bitActionOf(clustlet);
 
@@ -408,9 +410,10 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
     !!project.canister
   );
   // A Worm Strike still uses the flyover header, but WA ignores the dropped
-  // body (physics, action, burst, sprite). Keep those values in the project so
-  // switching back to mines or missiles restores them, and only show the tabs
-  // that can actually change what the engine reads.
+  // body (physics, action, burst, sprite). A native Mine Strike drops mines
+  // using the shifted `mine.*` body (+0x50..+0x68), so missile action, burst
+  // and sprite tabs do not apply there either. Keep hidden values in the
+  // project so switching Munition Type back restores them.
   const visibleTabs = isWormStrike
     ? [
         ...(project.airstrike?.enabled
@@ -424,7 +427,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               }))),
         ...baseTabs.filter((tab) => tab.id === 'airstrike' || tab.id === 'callbacks'),
       ]
-    : baseTabs;
+    : isNativeMineStrike
+      ? [
+          ...baseTabs
+            .filter((tab) => tab.id === 'missile')
+            .map((tab) => ({
+              ...tab,
+              label: 'Strike & Mines',
+              hint: 'Native Mine Strike flyover and dropped mine sensor, timers and blast',
+            })),
+          ...baseTabs.filter((tab) => tab.id === 'airstrike' || tab.id === 'callbacks'),
+        ]
+      : baseTabs;
 
   // Normalize any legacy or transitional tab id cleanly so panels never blank out.
   const normalizedTab: RecordTabId = (() => {
@@ -1113,10 +1127,81 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             </div>
           ) : null}
 
-          {/* The native Worm Strike ignores the dropped body. Keep its values in the
-              project so switching back to mines or missiles restores them, but do
-              not offer edits the engine will discard. */}
-          {!isWormStrike && (
+          {/* A native Mine Strike drops proximity mines from the shifted mine body
+              (+0x50..+0x68), not missile physics, action, burst or sprite fields. */}
+          {isNativeMineStrike && (
+            <div className="space-y-4">
+              <SectionHeader
+                title={__t("Dropped Mine Setup")}
+                code="mine"
+                icon={<Wrench className="h-4 w-4 text-forge-500" aria-hidden="true" />}
+                desc={__t("Detection radius, arming delay, trigger fuse, blast power, and sensor targets for mines dropped by this strike (shifted +0x50..+0x68).")}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div>
+                  <TooltipLabel label={__t("Detection Radius")} code="mine.proximity" desc={__t("Trigger radius in pixels around each armed mine.")} />
+                  <UnitNumberInput
+                    min={0}
+                    max={150}
+                    value={body.proximity ?? 48}
+                    onChange={(e) => updateBody({ proximity: Number(e.target.value) })}
+                    unit="px"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Arming Delay")} code="mine.arm" desc={__t("Arming field on the shifted mine body (stock Mine Strike uses 5; placed Mine uses 4000 ms).")} />
+                  <UnitNumberInput
+                    min={0}
+                    step={1}
+                    value={body.arm_delay_ms ?? 5}
+                    onChange={(e) => updateBody({ arm_delay_ms: Number(e.target.value) })}
+                    unit="ms"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Trigger Fuse")} code="mine.fuse" desc={__t("Countdown beep duration after tripping before detonation.")} />
+                  <UnitNumberInput
+                    min={0}
+                    step={250}
+                    value={body.trigger_delay_ms ?? 3000}
+                    onChange={(e) => updateBody({ trigger_delay_ms: Number(e.target.value) })}
+                    unit="ms"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Blast Power")} code="mine.explosion.power" desc={__t("Maximum damage and terrain crater radius.")} />
+                  <UnitNumberInput
+                    min={0}
+                    max={500}
+                    value={body.damage ?? 50}
+                    onChange={(e) => updateBody({ damage: Number(e.target.value) })}
+                    unit="dmg"
+                  />
+                </div>
+                {numField('mine.explosion.push_pct', 'Mine Knockback', 100, 'Knockback percentage of the mine blast.', { min: 0, max: 400, unit: '%' })}
+                {numField('mine.explosion.bias', 'Mine Blast Bias', 50, 'Vertical elevation bias for the mine explosion.')}
+              </div>
+
+              <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">
+                <SubSectionTitle
+                  title={__t("Sensor Triggers On")}
+                  code="mine.detects"
+                  desc={__t("Entities that trip each dropped mine's proximity sensor.")}
+                />
+                {maskGrid('mine.detects', (field('mine.detects', undefined) || {}) as CollisionMask)}
+              </div>
+
+              <p className="rounded-lg border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-stone-600 dark:border-stone-800 dark:bg-stone-900/40 dark:text-stone-400">
+                {__t("Mine Strike uses the shifted mine.* body instead of missile.* physics, action, burst, or sprite settings. Switch Munition Type to Missiles to edit falling bomb physics.")}
+              </p>
+            </div>
+          )}
+
+          {/* The native Worm Strike ignores the dropped body and Mine Strike uses
+              the mine.* controls above. Keep missile values in the project so
+              switching back to Missiles restores them. */}
+          {!isWormStrike && !isNativeMineStrike && (
             <>
           <div className="space-y-3.5">
             <SectionHeader

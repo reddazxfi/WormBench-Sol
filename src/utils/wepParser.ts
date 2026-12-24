@@ -395,17 +395,33 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   let roamHits = 0;
   let roamFlightHits = 0;
 
-  // A strike carries the same munition body 0x14 bytes further into the
-  // record (`record.rs` STRIKE_SHIFT), the Armageddon's meteor body 4 bytes
-  // earlier (`record.rs` METEOR_SHIFT). Shift the word table so the decoder
-  // below reads named offsets identically for missiles, strikes and meteors;
-  // the cluster-bit body shifts with the strike.
+  if (isStrike) {
+    // Strike header. A strike keeps its plane sprite where other fire types
+    // keep the fire method (`record.rs` STRIKE_PLANE). `+0x4C` picks whether
+    // the shifted slab (+0x14) is a mine body (0), unused/worm (1), or a
+    // missile body (2).
+    strikePlane = recNum(rawOffsets[0x38] ?? 0);
+    strikeCount = rawOffsets[0x3c] ?? 0;
+    strikeSpacing = rawOffsets[0x40] ?? 0;
+    // `strike.munition_speed` is a fraction: raw / 100.
+    strikeMunitionSpeed = (rawOffsets[0x44] ?? 0) / 100;
+    strikePlaneSound = recNum(rawOffsets[0x48] ?? 0);
+    strikeMunition = rawOffsets[0x4c] ?? 0;
+  }
+  const isMineStrike = isStrike && strikeMunition === 0;
+  const isWormStrike = isStrike && strikeMunition === 1;
+  const isMissileStrike = isStrike && !isMineStrike && !isWormStrike;
+
+  // A strike carries its munition body 0x14 bytes further into the record
+  // (`record.rs` STRIKE_SHIFT): a missile body for `strike.munition = 2`, a
+  // mine body for `strike.munition = 0`, and ignored for Worm Strike (1).
+  // The Armageddon's meteor body sits 4 bytes earlier (`record.rs` METEOR_SHIFT).
   const bodyRaw = isStrike
     ? shiftOffsets(rawOffsets, -0x14)
     : isArmageddon
       ? shiftOffsets(rawOffsets, 4)
       : rawOffsets;
-  if (isMissile || isStrike || isArmageddon) {
+  if (isMissile || isMissileStrike || isArmageddon) {
     // Missile body offsets (`record.rs` BODY).
     damage = bodyRaw[0x54] ?? 0;
     pushPct = bodyRaw[0x50] ?? 100;
@@ -586,15 +602,17 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
         sprite_3: recNum(bodyRaw[0x184] ?? 0),
       };
     }
-  } else if (isMine) {
-    mineProx = rawOffsets[0x3c] ?? 25;
-    mineArm = rawOffsets[0x40] ?? 3000;
-    mineMask = rawOffsets[0x44] ?? 0;
-    mineFuse = rawOffsets[0x48] ?? 2000;
-    mineExplosionBias = rawOffsets[0x4c] ?? 0;
-    mineExplosionPush = rawOffsets[0x50] ?? 100;
+  } else if (isMine || isMineStrike) {
+    // On a Mine Strike (`strike.munition = 0`), `bodyRaw` is shifted -0x14 so
+    // `0x3C..0x54` maps to raw `0x50..0x68` (WA's MineEntity::ctor layout).
+    mineProx = bodyRaw[0x3c] ?? 25;
+    mineArm = bodyRaw[0x40] ?? 3000;
+    mineMask = bodyRaw[0x44] ?? 0;
+    mineFuse = bodyRaw[0x48] ?? 2000;
+    mineExplosionBias = bodyRaw[0x4c] ?? 0;
+    mineExplosionPush = bodyRaw[0x50] ?? 100;
     pushPct = mineExplosionPush;
-    damage = rawOffsets[0x54] ?? 0;
+    damage = bodyRaw[0x54] ?? 0;
   } else if (isSpray) {
     // FireWeapon::PlacedExplosive (0x51EC80) builds each flame from
     // +0x40..+0x4C: the count is +0x3C (StartFiring copies it to the worm's
@@ -624,19 +642,6 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   } else if (isArrow) {
     damage = rawOffsets[0x3c] ?? 0;
   }
-  if (isStrike) {
-    // Strike header. A strike keeps its plane sprite where other fire types
-    // keep the fire method (`record.rs` STRIKE_PLANE); the munition body
-    // (damage/push/gravity/...) was decoded above from the shifted slab,
-    // exactly as for a missile.
-    strikePlane = recNum(rawOffsets[0x38] ?? 0);
-    strikeCount = rawOffsets[0x3c] ?? 0;
-    strikeSpacing = rawOffsets[0x40] ?? 0;
-    // `strike.munition_speed` is a fraction: raw / 100.
-    strikeMunitionSpeed = (rawOffsets[0x44] ?? 0) / 100;
-    strikePlaneSound = recNum(rawOffsets[0x48] ?? 0);
-    strikeMunition = rawOffsets[0x4c] ?? 0;
-  }
   // Special subtypes have their own per-subtype layouts; the .wep path keeps
   // the native record intact, and the fallback uses the donor.
 
@@ -663,8 +668,14 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
     summary.push('Identified Proximity Mine weapon (Mine donor)');
   } else if (isStrike) {
     fireType = 'cursor';
-    inferredDonor = 'air_strike';
-    summary.push('Identified Air Strike cursor weapon (Air Strike donor)');
+    inferredDonor = isMineStrike ? 'mine_strike' : 'air_strike';
+    summary.push(
+      isMineStrike
+        ? 'Identified Mine Strike cursor weapon (Mine Strike donor)'
+        : isWormStrike
+          ? 'Identified Worm Strike cursor weapon (Air Strike donor)'
+          : 'Identified Air Strike cursor weapon (Air Strike donor)'
+    );
   } else if (isSpecial) {
     fireType = 'special';
     inferredDonor = isArmageddon ? 'armageddon' : 'fire_punch';
@@ -746,7 +757,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
     summary.push('Identified Direct Ballistic Rocket (Bazooka donor)');
   }
 
-  if (isMissile || isStrike || isArmageddon) {
+  if (isMissile || isMissileStrike || isArmageddon) {
     summary.push(`Explosion power: ${damage}, push ${pushPct}%`);
     summary.push(`Gravity: ${gravityPct}%, Wind: ${windPct}%`);
     if (bouncePct > 0) summary.push(`Bounciness Boost: ${bouncePct}`);
@@ -755,7 +766,11 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
       summary.push(`Clusters: ${clusterCount} bits, ${clusterSpread}° spread, ${cDamage} bit damage`);
     }
     if (explodeOnSpace) summary.push('Detonates on Space enabled');
-    if (isStrike) summary.push(`Strike: ${strikeCount} munition(s)`);
+    if (isMissileStrike) summary.push(`Strike: ${strikeCount} munition(s)`);
+  } else if (isMineStrike) {
+    summary.push(`Mine Strike: ${strikeCount} mine(s), proximity ${mineProx}, arm ${mineArm}ms, fuse ${mineFuse}ms, ${damage} damage`);
+  } else if (isWormStrike) {
+    summary.push(`Worm Strike: ${strikeCount} worm(s)`);
   } else if (isGun) {
     summary.push(`Gun: ${gunBullets || 1} bullet(s), ${gunSpread}° spread, ${damage} damage`);
   } else if (isSpray) {
@@ -773,7 +788,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   else if (homingKindRaw === 2) homingKind = 'dodge';
 
   let action: MissileAction = 'none';
-  if (isMissile || isStrike || isArmageddon) {
+  if (isMissile || isMissileStrike || isArmageddon) {
     action =
       missileAction === 1
         ? 'homing'
@@ -787,7 +802,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
   }
 
   let burst: BurstPayload = 'nothing';
-  if (isMissile || isStrike) {
+  if (isMissile || isMissileStrike) {
     burst = burstRaw === 1 || burstRaw === 3 ? 'clusters' : burstRaw === 2 ? 'fire' : 'nothing';
   }
 
@@ -830,7 +845,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
     }
   }
 
-  if (isMissile || isStrike || isArmageddon) {
+  if (isMissile || isMissileStrike || isArmageddon) {
     // A meteor keeps its body in `armageddon.meteor`, a missile in `missile`.
     const bodyOverridePrefix = isArmageddon ? ARMAGEDDON_METEOR_PREFIX : 'missile.';
     // Keep every decoded body value in the model. The generator compares
@@ -891,7 +906,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
       recordOverrides[`${ARMAGEDDON_METEOR_PREFIX}homing.time`] = homingTime;
     }
   }
-  if (isMine) {
+  if (isMine || isMineStrike) {
     recordOverrides['mine.detects'] = maskFromBits(mineMask);
     recordOverrides['mine.explosion.bias'] = mineExplosionBias;
     recordOverrides['mine.explosion.push_pct'] = mineExplosionPush;
@@ -954,7 +969,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
       afterUse: retreat > 0 ? 'retreat' : 'end',
     },
     body: {
-      sprite: isMine
+      sprite: isMine || isMineStrike
         ? 'mine'
         : isGun
           ? 'uzi'
@@ -967,16 +982,16 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
       gravity_pct: gravityPct,
       wind_pct: windPct,
       bounce_pct: bouncePct,
-      fuse: isMissile || isStrike || isArmageddon ? fuseMs > 0 : false,
-      fuse_time_ms: isMissile || isStrike || isArmageddon ? fuseMs : 0,
-      countdown_ms: isMissile || isStrike || isArmageddon ? countdownMs : 0,
+      fuse: isMissile || isMissileStrike || isArmageddon ? fuseMs > 0 : false,
+      fuse_time_ms: isMissile || isMissileStrike || isArmageddon ? fuseMs : 0,
+      countdown_ms: isMissile || isMissileStrike || isArmageddon ? countdownMs : 0,
       homing: homingKind,
       // Only the active action's bytes are decoded, so a non-homing base gets
       // the editor's sensible homing defaults when the user switches action.
       // A real homing record keeps 0 (immediate steering / no duration).
       homing_arm_ms: missileAction === 1 ? homingArm : 1000,
       homing_time_ms: missileAction === 1 ? homingTime : 8000,
-      cluster: (isMissile || isStrike) && (burstRaw === 1 || burstRaw === 3),
+      cluster: (isMissile || isMissileStrike) && (burstRaw === 1 || burstRaw === 3),
       custom_cluster: false,
       custom_site: 'explode',
       proximity: mineProx,
@@ -1074,7 +1089,7 @@ export function parseWepBinary(buffer: ArrayBuffer, fileName: string): WepParseR
         : undefined,
     canister,
     fireConfig:
-      (isMissile || isStrike) && burst === 'fire'
+      (isMissile || isMissileStrike) && burst === 'fire'
         ? {
             spread_generations: Math.max(0, Math.floor((bodyRaw[0xf8] ?? 0) / 2)),
             spread_delay_ms: bodyRaw[0xfc] ?? 0,

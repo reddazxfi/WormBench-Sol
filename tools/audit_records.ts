@@ -214,6 +214,7 @@ const EXPECT: Expectation[] = [
   { slot: 'banana_bomb', want: { 'missile.action': 'bounce', 'missile.burst': 'clusters' }, why: 'it bounces and bursts into bananas' },
   { slot: 'cluster_bomb', want: { 'missile.burst': 'clusters' }, why: 'it splits into cluster bits' },
   { slot: 'mine', want: { 'mine.proximity': '>0' }, why: 'a mine detects by proximity' },
+  { slot: 'mine_strike', want: { 'strike.count': '>0', 'strike.munition': 0, 'mine.proximity': 48, 'mine.arm': 5, 'mine.fuse': 3000, 'mine.explosion.power': 50, 'mine.explosion.bias': 50, 'mine.explosion.push_pct': 100 }, why: 'a mine strike carries a shifted mine body (+0x50..+0x68)' },
   { slot: 'air_strike', want: { 'strike.count': '>0' }, why: 'a strike drops munitions' },
   { slot: 'holy_grenade', want: { 'missile.impact_particles': true }, why: 'the holy hand grenade leaves its particle burst' },
   { slot: 'dynamite', want: { 'missile.countdown': '>0' }, why: 'the dynamite is timed' },
@@ -270,6 +271,9 @@ const readDonor = (slot: string): Record<string, unknown> | undefined => {
     flat['missile.burst'] = state.burst;
     flat['clusters.count'] = body.clustlet?.count;
     flat['mine.proximity'] = body.proximity;
+    flat['mine.arm'] = body.arm_delay_ms;
+    flat['mine.fuse'] = body.trigger_delay_ms;
+    flat['mine.explosion.power'] = body.damage;
     flat['missile.roam.gas.poison_power'] = state.roamConfig?.gas_poison_power;
     flat['clusters.bit.roam.gas.poison_power'] = state.body?.clustlet?.roam?.gas_poison_power;
     flat['strike.count'] = state.recordOverrides?.['strike.count'];

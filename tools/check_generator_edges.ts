@@ -4442,6 +4442,119 @@ local afterHook = 42`;
   );
 }
 
+// Mine Strike (`strike.munition = 0`) uses the shifted mine.* body (+0x50..+0x68),
+// Worm Strike (1) ignores the body slab, and Missile Strike (2) uses missile.*.
+{
+  const mineStrikeBase = stockDonorBaseline('mine_strike')!;
+  const untouchedMineStrike = makeProject({
+    id: 't.mine_strike_untouched',
+    slot: 'mine_strike',
+    based_on: 'stock.mine_strike',
+    fireType: 'cursor',
+    donorBaseline: mineStrikeBase,
+    body: {
+      ...DEFAULT_BODY,
+      ...(mineStrikeBase.body ?? {}),
+      clustlet: { ...DEFAULT_BODY.clustlet },
+    },
+    action: mineStrikeBase.action ?? 'none',
+    burst: mineStrikeBase.burst ?? 'nothing',
+    recordOverrides: { ...(mineStrikeBase.recordOverrides ?? {}) },
+  });
+  const untouchedLua = generateLuaCode(untouchedMineStrike);
+  check(
+    'untouched mine_strike emits no missile, clusters, mine, or strike diff',
+    !untouchedLua.includes('missile = {') &&
+      !untouchedLua.includes('clusters = {') &&
+      !untouchedLua.includes('mine = {') &&
+      !untouchedLua.includes('strike = {'),
+    untouchedLua,
+  );
+
+  const editedMineStrike = makeProject({
+    ...untouchedMineStrike,
+    id: 't.mine_strike_edited',
+    body: {
+      ...untouchedMineStrike.body,
+      proximity: 64,
+      arm_delay_ms: 1000,
+      damage: 65,
+    },
+    recordOverrides: {
+      ...untouchedMineStrike.recordOverrides,
+      'strike.count': 7,
+      'mine.explosion.push_pct': 125,
+    },
+  });
+  const editedLua = generateLuaCode(editedMineStrike);
+  check(
+    'edited mine_strike emits shifted mine.* and strike.* with no missile/clusters table',
+    editedLua.includes('mine = {') &&
+      editedLua.includes('proximity = 64,') &&
+      editedLua.includes('arm = 1000,') &&
+      editedLua.includes('power = 65,') &&
+      editedLua.includes('push_pct = 125,') &&
+      editedLua.includes('strike = {') &&
+      editedLua.includes('count = 7,') &&
+      !editedLua.includes('missile = {') &&
+      !editedLua.includes('clusters = {'),
+    editedLua,
+  );
+
+  const airToMine = makeProject({
+    id: 't.air_to_mine_strike',
+    slot: 'air_strike',
+    based_on: 'stock.air_strike',
+    fireType: 'cursor',
+    donorBaseline: stockDonorBaseline('air_strike'),
+    body: {
+      ...DEFAULT_BODY,
+      proximity: 48,
+      arm_delay_ms: 5,
+      trigger_delay_ms: 3000,
+      damage: 50,
+    },
+    recordOverrides: {
+      'strike.munition': 0,
+      'mine.explosion.bias': 50,
+      'mine.explosion.push_pct': 100,
+    },
+  });
+  const airToMineLua = generateLuaCode(airToMine);
+  check(
+    'air_strike switched to munition 0 emits munition = "mines" and full mine.* without missile.*',
+    airToMineLua.includes('munition = "mines",') &&
+      airToMineLua.includes('mine = {') &&
+      airToMineLua.includes('proximity = 48,') &&
+      airToMineLua.includes('arm = 5,') &&
+      airToMineLua.includes('fuse = 3000,') &&
+      airToMineLua.includes('power = 50,') &&
+      !airToMineLua.includes('missile = {'),
+    airToMineLua,
+  );
+
+  const wormStrike = makeProject({
+    ...untouchedMineStrike,
+    id: 't.worm_strike',
+    recordOverrides: {
+      ...untouchedMineStrike.recordOverrides,
+      'strike.munition': 1,
+      'strike.count': 8,
+    },
+  });
+  const wormLua = generateLuaCode(wormStrike);
+  check(
+    'worm_strike emits strike.munition = 1 and no mine/missile/clusters table',
+    wormLua.includes('strike = {') &&
+      wormLua.includes('munition = 1,') &&
+      wormLua.includes('count = 8,') &&
+      !wormLua.includes('mine = {') &&
+      !wormLua.includes('missile = {') &&
+      !wormLua.includes('clusters = {'),
+    wormLua,
+  );
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);

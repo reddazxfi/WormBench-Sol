@@ -1317,6 +1317,7 @@ export default function App() {
             <UnifiedStageCanvas
               ref={stageRef}
               project={project}
+              bundleWeapons={pack.weapons}
               theme={activeTheme}
               layout={stageLayout}
               onLayoutChange={setStageLayout}

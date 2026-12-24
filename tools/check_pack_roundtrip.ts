@@ -72,6 +72,7 @@ const WFWS_LIBS: WfwsLibraries = {
   modToml: readFileSync('spec/lua_sdk/wfws_sdk/mod.toml', 'utf8'),
   spriteBuilderLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_sprite_builder.lua', 'utf8'),
   swingLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_swing.lua', 'utf8'),
+  armageddonLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_armageddon.lua', 'utf8'),
   sheets: [{ path: 'wf-lib/wfws_sdk/sprites/beam_orb.png', url: 'spec/lua_sdk/wfws_sdk/sprites/beam_orb.png' }],
 };
 

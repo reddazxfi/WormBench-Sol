@@ -65,7 +65,7 @@ function splitSpriteListItems(body: string): string[] {
 }
 
 export function compactSpriteLists(text: string): string {
-  return text.replace(/sprites = \{([^}]*)\}/g, (whole, body: string) => {
+  return text.replace(/sprites\s*=\s*\{([^}]*)\}/g, (whole, body: string) => {
     const items = splitSpriteListItems(body);
     if (items.length === 0) return whole;
     const unique = items.filter((item, index) => items.indexOf(item) === index);
@@ -74,25 +74,29 @@ export function compactSpriteLists(text: string): string {
   });
 }
 
-/** 64-bit FNV-1a over the bytes, as hex: good enough to group, exact by compare. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 64-bit hash via two 32-bit FNV-1a lanes (no BigInt for older targets). */
 export function hashBytes(bytes: Uint8Array): string {
-  let hash = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
-  const mask = 0xffffffffffffffffn;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ bytes.length;
   for (let i = 0; i < bytes.length; i += 1) {
-    hash = (hash ^ BigInt(bytes[i])) & mask;
-    hash = (hash * prime) & mask;
+    const b = bytes[i];
+    h1 = Math.imul(h1 ^ b, 0x01000193);
+    h2 = Math.imul(h2 ^ ((b + i) & 0xff), 0x85ebca6b);
   }
-  return hash.toString(16);
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 /** The `[sprites."path"]` block `mod.toml` declares for a sheet, if any. */
 export function spriteDeclaration(modToml: string, path: string): string {
-  const header = `[sprites."${path}"]`;
-  const at = modToml.indexOf(header);
-  if (at < 0) return '';
+  const headerRe = new RegExp(`^\\[sprites\\."${escapeRegExp(path)}"\\][ \\t]*\\r?$`, 'm');
+  const match = headerRe.exec(modToml);
+  if (!match) return '';
   // The rest of the header's own line is empty; the keys start on the next one.
-  const rest = modToml.slice(at + header.length).split('\n').slice(1);
+  const rest = modToml.slice(match.index + match[0].length).split('\n').slice(1);
   const body: string[] = [];
   for (const line of rest) {
     const trimmed = line.trim();
@@ -124,7 +128,12 @@ export function dedupeSheets(
   const files: SheetEntry[] = [];
   const alias = new Map<string, string>();
   const byKey = new Map<string, SheetEntry>();
+  const seenPaths = new Set<string>();
   for (const sheet of sheets) {
+    // Same path twice: keep the first entry (matching mod.toml's first-table
+    // rule) and never record a self-alias or let a later copy clobber it.
+    if (seenPaths.has(sheet.path)) continue;
+    seenPaths.add(sheet.path);
     const frames = sheetFrames(modToml, sheet.path);
     // Playback only matters for a strip; one frame cannot animate.
     const playback = frames > 1 ? spriteDeclaration(modToml, sheet.path) : '';
@@ -145,7 +154,7 @@ export function dedupeSheets(
         }
       }
       if (same) {
-        alias.set(sheet.path, kept.path);
+        if (sheet.path !== kept.path) alias.set(sheet.path, kept.path);
         continue;
       }
     }

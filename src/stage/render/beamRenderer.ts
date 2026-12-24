@@ -19,6 +19,7 @@ import {
   JAG_N,
   rainbowHexAt,
   traceBeamRay,
+  traceBeamRayFromOrigin,
   type BeamSimPlan,
 } from '../sim/beamSim';
 
@@ -171,6 +172,7 @@ export function renderUnifiedBeam(
     pxSheets: PxExplosionSheets;
     tintCache: Map<string, HTMLCanvasElement>;
     layout?: StageLayout;
+    detached?: boolean;
   },
 ): void {
   const {
@@ -184,10 +186,11 @@ export function renderUnifiedBeam(
     pxSheets,
     tintCache,
     layout = DEFAULT_STAGE_LAYOUT,
+    detached = false,
   } = opts;
   const { beam, firstWaitFrames, dispatchFrames, pellets, spreadDeg, beamLife, primaryRay } = plan;
 
-  const bf = shotTick >= 0 ? shotTick - 6 : -99;
+  const bf = shotTick >= 0 ? (detached ? shotTick : shotTick - 6) : -99;
   const isBuffering = (shotTick >= 0 && bf >= 0 && bf < firstWaitFrames) || inspectBufferPose;
   const clockTick = shotTick >= 0 ? shotTick : ambientTick;
 
@@ -406,15 +409,35 @@ export function renderUnifiedBeam(
             : beamShotJitterDeg(s, pellets, spreadDeg)
           : 0;
 
-      const ray = traceBeamRay(
-        beam,
-        aimDeg + angOff,
-        facing,
-        showWall,
-        undefined,
-        beam.hurtMode === 'first',
-        layout,
-      );
+      let ray;
+      if (detached) {
+        const rad = (angOff * Math.PI) / 180;
+        const c = Math.cos(rad);
+        const sn = Math.sin(rad);
+        const sdx = primaryRay.dx * c - primaryRay.dy * sn;
+        const sdy = primaryRay.dx * sn + primaryRay.dy * c;
+        ray = traceBeamRayFromOrigin(
+          beam,
+          primaryRay.ox,
+          primaryRay.oy,
+          sdx,
+          sdy,
+          showWall,
+          undefined,
+          beam.hurtMode === 'first',
+          layout,
+        );
+      } else {
+        ray = traceBeamRay(
+          beam,
+          aimDeg + angOff,
+          facing,
+          showWall,
+          undefined,
+          beam.hurtMode === 'first',
+          layout,
+        );
+      }
       const growFrac =
         beam.growFrames > 0 ? beamEaseGrow((age + 1) / beam.growFrames, beam.growEase) : 1;
       const headNow = Math.max(1, ray.maxDist * growFrac);

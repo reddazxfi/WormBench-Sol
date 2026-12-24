@@ -44,6 +44,7 @@ import { NumberInput, useNumberDraft } from './NumberInput';
 import { MeleeCard } from './MeleeCard';
 import { CanisterCard } from './CanisterCard';
 import { AirstrikeCard } from './AirstrikeCard';
+import { ArmageddonCard } from './ArmageddonCard';
 import { BeamCard } from './BeamCard';
 import { BeamPreBufferCard } from './BeamPreBufferCard';
 import { ExplosionEffectCard } from './EffectsCards';
@@ -181,6 +182,7 @@ const DEFAULT_BIT_DIG: DigActionConfig = {
 
 interface RecordEditorProps {
   project: WeaponProject;
+  bundleWeapons?: WeaponProject[];
   onChange: (updated: Partial<WeaponProject>) => void;
   activeSubTab: RecordTabId;
   onSelectSubTab: (tab: RecordTabId) => void;
@@ -367,6 +369,7 @@ const CheckboxCard: React.FC<{
 
 export const RecordEditor: React.FC<RecordEditorProps> = ({
   project,
+  bundleWeapons,
   onChange,
   activeSubTab,
   onSelectSubTab,
@@ -407,7 +410,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
     body.fuse,
     fireSequenceMissileActive(project),
     project.specialSubtype,
-    !!project.canister
+    !!project.canister,
+    !!project.armageddon?.enabled
   );
   // A Worm Strike still uses the flyover header, but WA ignores the dropped
   // body (physics, action, burst, sprite). A native Mine Strike drops mines
@@ -3156,9 +3160,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         </div>
       )}
 
-      {/* PANEL 6a2: Armageddon meteor (special subtype 24) */}
+      {/* PANEL 6a2: Armageddon (takeover + native meteor for special subtype 24) */}
       {normalizedTab === 'armageddon' && (
         <div className="p-4 sm:p-5 space-y-5">
+          <ArmageddonCard
+            project={project}
+            bundleWeapons={bundleWeapons}
+            onChange={onChange}
+          />
+          {isArmageddonWeapon && (
+            <>
           <SectionHeader
             title={__t("Armageddon Meteor")}
             code={`${MP}meteor`}
@@ -3391,6 +3402,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
       )}
 
@@ -3616,25 +3629,34 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   numField('jet_pack.fuel', 'Jet Pack Fuel', 0, 'Native fuel amount from 0 to 255 (0 = unlimited).', { min: 0, max: 255 })}
 
                 {project.specialSubtype === 19 && (
-                  <div>
-                    <TooltipLabel
-                      label={__t("Utility Effect")}
-                      code="utility.effect"
-                      desc={__t("Team effect toggled when used. Choose Custom Scripted when Lua implements the effect.")}
-                      htmlFor="utility-effect"
-                    />
-                    <select
-                      id="utility-effect"
-                      value={String(field('utility.effect', 'low_gravity'))}
-                      onChange={(e) => updateOverride('utility.effect', e.target.value)}
-                      className={selectClass}
-                    >
-                      {UTILITY_EFFECTS.map((effect) => (
-                        <option key={effect.value} value={effect.value}>
-                          {__t(effect.label)}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="sm:col-span-2 lg:col-span-3 space-y-3">
+                    <div className="max-w-xs">
+                      <TooltipLabel
+                        label={__t("Utility Effect")}
+                        code="utility.effect"
+                        desc={__t("Team effect toggled when used. Choose Custom Scripted when Lua implements the effect.")}
+                        htmlFor="utility-effect"
+                      />
+                      <select
+                        id="utility-effect"
+                        value={String(field('utility.effect', 'low_gravity'))}
+                        onChange={(e) => updateOverride('utility.effect', e.target.value)}
+                        className={selectClass}
+                      >
+                        {UTILITY_EFFECTS.map((effect) => (
+                          <option key={effect.value} value={effect.value}>
+                            {__t(effect.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {String(field('utility.effect', 'low_gravity')) === 'scripted' && (
+                      <ArmageddonCard
+                        project={project}
+                        bundleWeapons={bundleWeapons}
+                        onChange={onChange}
+                      />
+                    )}
                   </div>
                 )}
               </div>

@@ -33,6 +33,7 @@ export const SDK_MODULE_EXPORTS: Record<string, string[]> = {
     'wf-lib/wfws_sprite_builder',
     'wf-lib/wfws_swing',
     'wf-lib/wfws_airstrike',
+    'wf-lib/wfws_armageddon',
     'wf-lib/wfws_firing',
     'wf-lib/wfws_trail',
     'wf-lib/wfws_scripts',

@@ -46,6 +46,7 @@ import {
 } from '../src/types/weapon';
 import {
   generateLuaCode,
+  armageddonBundleLaunches,
   autoDependenciesForProject,
   airstrikePlaneSheetPath,
   airstrikeStrafeSheetPath,
@@ -88,6 +89,7 @@ import {
   muzzleFlashUsesCustomSheet,
 } from '../src/data/muzzleFlash';
 import { DEFAULT_AIRSTRIKE } from '../src/data/airstrike';
+import { DEFAULT_ARMAGEDDON } from '../src/data/armageddon';
 import { DEFAULT_BEAM, beamActive } from '../src/data/beam';
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../src/data/explosionPresets';
 import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
@@ -669,6 +671,8 @@ function makeOp(partial: {
   customLua?: string;
   /** Opt-in Lua airstrike takeover (`wf-lib/wfws_airstrike`). */
   airstrike?: WeaponProject['airstrike'];
+  /** Opt-in Lua Armageddon takeover (`wf-lib/wfws_armageddon`). */
+  armageddon?: WeaponProject['armageddon'];
   /** Direct beam firing config (`wf-lib/wfws_firing` `beam`). */
   beam?: Partial<NonNullable<WeaponProject['beam']>>;
   /** Muzzle flash FX config (`wf-lib/wfws_trail`). */
@@ -776,6 +780,7 @@ function makeOp(partial: {
     ...(partial.digLand ? { digLand: { ...DEFAULT_DIG_LAND, ...partial.digLand } } : {}),
     ...(partial.actorBase ? { actorBase: mergeActorBaseConfig(partial.actorBase) } : {}),
     airstrike: partial.airstrike,
+    ...(partial.armageddon ? { armageddon: partial.armageddon } : {}),
     extraDependencies: [],
     hold: {
       enabled: false,
@@ -4742,6 +4747,70 @@ const EXTRA_TESTS: TestCase[] = [
     watch:
       'Instant heading snap (`turn_rate` ignored), diving below water, chasing past `max_chase_dist`, or missing `on_explode_fx` blast.',
   },
+  {
+    project: makeOp({
+      id: 'wftest.97_custom_armageddon_mix',
+      name: 'WF 97 Custom Armageddon Mix',
+      slot: 'low_gravity',
+      fireType: 'special',
+      specialSubtype: 19,
+      overrides: { 'utility.effect': 'scripted' },
+      armageddon: {
+        ...DEFAULT_ARMAGEDDON,
+        enabled: true,
+        count: 30,
+        intervalMs: 140,
+        intervalJitterMs: 80,
+        spawnHeight: 696,
+        angleFromDeg: -30,
+        angleToDeg: 30,
+        speed: 20,
+        speedVariation: 4,
+        payloads: [
+          {
+            id: 'slot-1',
+            source: 'bundle',
+            weaponId: 'wftest.01_builder_track',
+            weight: 40,
+          },
+          {
+            id: 'slot-2',
+            source: 'stock',
+            weaponId: 'stock.mine',
+            weight: 30,
+            mineRules: {
+              fuse: 1000,
+              arm: 0,
+              damage: 55,
+              radius: 48,
+              dudProof: true,
+              triggered: true,
+              terrainKeepSpeedPct: 75,
+              gravityPct: 100,
+              windPct: 100,
+            },
+          },
+          {
+            id: 'slot-3',
+            source: 'bundle',
+            weaponId: 'wftest.71_beam_gatling',
+            weight: 30,
+            beamRules: {
+              sequenceMode: 'capped',
+              maxSequenceShots: 3,
+              penetrationPct: 50,
+            },
+          },
+        ],
+      },
+    }),
+    intent:
+      'Custom Armageddon Lua takeover (`wf-lib/wfws_armageddon`) built on a scripted turn utility with 3 weighted payloads: bundle missile (`wftest.01_builder_track` via `launches`), Minegeddon (`stock.mine` with 1.1 `triggered` + `terrain_keep_speed_pct`), and orbital sky beams (`wftest.71_beam_gatling`, capped 3-shot sequence, 50% penetration, FIFO queue at 24).',
+    expect:
+      'Fires 30 mixed drops across -30 to +30 deg with 140 ms + 80 ms jitter: tracked missiles, armed bouncing mines, and sky beams traced to water that hurt the owner too.',
+    watch:
+      'Missing `launches` entry for WF 01, sky beams ignoring penetration or owner hurt, or stuck turn if beam cap queues.',
+  },
 ];
 // The swap tests ship FAMAS art, so they are always in; the canister pair needs
 // the PXL's record and strips.
@@ -4789,12 +4858,18 @@ if (badSlots.length > 0) {
   process.exit(1);
 }
 
+const ALL_PROJECTS = TESTS.map((test) => test.project);
+
 for (const test of TESTS) {
   const project = test.project;
   const folder = sanitizeModFolder(project.id);
+  if (project.armageddon?.enabled) usesBuilders = true;
 
   // Lua
-  writeFileSync(join(BUNDLE, 'weapons', `${folder}.lua`), generateLuaCode(project));
+  writeFileSync(
+    join(BUNDLE, 'weapons', `${folder}.lua`),
+    generateLuaCode(project, { bundleWeapons: ALL_PROJECTS }),
+  );
 
   // Pack-art files the Lua points at.
   for (const slot of Object.keys(project.packArt) as PackArtSlot[]) {
@@ -5147,6 +5222,7 @@ for (const test of TESTS) {
   }
 
   const position = getStockPanelPosition(project.slot);
+  const launches = armageddonBundleLaunches(project, ALL_PROJECTS);
   componentBlocks.push(
     [
       '[[components]]',
@@ -5157,6 +5233,7 @@ for (const test of TESTS) {
       `entry = ${quote(`weapons/${folder}.lua`)}`,
       `icon = ${quote(project.panel_icon)}`,
       `default_position = { row = ${quote(position.row)}, column = ${position.column} }`,
+      ...(launches.length > 0 ? [`launches = [${launches.map(quote).join(', ')}]`] : []),
       '',
     ].join('\n')
   );
@@ -5202,6 +5279,7 @@ for (const rel of [
   'lib/wfws_sprite_builder.lua',
   'lib/wfws_swing.lua',
   'lib/wfws_airstrike.lua',
+  'lib/wfws_armageddon.lua',
   'lib/wfws_firing.lua',
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',

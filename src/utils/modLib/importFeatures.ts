@@ -17,6 +17,11 @@
  * pixels/samples instead of the default art.
  */
 import type {
+  ArmageddonBeamRules,
+  ArmageddonConfig,
+  ArmageddonMineRules,
+  ArmageddonPayloadSlot,
+  ArmageddonPayloadSource,
   ActorAiActiveOn,
   ActorAiAggroOn,
   ActorAiConfig,
@@ -109,6 +114,10 @@ import type {
 } from '../../types/weapon';
 import { DEFAULT_MELEE, DEFAULT_MELEE_HIT_TARGETS } from '../../data/melee';
 import { mergeFlightTrailConfig } from '../../data/flightTrail';
+import {
+  DEFAULT_ARMAGEDDON,
+  cloneArmageddonConfig,
+} from '../../data/armageddon';
 import { cloneAirstrikeConfig, DEFAULT_AIRSTRIKE } from '../../data/airstrike';
 import {
   beamArtStyleFromPath,
@@ -4373,6 +4382,91 @@ export async function readBundleFeatures(args: {
 
     project.airstrike = air;
     notes.push(`airstrike takeover (${air.entry.mode} / ${air.release.mode})`);
+  }
+
+  // ---- Lua Custom Armageddon takeover (`arma.install(ctx, { ... })`) -------
+  const armaCall = readCallTable(moduleText, 'arma.install');
+  if (armaCall && isTable(armaCall.table)) {
+    const t = armaCall.table;
+    const arma: ArmageddonConfig = cloneArmageddonConfig(DEFAULT_ARMAGEDDON);
+    arma.enabled = true;
+    if (num(t.count) !== undefined) arma.count = Math.max(1, Math.min(300, Math.round(num(t.count)!)));
+    if (num(t.interval_ms) !== undefined) arma.intervalMs = Math.max(20, Math.round(num(t.interval_ms)!));
+    if (num(t.interval_jitter_ms) !== undefined) arma.intervalJitterMs = Math.max(0, Math.round(num(t.interval_jitter_ms)!));
+    if (num(t.spawn_height) !== undefined) arma.spawnHeight = Math.max(64, Math.round(num(t.spawn_height)!));
+    if (num(t.angle_from) !== undefined) arma.angleFromDeg = num(t.angle_from)!;
+    if (num(t.angle_to) !== undefined) arma.angleToDeg = num(t.angle_to)!;
+    if (num(t.speed) !== undefined) arma.speed = num(t.speed)!;
+    if (num(t.speed_variation) !== undefined) arma.speedVariation = num(t.speed_variation)!;
+    if (num(t.sound_id) !== undefined) arma.soundId = Math.max(0, Math.round(num(t.sound_id)!));
+    if (num(t.sound_chance_pct) !== undefined) arma.soundChancePct = Math.max(0, Math.min(100, Math.round(num(t.sound_chance_pct)!)));
+    if (bool(t.focus_camera) !== undefined) arma.focusCamera = bool(t.focus_camera)!;
+    if (bool(t.camera_shake) !== undefined) arma.cameraShake = bool(t.camera_shake)!;
+    if (bool(t.stop_on_turn_end) !== undefined) arma.stopOnTurnEnd = bool(t.stop_on_turn_end)!;
+
+    if (isTable(t.payloads)) {
+      const parsedPayloads: ArmageddonPayloadSlot[] = [];
+      for (let i = 1; i <= 3; i += 1) {
+        const entry = t.payloads[i];
+        if (!isTable(entry)) break;
+        const rawWep = str(entry.weapon) ?? '';
+        const exprText =
+          typeof entry.weapon === 'object' &&
+          entry.weapon !== null &&
+          'kind' in entry.weapon &&
+          entry.weapon.kind === 'expr' &&
+          typeof entry.weapon.text === 'string'
+            ? entry.weapon.text.trim()
+            : '';
+        let source: ArmageddonPayloadSource = 'bundle';
+        let weaponId = rawWep;
+        if (entry.weapon === 'ctx.id' || exprText === 'ctx.id' || rawWep === '') {
+          source = 'meteor';
+          weaponId = '';
+        } else if (rawWep.startsWith('stock.')) {
+          source = 'stock';
+        }
+        const slot: ArmageddonPayloadSlot = {
+          id: `slot-${i}`,
+          source,
+          weaponId,
+          weight: Math.max(0, Math.round(num(entry.weight) ?? 100)),
+        };
+        if (num(entry.speed_scale) !== undefined) slot.speedScale = num(entry.speed_scale)!;
+        if (isTable(entry.missile)) {
+          if (num(entry.missile.fuse) !== undefined) slot.overrideFuse = Math.round(num(entry.missile.fuse)!);
+          if (isTable(entry.missile.explosion) && num(entry.missile.explosion.power) !== undefined) {
+            slot.overridePower = Math.round(num(entry.missile.explosion.power)!);
+          }
+        }
+        if (isTable(entry.mine)) {
+          const mr: ArmageddonMineRules = {};
+          if (num(entry.mine.fuse) !== undefined) mr.fuse = Math.round(num(entry.mine.fuse)!);
+          if (num(entry.mine.arm) !== undefined) mr.arm = Math.round(num(entry.mine.arm)!);
+          if (num(entry.mine.damage) !== undefined) mr.damage = Math.round(num(entry.mine.damage)!);
+          if (num(entry.mine.radius) !== undefined) mr.radius = Math.round(num(entry.mine.radius)!);
+          if (bool(entry.mine.dud_proof) !== undefined) mr.dudProof = bool(entry.mine.dud_proof)!;
+          if (bool(entry.mine.triggered) !== undefined) mr.triggered = bool(entry.mine.triggered)!;
+          if (num(entry.mine.terrain_keep_speed_pct) !== undefined) mr.terrainKeepSpeedPct = Math.round(num(entry.mine.terrain_keep_speed_pct)!);
+          if (num(entry.mine.gravity) !== undefined) mr.gravityPct = Math.round(num(entry.mine.gravity)! * 100);
+          if (num(entry.mine.wind) !== undefined) mr.windPct = Math.round(num(entry.mine.wind)! * 100);
+          slot.mineRules = mr;
+        }
+        if (str(entry.kind) === 'beam' || isTable(entry.beam)) {
+          const br: ArmageddonBeamRules = {
+            sequenceMode: str(entry.sequence_mode) === 'capped' ? 'capped' : 'ignore',
+            maxSequenceShots: Math.max(1, Math.min(5, Math.round(num(entry.max_sequence) ?? 5))),
+            penetrationPct: Math.max(0, Math.min(100, Math.round(num(entry.penetration_pct) ?? 50))),
+          };
+          slot.beamRules = br;
+        }
+        parsedPayloads.push(slot);
+      }
+      if (parsedPayloads.length > 0) arma.payloads = parsedPayloads;
+    }
+
+    project.armageddon = arma;
+    notes.push(`custom armageddon (${arma.count} drops, ${arma.payloads.length} payload(s))`);
   }
 
   if (moduleText.includes('wf-lib/electric/taze_mine')) {

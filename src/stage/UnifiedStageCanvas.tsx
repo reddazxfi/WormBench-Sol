@@ -297,6 +297,7 @@ function stepMuzzleToTick(
 
 export interface UnifiedStageCanvasProps {
   project: WeaponProject;
+  bundleWeapons?: WeaponProject[];
   theme: StageTheme;
   layout?: StageLayout;
   onLayoutChange?: (layout: StageLayout) => void;
@@ -348,6 +349,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
   (
     {
       project,
+      bundleWeapons = [],
       theme,
       layout = DEFAULT_STAGE_LAYOUT,
       onLayoutChange,
@@ -842,8 +844,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     );
 
     const meteors = useMemo(
-      () => (isArmageddon ? buildArmageddonMeteors() : []),
-      [isArmageddon],
+      () => (isArmageddon ? buildArmageddonMeteors(project, bundleWeapons, layout, showWall) : []),
+      [isArmageddon, project, bundleWeapons, layout, showWall],
     );
 
     const cycleFrames = useMemo(() => {
@@ -858,7 +860,14 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
         return Math.max(76, lastRay + 24);
       }
       if (isFlame) return 80;
-      if (isArmageddon) return 120;
+      if (isArmageddon) {
+        if (meteors.length === 0) return 120;
+        const last = meteors[meteors.length - 1];
+        const tail = last.kind === 'beam'
+          ? (last.beamPlan?.totalFrames ?? ((last.bufferFrames ?? 0) + (last.growFrames ?? 0) + (last.holdFrames ?? 8) + (last.fadeFrames ?? 6) + 20))
+          : (last.impactFrame ?? 60) + 32;
+        return Math.max(120, Math.min(600, last.spawnFrame + tail));
+      }
       if (isSpecialTool) return 96;
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
@@ -2866,6 +2875,25 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
             images: actorImages,
           });
+          if (project.armageddon?.enabled) {
+            const cx = WORLD_W * 0.5;
+            const cy = 6;
+            const r = 110;
+            const lo = ((project.armageddon.angleFromDeg ?? -45) * Math.PI) / 180;
+            const hi = ((project.armageddon.angleToDeg ?? 45) * Math.PI) / 180;
+            ctx.save();
+            ctx.fillStyle = 'rgba(249, 115, 22, 0.11)';
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.42)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.sin(lo) * r, cy + Math.cos(lo) * r);
+            ctx.arc(cx, cy, r, Math.PI / 2 - lo, Math.PI / 2 - hi, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
           if (shotTick >= 0) {
             const stockMeteor = stockSpritePreviewFor(
               recordField(project, 'armageddon.meteor.sprite', 'meteor'),
@@ -2875,6 +2903,106 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             for (const m of meteors) {
               const age = shotTick - m.spawnFrame;
               if (age < 0) continue;
+
+              if (m.kind === 'beam' && m.beamPlan) {
+                if (age >= m.beamPlan.totalFrames) continue;
+                renderUnifiedBeam(ctx, m.beamWeapon ?? project, m.beamPlan, {
+                  shotTick: age,
+                  ambientTick,
+                  aimDeg: 0,
+                  facing: (m.dx ?? 0) < 0 ? -1 : 1,
+                  showWall,
+                  inspectBufferPose: false,
+                  sheets: beamSheetsRef.current,
+                  pxSheets,
+                  tintCache: tintCacheRef.current,
+                  layout: stageLayout,
+                  detached: true,
+                });
+                continue;
+              }
+
+              if (m.points && m.points.length > 0) {
+                const impF = m.impactFrame ?? m.points.length;
+                if (age < impF) {
+                  const pt = m.points[Math.min(age, m.points.length - 1)];
+                  const mx = pt.x;
+                  const my = pt.y;
+                  if (m.kind === 'mine') {
+                    ctx.save();
+                    ctx.fillStyle = '#3f3f46';
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = (Math.floor(age / 4) % 2 === 0) ? '#ef4444' : '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  } else if (
+                    m.slotIndex === 0 &&
+                    stockMeteor &&
+                    stockMeteorImg &&
+                    stockMeteorImg.complete &&
+                    stockMeteorImg.naturalWidth > 0
+                  ) {
+                    drawPackArtProjectile(ctx, stockMeteorImg, {
+                      x: mx,
+                      y: my,
+                      vx: pt.vx,
+                      vy: pt.vy,
+                      tick: age,
+                      traj: [{ vx: pt.vx, vy: pt.vy }],
+                      frames: stockMeteor.frames,
+                      fps: stockMeteor.fps,
+                      recordAnimation: meteorAnim,
+                      columns: 1,
+                    });
+                  } else {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.strokeStyle = m.color || '#fb923c';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(mx - pt.vx * 2.5, my - pt.vy * 2.5);
+                    ctx.lineTo(mx, my);
+                    ctx.stroke();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                } else {
+                  const bAge = age - impF;
+                  const bx = m.impactX ?? m.points[m.points.length - 1].x;
+                  const by = m.impactY;
+                  if (expOnMain && m.slotIndex === 0) {
+                    if (bAge >= 0 && bAge < 28) {
+                      renderExplosionBurst(ctx, bx, by, bAge, expCfg, fxAssets, tintCacheRef.current);
+                    }
+                  } else if (bAge >= 0 && bAge < 24) {
+                    const p = bAge / 24;
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.globalAlpha = Math.max(0, 1 - p);
+                    const g = ctx.createRadialGradient(bx, by, 3, bx, by, 10 + p * 34);
+                    g.addColorStop(0, '#ffffff');
+                    g.addColorStop(0.45, m.color || '#f59e0b');
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 10 + p * 34, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                }
+                continue;
+              }
+
               const mx = m.x0 + m.vx * age;
               const my = m.y0 + m.vy * age;
               if (my < m.impactY) {

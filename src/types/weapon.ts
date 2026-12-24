@@ -2441,6 +2441,56 @@ export interface BeamConfig {
   impactBurst?: BeamImpactBurstConfig;
 }
 
+export type ArmageddonPayloadSource = 'meteor' | 'bundle' | 'stock';
+
+export interface ArmageddonMineRules {
+  fuse?: number;
+  arm?: number;
+  damage?: number;
+  radius?: number;
+  dudProof?: boolean;
+  triggered?: boolean;
+  terrainKeepSpeedPct?: number;
+  gravityPct?: number;
+  windPct?: number;
+}
+
+export interface ArmageddonBeamRules {
+  sequenceMode?: 'ignore' | 'capped';
+  maxSequenceShots?: number;
+  penetrationPct?: number;
+}
+
+export interface ArmageddonPayloadSlot {
+  id: string;
+  source: ArmageddonPayloadSource;
+  weaponId: string;
+  weight: number;
+  speedScale?: number;
+  overridePower?: number;
+  overrideFuse?: number;
+  mineRules?: ArmageddonMineRules;
+  beamRules?: ArmageddonBeamRules;
+}
+
+export interface ArmageddonConfig {
+  enabled: boolean;
+  count: number;
+  intervalMs: number;
+  intervalJitterMs: number;
+  spawnHeight: number;
+  angleFromDeg: number;
+  angleToDeg: number;
+  speed: number;
+  speedVariation: number;
+  soundId: number;
+  soundChancePct: number;
+  focusCamera: boolean;
+  cameraShake?: boolean;
+  stopOnTurnEnd: boolean;
+  payloads: ArmageddonPayloadSlot[];
+}
+
 export interface WeaponProject {
   id: string; // e.g. "my_pack.heavy_bazooka"
   name: string;
@@ -2471,6 +2521,14 @@ export interface WeaponProject {
    * full missile effects/builder hooks for missile payloads.
    */
   airstrike?: AirstrikeConfig;
+  /**
+   * Lua Armageddon takeover (`wf-lib/wfws_armageddon`). When enabled on an
+   * Armageddon donor (`specialSubtype === 24`) or scripted turn utility
+   * (`specialSubtype === 19`, `utility.effect === "scripted"`), `on_fire`
+   * runs a lockstep rain scheduler supporting missiles, Minegeddon, and
+   * orbital sky beams with up to 3 weighted payload slots.
+   */
+  armageddon?: ArmageddonConfig;
   /**
    * Beam / Ray / Cone weapon (`wf-lib/wfws_firing`'s `firing.beam`).
    * Active whenever `fireType === 'beam'` (and `beam.enabled !== false`).

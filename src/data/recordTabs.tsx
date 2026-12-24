@@ -101,7 +101,8 @@ export function visibleRecordTabs(
   bodyFuse?: boolean,
   fireSeqMissile?: boolean,
   specialSubtype?: number,
-  canister?: boolean
+  canister?: boolean,
+  customArmageddon?: boolean
 ): RecordTabDef[] {
   // The Gas Canister is a thrown record with its own four-word style. Its
   // launcher body tabs would read bytes the engine never consumes.
@@ -199,12 +200,12 @@ export function visibleRecordTabs(
 
   if (fireType === 'special') {
     return [
-      ...(specialSubtype === ARMAGEDDON_SUBTYPE
+      ...(specialSubtype === ARMAGEDDON_SUBTYPE || customArmageddon
         ? [
             {
               id: 'armageddon' as const,
               label: 'Armageddon',
-              hint: 'Meteor body, blast, bounce and trail',
+              hint: 'Custom rain takeover, weighted payloads, sky beams & meteor body',
               icon: Flame,
             },
           ]

@@ -175,7 +175,8 @@ for (const weapon of weapons) {
         actorSounds?.walk !== undefined ||
         actorSounds?.jump !== undefined ||
         actorSounds?.hurt !== undefined ||
-        actorSounds?.die !== undefined
+        actorSounds?.die !== undefined ||
+        p.armageddon?.enabled
       ),
     );
   }
@@ -606,7 +607,7 @@ for (const [name, p] of projects) {
     if (!original.includes(from)) continue;
     check(`${name}: regen keeps ${from}`, lua.includes(to));
   }
-  if (original.includes('sounds = {')) {
+  if (original.includes('sounds = {') && !p.armageddon?.enabled) {
     check(`${name}: regen keeps sounds`, lua.includes('sounds = {'));
   }
   check(`${name}: regen is non-empty`, lua.includes('wa.weapons.replace'));

@@ -462,6 +462,15 @@ export async function importBundleWeapon(
       continue;
     }
     if (
+      key === 'on_fire' &&
+      features.project.armageddon?.enabled &&
+      /arma\.fire\s*\(/.test(text)
+    ) {
+      // `wfws_armageddon` owns `on_fire = function(ev) arma.fire(ev) end`.
+      claimAbsorbed.push('on_fire');
+      continue;
+    }
+    if (
       key === 'on_place' &&
       ((features.project.emitter?.enabled || features.project.ribbonTrail?.enabled) &&
         text.includes('fx.tracker{') &&

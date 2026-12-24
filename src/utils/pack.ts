@@ -67,19 +67,36 @@ export function renamespaceWeapons(pack: PackProject, fromId: string, toId: stri
   const from = (fromId || '').trim();
   const to = (toId || '').trim();
   if (!from || !to || from === to) return pack;
+  const remapId = (id: string) =>
+    id === from ? to : id.startsWith(`${from}.`) ? `${to}${id.slice(from.length)}` : id;
   return {
     ...pack,
-    weapons: pack.weapons.map((weapon) =>
-      weapon.id === from
-        ? retargetWeaponArt(
-            { ...weapon, id: to },
-            sanitizeModFolder(from),
-            sanitizeModFolder(to),
-          )
-        : weapon.id.startsWith(`${from}.`)
-          ? { ...weapon, id: `${to}${weapon.id.slice(from.length)}` }
-          : weapon,
-    ),
+    weapons: pack.weapons.map((weapon) => {
+      const remapped =
+        weapon.id === from
+          ? retargetWeaponArt(
+              { ...weapon, id: to },
+              sanitizeModFolder(from),
+              sanitizeModFolder(to),
+            )
+          : weapon.id.startsWith(`${from}.`)
+            ? { ...weapon, id: `${to}${weapon.id.slice(from.length)}` }
+            : weapon;
+      if (!remapped.armageddon?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)) {
+        return remapped;
+      }
+      return {
+        ...remapped,
+        armageddon: {
+          ...remapped.armageddon,
+          payloads: remapped.armageddon.payloads.map((p) =>
+            p.source === 'bundle' && p.weaponId
+              ? { ...p, weaponId: remapId(p.weaponId) }
+              : p,
+          ),
+        },
+      };
+    }),
   };
 }
 
@@ -223,13 +240,15 @@ function foldWeaponIntoBundle(
   project: WeaponProject,
 ): WeaponProject {
   if (pack.weapons.length <= 1) return project;
-  if (isUnderNamespace(project.id, pack.id)) return project;
-  const leaf = slugId(weaponIdSuffix(project.id) || project.name, 'weapon');
   const others: PackProject = {
     ...pack,
     weapons: pack.weapons.filter((_, at) => at !== index),
   };
-  const id = adoptWeaponId(others, `${pack.id}.${leaf}`);
+  const desired = isUnderNamespace(project.id, pack.id)
+    ? project.id
+    : `${pack.id}.${slugId(weaponIdSuffix(project.id) || project.name, 'weapon')}`;
+  const id = adoptWeaponId(others, desired);
+  if (id === project.id) return project;
   return retargetWeaponArt(
     { ...project, id },
     sanitizeModFolder(project.id),

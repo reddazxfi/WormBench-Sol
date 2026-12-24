@@ -415,6 +415,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
   return (
     <RecordEditor
       project={project}
+      bundleWeapons={pack.weapons}
       onChange={onUpdateWeapon}
       activeSubTab={id as RecordTabId}
       onSelectSubTab={(tab) => onOpenWindow(tab)}

@@ -14,12 +14,14 @@
  *    custom `on_explode` with "the end" in a comment was truncated and the rest
  *    of the snippet was emitted as broken Lua.
  */
+import { DEFAULT_ARMAGEDDON } from '../src/data/armageddon';
 import {
   parseCustomLua,
   hookBodyOf,
   autoDependenciesForProject,
   generateLuaCode,
   generateModToml,
+  generatePackToml,
   customSoundPath,
   meleeSoundPath,
   flightTrailSheetPath,
@@ -4552,6 +4554,125 @@ local afterHook = 42`;
       !wormLua.includes('missile = {') &&
       !wormLua.includes('clusters = {'),
     wormLua,
+  );
+}
+
+// Custom Armageddon (scripted utility + multi-weapon bundle with missile, Minegeddon, and sky beam)
+{
+  const siblingMissile = makeProject({
+    id: 'pack.sky_rocket',
+    name: 'Sky Rocket',
+    slot: 'bazooka',
+    based_on: 'stock.bazooka',
+    fireType: 'power',
+  });
+  const siblingBeam = makeProject({
+    id: 'pack.sky_beam',
+    name: 'Sky Beam',
+    slot: 'bazooka',
+    based_on: 'stock.bazooka',
+    fireType: 'beam',
+    beam: {
+      ...DEFAULT_BEAM,
+      enabled: true,
+      range: 280,
+      bufferFrames: 4,
+      holdFrames: 6,
+      hitCooldownFrames: 6,
+      poisonPower: 12,
+      electricTaze: true,
+      fire: { enabled: true, mode: 'impact', count: 6, durationMs: 1500, damage: 18, step: 24 },
+      chargeSound: { id: 62 },
+      launchSound: { id: 75 },
+      impactSound: { id: 69 },
+    },
+    fireSequence: {
+      ...DEFAULT_FIRE_SEQUENCE,
+      enabled: true,
+      engine: 'timed',
+      count: 7,
+      intervalMs: 60,
+      spreadDeg: 2,
+    },
+  });
+  const customArma = makeProject({
+    id: 'pack.custom_arma',
+    name: 'Custom Armageddon',
+    slot: 'low_gravity',
+    based_on: 'stock.low_gravity',
+    fireType: 'special',
+    specialSubtype: 19,
+    recordOverrides: { 'utility.effect': 'scripted' },
+    armageddon: {
+      ...DEFAULT_ARMAGEDDON,
+      enabled: true,
+      count: 25,
+      angleFromDeg: -30,
+      angleToDeg: 30,
+      payloads: [
+        { id: 'slot-1', source: 'bundle', weaponId: 'pack.sky_rocket', weight: 40 },
+        {
+          id: 'slot-2',
+          source: 'stock',
+          weaponId: 'stock.mine',
+          weight: 30,
+          mineRules: {
+            fuse: 900,
+            arm: 0,
+            damage: 60,
+            radius: 50,
+            dudProof: true,
+            triggered: true,
+            terrainKeepSpeedPct: 75,
+          },
+        },
+        {
+          id: 'slot-3',
+          source: 'bundle',
+          weaponId: 'pack.sky_beam',
+          weight: 30,
+          beamRules: { sequenceMode: 'capped', maxSequenceShots: 5, penetrationPct: 50 },
+        },
+      ],
+    },
+  });
+  const bundle = [customArma, siblingMissile, siblingBeam];
+  const armaLua = generateLuaCode(customArma, { bundleWeapons: bundle });
+  const armaToml = generatePackToml({
+    id: 'pack',
+    name: 'Test Pack',
+    version: '0.1.0',
+    author: 'Tester',
+    weapons: bundle,
+  });
+  check(
+    'custom armageddon emits wfws_armageddon require, arma.install, and on_fire',
+    armaLua.includes('local arma = require("wf-lib/wfws_armageddon")') &&
+      armaLua.includes('arma.install(ctx, {') &&
+      armaLua.includes('on_fire = function(ev) arma.fire(ev) end') &&
+      armaLua.includes('triggered = true,') &&
+      armaLua.includes('terrain_keep_speed_pct = 75,') &&
+      armaLua.includes('spare_shooter = false,') &&
+      armaLua.includes('detached = true,') &&
+      armaLua.includes('max_sequence = 5,') &&
+      armaLua.includes('camera_shake = true,') &&
+      armaLua.includes('sprite = "wf-lib/wfws/sprites/beam') &&
+      /sprites = \{[^}]*wf-lib\/wfws\/sprites\/beam/.test(armaLua) &&
+      armaLua.includes('fire = {') &&
+      armaLua.includes('poison = 10,') &&
+      armaLua.includes('hit_cooldown = 6,') &&
+      armaLua.includes('zap.set_message_electric(20, 0, -1)') &&
+      armaLua.includes('charge_sound = 62,') &&
+      armaLua.includes('sound = 75,') &&
+      armaLua.includes('impact_sound = 69,'),
+    armaLua,
+  );
+  check(
+    'custom armageddon adds sibling missile to mod.toml launches and wfws.sdk dep',
+    armaToml.includes('launches = ["pack.sky_rocket"]') &&
+      armaToml.includes('"wfws.sdk"') &&
+      armaToml.includes('"px.electric"'),
+    armaToml,
   );
 }
 

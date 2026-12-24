@@ -84,6 +84,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     fireSeqMissile,
     project.specialSubtype,
     !!project.canister,
+    !!project.armageddon?.enabled,
   );
 
   const panels: WorkbenchPanelDef[] = [

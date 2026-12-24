@@ -9,6 +9,8 @@ import { recordField } from '../utils/recordField';
 import { DEFAULT_MELEE } from '../data/melee';
 import { DEFAULT_AIM_CLIP } from '../data/aimClip';
 import { DEFAULT_BEAM, applyBeamHoldDefaults, cloneBeamConfig } from '../data/beam';
+import { mergeAirstrikeConfig } from '../data/airstrike';
+import { mergeArmageddonConfig } from '../data/armageddon';
 import { stockDonor } from '../data/stockDonors';
 import { SpritePickButton } from './SpritePickButton';
 import { fitPanelIconFile, isValidPanelIconSize } from '../utils/panelIconFit';
@@ -508,8 +510,115 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
           />
         </div>
 
-        {/* Row 2: Compact 3-Dropdown Firing Core */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
+        {/* Row 2: Compact 4-Dropdown Firing Core */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-stone-200/80 pt-3.5 dark:border-stone-800">
+          {/* Scripted Type Dropdown */}
+          <div>
+            <TooltipLabel
+              label={__t("Scripted Type")}
+              code="wfws takeover"
+              desc={__t("Quickly switch to a Lua-powered weapon archetype (Beam, Strike Takeover, Melee, or Custom Armageddon).")}
+              htmlFor="ws-scripted-type"
+            />
+            <select
+              id="ws-scripted-type"
+              value={
+                project.armageddon?.enabled
+                  ? 'armageddon'
+                  : project.fireType === 'beam'
+                    ? 'beam'
+                    : project.fireType === 'cursor' && !project.teleport && project.airstrike?.enabled
+                      ? 'airstrike'
+                      : project.fireType === 'melee' || project.melee?.enabled
+                        ? 'melee'
+                        : 'none'
+              }
+              onChange={(e) => {
+                const next = e.target.value as 'none' | 'beam' | 'airstrike' | 'melee' | 'armageddon';
+                const offPatch: Partial<WeaponProject> = {
+                  ...(project.beam ? { beam: { ...project.beam, enabled: false } } : {}),
+                  ...(project.airstrike ? { airstrike: { ...project.airstrike, enabled: false } } : {}),
+                  ...(project.melee ? { melee: { ...project.melee, enabled: false } } : {}),
+                  ...(project.armageddon ? { armageddon: { ...project.armageddon, enabled: false } } : {}),
+                };
+                if (next === 'beam') {
+                  onChange({
+                    ...offPatch,
+                    fireType: 'beam',
+                    teleport: false,
+                    canister: undefined,
+                    slot: 'bazooka',
+                    based_on: 'bazooka',
+                    panel_icon: project.customIconFile ? project.panel_icon : 'bazooka',
+                    beam: {
+                      ...cloneBeamConfig(project.beam ?? DEFAULT_BEAM),
+                      enabled: true,
+                    },
+                    ...(project.hold ? { hold: applyBeamHoldDefaults(project.hold) } : {}),
+                  });
+                } else if (next === 'airstrike') {
+                  onChange({
+                    ...offPatch,
+                    fireType: 'cursor',
+                    teleport: false,
+                    canister: undefined,
+                    slot: 'air_strike',
+                    based_on: 'air_strike',
+                    panel_icon: project.customIconFile ? project.panel_icon : 'air_strike',
+                    airstrike: mergeAirstrikeConfig({ ...project.airstrike, enabled: true }),
+                  });
+                } else if (next === 'melee') {
+                  onChange({
+                    ...offPatch,
+                    fireType: 'melee',
+                    teleport: false,
+                    canister: undefined,
+                    slot: 'fire_punch',
+                    based_on: 'bazooka',
+                    panel_icon: project.customIconFile ? project.panel_icon : 'fire_punch',
+                    melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: true },
+                    aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: true },
+                  });
+                } else if (next === 'armageddon') {
+                  onChange({
+                    ...offPatch,
+                    fireType: 'special',
+                    specialSubtype: 19,
+                    teleport: false,
+                    canister: undefined,
+                    slot: 'armageddon',
+                    based_on: 'low_gravity',
+                    panel_icon: project.customIconFile ? project.panel_icon : 'armageddon',
+                    recordOverrides: {
+                      ...project.recordOverrides,
+                      'utility.effect': 'scripted',
+                    },
+                    armageddon: mergeArmageddonConfig({ ...project.armageddon, enabled: true }),
+                  });
+                } else {
+                  const fallbackType =
+                    project.fireType === 'beam' || project.fireType === 'melee'
+                      ? lastWaFireType.current
+                      : project.fireType;
+                  onChange({
+                    ...offPatch,
+                    fireType: fallbackType,
+                    ...(project.fireType === 'melee' || project.melee?.enabled
+                      ? { aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: false } }
+                      : {}),
+                  });
+                }
+              }}
+              className={selectInput}
+            >
+              <option value="none">{__t('None (Native Record)')}</option>
+              <option value="beam">{__t('Beam (Ray / Cone)')}</option>
+              <option value="airstrike">{__t('Strike Takeover (Lua Plane)')}</option>
+              <option value="melee">{__t('Melee (Swing Strike)')}</option>
+              <option value="armageddon">{__t('Armageddon (Custom Rain)')}</option>
+            </select>
+          </div>
+
           {/* Fire Archetype Dropdown */}
           <div>
             <TooltipLabel

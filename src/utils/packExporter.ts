@@ -45,11 +45,14 @@ import {
   silentHoldSheetPath,
   wfwsRoleFlags,
   PACK_ART_SLOTS,
+  safeBundlePath,
   sanitizeModFolder,
   terrainStampPath,
   wepBundlePath,
   wormSpriteEntries,
 } from './luaGenerator';
+
+export { safeBundlePath };
 import { supportsTerrainStamp } from '../data/terrainStamp';
 import { activeFlightTrails } from '../data/flightTrail';
 import { muzzleFlashUsesCustomSheet } from '../data/muzzleFlash';
@@ -76,6 +79,7 @@ import {
 import { checkLua } from './luaCheck';
 import { patchCanisterWep } from './canisterWep';
 import { t as __t } from '../i18n';
+import { classifyArmageddonSlot } from '../data/armageddon';
 import { ID_MAX, isUnderNamespace } from './weaponId';
 import {
   createDefaultHoldSheet,
@@ -83,21 +87,6 @@ import {
   createDefaultTrailSheet,
   createSilentSheet,
 } from './defaultArt';
-
-/**
- * A bundle-relative path with every `.`/`..`/empty segment dropped and `/` as the
- * separator. A path that reaches the ZIP is data (an import, `customSprites`), so
- * `../../x.png` must not become an entry pointing outside the mod folder; the
- * engine refuses `..` at load too (`inside_pack`), so normalising here can only
- * agree with it. Returns null when nothing usable is left.
- */
-export function safeBundlePath(path: string): string | null {
-  const segments = String(path || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter((segment) => segment && segment !== '.' && segment !== '..');
-  return segments.length > 0 ? segments.join('/') : null;
-}
 
 /** Bytes or text the ZIP can take. */
 export type BundleFileContent = string | Uint8Array | File | Blob;
@@ -120,7 +109,10 @@ export interface WeaponBundlePart {
  * id (`sanitizeModFolder` takes the segment after the last dot), so two weapons in
  * one pack never collide and neither needs to know the pack's folder.
  */
-export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBundlePart> {
+export async function weaponBundlePart(
+  project: WeaponProject,
+  bundleWeapons: WeaponProject[] = [],
+): Promise<WeaponBundlePart> {
   const modFolder = sanitizeModFolder(project.id);
   const plain: WeaponBundlePart['plain'] = [];
   const sheets: WeaponBundlePart['sheets'] = [];
@@ -448,7 +440,7 @@ export async function weaponBundlePart(project: WeaponProject): Promise<WeaponBu
     if (cs.file && safe) addSheet(safe, cs.file);
   }
 
-  return { lua: generateLuaCode(luaProject), plain, sheets };
+  return { lua: generateLuaCode(luaProject, { bundleWeapons }), plain, sheets };
 }
 
 /** Text stays text; a `File`/`Blob` is read once. */
@@ -464,6 +456,7 @@ export interface WfwsLibraries {
   spriteBuilderLua: string;
   swingLua?: string;
   airstrikeLua?: string;
+  armageddonLua?: string;
   firingLua?: string;
   trailLua?: string;
   sheets?: { path: string; url: string }[];
@@ -518,7 +511,9 @@ export async function emitPackFiles(
   const emitted: PackProject = { ...pack, weapons };
 
   const parts: WeaponBundlePart[] = [];
-  for (const project of emitted.weapons) parts.push(await weaponBundlePart(project));
+  for (const project of emitted.weapons) {
+    parts.push(await weaponBundlePart(project, emitted.weapons));
+  }
 
   const modToml = generatePackToml(emitted);
   const mapEntry = generateActorMapEntry(emitted);
@@ -582,6 +577,9 @@ export async function emitPackFiles(
     }
     if (wfws.airstrikeLua) {
       await put('wf-lib/wfws_sdk/lib/wfws_airstrike.lua', wfws.airstrikeLua);
+    }
+    if (wfws.armageddonLua) {
+      await put('wf-lib/wfws_sdk/lib/wfws_armageddon.lua', wfws.armageddonLua);
     }
     if (wfws.firingLua) {
       await put('wf-lib/wfws_sdk/lib/wfws_firing.lua', wfws.firingLua);
@@ -671,10 +669,13 @@ export function validateBundle(
   } else if (modToml.includes('[[components.map_objects]]')) {
     problems.push(__t('map objects are declared without an enabled actor map placement'));
   }
+  if (pack.id.length > ID_MAX) {
+    problems.push(__t('{id} exceeds {max} characters', { id: pack.id, max: ID_MAX }));
+  }
   for (const project of pack.weapons) {
     if (seen.has(project.id)) problems.push(__t('{id} is declared twice', { id: project.id }));
     seen.add(project.id);
-    if (project.id.length > ID_MAX) {
+    if (project.id.length > ID_MAX && project.id !== pack.id) {
       problems.push(__t('{id} exceeds {max} characters', { id: project.id, max: ID_MAX }));
     }
     const weaponDir = sanitizeModFolder(project.id).toLowerCase();
@@ -753,8 +754,7 @@ export function validateBundle(
     if (wepMatch && !present(wepMatch[1])) {
       problems.push(__t("{name}: `{path}` isn't in the bundle", { name: project.name || project.id, path: wepMatch[1] }));
     }
-    const soundsMatch = /\bsounds\s*=\s*\{([^}]*)\}/.exec(source);
-    if (soundsMatch) {
+    for (const soundsMatch of source.matchAll(/\bsounds\s*=\s*\{([^}]*)\}/g)) {
       for (const s of soundsMatch[1].matchAll(/"([^"]+)"/g)) {
         const wav = s[1];
         if (wav.startsWith('soundbank/')) continue;
@@ -763,8 +763,7 @@ export function validateBundle(
         }
       }
     }
-    const spritesMatch = /\bsprites\s*=\s*\{([^}]*)\}/.exec(source);
-    if (spritesMatch) {
+    for (const spritesMatch of source.matchAll(/\bsprites\s*=\s*\{([^}]*)\}/g)) {
       for (const s of spritesMatch[1].matchAll(/(["'])([^"']+)\1/g)) {
         const spritePath = s[2];
         if (!spritePath.includes('/') || spritePath.startsWith('wf-lib/')) continue;
@@ -842,6 +841,28 @@ export function validateBundle(
             }),
           );
         }
+      }
+    }
+  }
+  // Custom Armageddon bundle payload targets must exist, not be self, and be supported.
+  for (const w of pack.weapons) {
+    if (!w.armageddon?.enabled) continue;
+    const siblings = pack.weapons.filter((other) => other.id !== w.id);
+    for (const slot of w.armageddon.payloads ?? []) {
+      if (slot.source !== 'bundle') continue;
+      if (!slot.weaponId) {
+        problems.push(`${w.id}: Armageddon bundle payload has no weapon selected`);
+        continue;
+      }
+      if (slot.weaponId === w.id) {
+        problems.push(`${w.id}: Armageddon bundle payload cannot reference itself`);
+        continue;
+      }
+      const cls = classifyArmageddonSlot(slot, siblings);
+      if (cls.kind === 'unsupported') {
+        problems.push(
+          `${w.id}: Armageddon payload "${slot.weaponId}" is ${cls.label.toLowerCase()}`,
+        );
       }
     }
   }

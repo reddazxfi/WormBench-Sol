@@ -40,6 +40,7 @@ const LIBRARIES: PackLibraries = {
     spriteBuilderLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_sprite_builder.lua', 'utf8'),
     swingLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_swing.lua', 'utf8'),
     airstrikeLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_airstrike.lua', 'utf8'),
+    armageddonLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_armageddon.lua', 'utf8'),
     firingLua: readFileSync('spec/lua_sdk/wfws_sdk/lib/wfws_firing.lua', 'utf8'),
     sheets: [
       { path: 'wf-lib/wfws_sdk/sprites/beam.png', url: 'spec/lua_sdk/wfws_sdk/sprites/beam.png' },

@@ -51,7 +51,9 @@ export const DEFAULT_ARMAGEDDON: ArmageddonConfig = {
   count: 100,
   intervalMs: 166,
   intervalJitterMs: 100,
+  startDelayMs: 0,
   spawnHeight: 696,
+  marginX: 0,
   angleFromDeg: -45,
   angleToDeg: 45,
   speed: 20,
@@ -60,7 +62,8 @@ export const DEFAULT_ARMAGEDDON: ArmageddonConfig = {
   soundChancePct: 50,
   focusCamera: true,
   cameraShake: true,
-  stopOnTurnEnd: true,
+  cameraShakePx: 14,
+  stopOnTurnEnd: false,
   payloads: [createDefaultPayloadSlot('slot-1', 'meteor', '', 100)],
 };
 
@@ -220,6 +223,18 @@ export function mergeArmageddonConfig(
     speedScale: p.speedScale !== undefined ? clampNum(p.speedScale, 1, 0.1, 3) : undefined,
     overridePower: p.overridePower !== undefined ? clampNum(p.overridePower, 0, 0, 200) : undefined,
     overrideFuse: p.overrideFuse !== undefined ? clampNum(p.overrideFuse, 0, 0, 60000) : undefined,
+    overrideClusterCount:
+      p.overrideClusterCount !== undefined
+        ? Math.round(clampNum(p.overrideClusterCount, 0, 0, 50))
+        : undefined,
+    overrideClusterPower:
+      p.overrideClusterPower !== undefined
+        ? Math.round(clampNum(p.overrideClusterPower, 0, 0, 200))
+        : undefined,
+    overrideClusterFuse:
+      p.overrideClusterFuse !== undefined
+        ? Math.round(clampNum(p.overrideClusterFuse, 0, 0, 60000))
+        : undefined,
     mineRules: p.mineRules ? { ...p.mineRules } : undefined,
     beamRules: p.beamRules ? { ...p.beamRules } : undefined,
   }));
@@ -229,7 +244,9 @@ export function mergeArmageddonConfig(
     count: Math.round(clampNum(src.count, DEFAULT_ARMAGEDDON.count, 1, 300)),
     intervalMs: Math.round(clampNum(src.intervalMs, DEFAULT_ARMAGEDDON.intervalMs, 20, 2000)),
     intervalJitterMs: Math.round(clampNum(src.intervalJitterMs, DEFAULT_ARMAGEDDON.intervalJitterMs, 0, 1000)),
+    startDelayMs: Math.round(clampNum(src.startDelayMs, DEFAULT_ARMAGEDDON.startDelayMs ?? 0, 0, 10000)),
     spawnHeight: Math.round(clampNum(src.spawnHeight, DEFAULT_ARMAGEDDON.spawnHeight, 64, 1500)),
+    marginX: Math.round(clampNum(src.marginX, DEFAULT_ARMAGEDDON.marginX ?? 0, 0, 600)),
     angleFromDeg: Math.min(angleFromDeg, angleToDeg),
     angleToDeg: Math.max(angleFromDeg, angleToDeg),
     speed: clampNum(src.speed, DEFAULT_ARMAGEDDON.speed, 1, 60),
@@ -238,7 +255,8 @@ export function mergeArmageddonConfig(
     soundChancePct: Math.round(clampNum(src.soundChancePct, DEFAULT_ARMAGEDDON.soundChancePct, 0, 100)),
     focusCamera: src.focusCamera !== false,
     cameraShake: src.cameraShake !== false,
-    stopOnTurnEnd: src.stopOnTurnEnd !== false,
+    cameraShakePx: Math.round(clampNum(src.cameraShakePx, DEFAULT_ARMAGEDDON.cameraShakePx ?? 14, 1, 48)),
+    stopOnTurnEnd: src.stopOnTurnEnd === true,
     payloads,
   };
 }

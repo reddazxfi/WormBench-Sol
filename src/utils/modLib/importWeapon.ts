@@ -423,10 +423,18 @@ export async function importBundleWeapon(
     const ourEmitterHandOff =
       !!features.project.emitter?.enabled &&
       (body.body.includes('emitter_start(') || body.body.includes('EMITTER.follow ='));
+    const ourArmageddonFire =
+      !!features.project.armageddon?.enabled &&
+      /^arma\.fire\([^)]*\)$/.test(normalizedFireBody);
+    const ourMeleeFire =
+      !!features.project.melee?.enabled &&
+      /^sb\.swing_fire\([^)]*\)$/.test(normalizedFireBody);
     if (ourLaunchPlay) {
       notes.push('on_fire is the launch WAV this editor emits: rebuilt from the card');
     } else if (ourEmitterHandOff) {
       notes.push('on_fire is the emitter hand-off this editor emits: rebuilt from the card');
+    } else if (ourArmageddonFire || ourMeleeFire) {
+      claimAbsorbed.push('on_fire');
     } else {
       carriedHookList.push({
         key: 'on_fire',
@@ -463,15 +471,6 @@ export async function importBundleWeapon(
     ) {
       // `wfws_airstrike` owns `on_click = function(ev) air.strike(ev) end`.
       claimAbsorbed.push('on_click');
-      continue;
-    }
-    if (
-      key === 'on_fire' &&
-      features.project.armageddon?.enabled &&
-      /arma\.fire\s*\(/.test(text)
-    ) {
-      // `wfws_armageddon` owns `on_fire = function(ev) arma.fire(ev) end`.
-      claimAbsorbed.push('on_fire');
       continue;
     }
     if (
@@ -686,7 +685,7 @@ export async function importBundleWeapon(
       burst: mapped.burst,
       roamConfig: isGroundedRoam ? { ...mapped.roamConfig, grounded: true } : mapped.roamConfig,
       digConfig: mapped.digConfig,
-      fireConfig: mapped.fireConfig,
+      fireConfig: features.project.fireConfig ?? mapped.fireConfig,
       recordOverrides: mapped.recordOverrides,
       recordExtra: mapped.recordExtra,
       specialSubtype: mapped.specialSubtype ?? project.specialSubtype,

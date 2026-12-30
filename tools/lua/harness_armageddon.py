@@ -84,6 +84,7 @@ def make_env(seed=4242, map_w=1920, map_h=696, water_y=640, ground_y=500):
             "y": spec["y"] or 0,
             "alive": True,
             "camera": None,
+            "holds_turn": bool(spec["holds_turn"]),
             "on": spec["on"],
         }
         a_tbl = lua.table_from({
@@ -91,6 +92,7 @@ def make_env(seed=4242, map_w=1920, map_h=696, water_y=640, ground_y=500):
             "kind": "actor",
             "x": actor["x"],
             "y": actor["y"],
+            "holds_turn": actor["holds_turn"],
             "alive": True,
         })
         def _remove(_self=None):
@@ -513,6 +515,33 @@ env["turn_end"]()
 env["step"](40)
 ok("turn_end cleanly cancels remaining drops", len(env["launches"]) == before_cancel and len(env["actors"]) == 0)
 
+# Default (stop_on_turn_end omitted -> false): rain continues past turn_end to completion.
+env = make_env(seed=334)
+lua = env["lua"]
+env["arma"].install(
+    lua.table_from({"id": "test.persist_turn_end"}),
+    lua.eval(
+        """
+        {
+          count = 5,
+          interval_ms = 20,
+          interval_jitter_ms = 0,
+          payloads = { { kind = "missile", weapon = "stock.grenade", weight = 100 } },
+        }
+        """
+    ),
+)
+env["arma"].fire(lua.table_from({"worm": env["worm"], "weapon": "test.persist_turn_end"}))
+env["step"](2)
+before_te = len(env["launches"])
+env["turn_end"]()
+env["step"](20)
+ok(
+    "default continues launching drops after turn_end",
+    before_te < 5 and len(env["launches"]) == 5 and len(env["actors"]) == 0,
+    f"before_te={before_te}, after={len(env['launches'])}, actors={len(env['actors'])}",
+)
+
 # Owner dies mid-rain during detached sky beams -> rain still completes!
 env = make_env(seed=444)
 lua = env["lua"]
@@ -764,6 +793,113 @@ env_damp["arma"].fire(l_d.table_from({"worm": env_damp["worm"], "weapon": "test.
 env_damp["step"](30)
 imp_ys = [y for y, snd, _ in d_sounds if snd == 69]
 ok("impact sound dampens with active beams up to max 50% (y in [500, 720])", len(imp_ys) >= 2 and imp_ys[-1] > imp_ys[0] and max(imp_ys) <= 720.1, f"min={min(imp_ys):.1f}, max={max(imp_ys):.1f}")
+
+# Audit regression: camera_shake with focus_camera=false must not call draw-only wa.world.view()
+# and must shake around owner position instead of snapping to map center (960, 348).
+env_cam = make_env(seed=711, map_w=1920, map_h=696)
+l_c = env_cam["lua"]
+view_called = [False]
+def _forbid_view():
+    view_called[0] = True
+    raise RuntimeError("wa.world.view is draw/HUD-only")
+l_c.globals()["wa"]["world"]["view"] = _forbid_view
+env_cam["worm"]["x"] = 300.0
+env_cam["worm"]["y"] = 250.0
+env_cam["arma"].install(
+    l_c.table_from({"id": "test.cam_shake"}),
+    l_c.eval("""
+    {
+      count = 3,
+      interval_ms = 60,
+      interval_jitter_ms = 0,
+      focus_camera = false,
+      camera_shake = true,
+      camera_shake_px = 10,
+      payloads = { { kind = "missile", weapon = "stock.bazooka", weight = 100 } },
+    }
+    """),
+)
+env_cam["arma"].fire(l_c.table_from({"worm": env_cam["worm"], "weapon": "test.cam_shake"}))
+env_cam["step"](4)
+ok("camera_shake with focus_camera=false never calls wa.world.view()", not view_called[0])
+ok(
+    "camera_shake with focus_camera=false anchors on owner worm, not map center",
+    len(env_cam["camera_looks"]) > 0
+    and all(abs(x - 300.0) <= 10.5 and abs(y - 250.0) <= 10.5 for x, y, _, _ in env_cam["camera_looks"]),
+    f"looks={env_cam['camera_looks'][:3]}",
+)
+
+# Audit regression: wa.world.trace returning { hit = false, starts_solid = true } must not crash
+env_solid = make_env(seed=712, ground_y=500, water_y=640)
+l_s = env_solid["lua"]
+l_s.globals()["wa"]["world"]["trace"] = lambda _req: l_s.table_from({"hit": False, "starts_solid": True})
+env_solid["arma"].install(
+    l_s.table_from({"id": "test.solid_trace"}),
+    l_s.eval("""
+    {
+      count = 1,
+      interval_ms = 20,
+      interval_jitter_ms = 0,
+      angle_from = 0,
+      angle_to = 0,
+      payloads = {
+        {
+          kind = "beam",
+          weapon = "pack.solid_beam",
+          weight = 100,
+          beam = { range = 200, buffer = 0, grow = 0, hold = 2, fade = 0, damage = { 1, 1 }, interact = "hit" },
+        },
+      },
+    }
+    """),
+)
+env_solid["arma"].fire(l_s.table_from({"worm": env_solid["worm"], "weapon": "test.solid_trace"}))
+env_solid["step"](4)
+ok("starts_solid trace without x/y falls back cleanly without nil arithmetic crash", True)
+
+# Regression: holds_turn = true on rain controller and sky beam driver actors,
+# and stop_on_turn_end = true clears sibling-weapon sky beams via rain_weapon.
+env_ht = make_env(seed=713, ground_y=500, water_y=640)
+l_h = env_ht["lua"]
+env_ht["arma"].install(
+    l_h.table_from({"id": "test.holds_turn_arma"}),
+    l_h.eval("""
+    {
+      count = 3,
+      interval_ms = 120,
+      interval_jitter_ms = 0,
+      angle_from = 0,
+      angle_to = 0,
+      stop_on_turn_end = true,
+      payloads = {
+        {
+          kind = "beam",
+          weapon = "pack.sibling_beam",
+          weight = 100,
+          beam = { range = 200, buffer = 0, grow = 0, hold = 30, fade = 10, damage = { 1, 1 }, interact = "hit" },
+        },
+      },
+    }
+    """),
+)
+st_ht = env_ht["arma"].fire(l_h.table_from({"worm": env_ht["worm"], "weapon": "test.holds_turn_arma"}))
+ctrl_holds = bool(st_ht["actor"]["holds_turn"])
+ok("armageddon controller actor spawns with holds_turn = true", ctrl_holds)
+env_ht["step"](2)
+beam_actors = [a for a in env_ht["actors"].values() if a["id"] != st_ht["actor"]["id"]]
+ok(
+    "detached sky beam actor spawns with holds_turn = true",
+    len(beam_actors) >= 1 and all(a["holds_turn"] for a in beam_actors),
+    f"actors={[(a['id'], a['holds_turn']) for a in beam_actors]}",
+)
+active_before = env_ht["firing"].active_beam_count()
+env_ht["turn_end"]()
+active_after = env_ht["firing"].active_beam_count()
+ok(
+    "stop_on_turn_end clears sibling-weapon sky beams via rain_weapon",
+    active_before >= 1 and active_after == 0,
+    f"before={active_before}, after={active_after}",
+)
 
 if failures > 0:
     print(f"\n{failures}/{checks} checks failed")

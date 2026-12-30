@@ -1,5 +1,7 @@
 import {
   ActorBaseConfig,
+  ActorFiringPayloadSlot,
+  ActorSoundRole,
   ActorStateKey,
   AirstrikeConfig,
   AirstrikePlanePartConfig,
@@ -9,6 +11,7 @@ import {
   BurstGlowConfig,
   BurstShape,
   ClustletConfig,
+  ContactAuraConfig,
   DigActionConfig,
   EmitterConfig,
   ExplosionEffectConfig,
@@ -67,9 +70,12 @@ import {
   actorMapDefaultHealth,
   actorMapKindId,
   actorMapPlacementActive,
+  classifyActorFiringSlot,
   mergeActorAiConfig,
   mergeActorArtConfig,
   mergeActorBaseConfig,
+  mergeActorFiringConfig,
+  mergeActorHeadConfig,
   mergeActorMapConfig,
   mergeActorSoundsConfig,
   supportsActorBase,
@@ -1464,15 +1470,19 @@ function armageddonBeamFlags(
   let usesElectricBeam = false;
   let usesElectricTazeMine = false;
   let usesBeamExplosion = false;
+  let usesBeamBlast = false;
   let usesElectricBeamExplosion = false;
   let usesBeamImpactBurst = false;
+  let usesWaExplosion = false;
   if (!armageddonActive(project)) {
     return {
       usesElectricBeam,
       usesElectricTazeMine,
       usesBeamExplosion,
+      usesBeamBlast,
       usesElectricBeamExplosion,
       usesBeamImpactBurst,
+      usesWaExplosion,
     };
   }
   const cfg = mergeArmageddonConfig(project.armageddon);
@@ -1492,19 +1502,322 @@ function armageddonBeamFlags(
     }
     if (target.explosionEffect?.enabled) {
       usesBeamExplosion = true;
+      if (target.explosionEffect.mode === 'blast') {
+        usesBeamBlast = true;
+      }
+      if (target.explosionEffect.waExplosion) {
+        usesWaExplosion = true;
+      }
       if (target.explosionEffect.damageType === 'electric') {
         usesElectricBeamExplosion = true;
       }
     } else if (bCfg.impactBurst?.enabled) {
       usesBeamImpactBurst = true;
+      if (bCfg.impactBurst.waExplosion) {
+        usesWaExplosion = true;
+      }
     }
   }
   return {
     usesElectricBeam,
     usesElectricTazeMine,
     usesBeamExplosion,
+    usesBeamBlast,
     usesElectricBeamExplosion,
     usesBeamImpactBurst,
+    usesWaExplosion,
+  };
+}
+
+function emitDetachedBeamSpecLines(
+  lines: string[],
+  project: WeaponProject,
+  targetWeapon: WeaponProject | undefined,
+  indent: string,
+  extra: { spareShooter?: boolean; keyName?: string } = {},
+): void {
+  const bCfg = mergeBeamConfig(targetWeapon?.beam);
+  const bPaths = BEAM_ART_STYLE_PATHS[bCfg.artStyle] ?? BEAM_ART_STYLE_PATHS.classic;
+  const bPoison = clampPoisonPower(bCfg.poisonPower);
+  const bTargetsStr =
+    !bCfg.targets.mines && !bCfg.targets.crates && !bCfg.targets.objects && !bCfg.targets.graves
+      ? 'worms'
+      : 'all';
+  const bChargeWav = targetWeapon ? beamSoundPath(targetWeapon, 'charge') : null;
+  const bLaunchWav = targetWeapon ? beamSoundPath(targetWeapon, 'launch') : null;
+  const bImpactWav = targetWeapon ? beamSoundPath(targetWeapon, 'impact') : null;
+  const bUsesTazeMine =
+    bCfg.electricTaze && !!(project.electricTazeMines || targetWeapon?.electricTazeMines);
+  const bCutShape = bCfg.cutShape ?? 'circle';
+  const pad = `${indent}  `;
+  lines.push(`${indent}${extra.keyName ?? 'beam'} = {`);
+  lines.push(`${pad}reach = ${luaQuote(bCfg.growFrames > 0 ? 'progressive' : 'instant')},`);
+  lines.push(`${pad}buffer = ${Math.max(0, Math.round(bCfg.bufferFrames || 0))},`);
+  lines.push(`${pad}grow = ${Math.max(0, Math.round(bCfg.growFrames || 0))},`);
+  if (bCfg.growFrames > 0 && bCfg.growEase !== 'linear') {
+    lines.push(`${pad}grow_ease = ${luaQuote(bCfg.growEase)},`);
+  }
+  lines.push(`${pad}hold = ${Math.max(0, Math.round(bCfg.holdFrames || 0))},`);
+  lines.push(`${pad}fade = ${Math.max(0, Math.round(bCfg.fadeFrames || 0))},`);
+  lines.push(`${pad}dissipate = ${luaQuote(bCfg.fadeMode || 'fade')},`);
+  lines.push(`${pad}look = ${luaQuote(bCfg.look || 'ribbon')},`);
+  lines.push(`${pad}path = ${luaQuote(bCfg.path || 'jagged')},`);
+  if (bCfg.bulge) lines.push(`${pad}bulge = ${bCfg.bulge},`);
+  if (bCfg.noise) lines.push(`${pad}noise = ${bCfg.noise},`);
+  if (bCfg.points) lines.push(`${pad}points = ${Math.round(bCfg.points)},`);
+  if (bCfg.look !== 'trail' && bCfg.branches > 0) {
+    lines.push(`${pad}branches = ${Math.round(bCfg.branches)},`);
+  }
+  lines.push(`${pad}core0 = ${bCfg.coreWidth},`);
+  lines.push(`${pad}core1 = ${bCfg.tipWidth > 0 ? bCfg.tipWidth : bCfg.coreWidth},`);
+  lines.push(`${pad}glow0 = ${bCfg.glowWidth},`);
+  lines.push(`${pad}glow1 = ${Math.max(0, Math.round(bCfg.glowWidth * 0.5))},`);
+  lines.push(`${pad}color = 0x${parseHexColorInt(bCfg.color).toString(16).toUpperCase().padStart(6, '0')},`);
+  if (bCfg.rainbow) lines.push(`${pad}rainbow = true,`);
+  if (bCfg.flicker) lines.push(`${pad}flicker = 0.25,`);
+  if (bCfg.depth) lines.push(`${pad}depth = ${luaDepthExpr(bCfg.depth)},`);
+  lines.push(`${pad}sprite = ${luaQuote(bPaths.core)},`);
+  lines.push(`${pad}glow_sprite = ${luaQuote(bPaths.glow)},`);
+  if (bPaths.end) lines.push(`${pad}end_sprite = ${luaQuote(bPaths.end)},`);
+  if (bPaths.orb) lines.push(`${pad}orb_sprite = ${luaQuote(bPaths.orb)},`);
+  if (bChargeWav) lines.push(`${pad}charge_sound = ${luaQuote(bChargeWav)},`);
+  else if (bCfg.chargeSound.id > 0) lines.push(`${pad}charge_sound = ${bCfg.chargeSound.id},`);
+  if (bLaunchWav) lines.push(`${pad}sound = ${luaQuote(bLaunchWav)},`);
+  else if (bCfg.launchSound.id > 0) lines.push(`${pad}sound = ${bCfg.launchSound.id},`);
+  if (bImpactWav) lines.push(`${pad}impact_sound = ${luaQuote(bImpactWav)},`);
+  else if (bCfg.impactSound.id > 0) lines.push(`${pad}impact_sound = ${bCfg.impactSound.id},`);
+  if (bCfg.preBuffer?.enabled) {
+    const pb = bCfg.preBuffer;
+    const pbParts: string[] = [
+      `show_beam = ${pb.showBeam ? 'true' : 'false'}`,
+      `show_orb = ${pb.showOrb ? 'true' : 'false'}`,
+      `orb_scale = ${formatNumber(pb.orbScale)}`,
+      `orb_motes = ${Math.round(pb.orbMotes)}`,
+      `range = ${Math.round(pb.range)}`,
+      `stop_on_terrain = ${pb.stopOnTerrain ? 'true' : 'false'}`,
+      `reach = ${luaQuote(pb.reach)}`,
+    ];
+    if (pb.reach === 'converge') {
+      pbParts.push(`converge_spread = ${formatNumber(pb.convergeSpread)}`);
+    }
+    pbParts.push(`path = ${luaQuote(pb.path)}`);
+    if (pb.path === 'arc') pbParts.push(`bulge = ${formatNumber(pb.bulge)}`);
+    if (pb.path === 'jagged') pbParts.push(`noise = ${formatNumber(pb.noise)}`);
+    pbParts.push(`points = ${Math.round(pb.points)}`);
+    pbParts.push(`core_width = ${formatNumber(pb.coreWidth)}`);
+    pbParts.push(`tip_width = ${formatNumber(pb.tipWidth)}`);
+    pbParts.push(`glow_width = ${formatNumber(pb.glowWidth)}`);
+    pbParts.push(`end_width_scale = ${formatNumber(pb.endWidthScale)}`);
+    if (pb.color.trim()) {
+      const pbRgb = hexToRgb(pb.color);
+      pbParts.push(`r = ${pbRgb.r}, g = ${pbRgb.g}, b = ${pbRgb.b}`);
+    }
+    if (pb.rainbow) pbParts.push('rainbow = true');
+    pbParts.push(`alpha_start = ${formatNumber(pb.alphaStart)}`);
+    pbParts.push(`alpha_end = ${formatNumber(pb.alphaEnd)}`);
+    pbParts.push(`pulse = ${formatNumber(pb.pulse)}`);
+    if (pb.flicker > 0) pbParts.push(`flicker = ${formatNumber(pb.flicker)}`);
+    if (pb.artStyle !== 'inherit') {
+      const pbPaths = BEAM_ART_STYLE_PATHS[pb.artStyle];
+      pbParts.push(`sprite = ${luaQuote(pbPaths.core)}`);
+      pbParts.push(`glow_sprite = ${luaQuote(pbPaths.glow)}`);
+      pbParts.push(`orb_sprite = ${luaQuote(pbPaths.orb)}`);
+    }
+    if (pb.depth !== 'inherit') {
+      pbParts.push(`depth = ${luaDepthExpr(pb.depth)}`);
+    }
+    lines.push(`${pad}pre_buffer = { ${pbParts.join(', ')} },`);
+  }
+  lines.push(`${pad}range = ${Math.max(1, Math.round(bCfg.range || 350))},`);
+  lines.push(`${pad}stop_on_terrain = ${bCfg.stopOnTerrain ? 'true' : 'false'},`);
+  lines.push(`${pad}hits = ${luaQuote(bCfg.hurtMode || 'corridor')},`);
+  if (bCfg.hurtMode === 'cone') {
+    lines.push(`${pad}width0 = ${formatNumber(bCfg.muzzleWidth)},`);
+    lines.push(`${pad}cone_deg = ${formatNumber(Math.min(160, bCfg.coneAngleDeg * 2))},`);
+  } else {
+    lines.push(`${pad}width = ${bCfg.width},`);
+  }
+  if (bCfg.hitCooldownFrames > 0) {
+    lines.push(`${pad}hit_cooldown = ${Math.round(bCfg.hitCooldownFrames)},`);
+  }
+  lines.push(`${pad}damage = { ${Math.round(bCfg.damageMin)}, ${Math.round(bCfg.damageMax)} },`);
+  if (bPoison > 0) lines.push(`${pad}poison = ${bPoison},`);
+  if (bCfg.push) lines.push(`${pad}push = ${bCfg.push},`);
+  if (!bCfg.interact && (bCfg.burnPush ?? 0) > 0) {
+    lines.push(`${pad}burn_push = ${formatNumber(bCfg.burnPush!)},`);
+  }
+  lines.push(`${pad}interact = ${luaQuote(bCfg.interact ? 'hit' : 'burn')},`);
+  if (bCfg.interact || (bCfg.burnPush ?? 0) > 0 || bCfg.push > 0) {
+    lines.push(`${pad}kind = ${luaQuote(bCfg.kind)},`);
+  }
+  if (bTargetsStr === 'worms') lines.push(`${pad}targets = "worms",`);
+  if (bCfg.triggerMines) lines.push(`${pad}trigger_mines = true,`);
+  if (bCfg.fire?.enabled) {
+    const bf = bCfg.fire;
+    lines.push(
+      `${pad}fire = { mode = ${luaQuote(bf.mode)}, count = ${Math.max(1, Math.round(bf.count))}, duration = ${Math.max(200, Math.round(bf.durationMs))}, damage = ${Math.max(0, Math.round(bf.damage))}, step = ${Math.max(12, Math.round(bf.step))} },`,
+    );
+  }
+  if (bCfg.impactSparks) lines.push(`${pad}sparks = true,`);
+  if (bCfg.hitBranches) lines.push(`${pad}hit_branches = true,`);
+  if (bCfg.terrainCut) {
+    if (bCutShape === 'circle') {
+      if (bCfg.cutRadius > 0) lines.push(`${pad}cut = ${bCfg.cutRadius},`);
+    } else {
+      lines.push(`${pad}cut_shape = ${luaQuote(bCutShape)},`);
+    }
+  }
+  if (bCfg.electricTaze) {
+    lines.push(`${pad}on_before_hit = function(o) if o and o.kind == "worm" and zap then zap.set_message_electric(20, 0, -1) end end,`);
+  }
+  if (bUsesTazeMine) {
+    lines.push(`${pad}taze_mines = true,`);
+    lines.push(`${pad}on_taze_mine = function(m, w) taze_mine.taze(m, { owner = w }) end,`);
+  }
+  if (targetWeapon?.explosionEffect?.enabled) {
+    const e = targetWeapon.explosionEffect;
+    lines.push(`${pad}impact_radius = ${Math.max(6, Math.round(e.radius))},`);
+    lines.push(`${pad}on_impact = function(ex, ey, w)`);
+    for (const row of emitExplosionEffectLines({
+      e,
+      xExpr: 'ex',
+      yExpr: 'ey',
+      ownerExpr: 'w',
+      indent: `${pad}  `,
+      usesExplosionSound: false,
+      usesElectric: e.damageType === 'electric',
+      usesTazeMine: bUsesTazeMine,
+      isNativeOverlay: false,
+    })) {
+      lines.push(row);
+    }
+    lines.push(`${pad}end,`);
+  } else if (bCfg.impactBurst?.enabled) {
+    const ib = bCfg.impactBurst;
+    const ibRgb = hexToRgb(ib.color?.trim() ? ib.color : bCfg.color);
+    lines.push(`${pad}impact_radius = ${Math.max(6, Math.round(ib.radius))},`);
+    const ibParts: string[] = [
+      'x = ex, y = ey, owner = w',
+      `radius = ${Math.max(6, Math.round(ib.radius))}`,
+      `r = ${ibRgb.r}, g = ${ibRgb.g}, b = ${ibRgb.b}`,
+      'smoke = false',
+    ];
+    if (ib.style !== 'classic') ibParts.push(`style = ${luaQuote(ib.style)}`);
+    if (ib.shape !== 'ring') {
+      ibParts.push(`shape = ${luaQuote(ib.shape)}`);
+      if (ib.shape !== 'none') {
+        if (ib.starPoints !== 5) ibParts.push(`points = ${ib.starPoints}`);
+        if (ib.shape === 'spin_star') ibParts.push(`spin = ${formatNumber(ib.spin)}`);
+      }
+    }
+    const ibGlow = burstGlowExpr(ib.centerGlow, ib.shape);
+    if (ibGlow) ibParts.push(`glow = ${ibGlow}`);
+    if (ib.waExplosion) ibParts.push('wa_explosion = true');
+    if (ib.rebufferMode === 'none') {
+      ibParts.push('rebuffer = false');
+    } else {
+      const rbAt = Math.max(2, Math.round(ib.rebufferAt));
+      const rbMode = ib.rebufferMode !== 'px' ? `, mode = ${luaQuote(ib.rebufferMode)}` : '';
+      ibParts.push(
+        `rebuffer = { at = ${rbAt}${rbMode}, noise = 1.6, r = ${ibRgb.r}, g = ${ibRgb.g}, b = ${ibRgb.b}, fade = ${ib.rebufferMode === 'px' ? '-0.85' : '0.65'} }`,
+      );
+    }
+    lines.push(`${pad}on_impact = function(ex, ey, w) fx.burst{ ${ibParts.join(', ')} } end,`);
+  }
+  lines.push(`${pad}spare_shooter = ${extra.spareShooter ? 'true' : 'false'},`);
+  lines.push(`${pad}live_aim = false,`);
+  lines.push(`${pad}detached = true,`);
+  lines.push(`${indent}},`);
+}
+
+function actorFiringBundleLaunches(
+  project: WeaponProject,
+  bundleWeapons: WeaponProject[] = [],
+): string[] {
+  if (!actorBaseActive(project) || !project.actorBase?.firing?.enabled) return [];
+  const fcfg = mergeActorFiringConfig(project.actorBase.firing);
+  const siblings = bundleWeapons.filter((w) => w.id !== project.id);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const slot of fcfg.payloads) {
+    if (slot.source === 'bundle' && slot.weaponId && slot.weaponId !== project.id) {
+      const cls = classifyActorFiringSlot(slot, siblings);
+      if (cls.kind === 'missile' && !seen.has(slot.weaponId)) {
+        seen.add(slot.weaponId);
+        out.push(slot.weaponId);
+      }
+    }
+  }
+  return out;
+}
+
+function actorFiringBeamFlags(
+  project: WeaponProject,
+  bundleWeapons: WeaponProject[] = [],
+) {
+  let usesAnyBeam = false;
+  let usesElectricBeam = false;
+  let usesElectricTazeMine = false;
+  let usesBeamExplosion = false;
+  let usesBeamBlast = false;
+  let usesElectricBeamExplosion = false;
+  let usesBeamImpactBurst = false;
+  let usesWaExplosion = false;
+  if (!actorBaseActive(project) || !project.actorBase?.firing?.enabled) {
+    return {
+      usesAnyBeam,
+      usesElectricBeam,
+      usesElectricTazeMine,
+      usesBeamExplosion,
+      usesBeamBlast,
+      usesElectricBeamExplosion,
+      usesBeamImpactBurst,
+      usesWaExplosion,
+    };
+  }
+  const fcfg = mergeActorFiringConfig(project.actorBase.firing);
+  const siblings = bundleWeapons.filter((w) => w.id !== project.id);
+  for (const slot of fcfg.payloads) {
+    if (slot.source !== 'bundle') continue;
+    const cls = classifyActorFiringSlot(slot, siblings);
+    if (cls.kind !== 'beam') continue;
+    usesAnyBeam = true;
+    const target = siblings.find((w) => w.id === slot.weaponId);
+    if (!target) continue;
+    const bCfg = mergeBeamConfig(target.beam);
+    if (bCfg.electricTaze) {
+      usesElectricBeam = true;
+      if (project.electricTazeMines || target.electricTazeMines) {
+        usesElectricTazeMine = true;
+      }
+    }
+    if (target.explosionEffect?.enabled) {
+      usesBeamExplosion = true;
+      if (target.explosionEffect.mode === 'blast') {
+        usesBeamBlast = true;
+      }
+      if (target.explosionEffect.waExplosion) {
+        usesWaExplosion = true;
+      }
+      if (target.explosionEffect.damageType === 'electric') {
+        usesElectricBeamExplosion = true;
+      }
+    } else if (bCfg.impactBurst?.enabled) {
+      usesBeamImpactBurst = true;
+      if (bCfg.impactBurst.waExplosion) {
+        usesWaExplosion = true;
+      }
+    }
+  }
+  return {
+    usesAnyBeam,
+    usesElectricBeam,
+    usesElectricTazeMine,
+    usesBeamExplosion,
+    usesBeamBlast,
+    usesElectricBeamExplosion,
+    usesBeamImpactBurst,
+    usesWaExplosion,
   };
 }
 
@@ -1519,7 +1832,13 @@ function emitArmageddonInstallBlock(
   lines.push(`      count = ${cfg.count},`);
   lines.push(`      interval_ms = ${cfg.intervalMs},`);
   lines.push(`      interval_jitter_ms = ${cfg.intervalJitterMs},`);
+  if ((cfg.startDelayMs ?? 0) > 0) {
+    lines.push(`      start_delay_ms = ${Math.round(cfg.startDelayMs!)},`);
+  }
   lines.push(`      spawn_height = ${cfg.spawnHeight},`);
+  if ((cfg.marginX ?? 0) > 0) {
+    lines.push(`      margin_x = ${Math.round(cfg.marginX!)},`);
+  }
   lines.push(`      angle_from = ${cfg.angleFromDeg},`);
   lines.push(`      angle_to = ${cfg.angleToDeg},`);
   lines.push(`      speed = ${cfg.speed},`);
@@ -1528,6 +1847,9 @@ function emitArmageddonInstallBlock(
   lines.push(`      sound_chance_pct = ${cfg.soundChancePct},`);
   lines.push(`      focus_camera = ${cfg.focusCamera ? 'true' : 'false'},`);
   lines.push(`      camera_shake = ${cfg.cameraShake !== false ? 'true' : 'false'},`);
+  if (cfg.cameraShake !== false && cfg.cameraShakePx !== undefined && Math.round(cfg.cameraShakePx) !== 14) {
+    lines.push(`      camera_shake_px = ${Math.round(cfg.cameraShakePx)},`);
+  }
   lines.push(`      stop_on_turn_end = ${cfg.stopOnTurnEnd ? 'true' : 'false'},`);
   lines.push(`      max_concurrent_beams = ${ARMAGEDDON_MAX_CONCURRENT_BEAMS},`);
   lines.push('      payloads = {');
@@ -1556,6 +1878,28 @@ function emitArmageddonInstallBlock(
       }
       lines.push('          },');
     }
+    if (
+      cls.kind === 'missile' &&
+      (slot.overrideClusterCount !== undefined ||
+        slot.overrideClusterPower !== undefined ||
+        slot.overrideClusterFuse !== undefined)
+    ) {
+      lines.push('          clusters = {');
+      if (slot.overrideClusterCount !== undefined) {
+        lines.push(`            count = ${Math.round(slot.overrideClusterCount)},`);
+      }
+      if (slot.overrideClusterPower !== undefined || slot.overrideClusterFuse !== undefined) {
+        lines.push('            bit = {');
+        if (slot.overrideClusterPower !== undefined) {
+          lines.push(`              explosion = { power = ${Math.round(slot.overrideClusterPower)} },`);
+        }
+        if (slot.overrideClusterFuse !== undefined) {
+          lines.push(`              fuse = ${Math.round(slot.overrideClusterFuse)},`);
+        }
+        lines.push('            },');
+      }
+      lines.push('          },');
+    }
     if (cls.kind === 'mine') {
       const mr = { ...DEFAULT_ARMAGEDDON_MINE_RULES, ...(slot.mineRules ?? {}) };
       lines.push('          mine = {');
@@ -1579,7 +1923,6 @@ function emitArmageddonInstallBlock(
     if (cls.kind === 'beam') {
       const br = { ...DEFAULT_ARMAGEDDON_BEAM_RULES, ...(slot.beamRules ?? {}) };
       const targetWeapon = siblings.find((w) => w.id === slot.weaponId);
-      const bCfg = mergeBeamConfig(targetWeapon?.beam);
       const seqMode = br.sequenceMode === 'capped' ? 'capped' : 'ignore';
       const maxSeq = Math.max(1, Math.min(5, Math.round(br.maxSequenceShots ?? 5)));
       const seqIntMs = Math.max(20, Math.round(targetWeapon?.fireSequence?.intervalMs ?? 80));
@@ -1589,196 +1932,7 @@ function emitArmageddonInstallBlock(
       lines.push(`          seq_interval_ms = ${seqIntMs},`);
       if (seqSpread > 0) lines.push(`          seq_spread_deg = ${seqSpread},`);
       lines.push(`          penetration_pct = ${Math.max(0, Math.min(100, Math.round(br.penetrationPct ?? 50)))},`);
-      const bPaths = BEAM_ART_STYLE_PATHS[bCfg.artStyle] ?? BEAM_ART_STYLE_PATHS.classic;
-      const bPoison = clampPoisonPower(bCfg.poisonPower);
-      const bTargetsStr =
-        !bCfg.targets.mines && !bCfg.targets.crates && !bCfg.targets.objects && !bCfg.targets.graves
-          ? 'worms'
-          : 'all';
-      const bChargeWav = targetWeapon ? beamSoundPath(targetWeapon, 'charge') : null;
-      const bLaunchWav = targetWeapon ? beamSoundPath(targetWeapon, 'launch') : null;
-      const bImpactWav = targetWeapon ? beamSoundPath(targetWeapon, 'impact') : null;
-      const bUsesTazeMine =
-        bCfg.electricTaze && !!(project.electricTazeMines || targetWeapon?.electricTazeMines);
-      const bCutShape = bCfg.cutShape ?? 'circle';
-      lines.push('          beam = {');
-      lines.push(`            reach = ${luaQuote(bCfg.growFrames > 0 ? 'progressive' : 'instant')},`);
-      lines.push(`            buffer = ${Math.max(0, Math.round(bCfg.bufferFrames || 0))},`);
-      lines.push(`            grow = ${Math.max(0, Math.round(bCfg.growFrames || 0))},`);
-      if (bCfg.growFrames > 0 && bCfg.growEase !== 'linear') {
-        lines.push(`            grow_ease = ${luaQuote(bCfg.growEase)},`);
-      }
-      lines.push(`            hold = ${Math.max(0, Math.round(bCfg.holdFrames || 0))},`);
-      lines.push(`            fade = ${Math.max(0, Math.round(bCfg.fadeFrames || 0))},`);
-      lines.push(`            dissipate = ${luaQuote(bCfg.fadeMode || 'fade')},`);
-      lines.push(`            look = ${luaQuote(bCfg.look || 'ribbon')},`);
-      lines.push(`            path = ${luaQuote(bCfg.path || 'jagged')},`);
-      if (bCfg.bulge) lines.push(`            bulge = ${bCfg.bulge},`);
-      if (bCfg.noise) lines.push(`            noise = ${bCfg.noise},`);
-      if (bCfg.points) lines.push(`            points = ${Math.round(bCfg.points)},`);
-      if (bCfg.look !== 'trail' && bCfg.branches > 0) {
-        lines.push(`            branches = ${Math.round(bCfg.branches)},`);
-      }
-      lines.push(`            core0 = ${bCfg.coreWidth},`);
-      lines.push(`            core1 = ${bCfg.tipWidth > 0 ? bCfg.tipWidth : bCfg.coreWidth},`);
-      lines.push(`            glow0 = ${bCfg.glowWidth},`);
-      lines.push(`            glow1 = ${Math.max(0, Math.round(bCfg.glowWidth * 0.5))},`);
-      lines.push(`            color = 0x${parseHexColorInt(bCfg.color).toString(16).toUpperCase().padStart(6, '0')},`);
-      if (bCfg.rainbow) lines.push('            rainbow = true,');
-      if (bCfg.flicker) lines.push('            flicker = 0.25,');
-      if (bCfg.depth) lines.push(`            depth = ${luaDepthExpr(bCfg.depth)},`);
-      lines.push(`            sprite = ${luaQuote(bPaths.core)},`);
-      lines.push(`            glow_sprite = ${luaQuote(bPaths.glow)},`);
-      if (bPaths.end) lines.push(`            end_sprite = ${luaQuote(bPaths.end)},`);
-      if (bPaths.orb) lines.push(`            orb_sprite = ${luaQuote(bPaths.orb)},`);
-      if (bChargeWav) lines.push(`            charge_sound = ${luaQuote(bChargeWav)},`);
-      else if (bCfg.chargeSound.id > 0) lines.push(`            charge_sound = ${bCfg.chargeSound.id},`);
-      if (bLaunchWav) lines.push(`            sound = ${luaQuote(bLaunchWav)},`);
-      else if (bCfg.launchSound.id > 0) lines.push(`            sound = ${bCfg.launchSound.id},`);
-      if (bImpactWav) lines.push(`            impact_sound = ${luaQuote(bImpactWav)},`);
-      else if (bCfg.impactSound.id > 0) lines.push(`            impact_sound = ${bCfg.impactSound.id},`);
-      if (bCfg.preBuffer?.enabled) {
-        const pb = bCfg.preBuffer;
-        const pbParts: string[] = [
-          `show_beam = ${pb.showBeam ? 'true' : 'false'}`,
-          `show_orb = ${pb.showOrb ? 'true' : 'false'}`,
-          `orb_scale = ${formatNumber(pb.orbScale)}`,
-          `orb_motes = ${Math.round(pb.orbMotes)}`,
-          `range = ${Math.round(pb.range)}`,
-          `stop_on_terrain = ${pb.stopOnTerrain ? 'true' : 'false'}`,
-          `reach = ${luaQuote(pb.reach)}`,
-        ];
-        if (pb.reach === 'converge') {
-          pbParts.push(`converge_spread = ${formatNumber(pb.convergeSpread)}`);
-        }
-        pbParts.push(`path = ${luaQuote(pb.path)}`);
-        if (pb.path === 'arc') pbParts.push(`bulge = ${formatNumber(pb.bulge)}`);
-        if (pb.path === 'jagged') pbParts.push(`noise = ${formatNumber(pb.noise)}`);
-        pbParts.push(`points = ${Math.round(pb.points)}`);
-        pbParts.push(`core_width = ${formatNumber(pb.coreWidth)}`);
-        pbParts.push(`tip_width = ${formatNumber(pb.tipWidth)}`);
-        pbParts.push(`glow_width = ${formatNumber(pb.glowWidth)}`);
-        pbParts.push(`end_width_scale = ${formatNumber(pb.endWidthScale)}`);
-        if (pb.color.trim()) {
-          const pbRgb = hexToRgb(pb.color);
-          pbParts.push(`r = ${pbRgb.r}, g = ${pbRgb.g}, b = ${pbRgb.b}`);
-        }
-        if (pb.rainbow) pbParts.push('rainbow = true');
-        pbParts.push(`alpha_start = ${formatNumber(pb.alphaStart)}`);
-        pbParts.push(`alpha_end = ${formatNumber(pb.alphaEnd)}`);
-        pbParts.push(`pulse = ${formatNumber(pb.pulse)}`);
-        if (pb.flicker > 0) pbParts.push(`flicker = ${formatNumber(pb.flicker)}`);
-        if (pb.artStyle !== 'inherit') {
-          const pbPaths = BEAM_ART_STYLE_PATHS[pb.artStyle];
-          pbParts.push(`sprite = ${luaQuote(pbPaths.core)}`);
-          pbParts.push(`glow_sprite = ${luaQuote(pbPaths.glow)}`);
-          pbParts.push(`orb_sprite = ${luaQuote(pbPaths.orb)}`);
-        }
-        if (pb.depth !== 'inherit') {
-          pbParts.push(`depth = ${luaDepthExpr(pb.depth)}`);
-        }
-        lines.push(`            pre_buffer = { ${pbParts.join(', ')} },`);
-      }
-      lines.push(`            range = ${Math.max(1, Math.round(bCfg.range || 350))},`);
-      lines.push(`            stop_on_terrain = ${bCfg.stopOnTerrain ? 'true' : 'false'},`);
-      lines.push(`            hits = ${luaQuote(bCfg.hurtMode || 'corridor')},`);
-      if (bCfg.hurtMode === 'cone') {
-        lines.push(`            width0 = ${formatNumber(bCfg.muzzleWidth)},`);
-        lines.push(`            cone_deg = ${formatNumber(Math.min(160, bCfg.coneAngleDeg * 2))},`);
-      } else {
-        lines.push(`            width = ${bCfg.width},`);
-      }
-      if (bCfg.hitCooldownFrames > 0) {
-        lines.push(`            hit_cooldown = ${Math.round(bCfg.hitCooldownFrames)},`);
-      }
-      lines.push(`            damage = { ${Math.round(bCfg.damageMin)}, ${Math.round(bCfg.damageMax)} },`);
-      if (bPoison > 0) lines.push(`            poison = ${bPoison},`);
-      if (bCfg.push) lines.push(`            push = ${bCfg.push},`);
-      if (!bCfg.interact && (bCfg.burnPush ?? 0) > 0) {
-        lines.push(`            burn_push = ${formatNumber(bCfg.burnPush!)},`);
-      }
-      lines.push(`            interact = ${luaQuote(bCfg.interact ? 'hit' : 'burn')},`);
-      if (bCfg.interact || (bCfg.burnPush ?? 0) > 0 || bCfg.push > 0) {
-        lines.push(`            kind = ${luaQuote(bCfg.kind)},`);
-      }
-      if (bTargetsStr === 'worms') lines.push('            targets = "worms",');
-      if (bCfg.triggerMines) lines.push('            trigger_mines = true,');
-      if (bCfg.fire?.enabled) {
-        const bf = bCfg.fire;
-        lines.push(
-          `            fire = { mode = ${luaQuote(bf.mode)}, count = ${Math.max(1, Math.round(bf.count))}, duration = ${Math.max(200, Math.round(bf.durationMs))}, damage = ${Math.max(0, Math.round(bf.damage))}, step = ${Math.max(12, Math.round(bf.step))} },`,
-        );
-      }
-      if (bCfg.impactSparks) lines.push('            sparks = true,');
-      if (bCfg.hitBranches) lines.push('            hit_branches = true,');
-      if (bCfg.terrainCut) {
-        if (bCutShape === 'circle') {
-          if (bCfg.cutRadius > 0) lines.push(`            cut = ${bCfg.cutRadius},`);
-        } else {
-          lines.push(`            cut_shape = ${luaQuote(bCutShape)},`);
-        }
-      }
-      if (bCfg.electricTaze) {
-        lines.push('            on_before_hit = function(o) if o and o.kind == "worm" and zap then zap.set_message_electric(20, 0, -1) end end,');
-      }
-      if (bUsesTazeMine) {
-        lines.push('            taze_mines = true,');
-        lines.push('            on_taze_mine = function(m, w) taze_mine.taze(m, { owner = w }) end,');
-      }
-      if (targetWeapon?.explosionEffect?.enabled) {
-        const e = targetWeapon.explosionEffect;
-        lines.push(`            impact_radius = ${Math.max(6, Math.round(e.radius))},`);
-        lines.push('            on_impact = function(ex, ey, w)');
-        for (const row of emitExplosionEffectLines({
-          e,
-          xExpr: 'ex',
-          yExpr: 'ey',
-          ownerExpr: 'w',
-          indent: '              ',
-          usesExplosionSound: false,
-          usesElectric: e.damageType === 'electric',
-          usesTazeMine: bUsesTazeMine,
-          isNativeOverlay: false,
-        })) {
-          lines.push(row);
-        }
-        lines.push('            end,');
-      } else if (bCfg.impactBurst?.enabled) {
-        const ib = bCfg.impactBurst;
-        const ibRgb = hexToRgb(ib.color?.trim() ? ib.color : bCfg.color);
-        lines.push(`            impact_radius = ${Math.max(6, Math.round(ib.radius))},`);
-        const ibParts: string[] = [
-          'x = ex, y = ey, owner = w',
-          `radius = ${Math.max(6, Math.round(ib.radius))}`,
-          `r = ${ibRgb.r}, g = ${ibRgb.g}, b = ${ibRgb.b}`,
-          'smoke = false',
-        ];
-        if (ib.style !== 'classic') ibParts.push(`style = ${luaQuote(ib.style)}`);
-        if (ib.shape !== 'ring') {
-          ibParts.push(`shape = ${luaQuote(ib.shape)}`);
-          if (ib.shape !== 'none') {
-            if (ib.starPoints !== 5) ibParts.push(`points = ${ib.starPoints}`);
-            if (ib.shape === 'spin_star') ibParts.push(`spin = ${formatNumber(ib.spin)}`);
-          }
-        }
-        const ibGlow = burstGlowExpr(ib.centerGlow, ib.shape);
-        if (ibGlow) ibParts.push(`glow = ${ibGlow}`);
-        if (ib.waExplosion) ibParts.push('wa_explosion = true');
-        if (ib.rebufferMode === 'none') {
-          ibParts.push('rebuffer = false');
-        } else {
-          const rbAt = Math.max(2, Math.round(ib.rebufferAt));
-          const rbMode = ib.rebufferMode !== 'px' ? `, mode = ${luaQuote(ib.rebufferMode)}` : '';
-          ibParts.push(
-            `rebuffer = { at = ${rbAt}${rbMode}, noise = 1.6, r = ${ibRgb.r}, g = ${ibRgb.g}, b = ${ibRgb.b}, fade = ${ib.rebufferMode === 'px' ? '-0.85' : '0.65'} }`,
-          );
-        }
-        lines.push(`            on_impact = function(ex, ey, w) fx.burst{ ${ibParts.join(', ')} } end,`);
-      }
-      lines.push('            spare_shooter = false,');
-      lines.push('            live_aim = false,');
-      lines.push('            detached = true,');
-      lines.push('          },');
+      emitDetachedBeamSpecLines(lines, project, targetWeapon, '          ', { spareShooter: false, keyName: 'beam' });
     }
     lines.push('        },');
   }
@@ -1814,7 +1968,7 @@ function emitAirstrikeInstallBlock(
   lines.push(`      direction = ${luaQuote(air.direction)},`);
   lines.push(`      default_dir = ${air.defaultDir < 0 ? -1 : 1},`);
   if (air.zeroVxUsesFacing) lines.push('      zero_vx_uses_facing = true,');
-  if (air.stopOnTurnEnd === false) lines.push('      stop_on_turn_end = false,');
+  if (air.stopOnTurnEnd === true) lines.push('      stop_on_turn_end = true,');
 
   lines.push('      entry = {');
   lines.push(`        mode = ${luaQuote(air.entry.mode)},`);
@@ -2371,7 +2525,7 @@ function emitActorBaseConfigTable(
   lines: string[],
   project: WeaponProject,
   cfg: ActorBaseConfig,
-  opts: { silencesMainBlast: boolean },
+  opts: { silencesMainBlast: boolean; bundleWeapons?: WeaponProject[] },
 ): void {
   const ai = cfg.ai ? mergeActorAiConfig(cfg.ai) : null;
   const art = cfg.art ? mergeActorArtConfig(cfg.art) : null;
@@ -2383,10 +2537,12 @@ function emitActorBaseConfigTable(
       art.rot !== 'upright' ||
       art.turnRate < 0.999 ||
       art.offsetX !== 0 ||
-      art.offsetY !== 0);
+      art.offsetY !== 0 ||
+      art.rotationDeg !== 0);
   const usesSoundsBlock =
     !!snd &&
-    (snd.detect !== undefined ||
+    (snd.enemyDetect !== undefined ||
+      snd.detect !== undefined ||
       snd.chase !== undefined ||
       snd.walk !== undefined ||
       snd.jump !== undefined ||
@@ -2480,6 +2636,7 @@ function emitActorBaseConfigTable(
     lines.push(`      explode = { damage = ${cfg.deathDamage}, id = 100, native = true },`);
   }
   if (cfg.sleepIdle) lines.push('      sleep_idle = true,');
+  if (cfg.stopOnDamage) lines.push('      stop_on_damage = true,');
   if (cfg.collectsCrates) lines.push('      collects_crates = true,');
   if (cfg.includeTouchedStub) {
     lines.push('      on_touched = function(a, tev)');
@@ -2583,6 +2740,9 @@ function emitActorBaseConfigTable(
         if (st.frames !== undefined) parts.push(`frames = ${st.frames}`);
         if (st.fps !== undefined) parts.push(`fps = ${st.fps}`);
         if (st.scale !== undefined && st.scale !== 1) parts.push(`scale = ${formatNumber(st.scale)}`);
+        if (st.offsetX !== undefined && st.offsetX !== 0) parts.push(`offset_x = ${formatNumber(st.offsetX)}`);
+        if (st.offsetY !== undefined && st.offsetY !== 0) parts.push(`offset_y = ${formatNumber(st.offsetY)}`);
+        if (st.rotationDeg !== undefined && st.rotationDeg !== 0) parts.push(`rotation_deg = ${formatNumber(st.rotationDeg)}`);
         if (st.feetY !== undefined) {
           parts.push(`feet_y = ${Math.round(st.feetY)}`);
           if (st.cellH !== undefined && st.cellH > 0) parts.push(`cell_h = ${Math.round(st.cellH)}`);
@@ -2593,12 +2753,14 @@ function emitActorBaseConfigTable(
     }
     if (art.offsetX !== 0) lines.push(`        offset_x = ${formatNumber(art.offsetX)},`);
     if (art.offsetY !== 0) lines.push(`        offset_y = ${formatNumber(art.offsetY)},`);
+    if (art.rotationDeg !== 0) lines.push(`        rotation_deg = ${formatNumber(art.rotationDeg)},`);
     lines.push('      },');
   }
   if (usesSoundsBlock && snd) {
     const emitSnd = (val: number | string) =>
       typeof val === 'number' ? String(val) : luaQuote(val);
     lines.push('      sounds = {');
+    if (snd.enemyDetect !== undefined) lines.push(`        enemy_detect = ${emitSnd(snd.enemyDetect)},`);
     if (snd.detect !== undefined) lines.push(`        detect = ${emitSnd(snd.detect)},`);
     if (snd.chase !== undefined) {
       lines.push(`        chase = ${emitSnd(snd.chase)},`);
@@ -2611,6 +2773,131 @@ function emitActorBaseConfigTable(
     if (snd.jump !== undefined) lines.push(`        jump = ${emitSnd(snd.jump)},`);
     if (snd.hurt !== undefined) lines.push(`        hurt = ${emitSnd(snd.hurt)},`);
     if (snd.die !== undefined) lines.push(`        die = ${emitSnd(snd.die)},`);
+    lines.push('      },');
+  }
+  if (cfg.head?.enabled) {
+    const h = mergeActorHeadConfig(cfg.head);
+    const headSprite =
+      h.spriteMode === 'stock'
+        ? (h.stockSprite ?? '')
+        : actorHeadSpritePath(project);
+    const headFireSprite = h.fireSpriteFile
+      ? actorHeadFireSpritePath(project)
+      : (h.fireSprite ?? '');
+    lines.push('      head = {');
+    lines.push('        enabled = true,');
+    if (headSprite) lines.push(`        sprite = ${luaQuote(headSprite)},`);
+    lines.push(`        frames = ${h.frames},`);
+    lines.push(`        fps = ${h.fps},`);
+    lines.push(`        loop = ${h.loop ? 'true' : 'false'},`);
+    if (headFireSprite) {
+      lines.push(`        fire_sprite = ${luaQuote(headFireSprite)},`);
+      lines.push(`        fire_frames = ${h.fireFrames},`);
+      lines.push(`        fire_fps = ${h.fireFps},`);
+      lines.push(`        fire_loop = ${h.fireLoop ? 'true' : 'false'},`);
+    }
+    if (h.offsetX !== 0) lines.push(`        offset_x = ${formatNumber(h.offsetX)},`);
+    if (h.offsetY !== 0) lines.push(`        offset_y = ${formatNumber(h.offsetY)},`);
+    if (!h.mirrorOffsetWithFacing) lines.push('        mirror_offset = false,');
+    if (h.pivotRadius !== 0) lines.push(`        pivot_radius = ${formatNumber(h.pivotRadius)},`);
+    if (h.scale !== 1) lines.push(`        scale = ${formatNumber(h.scale)},`);
+    if (h.rotationDeg !== 0) lines.push(`        rotation_deg = ${formatNumber(h.rotationDeg)},`);
+    lines.push(`        flip_with_facing = ${h.flipWithFacing ? 'true' : 'false'},`);
+    lines.push(`        layer = ${luaQuote(h.layer)},`);
+    lines.push(`        team_tint = ${h.teamColorMod ? 'true' : 'false'},`);
+    lines.push(`        aim_mode = ${luaQuote(h.aimMode)},`);
+    if (h.restAngleDeg !== 0) lines.push(`        rest_angle_deg = ${formatNumber(h.restAngleDeg)},`);
+    lines.push(`        turn_rate = ${formatNumber(h.turnRate)},`);
+    lines.push(`        clamp_up_deg = ${formatNumber(h.clampUpDeg)},`);
+    lines.push(`        clamp_down_deg = ${formatNumber(h.clampDownDeg)},`);
+    lines.push(`        muzzle_length = ${formatNumber(h.muzzleLength)},`);
+    lines.push('      },');
+  }
+  if (cfg.firing?.enabled) {
+    const f = mergeActorFiringConfig(cfg.firing);
+    const siblings = (opts.bundleWeapons ?? []).filter((w) => w.id !== project.id);
+    const emitSnd = (val: number | string) =>
+      typeof val === 'number' ? String(val) : luaQuote(val);
+    lines.push('      firing = {');
+    lines.push('        enabled = true,');
+    lines.push(`        active_on = ${luaQuote(f.activeOn)},`);
+    lines.push(`        slot_selection = ${luaQuote(f.slotSelection)},`);
+    lines.push(`        aim_mode = ${luaQuote(f.aimMode)},`);
+    lines.push(`        arc_pref = ${luaQuote(f.arcPref)},`);
+    lines.push(`        check_terrain_arc = ${f.checkTerrainArc ? 'true' : 'false'},`);
+    if (f.leadFactor > 0) lines.push(`        lead_factor = ${formatNumber(f.leadFactor)},`);
+    lines.push(`        min_range = ${f.minRange},`);
+    lines.push(`        max_range = ${f.maxRange},`);
+    lines.push(`        sense_every = ${f.senseEvery},`);
+    lines.push(`        los = ${f.los ? 'true' : 'false'},`);
+    lines.push(`        aggro_on = ${luaQuote(f.aggroOn)},`);
+    if (f.friendlyFire) lines.push('        friendly_fire = true,');
+    lines.push(`        target_priority = ${luaQuote(f.targetPriority)},`);
+    if ((f.detectDelayMs ?? 0) > 0) lines.push(`        detect_delay_ms = ${Math.round(f.detectDelayMs)},`);
+    lines.push(`        windup_ticks = ${f.windupTicks},`);
+    lines.push(`        burst_count = ${f.burstCount},`);
+    lines.push(`        burst_interval_ms = ${f.burstIntervalMs},`);
+    if (f.pellets > 1) lines.push(`        pellets = ${f.pellets},`);
+    if (f.spreadDeg > 0) lines.push(`        spread_deg = ${formatNumber(f.spreadDeg)},`);
+    lines.push(`        reaim_each_shot = ${f.reaimEachShot ? 'true' : 'false'},`);
+    lines.push(`        cooldown_ticks = ${f.cooldownTicks},`);
+    lines.push(`        ammo_per_turn = ${f.ammoPerTurn},`);
+    lines.push(`        max_volleys = ${f.maxVolleys},`);
+    if (f.dieWhenEmpty) lines.push('        die_when_empty = true,');
+    lines.push(`        move_while_firing = ${luaQuote(f.moveWhileFiring)},`);
+    lines.push(`        require_grounded = ${f.requireGrounded ? 'true' : 'false'},`);
+    if (f.muzzleOffsetX !== 0) lines.push(`        muzzle_offset_x = ${formatNumber(f.muzzleOffsetX)},`);
+    if (f.muzzleOffsetY !== 0) lines.push(`        muzzle_offset_y = ${formatNumber(f.muzzleOffsetY)},`);
+    if (f.chargeSound !== undefined) lines.push(`        charge_sound = ${emitSnd(f.chargeSound)},`);
+    if (f.fireSound !== undefined) lines.push(`        fire_sound = ${emitSnd(f.fireSound)},`);
+    if (f.emptySound !== undefined) lines.push(`        empty_sound = ${emitSnd(f.emptySound)},`);
+    lines.push('        payloads = {');
+    for (const slot of f.payloads as ActorFiringPayloadSlot[]) {
+      const cls = classifyActorFiringSlot(slot, siblings);
+      const kind = cls.kind === 'unsupported' ? 'missile' : cls.kind;
+      lines.push('          {');
+      lines.push(`            kind = ${luaQuote(kind)},`);
+      lines.push(`            source = ${luaQuote(slot.source)},`);
+      if (slot.source === 'bundle' || slot.source === 'stock') {
+        lines.push(`            weapon = ${luaQuote(slot.weaponId)},`);
+      }
+      lines.push(`            weight = ${Math.max(1, Math.round(slot.weight || 0))},`);
+      lines.push(`            min_speed = ${formatNumber(slot.minSpeed)},`);
+      lines.push(`            max_speed = ${formatNumber(slot.maxSpeed)},`);
+      lines.push(`            wind_factor = ${formatNumber(slot.windFactor)},`);
+      lines.push(`            gravity_factor = ${formatNumber(slot.gravityFactor)},`);
+      if (slot.autoFuse) {
+        lines.push('            auto_fuse = true,');
+        lines.push(`            fuse_pad_ms = ${Math.round(slot.fusePadMs)},`);
+      }
+      if (slot.overrideFuse !== undefined) lines.push(`            override_fuse = ${Math.round(slot.overrideFuse)},`);
+      if (slot.overridePower !== undefined) lines.push(`            override_power = ${Math.round(slot.overridePower)},`);
+      if (kind === 'mine' && slot.mineRules) {
+        const mr = { ...DEFAULT_ARMAGEDDON_MINE_RULES, ...slot.mineRules };
+        lines.push('            mine_rules = {');
+        if (mr.fuse !== undefined) lines.push(`              fuse = ${Math.round(mr.fuse)},`);
+        if (mr.arm !== undefined) lines.push(`              arm = ${Math.round(mr.arm)},`);
+        if (mr.damage !== undefined) lines.push(`              damage = ${Math.round(mr.damage)},`);
+        if (mr.radius !== undefined) lines.push(`              radius = ${Math.round(mr.radius)},`);
+        lines.push(`              dud_proof = ${mr.dudProof ? 'true' : 'false'},`);
+        lines.push(`              triggered = ${mr.triggered ? 'true' : 'false'},`);
+        if (mr.terrainKeepSpeedPct !== undefined) {
+          lines.push(`              terrain_keep_speed_pct = ${Math.round(mr.terrainKeepSpeedPct)},`);
+        }
+        lines.push('            },');
+      }
+      if (kind === 'flame') {
+        lines.push(`            flame_count = ${Math.round(slot.flameCount ?? 3)},`);
+        lines.push(`            flame_duration = ${Math.round(slot.flameDuration ?? 2500)},`);
+        lines.push(`            flame_damage = ${Math.round(slot.flameDamage ?? 15)},`);
+      }
+      if (kind === 'beam' && slot.source === 'bundle') {
+        const targetWeapon = siblings.find((w) => w.id === slot.weaponId);
+        emitDetachedBeamSpecLines(lines, project, targetWeapon, '            ', { spareShooter: true, keyName: 'beam_spec' });
+      }
+      lines.push('          },');
+    }
+    lines.push('        },');
     lines.push('      },');
   }
   lines.push('    }');
@@ -2803,6 +3090,16 @@ export function actorStateSpritePath(project: WeaponProject, stateKey: ActorStat
   return `sprites/${sanitizeModFolder(project.id)}/actor_${stateKey}.png`;
 }
 
+/** Bundle path of an uploaded Actor Base head/turret idle sprite sheet. */
+export function actorHeadSpritePath(project: WeaponProject): string {
+  return `sprites/${sanitizeModFolder(project.id)}/actor_head.png`;
+}
+
+/** Bundle path of an uploaded Actor Base head/turret firing sprite sheet. */
+export function actorHeadFireSpritePath(project: WeaponProject): string {
+  return `sprites/${sanitizeModFolder(project.id)}/actor_head_fire.png`;
+}
+
 /** Pack sprite paths a standalone map actor module must load itself. */
 function actorMapPackSprites(project: WeaponProject, cfg: ActorBaseConfig): string[] {
   const paths: string[] = [];
@@ -2816,19 +3113,135 @@ function actorMapPackSprites(project: WeaponProject, cfg: ActorBaseConfig): stri
     if (!st) continue;
     add(st.file ? actorStateSpritePath(project, k as ActorStateKey) : st.sprite);
   }
+  if (cfg.head?.enabled) {
+    if (cfg.head.spriteMode === 'custom') add(actorHeadSpritePath(project));
+    if (cfg.head.fireSpriteFile) add(actorHeadFireSpritePath(project));
+    else if (cfg.head.fireSprite) add(cfg.head.fireSprite);
+  }
+  if (project.contactAura?.enabled && project.contactAura.beam?.enabled) {
+    const bPaths = BEAM_ART_STYLE_PATHS[project.contactAura.beam.artStyle];
+    add(bPaths.core);
+    add(bPaths.glow);
+    add(bPaths.orb);
+  }
   return paths;
+}
+
+function emitContactAuraLines(
+  lines: string[],
+  opts: {
+    contactAuraCfg: ContactAuraConfig;
+    usesCustomAuraAttach: boolean;
+    builderIdentity: boolean;
+    usesElectricAura: boolean;
+  },
+): void {
+  const { contactAuraCfg, usesCustomAuraAttach, builderIdentity, usesElectricAura } = opts;
+  lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets.');
+  lines.push(usesCustomAuraAttach ? '    AURA = scripts.contact_aura{' : '    scripts.contact_aura{');
+  lines.push('      weapon = ctx.id,');
+  if (usesCustomAuraAttach) {
+    lines.push('      mine_only = true,');
+  } else {
+    lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
+  }
+  lines.push(`      radius = ${formatNumber(contactAuraCfg.radius)},`);
+  lines.push(`      damage = ${Math.round(contactAuraCfg.damage)},`);
+  lines.push(`      push = ${formatNumber(contactAuraCfg.push)},`);
+  if (contactAuraCfg.lift !== DEFAULT_CONTACT_AURA.lift) {
+    lines.push(`      lift = ${formatNumber(contactAuraCfg.lift)},`);
+  }
+  if (contactAuraCfg.interval !== DEFAULT_CONTACT_AURA.interval) {
+    lines.push(`      interval = ${Math.round(contactAuraCfg.interval)},`);
+  }
+  if (contactAuraCfg.hitCooldown !== DEFAULT_CONTACT_AURA.hitCooldown) {
+    lines.push(`      hit_cooldown = ${Math.round(contactAuraCfg.hitCooldown)},`);
+  }
+  if (contactAuraCfg.kind !== DEFAULT_CONTACT_AURA.kind) {
+    lines.push(`      kind = ${luaQuote(contactAuraCfg.kind)},`);
+  }
+  if (!usesCustomAuraAttach && builderIdentity && contactAuraCfg.target !== 'all') {
+    lines.push('      role_fn = sb.role,');
+  }
+  if (!contactAuraCfg.worms) lines.push('      worms = false,');
+  if (!contactAuraCfg.mines) lines.push('      mines = false,');
+  if (!contactAuraCfg.crates) lines.push('      crates = false,');
+  if (!contactAuraCfg.oil) lines.push('      oil = false,');
+  if (!contactAuraCfg.actors) lines.push('      actors = false,');
+  if (!contactAuraCfg.spareShooter) lines.push('      spare_shooter = false,');
+  if (contactAuraCfg.onlyWhenMoving) lines.push('      only_when_moving = true,');
+  if (usesElectricAura) {
+    lines.push(
+      '      on_before_hit = function(o) if o and (o.hp ~= nil or o.kind == "worm") then zap.set_message_electric(20, 0, -4, true, 2) end end,',
+    );
+  }
+  if (contactAuraCfg.explosion?.enabled) {
+    const exp = contactAuraCfg.explosion;
+    lines.push('      explosion = {');
+    lines.push(`        mode = ${luaQuote(exp.mode)},`);
+    lines.push(`        at = ${luaQuote(exp.at)},`);
+    lines.push(`        damage = ${Math.round(exp.damage)},`);
+    if (exp.mode === 'blast') {
+      lines.push(`        radius = ${formatNumber(exp.radius)},`);
+      lines.push(`        push_pct = ${Math.round(exp.pushPct)},`);
+      lines.push(`        terrain_radius = ${Math.round(exp.terrainRadius)},`);
+    } else {
+      lines.push(`        id = ${Math.round(exp.id)},`);
+      lines.push(`        below = ${exp.below ? 'true' : 'false'},`);
+    }
+    if (exp.skipDirectHit) {
+      lines.push('        skip_direct_hit = true,');
+    }
+    lines.push('      },');
+  }
+  if (contactAuraCfg.beam?.enabled) {
+    const bm = contactAuraCfg.beam;
+    const bPaths = BEAM_ART_STYLE_PATHS[bm.artStyle];
+    const { r, g, b } = hexToRgb(bm.color);
+    lines.push('      beam = {');
+    lines.push(`        sprite = ${luaQuote(bPaths.core)},`);
+    lines.push(`        glow_sprite = ${luaQuote(bPaths.glow)},`);
+    lines.push(`        orb_sprite = ${luaQuote(bPaths.orb)},`);
+    lines.push(`        path = ${luaQuote(bm.path)},`);
+    lines.push(`        points = ${Math.round(bm.points)},`);
+    lines.push(`        noise = ${formatNumber(bm.noise)},`);
+    lines.push(`        bulge = ${formatNumber(bm.bulge)},`);
+    lines.push(`        grow = ${Math.round(bm.growFrames)},`);
+    lines.push(`        hold = ${Math.round(bm.holdFrames)},`);
+    lines.push(`        fade = ${Math.round(bm.fadeFrames)},`);
+    lines.push(`        core_w = ${formatNumber(bm.coreWidth)},`);
+    lines.push(`        glow_w = ${formatNumber(bm.glowWidth)},`);
+    lines.push(`        glow_alpha = ${formatNumber(bm.glowAlpha)},`);
+    lines.push(`        r = ${r}, g = ${g}, b = ${b},`);
+    lines.push(`        rainbow = ${bm.rainbow ? 'true' : 'false'},`);
+    lines.push(`        flicker = ${bm.flicker ? 'true' : 'false'},`);
+    lines.push(`        tip_orb = ${bm.tipOrb ? 'true' : 'false'},`);
+    lines.push(`        depth = ${luaQuote(bm.depth)},`);
+    lines.push('      },');
+  }
+  lines.push('    }');
+  lines.push('');
+}
+
+/** Bundle path for an uploaded Actor Base or Actor Firing WAV file. */
+export function actorSoundWavPath(project: WeaponProject, role: ActorSoundRole): string {
+  return `sounds/${sanitizeModFolder(project.id)}/actor_${role}.wav`;
 }
 
 /** Pack WAV paths a standalone map actor module must load itself. */
 function actorMapPackSounds(cfg: ActorBaseConfig): string[] {
   const sounds: string[] = [];
   for (const val of [
+    cfg.sounds?.enemyDetect,
     cfg.sounds?.detect,
     cfg.sounds?.chase,
     cfg.sounds?.walk,
     cfg.sounds?.jump,
     cfg.sounds?.hurt,
     cfg.sounds?.die,
+    cfg.firing?.chargeSound,
+    cfg.firing?.fireSound,
+    cfg.firing?.emptySound,
   ]) {
     if (typeof val === 'string' && val.trim() !== '' && !sounds.includes(val.trim())) {
       sounds.push(val.trim());
@@ -3526,31 +3939,28 @@ export interface GenerateLuaOptions {
 
 export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOptions): string {
   /**
-   * A melee claim is a real weapon now, and Space fires it.
+   * A melee claim fires an artificial zero-damage gun (`copy_from = "stock.handgun"`
+   * or the user's gun donor) and dispatches `sb.swing_fire(ev)` in `on_fire`.
    *
-   * WA ends a turn when a projectile is built (`after_use`, plus the retreat
-   * window), takes the ammo, plays its own launch step and gives the player
-   * control of the shot. `eat_fire` skipped every one of those, and the clip then
-   * zeroed the turn clock itself, which ended the turn whether or not the record
-   * asked for it. So the record fires a **ghost**: no art, no trail, no blast, no
-   * damage, no payload, no action, and an invisible 5 s retreat window. Nothing
-   * leaves the worm that a player can see or feel, and the turn is WA's to end.
+   * Holding WA's gun firing counter (`shots_fired = 0, shots_to_fire = 1`) across
+   * the swing clip keeps `w.weapon` intact, prevents mid-swing weapon swaps, and
+   * hands ammo deduction, retreat, and SDET back to WA when the clip finishes.
    */
-  const meleeGhost = !!project.melee?.enabled;
+  const meleeGun = !!project.melee?.enabled;
   // An incomplete project (a hand-built object, a half-restored draft) must not
   // die with `undefined is not an object` in the middle of an export.
   const modFolder = sanitizeModFolder(project.id || 'custom.weapon');
   const basedOn = project.based_on || project.slot || 'grenade';
   const rawDonorName = basedOn.replace(/^stock\./, '');
   const rawDonorMeta = STOCK_WEAPONS.find((w) => w.id === rawDonorName);
-  // A melee weapon fires a ghost missile (`missile = { ... }`) to borrow WA's
-  // aim phase and retreat window. In API 5 the engine rejects `missile.*` keys
-  // on non-missile donors (`special`, `gun`, `mine`, `spray`, `arrow`), so any
-  // non-missile melee template falls back to `stock.sheep_launcher` while
-  // `project.slot` still owns the panel position.
+  // A melee weapon uses a zeroed gun record (`gun = { ... }`) so WA locks the
+  // weapon during the swing without spawning a ghost missile. In API 5 the
+  // engine rejects `gun.*` keys on non-gun donors, so any non-gun melee
+  // template coerces to `stock.handgun` while `project.slot` keeps the panel
+  // position.
   const donorName =
-    meleeGhost && rawDonorMeta && rawDonorMeta.family !== 'missile'
-      ? 'sheep_launcher'
+    meleeGun && rawDonorMeta && rawDonorMeta.family !== 'gun'
+      ? 'handgun'
       : rawDonorName;
   // A template has to be one of WA's own weapons. The engine refuses the whole
   // bundle for a name it does not know (`stock.famas: a template is one of WA's
@@ -3613,6 +4023,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   const usesAirstrike = airstrikeActive(project);
   const usesArmageddon = armageddonActive(project);
   const armaBeamFlags = armageddonBeamFlags(project, opts?.bundleWeapons ?? []);
+  const actorBeamFlags = actorFiringBeamFlags(project, opts?.bundleWeapons ?? []);
   const usesArmageddonMeteorProjectile =
     usesArmageddon &&
     mergeArmageddonConfig(project.armageddon).payloads.some((p) => p.source === 'meteor');
@@ -3746,13 +4157,24 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   const stampImpact = terrainStamp?.impact;
   const usesImpactDamage =
     !!stampImpact?.enabled && !!terrainStamp?.enabled && supportsTerrainStamp(project);
-  const effectiveBurst = meleeGhost
+  const effectiveBurst = meleeGun
     ? 'nothing'
     : project.burst || (project.body.cluster ? 'clusters' : 'nothing');
   const fxTarget = explosionEffect?.target ?? 'all';
   const builderIdentity = builderOn && (effectiveBurst !== 'clusters' || bitMode !== null);
+  const usesLuaFirePayload =
+    !usesActorBase &&
+    !meleeGun &&
+    effectiveBurst === 'clusters' &&
+    !!project.fireConfig?.enabled;
+  const luaFireTarget: 'main' | 'bit' | 'all' =
+    project.fireConfig?.target === 'bit' || project.fireConfig?.target === 'all'
+      ? project.fireConfig.target
+      : 'main';
   const watchesClusterBits =
-    usesExplosionEffect && effectiveBurst === 'clusters' && fxTarget !== 'main';
+    effectiveBurst === 'clusters' &&
+    ((usesExplosionEffect && fxTarget !== 'main') ||
+      (usesLuaFirePayload && (luaFireTarget !== 'main' || !builderIdentity)));
   // Replacing WA's blast needs the claim to own the blast, which a missile and
   // a mine do; the custom explosion supplies damage, push, crater and sound.
   // Impact damage silences it for the same reason: a power left in the record
@@ -3773,7 +4195,10 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       ? buildMineRows(project, mineLaunchCfg, silencesMainBlast)
       : null;
   const needsCustomExplosionLib =
-    silencesBlast || (usesBeamExplosion && explosionEffect!.mode === 'blast');
+    silencesBlast ||
+    (usesBeamExplosion && explosionEffect!.mode === 'blast') ||
+    armaBeamFlags.usesBeamBlast ||
+    actorBeamFlags.usesBeamBlast;
   // Electric damage. WA has no electric hit kind, so `kind = "taze"` only names
   // the hit (WA takes it as the Prod's) and nothing about the worm changes.
   // What tazes is `px.electric`'s damage module, which is already installed as
@@ -3821,9 +4246,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     usesPlaneCrashTaze ||
     usesElectricBeam ||
     armaBeamFlags.usesElectricBeam ||
-    armaBeamFlags.usesElectricBeamExplosion;
+    armaBeamFlags.usesElectricBeamExplosion ||
+    actorBeamFlags.usesElectricBeam ||
+    actorBeamFlags.usesElectricBeamExplosion;
   const usesTazeMine =
-    (!!project.electricTazeMines && usesZap) || armaBeamFlags.usesElectricTazeMine;
+    (!!project.electricTazeMines && usesZap) ||
+    armaBeamFlags.usesElectricTazeMine ||
+    actorBeamFlags.usesElectricTazeMine;
   const isPlacedMine = !usesActorBase && project.fireType === 'drop' && !project.body.fuse;
   const isMine = isPlacedMine || usesMineLaunch;
   const usesIntervalSound =
@@ -3999,9 +4428,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     usesPlaneCrashFx ||
     usesBeamImpactBurst ||
     usesMuzzleExplosion ||
+    usesTazeMine ||
     armaBeamFlags.usesBeamExplosion ||
     armaBeamFlags.usesBeamImpactBurst ||
-    armaBeamFlags.usesElectricTazeMine;
+    armaBeamFlags.usesElectricTazeMine ||
+    actorBeamFlags.usesBeamExplosion ||
+    actorBeamFlags.usesBeamImpactBurst ||
+    actorBeamFlags.usesElectricTazeMine;
 
   if (usesHold) {
     lines.push('local holds = require("wf-lib/holds")');
@@ -4159,20 +4592,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     lines.push('local trail = require("wf-lib/effects/trail")');
   }
   if (usesEffectsSdk || usesMuzzleParticleFxSheet) {
-    if (
-      usesEmitter ||
-      usesExplosionEffect ||
-      usesCollisionImpactFx ||
-      usesBeamExplosion ||
-      usesRibbonTrail ||
-      usesAirstrikeStrafeTrail ||
-      usesPlaneCrashFx ||
-      usesBeamImpactBurst ||
-      usesMuzzleExplosion ||
-      usesMuzzleParticleFxSheet
-    ) {
-      lines.push('local fx = require("wf-lib/effects/px_effects")');
-    }
+    lines.push('local fx = require("wf-lib/effects/px_effects")');
     if (usesEffectsSdk && needsCustomExplosionLib) {
       lines.push('local blast = require("wf-lib/effects/custom_explosion")');
     }
@@ -4378,6 +4798,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         holdRows.push(
           `  ticks = ${formatNumber(Math.max(1, clip?.ticks ?? (keys[keys.length - 1]?.t ?? 1) + 1))},`,
         );
+        if (meleeGun) {
+          holdRows.push('  on_fire = true,');
+        }
         holdRows.push('  keys = {');
         for (const key of keys) {
           const parts = [
@@ -5138,7 +5561,10 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     lines.push('');
   }
   if (usesActorBase && actorBaseCfg) {
-    emitActorBaseConfigTable(lines, project, actorBaseCfg, { silencesMainBlast });
+    emitActorBaseConfigTable(lines, project, actorBaseCfg, {
+      silencesMainBlast,
+      bundleWeapons: opts?.bundleWeapons,
+    });
     lines.push('');
   }
   if (usesFireSequence && fireSeqCfg) {
@@ -5366,7 +5792,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       (usesCollisionImpactFx && !!collisionCfg?.impact.waExplosion) ||
       (usesMuzzleExplosion && !!muzzleCfg?.burst.waExplosion) ||
       (usesPlaneCrashFx && !!airstrikeCfg?.plane.boomFxBurst?.waExplosion) ||
-      (usesBeamImpactBurst && !!beamCfg?.impactBurst?.waExplosion);
+      (usesBeamImpactBurst && !!beamCfg?.impactBurst?.waExplosion) ||
+      armaBeamFlags.usesWaExplosion ||
+      actorBeamFlags.usesWaExplosion;
     const muzzleOnlyBurst =
       usesMuzzleExplosion &&
       !usesExplosionEffect &&
@@ -5449,7 +5877,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     lines.push('');
   }
 
-  if (watchesClusterBits && explosionEffect) {
+  if (watchesClusterBits) {
     lines.push('    local BIT_BOOM_LIVE = {}');
     lines.push('    local BIT_BOOM_IDS = {}');
     lines.push('    local BIT_BOOM_SEEN = {}');
@@ -5482,6 +5910,31 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     })) {
       lines.push(row);
     }
+    lines.push('    end');
+    lines.push('');
+  }
+  if (usesLuaFirePayload) {
+    const fc = project.fireConfig!;
+    const luaFireCount = Math.max(0, Math.round(fc.spread_generations ?? 10));
+    const luaFireDuration = Math.max(200, Math.round(fc.burn_time_ms ?? 1500));
+    const luaFireUpPower = Math.max(0, Math.round(fc.up_power ?? 100));
+    const luaFireDamage = Math.max(0, Math.round(fc.damage ?? 20));
+    const luaFireDecay = fc.decay_mode === 'at_turn_start' ? 'at_turn_start' : 'instant';
+    lines.push('    local function spawn_payload_fire(x, y, owner)');
+    lines.push('      if owner and wa.fire and wa.fire.spawn then');
+    lines.push('        wa.fire.spawn({');
+    lines.push('          owner = owner,');
+    lines.push('          x = x,');
+    lines.push('          y = y,');
+    lines.push('          vx = 0,');
+    lines.push('          vy = 4,');
+    lines.push(`          count = ${luaFireCount},`);
+    lines.push(`          duration = ${luaFireDuration},`);
+    lines.push(`          up_power = ${luaFireUpPower},`);
+    lines.push(`          damage = ${luaFireDamage},`);
+    lines.push(`          decay_mode = ${luaQuote(luaFireDecay)},`);
+    lines.push('        })');
+    lines.push('      end');
     lines.push('    end');
     lines.push('');
   }
@@ -5536,6 +5989,17 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       }
       body.unshift(`    wa.assets.load{ ${parts.join(', ')} }`);
     }
+    if (usesActorAura && contactAuraCfg) {
+      if (usesElectricAura && !body.some((l) => l.includes('wf-lib/electric/damage'))) {
+        body.push('    zap = require("wf-lib/electric/damage")');
+      }
+      emitContactAuraLines(body, {
+        contactAuraCfg,
+        usesCustomAuraAttach: true,
+        builderIdentity,
+        usesElectricAura,
+      });
+    }
     body.push('    map_actor.install{');
     body.push(`      kind = ${luaQuote(actorMapKindId(project))},`);
     body.push(`      label = ${luaQuote(mapCfg.label.trim() || project.name || project.id)},`);
@@ -5585,11 +6049,6 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   if (usesFireSeqHoming && !carriedHooks.has('on_click')) {
     lines.push('      click = "homing",');
   }
-  if (meleeGhost) {
-    // A ghost that crosses a crate would collect it for the team, which is a
-    // visible effect of a shot nobody asked for.
-    lines.push('      collects_crates = false,');
-  }
   const holdAs = holdAsFor(project);
   if (holdAs) {
     // The record's sprite is zeroed below, and a thrown weapon's held pose is
@@ -5599,11 +6058,11 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   if (project.hideCrosshair) {
     lines.push('      crosshair = false,');
   }
-  if (usesSwing && !meleeGhost) {
+  if (usesSwing && !meleeGun) {
     // Space plays the clip instead of firing. WA's dispatch is eaten, so
     // nothing leaves the worm. The clip never ends the turn itself: the scheme
-    // and the weapon's native handling own turn flow. A melee claim fires a
-    // ghost shot so WA, not the clip, owns it (see `meleeGhost`).
+    // and the weapon's native handling own turn flow. A melee claim fires an
+    // artificial zeroed gun via `on_fire` instead (see `meleeGun`).
     lines.push('      eat_fire = true,');
   }
 
@@ -5651,12 +6110,14 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // and `sheetDedupe.ts` rewrites byte-identical `body.png` back to `actor.png`.
   const actorUsesGpuArt =
     usesActorBase &&
-    !!actorBaseCfg?.art &&
-    (Object.keys(actorBaseCfg.art.states).length > 0 ||
-      actorBaseCfg.art.rot !== 'upright' ||
-      actorBaseCfg.art.turnRate < 0.999 ||
-      (actorBaseCfg.art.offsetX ?? 0) !== 0 ||
-      (actorBaseCfg.art.offsetY ?? 0) !== 0);
+    (!!actorBaseCfg?.head?.enabled ||
+      (!!actorBaseCfg?.art &&
+        (Object.keys(actorBaseCfg.art.states).length > 0 ||
+          actorBaseCfg.art.rot !== 'upright' ||
+          actorBaseCfg.art.turnRate < 0.999 ||
+          (actorBaseCfg.art.offsetX ?? 0) !== 0 ||
+          (actorBaseCfg.art.offsetY ?? 0) !== 0 ||
+          (actorBaseCfg.art.rotationDeg ?? 0) !== 0)));
   const actorDrawsMainViaBrush =
     actorUsesGpuArt && actorBaseCfg?.spriteMode === 'custom';
   if (strikeBodyArt && !usesAirstrike && !usesFireSeqNestedProj && !actorDrawsMainViaBrush) {
@@ -5734,11 +6195,19 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   }
   if (
     usesExplosionEffect ||
+    usesCollisionImpactFx ||
     usesBeamExplosion ||
     usesEmitter ||
     usesPlaneCrashFx ||
     usesBeamImpactBurst ||
-    usesMuzzleExplosion
+    usesMuzzleExplosion ||
+    usesTazeMine ||
+    armaBeamFlags.usesBeamExplosion ||
+    armaBeamFlags.usesBeamImpactBurst ||
+    armaBeamFlags.usesElectricTazeMine ||
+    actorBeamFlags.usesBeamExplosion ||
+    actorBeamFlags.usesBeamImpactBurst ||
+    actorBeamFlags.usesElectricTazeMine
   ) {
     claimSdkSheet('trail.BEAM');
     claimSdkSheet('trail.GLOW');
@@ -5858,6 +6327,69 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         }
       }
     }
+    if (actorBaseCfg.head?.enabled) {
+      const h = mergeActorHeadConfig(actorBaseCfg.head);
+      const hPath = h.spriteMode === 'stock' ? h.stockSprite : actorHeadSpritePath(project);
+      if (hPath && (hPath.includes('/') || hPath.includes('.'))) {
+        const quoted = luaQuote(hPath);
+        if (!packSprites.includes(quoted)) packSprites.push(quoted);
+      }
+      const hfPath = h.fireSpriteFile ? actorHeadFireSpritePath(project) : h.fireSprite;
+      if (hfPath && (hfPath.includes('/') || hfPath.includes('.'))) {
+        const quoted = luaQuote(hfPath);
+        if (!packSprites.includes(quoted)) packSprites.push(quoted);
+      }
+    }
+    if (actorBaseCfg.firing?.enabled) {
+      const siblings = (opts?.bundleWeapons ?? []).filter((w) => w.id !== project.id);
+      for (const slot of mergeActorFiringConfig(actorBaseCfg.firing).payloads) {
+        if (slot.source !== 'bundle') continue;
+        const cls = classifyActorFiringSlot(slot, siblings);
+        if (cls.kind !== 'beam') continue;
+        const target = siblings.find((w) => w.id === slot.weaponId);
+        if (!target) continue;
+        const bCfg = mergeBeamConfig(target.beam);
+        const bPaths = BEAM_ART_STYLE_PATHS[bCfg.artStyle] ?? BEAM_ART_STYLE_PATHS.classic;
+        for (const p of [bPaths.core, bPaths.glow, bPaths.end, bPaths.orb]) {
+          if (p) {
+            const quoted = luaQuote(p);
+            if (!packSprites.includes(quoted)) packSprites.push(quoted);
+          }
+        }
+        if (bCfg.preBuffer?.enabled && bCfg.preBuffer.artStyle !== 'inherit') {
+          const pbPaths = BEAM_ART_STYLE_PATHS[bCfg.preBuffer.artStyle];
+          for (const p of [pbPaths.core, pbPaths.glow, pbPaths.orb]) {
+            const quoted = luaQuote(p);
+            if (!packSprites.includes(quoted)) packSprites.push(quoted);
+          }
+        }
+        if (target.explosionEffect?.enabled) {
+          const te = target.explosionEffect;
+          claimEffectsStyle(te.style);
+          const teGlowShape = te.centerGlow?.shape;
+          if (
+            te.shape === 'star' ||
+            te.shape === 'spin_star' ||
+            teGlowShape === 'star' ||
+            teGlowShape === 'spin_star'
+          ) {
+            claimSdkSheet('fx.STAR');
+          }
+        } else if (bCfg.impactBurst?.enabled) {
+          const ib = bCfg.impactBurst;
+          claimEffectsStyle(ib.style);
+          const ibGlowShape = ib.centerGlow?.shape;
+          if (
+            ib.shape === 'star' ||
+            ib.shape === 'spin_star' ||
+            ibGlowShape === 'star' ||
+            ibGlowShape === 'spin_star'
+          ) {
+            claimSdkSheet('fx.STAR');
+          }
+        }
+      }
+    }
   }
   if (usesBeam) {
     const beamCore = beamSpritePath(project, 'core');
@@ -5896,6 +6428,31 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         for (const p of [pbPaths.core, pbPaths.glow, pbPaths.orb]) {
           const quoted = luaQuote(p);
           if (!packSprites.includes(quoted)) packSprites.push(quoted);
+        }
+      }
+      if (targetWeapon?.explosionEffect?.enabled) {
+        const te = targetWeapon.explosionEffect;
+        claimEffectsStyle(te.style);
+        const teGlowShape = te.centerGlow?.shape;
+        if (
+          te.shape === 'star' ||
+          te.shape === 'spin_star' ||
+          teGlowShape === 'star' ||
+          teGlowShape === 'spin_star'
+        ) {
+          claimSdkSheet('fx.STAR');
+        }
+      } else if (bCfg.impactBurst?.enabled) {
+        const ib = bCfg.impactBurst;
+        claimEffectsStyle(ib.style);
+        const ibGlowShape = ib.centerGlow?.shape;
+        if (
+          ib.shape === 'star' ||
+          ib.shape === 'spin_star' ||
+          ibGlowShape === 'star' ||
+          ibGlowShape === 'spin_star'
+        ) {
+          claimSdkSheet('fx.STAR');
         }
       }
     }
@@ -5968,14 +6525,18 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       if (wav && !packSounds.includes(luaQuote(wav))) packSounds.push(luaQuote(wav));
     }
   }
-  if (usesActorBase && actorBaseCfg?.sounds) {
+  if (usesActorBase && (actorBaseCfg?.sounds || actorBaseCfg?.firing?.enabled)) {
     for (const val of [
-      actorBaseCfg.sounds.detect,
-      actorBaseCfg.sounds.chase,
-      actorBaseCfg.sounds.walk,
-      actorBaseCfg.sounds.jump,
-      actorBaseCfg.sounds.hurt,
-      actorBaseCfg.sounds.die,
+      actorBaseCfg.sounds?.enemyDetect,
+      actorBaseCfg.sounds?.detect,
+      actorBaseCfg.sounds?.chase,
+      actorBaseCfg.sounds?.walk,
+      actorBaseCfg.sounds?.jump,
+      actorBaseCfg.sounds?.hurt,
+      actorBaseCfg.sounds?.die,
+      actorBaseCfg.firing?.chargeSound,
+      actorBaseCfg.firing?.fireSound,
+      actorBaseCfg.firing?.emptySound,
     ]) {
       if (typeof val === 'string' && val.trim() !== '') {
         const quoted = luaQuote(val.trim());
@@ -6030,8 +6591,8 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // own clustlets and 0% push survived the user turning them off.
   const rawDonorSlot = (project.based_on || project.slot || '').replace(/^stock\./, '');
   const donorSlot =
-    meleeGhost && rawDonorMeta && rawDonorMeta.family !== 'missile'
-      ? 'sheep_launcher'
+    meleeGun && rawDonorMeta && rawDonorMeta.family !== 'gun'
+      ? 'handgun'
       : rawDonorSlot;
   const donorBaseline = project.donorBaseline;
   const baselineMatchesDonor =
@@ -6090,12 +6651,12 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     return value;
   };
   const overrideTouched = (...keys: string[]) => keys.some((key) => override(key) !== undefined);
-  const action = meleeGhost
+  const action = meleeGun
     ? 'none'
     : collisionOverridesMain
       ? 'bounce'
       : project.action || (body.bounce_pct > 0 ? 'bounce' : body.homing !== 'off' ? 'homing' : 'none');
-  const actionChanged = meleeGhost || !baseline || action !== baseline.action;
+  const actionChanged = meleeGun || !baseline || action !== baseline.action;
   // The action groups share one native slab (+0xA8..+0xD0): a bounce sound at
   // 0xB4 is the homing trail's sprite, a dig sound at 0xB0 is the homing
   // animation, and so on. Switching the action (or starting from a donor whose
@@ -6131,8 +6692,8 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   const bitActionChangedEarly =
     !baseline ||
     effectiveBitAction !== clustletAction(baseline.body.clustlet);
-  const burst = meleeGhost ? 'nothing' : project.burst || (body.cluster ? 'clusters' : 'nothing');
-  const burstChanged = meleeGhost || !baseline || burst !== baseline.burst;
+  const burst = meleeGun ? 'nothing' : project.burst || (body.cluster ? 'clusters' : 'nothing');
+  const burstChanged = meleeGun || !baseline || burst !== baseline.burst;
   const clustletTouched = (Object.keys(body.clustlet) as (keyof ClustletConfig)[]).some(clustletChanged);
   // Whole-group tests compare key by key: `same` is a JSON text compare, so two
   // tables with the same values in a different key order looked "touched" and
@@ -6149,7 +6710,16 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     }
     return true;
   };
-  const fireTouched = !baseline || !sameGroup(project.fireConfig, baseline.fireConfig);
+  const nativeFireOf = (fc: WeaponProject['fireConfig'] | undefined) =>
+    fc
+      ? {
+          spread_delay_ms: fc.spread_delay_ms,
+          burn_time_ms: fc.burn_time_ms,
+          spread_generations: fc.spread_generations,
+          decay_mode: fc.decay_mode,
+        }
+      : undefined;
+  const fireTouched = !baseline || !sameGroup(nativeFireOf(project.fireConfig), nativeFireOf(baseline.fireConfig));
   // `grounded` is editor-only: it decides whether the builder takes the
   // takeoff, and must not make the record group look edited on its own.
   const roamTouched =
@@ -6184,13 +6754,6 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   handlingInt('handling.shots', 'shots');
   handlingBool('handling.ends_turn', 'ends_turn');
   handlingInt('handling.retreat', 'retreat');
-  // A melee's ghost shot only exists so WA takes the ammo and runs its own
-  // launch and retreat. WA hands the turn over once the shot is gone, so the
-  // fuse must stay short: a long one holds the turn open until it expires (the
-  // old one hour fuse softlocked a match on 2026-12-14). Six seconds is the
-  // ceiling, long enough for a swing and short enough that the ghost can never
-  // keep the turn waiting; a scheme's longer retreat still runs to its own end.
-  const ghostFuseMs = 6000;
   if (handlingRows.length > 0) {
     lines.push('      handling = {');
     lines.push(...handlingRows);
@@ -6204,7 +6767,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // melee), ignore non-matching template subtypes unless explicitly overridden.
   const swappedOuterDonor =
     (usesFireSeqNative && project.fireType !== 'hitscan') ||
-    (meleeGhost && rawDonorMeta && rawDonorMeta.family !== 'missile');
+    (meleeGun && rawDonorMeta && rawDonorMeta.family !== 'gun');
   const rawFiresSubtype = swappedOuterDonor
     ? override('fires.subtype')
     : (override('fires.subtype') ?? project.specialSubtype);
@@ -6215,11 +6778,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   const outerBaseline =
     usesFireSeqNative && project.fireType !== 'hitscan'
       ? stockDonorBaseline('minigun')
-      : project.useWepFile
-        ? project.wepBaseline
-        : baselineMatchesDonor
-          ? (donorBaseline ?? currentDonorBaseline)
-          : currentDonorBaseline;
+      : meleeGun && rawDonorMeta && rawDonorMeta.family !== 'gun'
+        ? stockDonorBaseline('handgun')
+        : project.useWepFile
+          ? project.wepBaseline
+          : baselineMatchesDonor
+            ? (donorBaseline ?? currentDonorBaseline)
+            : currentDonorBaseline;
   const firesSubtypeChanged =
     firesSubtype !== undefined && (!outerBaseline || firesSubtype !== outerBaseline.specialSubtype);
 
@@ -6241,9 +6806,10 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     lines.push('        explosion = { push_pct = 0 },');
     lines.push('        impact_effect = 0,');
     lines.push('      },');
-  } else if (usesBeam || (usesActorBase && project.fireType === 'hitscan')) {
-    // Beam or Actor Base on hitscan: zeroed shot so WA never spawns a stray bullet/blast,
-    // while `on_fire` dispatches `firing.beam` or `spawn_actor_base`.
+  } else if (usesBeam || meleeGun || (usesActorBase && project.fireType === 'hitscan')) {
+    // Beam, melee gun, or Actor Base on hitscan: zeroed shot so WA never spawns
+    // a stray bullet/blast, while `on_fire` dispatches `firing.beam`,
+    // `sb.swing_fire`, or `actor.spawn`.
     lines.push('      gun = {');
     lines.push('        bullets = 1,');
     lines.push('        shot_interval_ms = 0,');
@@ -6395,12 +6961,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     }
   } else if (
     !usesActorBase &&
+    !meleeGun &&
     (usesFireSeqNestedProj ||
       (project.fireType === 'power' && !project.canister) ||
-      // A melee claim borrows a power record for its aim phase (the Sheep
-      // Launcher's), so it carries `missile` edits like any projectile: the ghost
-      // shot is one (see `meleeGhost`).
-      meleeGhost ||
       (project.fireType === 'drop' && body.fuse) ||
       // A missile strike (`strike.munition = 2`) reads the missile body 0x14
       // bytes further in (`record.rs` STRIKE_SHIFT). Mine strikes (0) use the
@@ -6409,7 +6972,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       // while missile payloads wrap `missile` / `clusters` inside `projectile`.
       (isNativeStrike && (usesAirstrikeMissile || (!usesAirstrike && isMissileStrike))))
   ) {
-    // Missile family only. Arrow, spray and special records have their own
+    // Missile family only. Arrow, spray, gun and special records have their own
     // layouts; giving them `missile` tables is refused by the engine.
     const projLinesStart = lines.length;
     const missileStart = lines.length;
@@ -6424,18 +6987,16 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       pushPct !== undefined ||
       explosionBias !== undefined ||
       explosionVariation !== undefined ||
-      silencesMainBlast ||
-      meleeGhost
+      silencesMainBlast
     ) {
       lines.push('        explosion = {');
-      if (silencesMainBlast || meleeGhost) {
+      if (silencesMainBlast) {
         // The custom explosion in `on_explode` does the damage, push and
-        // crater; a power here would blast a second time. A melee ghost has no
-        // blast at all: its damage is the strike's `hit` callback.
+        // crater; a power here would blast a second time.
         lines.push('          power = 0,');
         lines.push('          push_pct = 0,');
       } else if (powerChanged) lines.push(`          power = ${body.damage},`);
-      if (!silencesMainBlast && !meleeGhost && pushPct !== undefined) {
+      if (!silencesMainBlast && pushPct !== undefined) {
         lines.push(`          push_pct = ${pushPct},`);
       }
       if (explosionBias !== undefined) lines.push(`          bias = ${explosionBias},`);
@@ -6456,13 +7017,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
 
     // `fuse` (0x8C) and `countdown` (0x88) are separate native timers.
     const fuseChanged = bodyChanged('fuse') || bodyChanged('fuse_time_ms');
-    if (meleeGhost) {
-      // WA hands the turn over the moment the shot it fired is gone, so the
-      // ghost must not time out during the scheme's retreat. A nonzero `fuse`
-      // is also WA's "timed, not impact detonated" switch, and WA removes the
-      // shot when the turn actually ends.
-      lines.push(`        fuse = ${ghostFuseMs},`);
-    } else if (usesAirstrikeMissile) {
+    if (usesAirstrikeMissile) {
       // `wa.weapons.launch` reads the missile's lifetime from `missile.fuse` (`0`
       // detonates on spawn), so never emit `fuse = 0` inside an airstrike
       // takeover `projectile` table and provide a safe 3000 ms floor if the
@@ -6486,23 +7041,15 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       lines.push(`        countdown = ${body.countdown_ms ?? 0},`);
     }
 
-    const explodeOnSpace =
-      meleeGhost &&
-      override('missile.explode_on_space') === undefined &&
-      Boolean(baseOverrides['missile.explode_on_space'])
-        ? false
-        : override('missile.explode_on_space');
+    const explodeOnSpace = override('missile.explode_on_space');
     if (explodeOnSpace !== undefined) {
       lines.push(`        explode_on_space = ${explodeOnSpace ? 'true' : 'false'},`);
     }
 
     // Optional native pre-explosion sound: `{ enabled, sound, before }`.
-    // A ghost makes no noise of its own: the strike's own hit and miss samples
-    // are the weapon's voice, and WA's launch, flight and blast sounds belong to
-    // the record it borrowed the aim phase from.
-    const explosionSoundEnabled = meleeGhost ? false : override('missile.explosion_sound.enabled');
-    const explosionSound = meleeGhost ? undefined : override('missile.explosion_sound.sound');
-    const explosionSoundBefore = meleeGhost ? undefined : override('missile.explosion_sound.before');
+    const explosionSoundEnabled = override('missile.explosion_sound.enabled');
+    const explosionSound = override('missile.explosion_sound.sound');
+    const explosionSoundBefore = override('missile.explosion_sound.before');
     if (
       explosionSoundEnabled !== undefined ||
       explosionSound !== undefined ||
@@ -6524,10 +7071,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     // ANIM_TYPE (`track`, `rotation`, `slow`, ...) must NOT be written to the
     // record's `animation`: that field is WA's native selector (0..5).
     const spriteOverride = override('missile.sprite');
-    if (meleeGhost) {
-      // Nothing to draw: the shot is a carrier for WA's firing flow, not a thing.
-      lines.push('        sprite = 0,');
-    } else if (builderOn && !(action === 'roam' && roamWalkPose !== 0)) {
+    if (builderOn && !(action === 'roam' && roamWalkPose !== 0)) {
       // The builder classifies a missile as the primary only when `m.sprite` is
       // zero at first sight (a cluster bit carries its record's own bit sprite).
       // This write is unconditional: an imported `.wep` baseline or a
@@ -6571,7 +7115,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
 
     const baseMissileAnim = Number(baseOverrides['missile.animation'] ?? 0);
     const animation =
-      (zeroedSprite || meleeGhost) && baseMissileAnim !== 0
+      zeroedSprite && baseMissileAnim !== 0
         ? 0
         : override('missile.animation');
     if (animation !== undefined) {
@@ -6589,7 +7133,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     if (collisionShape !== undefined) {
       lines.push(`        collision_shape = ${collisionShape},`);
     }
-    const alarmWorms = meleeGhost ? false : override('missile.alarm_worms');
+    const alarmWorms = override('missile.alarm_worms');
     if (alarmWorms !== undefined) {
       lines.push(`        alarm_worms = ${alarmWorms ? 'true' : 'false'},`);
     }
@@ -6597,10 +7141,6 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
     // `ends_on_contact` stops the projectile. It is deliberately separate from
     // `bounce.hits`, which only adds targets the bounce action reacts to.
     const baseEndsOnContact = baseOverrides['missile.ends_on_contact'];
-    const baseHasEndsOnContact =
-      !!baseEndsOnContact &&
-      typeof baseEndsOnContact === 'object' &&
-      Object.values(baseEndsOnContact as Record<string, unknown>).some(Boolean);
     const rawEndsOnContact =
       project.recordOverrides['missile.ends_on_contact'] ?? baseOverrides['missile.ends_on_contact'];
     const adjustedEndsOnContact =
@@ -6611,13 +7151,11 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
           )
         : undefined;
     const endsOnContact =
-      meleeGhost && override('missile.ends_on_contact') === undefined && baseHasEndsOnContact
-        ? '{  }'
-        : adjustedEndsOnContact !== undefined
-          ? !baseline || !sameGroup(adjustedEndsOnContact, baseEndsOnContact)
-            ? luaMaskTable(adjustedEndsOnContact as Record<string, unknown>)
-            : null
-          : luaMaskTable(override('missile.ends_on_contact'));
+      adjustedEndsOnContact !== undefined
+        ? !baseline || !sameGroup(adjustedEndsOnContact, baseEndsOnContact)
+          ? luaMaskTable(adjustedEndsOnContact as Record<string, unknown>)
+          : null
+        : luaMaskTable(override('missile.ends_on_contact'));
     if (endsOnContact !== null) {
       lines.push(`        ends_on_contact = ${endsOnContact},`);
     }
@@ -6631,10 +7169,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       'missile.trail.bubbles_per_second',
     ];
     const trailEnabled = project.recordOverrides['missile.trail.enabled'];
-    if (meleeGhost) {
-      // No trail either: `sprite = 0` is the engine's "no trail" value.
-      lines.push('        trail = { sprite = 0 },');
-    } else if (
+    if (
       builderOn &&
       project.missileSprite?.trail?.enabled &&
       (project.missileSprite.trail.hideNativeTrail ?? true)
@@ -6687,16 +7222,16 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       lines.push('        },');
     }
 
-    const impactParticles = meleeGhost ? false : override('missile.impact_particles');
+    const impactParticles = override('missile.impact_particles');
     if (impactParticles !== undefined) {
       lines.push(`        impact_particles = ${impactParticles ? 'true' : 'false'},`);
     }
 
-    const flightSound = meleeGhost ? 0 : override('missile.flight_sound');
+    const flightSound = override('missile.flight_sound');
     if (flightSound !== undefined) {
       lines.push(`        flight_sound = ${flightSound},`);
     }
-    const launchSound = meleeGhost ? 0 : override('missile.launch_sound');
+    const launchSound = override('missile.launch_sound');
     if (launchSound !== undefined) {
       lines.push(`        launch_sound = ${launchSound},`);
     }
@@ -7963,11 +8498,17 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // from breaking an unrelated weapon. `herd` itself is a boolean in the
   // engine, so a project that still holds the record's count (3) is normalized
   // instead of written back out.
-  const herdOverride = supportsHerding(project) ? herdFlag(override('fires.herd')) : undefined;
+  const herdOverride = !meleeGun && supportsHerding(project) ? herdFlag(override('fires.herd')) : undefined;
   const beamSilentSubtype = usesBeam && override('fires.subtype') === undefined;
-  const effectiveFiresSubtype = beamSilentSubtype ? 8 : firesSubtype;
+  const meleeSilentSubtype = meleeGun && override('fires.subtype') === undefined;
+  const effectiveFiresSubtype = beamSilentSubtype
+    ? 8
+    : meleeSilentSubtype
+      ? 9
+      : firesSubtype;
   const emitFiresSubtype =
-    herdOverride === undefined && (beamSilentSubtype || firesSubtypeChanged);
+    herdOverride === undefined &&
+    (beamSilentSubtype || meleeSilentSubtype || firesSubtypeChanged);
   if (emitFiresSubtype) {
     firesRows.push(`        subtype = ${effectiveFiresSubtype},`);
   }
@@ -8208,6 +8749,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   } else if (usesActorBase) {
     onFire.push('        -- Persistent Lua actor base (`wf-lib/wfws_actor`).');
     onFire.push('        actor.spawn(ACTOR, ev)');
+  } else if (meleeGun) {
+    onFire.push('        -- Artificial gun melee trigger (`wf-lib/wfws_swing`): holds firing state across the swing clip.');
+    onFire.push('        sb.swing_fire(ev)');
   }
   if (hasCarriedOnFire && carriedOnFire) {
     // The parameter alias goes **inside** the region: `hookBodyOf` cuts from the
@@ -8319,6 +8863,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   // push, crater and sound and then draws the same burst.
   const hasExplodeHook =
     (!usesActorBase && (usesExplosionEffect || usesExplosionSound)) ||
+    usesLuaFirePayload ||
     hasCustomExplodeCode ||
     usesImpactDamage ||
     usesTerrainStamp ||
@@ -8326,6 +8871,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   if (hasExplodeHook) {
     const parts = [
       usesExplosionEffect ? 'effects-SDK burst' : '',
+      usesLuaFirePayload ? 'spreading fire' : '',
       usesExplosionSound ? 'custom WAV' : '',
       hasCarriedExplodeCode ? "the bundle's on_explode" : '',
       hasSnippetExplodeCode ? 'custom Lua logic' : '',
@@ -8349,6 +8895,27 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       if (!builderIdentity) {
         lines.push('        BIT_BOOM_MAIN = { frame = wa.world.frame() or 0, x = ev.x, y = ev.y, worm = ev.worm }');
       }
+    }
+    if (usesLuaFirePayload) {
+      if (luaFireTarget === 'all') {
+        lines.push('        spawn_payload_fire(ev.x, ev.y, ev.worm)');
+      } else if (builderIdentity) {
+        lines.push('        local payload_fire_is_bit = (sb.role and ev.missile and sb.role(ev.missile) or nil) == "bit"');
+        lines.push(
+          luaFireTarget === 'main'
+            ? '        if not payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end'
+            : '        if payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end',
+        );
+      } else {
+        lines.push('        local payload_fire_is_bit = (ev.missile and BIT_BOOM_LIVE[ev.missile]) ~= nil');
+        lines.push(
+          luaFireTarget === 'main'
+            ? '        if not payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end'
+            : '        if payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end',
+        );
+      }
+    }
+    if (watchesClusterBits && usesExplosionEffect) {
       if (fxTarget === 'bit') {
         if (builderIdentity) {
           lines.push('        local explode_role = sb.role and ev.missile and sb.role(ev.missile) or nil');
@@ -8363,6 +8930,13 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
               ? '        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then if RIDE then RIDE.on_explode(ev) end; return end'
               : '        if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end',
           );
+        }
+      } else if (fxTarget === 'main') {
+        if (builderIdentity) {
+          lines.push('        local explode_role = sb.role and ev.missile and sb.role(ev.missile) or nil');
+          lines.push('        if explode_role == "bit" then return end');
+        } else {
+          lines.push('        if ev.missile and BIT_BOOM_LIVE[ev.missile] then return end');
         }
       }
     } else if (usesExplosionEffect && fxTarget !== 'all') {
@@ -8853,30 +9427,40 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       lines.push('      end');
     }
     lines.push('    end)');
-    lines.push('    wa.on.worm_message(function()');
-    lines.push('      if #BIT_BOOM_IDS == 0 then return end');
-    lines.push('      local now = wa.world.frame() or 0');
-    lines.push('      if now == BIT_BOOM_FRAME then return end');
-    lines.push('      BIT_BOOM_FRAME = now');
-    lines.push('      local live_now = {}');
-    lines.push('      for _, m in ipairs(wa.missiles.all()) do');
-    lines.push('        live_now[m.id] = true');
-    lines.push('      end');
-    lines.push('      local water = wa.world.water and wa.world.water() or nil');
-    lines.push('      for i = #BIT_BOOM_IDS, 1, -1 do');
-    lines.push('        local id = BIT_BOOM_IDS[i]');
-    lines.push('        if not live_now[id] then');
-    lines.push('          local e = BIT_BOOM_LIVE[id]');
-    lines.push('          BIT_BOOM_LIVE[id] = nil');
-    lines.push('          BIT_BOOM_SEEN[id] = nil');
-    lines.push('          table.remove(BIT_BOOM_IDS, i)');
-    lines.push('          if e and not BIT_BOOM_DONE[id] and (not water or e.y < water) then');
-    lines.push('            trigger_explosion_fx(e.x, e.y, e.worm)');
-    lines.push('          end');
-    lines.push('          BIT_BOOM_DONE[id] = nil');
-    lines.push('        end');
-    lines.push('      end');
-    lines.push('    end, { msgs = { wa.msg.FRAME_FINISH } })');
+    const bitDespawnNeeded =
+      (usesExplosionEffect && fxTarget !== 'main') ||
+      (usesLuaFirePayload && luaFireTarget !== 'main');
+    if (bitDespawnNeeded) {
+      lines.push('    wa.on.worm_message(function()');
+      lines.push('      if #BIT_BOOM_IDS == 0 then return end');
+      lines.push('      local now = wa.world.frame() or 0');
+      lines.push('      if now == BIT_BOOM_FRAME then return end');
+      lines.push('      BIT_BOOM_FRAME = now');
+      lines.push('      local live_now = {}');
+      lines.push('      for _, m in ipairs(wa.missiles.all()) do');
+      lines.push('        live_now[m.id] = true');
+      lines.push('      end');
+      lines.push('      local water = wa.world.water and wa.world.water() or nil');
+      lines.push('      for i = #BIT_BOOM_IDS, 1, -1 do');
+      lines.push('        local id = BIT_BOOM_IDS[i]');
+      lines.push('        if not live_now[id] then');
+      lines.push('          local e = BIT_BOOM_LIVE[id]');
+      lines.push('          BIT_BOOM_LIVE[id] = nil');
+      lines.push('          BIT_BOOM_SEEN[id] = nil');
+      lines.push('          table.remove(BIT_BOOM_IDS, i)');
+      lines.push('          if e and not BIT_BOOM_DONE[id] and (not water or e.y < water) then');
+      if (usesExplosionEffect && fxTarget !== 'main') {
+        lines.push('            trigger_explosion_fx(e.x, e.y, e.worm)');
+      }
+      if (usesLuaFirePayload && luaFireTarget !== 'main') {
+        lines.push('            spawn_payload_fire(e.x, e.y, e.worm)');
+      }
+      lines.push('          end');
+      lines.push('          BIT_BOOM_DONE[id] = nil');
+      lines.push('        end');
+      lines.push('      end');
+      lines.push('    end, { msgs = { wa.msg.FRAME_FINISH } })');
+    }
     lines.push('');
   }
 
@@ -8967,89 +9551,12 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
 
   const usesCustomAuraAttach = usesMineAura || usesActorAura;
   if (usesContactAura && contactAuraCfg) {
-    lines.push('    -- Contact aura (`wf-lib/wfws_scripts`): damages and shoves nearby targets.');
-    lines.push(usesCustomAuraAttach ? '    AURA = scripts.contact_aura{' : '    scripts.contact_aura{');
-    lines.push('      weapon = ctx.id,');
-    if (usesCustomAuraAttach) {
-      lines.push('      mine_only = true,');
-    } else {
-      lines.push(`      target = ${luaQuote(contactAuraCfg.target)},`);
-    }
-    lines.push(`      radius = ${formatNumber(contactAuraCfg.radius)},`);
-    lines.push(`      damage = ${Math.round(contactAuraCfg.damage)},`);
-    lines.push(`      push = ${formatNumber(contactAuraCfg.push)},`);
-    if (contactAuraCfg.lift !== DEFAULT_CONTACT_AURA.lift) {
-      lines.push(`      lift = ${formatNumber(contactAuraCfg.lift)},`);
-    }
-    if (contactAuraCfg.interval !== DEFAULT_CONTACT_AURA.interval) {
-      lines.push(`      interval = ${Math.round(contactAuraCfg.interval)},`);
-    }
-    if (contactAuraCfg.hitCooldown !== DEFAULT_CONTACT_AURA.hitCooldown) {
-      lines.push(`      hit_cooldown = ${Math.round(contactAuraCfg.hitCooldown)},`);
-    }
-    if (contactAuraCfg.kind !== DEFAULT_CONTACT_AURA.kind) {
-      lines.push(`      kind = ${luaQuote(contactAuraCfg.kind)},`);
-    }
-    if (!usesCustomAuraAttach && builderIdentity && contactAuraCfg.target !== 'all') {
-      lines.push('      role_fn = sb.role,');
-    }
-    if (!contactAuraCfg.worms) lines.push('      worms = false,');
-    if (!contactAuraCfg.mines) lines.push('      mines = false,');
-    if (!contactAuraCfg.crates) lines.push('      crates = false,');
-    if (!contactAuraCfg.oil) lines.push('      oil = false,');
-    if (!contactAuraCfg.actors) lines.push('      actors = false,');
-    if (!contactAuraCfg.spareShooter) lines.push('      spare_shooter = false,');
-    if (usesElectricAura) {
-      lines.push(
-        '      on_before_hit = function(o) if o and (o.hp ~= nil or o.kind == "worm") then zap.set_message_electric(20, 0, -4, true, 2) end end,',
-      );
-    }
-    if (contactAuraCfg.explosion?.enabled) {
-      const exp = contactAuraCfg.explosion;
-      lines.push('      explosion = {');
-      lines.push(`        mode = ${luaQuote(exp.mode)},`);
-      lines.push(`        at = ${luaQuote(exp.at)},`);
-      lines.push(`        damage = ${Math.round(exp.damage)},`);
-      if (exp.mode === 'blast') {
-        lines.push(`        radius = ${formatNumber(exp.radius)},`);
-        lines.push(`        push_pct = ${Math.round(exp.pushPct)},`);
-        lines.push(`        terrain_radius = ${Math.round(exp.terrainRadius)},`);
-      } else {
-        lines.push(`        id = ${Math.round(exp.id)},`);
-        lines.push(`        below = ${exp.below ? 'true' : 'false'},`);
-      }
-      if (exp.skipDirectHit) {
-        lines.push('        skip_direct_hit = true,');
-      }
-      lines.push('      },');
-    }
-    if (contactAuraCfg.beam?.enabled) {
-      const bm = contactAuraCfg.beam;
-      const bPaths = BEAM_ART_STYLE_PATHS[bm.artStyle];
-      const { r, g, b } = hexToRgb(bm.color);
-      lines.push('      beam = {');
-      lines.push(`        sprite = ${luaQuote(bPaths.core)},`);
-      lines.push(`        glow_sprite = ${luaQuote(bPaths.glow)},`);
-      lines.push(`        orb_sprite = ${luaQuote(bPaths.orb)},`);
-      lines.push(`        path = ${luaQuote(bm.path)},`);
-      lines.push(`        points = ${Math.round(bm.points)},`);
-      lines.push(`        noise = ${formatNumber(bm.noise)},`);
-      lines.push(`        bulge = ${formatNumber(bm.bulge)},`);
-      lines.push(`        grow = ${Math.round(bm.growFrames)},`);
-      lines.push(`        hold = ${Math.round(bm.holdFrames)},`);
-      lines.push(`        fade = ${Math.round(bm.fadeFrames)},`);
-      lines.push(`        core_w = ${formatNumber(bm.coreWidth)},`);
-      lines.push(`        glow_w = ${formatNumber(bm.glowWidth)},`);
-      lines.push(`        glow_alpha = ${formatNumber(bm.glowAlpha)},`);
-      lines.push(`        r = ${r}, g = ${g}, b = ${b},`);
-      lines.push(`        rainbow = ${bm.rainbow ? 'true' : 'false'},`);
-      lines.push(`        flicker = ${bm.flicker ? 'true' : 'false'},`);
-      lines.push(`        tip_orb = ${bm.tipOrb ? 'true' : 'false'},`);
-      lines.push(`        depth = ${luaQuote(bm.depth)},`);
-      lines.push('      },');
-    }
-    lines.push('    }');
-    lines.push('');
+    emitContactAuraLines(lines, {
+      contactAuraCfg,
+      usesCustomAuraAttach,
+      builderIdentity,
+      usesElectricAura,
+    });
   }
 
   if (usesDigLand && digLandCfg) {
@@ -9113,6 +9620,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         }
       }
       if (builderIdentity && effectiveBurst === 'clusters') {
+        lines.push('      role_fn = sb.role,');
         lines.push('      is_bit = function(id) return sb.role(id) == "bit" end,');
       }
       lines.push('    }');
@@ -9447,7 +9955,28 @@ export function autoDependenciesForProject(
   if (usesElectricBeamExplosion) out.push({ id: 'px.electric', reason: 'beam impact electric taze' });
   if (usesFireSequence) out.push({ id: 'wfws.sdk', reason: 'firing engine & burst' });
   if (usesMineLaunch) out.push({ id: 'wfws.sdk', reason: 'thrown mine launcher' });
-  if (usesActorBase) out.push({ id: 'wfws.sdk', reason: 'actor base runtime' });
+  if (usesActorBase) {
+    out.push({ id: 'wfws.sdk', reason: 'actor base runtime' });
+    const abf = actorFiringBeamFlags(project, bundleWeapons);
+    if (abf.usesElectricBeam || abf.usesElectricBeamExplosion || abf.usesElectricTazeMine) {
+      out.push({ id: 'px.electric', reason: 'actor beam electric taze' });
+    }
+    if (abf.usesBeamExplosion || abf.usesBeamImpactBurst || abf.usesElectricTazeMine) {
+      out.push({ id: 'wf.sdk', reason: 'actor beam impact burst' });
+    }
+  }
+  const usesDirectTazeMine =
+    !!project.electricTazeMines &&
+    (usesElectricBlast ||
+      usesElectricBeamExplosion ||
+      usesElectricImpact ||
+      usesElectricMelee ||
+      usesElectricAura ||
+      usesPlaneCrashTaze ||
+      usesElectricBeam);
+  if (usesDirectTazeMine) {
+    out.push({ id: 'wf.sdk', reason: 'electric taze mine effects' });
+  }
   if (muzzleFlashActive(project)) {
     out.push({ id: 'wfws.sdk', reason: 'muzzle flash particles & trigger' });
     if (muzzleFlashUsesEffectsSdk(project)) {
@@ -9545,6 +10074,7 @@ export function weaponManifestPart(
   for (const id of [
     ...(project.launches ?? []),
     ...armageddonBundleLaunches(project, bundleWeapons),
+    ...actorFiringBundleLaunches(project, bundleWeapons),
   ]) {
     if (id && !mergedLaunches.includes(id)) {
       mergedLaunches.push(id);
@@ -9775,6 +10305,35 @@ export function weaponManifestPart(
         lines.push(`frames = ${stFrames}`);
         lines.push(`fps = ${st.fps || 12}`);
         lines.push(`play = "${k === 'jump' ? 'once' : 'loop'}"`);
+      }
+    }
+    if (ab.head?.enabled) {
+      const h = mergeActorHeadConfig(ab.head);
+      if (h.spriteMode === 'custom') {
+        const headPath = actorHeadSpritePath(project);
+        if (!emitted.has(headPath)) {
+          emitted.add(headPath);
+          lines.push('');
+          lines.push(`[sprites.${luaQuote(headPath)}]`);
+          if (h.frames > 1) {
+            lines.push(`frames = ${h.frames}`);
+            lines.push(`fps = ${h.fps || 12}`);
+            lines.push(`play = "${h.loop ? 'loop' : 'once'}"`);
+          }
+        }
+      }
+      if (h.fireSpriteFile) {
+        const headFirePath = actorHeadFireSpritePath(project);
+        if (!emitted.has(headFirePath)) {
+          emitted.add(headFirePath);
+          lines.push('');
+          lines.push(`[sprites.${luaQuote(headFirePath)}]`);
+          if (h.fireFrames > 1) {
+            lines.push(`frames = ${h.fireFrames}`);
+            lines.push(`fps = ${h.fireFps || 18}`);
+            lines.push(`play = "${h.fireLoop ? 'loop' : 'once'}"`);
+          }
+        }
       }
     }
   }

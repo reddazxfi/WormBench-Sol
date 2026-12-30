@@ -8,7 +8,10 @@
 import { PackProject, WeaponProject } from '../types/weapon';
 import { measureSpriteFeetPlatform } from '../stage/render/actorSpriteAnchor';
 import {
+  actorHeadFireSpritePath,
+  actorHeadSpritePath,
   actorMaskPath,
+  actorSoundWavPath,
   actorSpritePath,
   actorStateSpritePath,
   airstrikeCasingSheetPath,
@@ -62,7 +65,9 @@ import {
   actorBaseActive,
   actorMapKindId,
   actorMapPlacementActive,
+  classifyActorFiringSlot,
   mergeActorBaseConfig,
+  mergeActorHeadConfig,
 } from '../data/actorBase';
 import { beamActive, mergeBeamConfig } from '../data/beam';
 import {
@@ -102,6 +107,7 @@ export interface WeaponBundlePart {
   lua: string;
   plain: { path: string; source: BundleFileContent }[];
   sheets: { path: string; source: File | Blob }[];
+  resolvedProject?: WeaponProject;
 }
 
 /**
@@ -304,6 +310,18 @@ export async function weaponBundlePart(
         abChanged = true;
       }
     }
+    if (ab.head?.enabled) {
+      const h = mergeActorHeadConfig(ab.head);
+      if (h.spriteMode === 'custom') {
+        const blob =
+          h.spriteFile ??
+          (await createDefaultMissileSheet(project, 'none', h.frames));
+        addSheet(actorHeadSpritePath(project), blob);
+      }
+      if (h.fireSpriteFile) {
+        addSheet(actorHeadFireSpritePath(project), h.fireSpriteFile);
+      }
+    }
     if (abChanged) {
       luaProject = { ...project, actorBase: nextAb };
     }
@@ -423,6 +441,35 @@ export async function weaponBundlePart(
     }
   }
 
+  // Actor Base & Actor Firing uploaded WAVs.
+  if (actorBaseActive(project)) {
+    const ab = mergeActorBaseConfig(project.actorBase);
+    const filesMap = ab.sounds?.files;
+    if (filesMap) {
+      const roleVal = {
+        enemy_detect: ab.sounds?.enemyDetect,
+        detect: ab.sounds?.detect,
+        chase: ab.sounds?.chase,
+        walk: ab.sounds?.walk,
+        jump: ab.sounds?.jump,
+        hurt: ab.sounds?.hurt,
+        die: ab.sounds?.die,
+        charge: ab.firing?.chargeSound,
+        fire: ab.firing?.fireSound,
+        empty: ab.firing?.emptySound,
+      } as const;
+      for (const role of Object.keys(roleVal) as (keyof typeof roleVal)[]) {
+        const asset = filesMap[role];
+        const configured = roleVal[role];
+        if (!asset?.file || typeof configured !== 'string' || !configured.trim()) continue;
+        const safe = safeBundlePath(configured.trim() || actorSoundWavPath(project, role));
+        if (safe && !plain.some((p) => p.path === safe)) {
+          plain.push({ path: safe, source: asset.file });
+        }
+      }
+    }
+  }
+
   // WAVs a carried block plays by path (M6). The four roles above are the
   // editor's own; a bundle's sample that is neither is written where its code
   // names it, because the claim's `sounds` list and this file are one contract.
@@ -440,7 +487,12 @@ export async function weaponBundlePart(
     if (cs.file && safe) addSheet(safe, cs.file);
   }
 
-  return { lua: generateLuaCode(luaProject, { bundleWeapons }), plain, sheets };
+  return {
+    lua: generateLuaCode(luaProject, { bundleWeapons }),
+    plain,
+    sheets,
+    resolvedProject: luaProject,
+  };
 }
 
 /** Text stays text; a `File`/`Blob` is read once. */
@@ -457,6 +509,7 @@ export interface WfwsLibraries {
   swingLua?: string;
   airstrikeLua?: string;
   armageddonLua?: string;
+  actorFiringLua?: string;
   firingLua?: string;
   trailLua?: string;
   sheets?: { path: string; url: string }[];
@@ -515,8 +568,12 @@ export async function emitPackFiles(
     parts.push(await weaponBundlePart(project, emitted.weapons));
   }
 
+  const resolvedEmitted: PackProject = {
+    ...emitted,
+    weapons: parts.map((part, i) => part.resolvedProject ?? emitted.weapons[i]),
+  };
   const modToml = generatePackToml(emitted);
-  const mapEntry = generateActorMapEntry(emitted);
+  const mapEntry = generateActorMapEntry(resolvedEmitted);
 
   // One file per picture, over the **whole pack**: four weapons left on the
   // fallback art are one sheet, not four, and the bytes have to match before the
@@ -580,6 +637,9 @@ export async function emitPackFiles(
     }
     if (wfws.armageddonLua) {
       await put('wf-lib/wfws_sdk/lib/wfws_armageddon.lua', wfws.armageddonLua);
+    }
+    if (wfws.actorFiringLua) {
+      await put('wf-lib/wfws_sdk/lib/wfws_actor_firing.lua', wfws.actorFiringLua);
     }
     if (wfws.firingLua) {
       await put('wf-lib/wfws_sdk/lib/wfws_firing.lua', wfws.firingLua);
@@ -862,6 +922,32 @@ export function validateBundle(
       if (cls.kind === 'unsupported') {
         problems.push(
           __t('{id}: Armageddon payload "{weaponId}" is {reason}', {
+            id: w.id,
+            weaponId: slot.weaponId,
+            reason: __t(cls.label).toLowerCase(),
+          }),
+        );
+      }
+    }
+  }
+  // Actor Firing bundle payload targets must exist, not be self, and be supported.
+  for (const w of pack.weapons) {
+    if (!w.actorBase?.enabled || !w.actorBase.firing?.enabled) continue;
+    const siblings = pack.weapons.filter((other) => other.id !== w.id);
+    for (const slot of w.actorBase.firing.payloads ?? []) {
+      if (slot.source !== 'bundle') continue;
+      if (!slot.weaponId) {
+        problems.push(__t('{id}: Actor Firing bundle payload has no weapon selected', { id: w.id }));
+        continue;
+      }
+      if (slot.weaponId === w.id) {
+        problems.push(__t('{id}: Actor Firing bundle payload cannot reference itself', { id: w.id }));
+        continue;
+      }
+      const cls = classifyActorFiringSlot(slot, siblings);
+      if (cls.kind === 'unsupported') {
+        problems.push(
+          __t('{id}: Actor Firing payload "{weaponId}" is {reason}', {
             id: w.id,
             weaponId: slot.weaponId,
             reason: __t(cls.label).toLowerCase(),

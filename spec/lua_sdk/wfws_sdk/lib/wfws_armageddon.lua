@@ -148,7 +148,7 @@ local function normalize_spec(weapon_id, raw)
     focus_camera = opt(r.focus_camera, true) ~= false,
     camera_shake = opt(r.camera_shake, true) ~= false,
     camera_shake_px = clamp(tonumber(opt(r.camera_shake_px, 14)) or 14, 1, 48),
-    stop_on_turn_end = opt(r.stop_on_turn_end, true) ~= false,
+    stop_on_turn_end = opt(r.stop_on_turn_end, false) == true,
     max_concurrent_beams = max_beams,
     payloads = payloads,
     cum_weights = cum_weights,
@@ -295,7 +295,7 @@ local function enqueue_beam_drop(st, payload, map_w, map_h, now)
       if not ok and wa.land and wa.land.trace then
         ok, hit = pcall(wa.land.trace, sx, sy, x1, y1)
       end
-      if ok and hit then
+      if ok and hit and hit.hit ~= false and not hit.starts_solid and hit.x ~= nil and hit.y ~= nil then
         local cand_x = hit.x - sdx * range * pen
         local cand_y = hit.y - sdy * range * pen
         if wa.land and wa.land.solid then
@@ -340,6 +340,7 @@ local function enqueue_beam_drop(st, payload, map_w, map_h, now)
 
     local sky_spec = shallow_copy(beam_cfg)
     sky_spec.weapon = payload.weapon or st.weapon
+    sky_spec.rain_weapon = st.weapon
     sky_spec.detached = true
     sky_spec.live_aim = false
     sky_spec.spare_shooter = false
@@ -483,12 +484,13 @@ local function step_rain(st)
     if spec.camera_shake and wa.camera and wa.camera.look then
       local base_x = map_w * 0.5
       local base_y = map_h * 0.5
-      if not spec.focus_camera and wa.world and wa.world.view then
-        local ok, v = pcall(wa.world.view)
-        if ok and type(v) == "table" and v.x ~= nil and v.y ~= nil and v.w ~= nil and v.h ~= nil then
-          base_x = v.x + v.w * 0.5
-          base_y = v.y + v.h * 0.5
+      if not spec.focus_camera then
+        if worm_alive(st.owner) and st.owner.x ~= nil and st.owner.y ~= nil then
+          st.cam_x = st.owner.x
+          st.cam_y = st.owner.y
         end
+        base_x = st.cam_x or base_x
+        base_y = st.cam_y or base_y
       end
       local amp = spec.camera_shake_px or 14
       local ox = wa.random(-amp, amp)
@@ -533,6 +535,8 @@ function M.fire(ev)
     pending_payload = nil,
     retries = 0,
     beam_queue = {},
+    cam_x = (not spec.focus_camera and worm_alive(owner) and tonumber(owner.x)) or (map_w * 0.5),
+    cam_y = (not spec.focus_camera and worm_alive(owner) and tonumber(owner.y)) or (map_h * 0.5),
     done = false,
   }
 
@@ -545,6 +549,7 @@ function M.fire(ev)
     vy = 0,
     gravity = 0,
     persist = false,
+    holds_turn = true,
     grab = false,
     owner = spawn_owner,
     on = function() step_rain(st) end,

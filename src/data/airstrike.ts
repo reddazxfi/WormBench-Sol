@@ -25,7 +25,7 @@ export const DEFAULT_AIRSTRIKE: AirstrikeConfig = {
   direction: 'arrows',
   defaultDir: 1,
   zeroVxUsesFacing: false,
-  stopOnTurnEnd: true,
+  stopOnTurnEnd: false,
 
   entry: {
     mode: 'offmap',
@@ -73,7 +73,7 @@ export const DEFAULT_AIRSTRIKE: AirstrikeConfig = {
     exitMargin: 64,
     timeoutFrames: 900,
     fadeOutFrames: 0,
-    soundEnter: { id: 0 },
+    soundEnter: { id: 52 },
     soundLoop: { id: 0 },
     soundLoopTicks: 47,
     soundExit: { id: 0 },

@@ -442,6 +442,7 @@ def py_record_actor_spawn(aid, spec_tbl, handle_tbl):
         "gravity": float(grav_raw) if grav_raw is not None else 0.0,
         "collide": body_tbl is not None,
         "as_object": layer == "object",
+        "holds_turn": bool(spec_tbl["holds_turn"]),
         "dead": False,
         "frames_set": [],
         "gfx_set": [],
@@ -1102,10 +1103,26 @@ check("case 7a: stalled plane despawns cleanly at timeout_frames=25",
       STATE["frame"] == 25 and ACTORS[1]["dead"] and h_tmo.active() is None,
       f"frame={STATE['frame']}, dead={ACTORS[1]['dead']}")
 
-# Cancel on turn_end
+# Default stop_on_turn_end=false survives turn_end and sets holds_turn=true
+py_reset(map_w=1920)
+w_te_keep = "test.air.turnend_keep"
+h_te_keep = air.install(to_lua({"id": w_te_keep}), to_lua({
+    "entry": {"mode": "offmap", "y": -200, "side": 100},
+    "speed": {"cruise": 5},
+    "release": {"count": 5},
+}))
+h_te_keep.strike(to_lua({"worm": worm, "x": 960, "y": 400, "sky": -208, "vx": 1, "weapon": w_te_keep}))
+for _ in range(5):
+    step_tick()
+fire_turn_end()
+check("case 7b-1: default stop_on_turn_end=false sets holds_turn=true and survives turn_end",
+      ACTORS[1]["holds_turn"] and not ACTORS[1]["dead"] and h_te_keep.active() is not None)
+
+# Explicit stop_on_turn_end=true cancels on turn_end
 py_reset(map_w=1920)
 w_te = "test.air.turnend"
 h_te = air.install(to_lua({"id": w_te}), to_lua({
+    "stop_on_turn_end": True,
     "entry": {"mode": "offmap", "y": -200, "side": 100},
     "speed": {"cruise": 5},
     "release": {"count": 5},
@@ -1114,7 +1131,7 @@ h_te.strike(to_lua({"worm": worm, "x": 960, "y": 400, "sky": -208, "vx": 1, "wea
 for _ in range(5):
     step_tick()
 fire_turn_end()
-check("case 7b: wa.on.turn_end cleanly cancels in-flight strike when stop_on_turn_end=true",
+check("case 7b-2: wa.on.turn_end cleanly cancels in-flight strike when stop_on_turn_end=true",
       ACTORS[1]["dead"] and h_te.active() is None)
 
 # Replay determinism across twin runs

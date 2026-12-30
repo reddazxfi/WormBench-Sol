@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PackProject, WeaponProject } from '../types/weapon';
 import {
   availableRequiresForCheck,
@@ -8,6 +8,7 @@ import {
   sanitizeModFolder,
   weaponManifestPart,
 } from '../utils/luaGenerator';
+import { extractLuaSections } from '../utils/luaSections';
 import { Copy, Check, FileCode2, Settings, X } from 'lucide-react';
 import { checkLua } from '../utils/luaCheck';
 import { LuaFindings } from './LuaFindings';
@@ -27,6 +28,7 @@ interface LuaPreviewModalProps {
   isOpen?: boolean;
   onClose?: () => void;
   inline?: boolean;
+  jumpTarget?: { sectionId: string; nonce: number } | null;
 }
 
 export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
@@ -37,9 +39,13 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
   isOpen = true,
   onClose,
   inline = false,
+  jumpTarget = null,
 }) => {
   const [activeFile, setActiveFile] = useState<'lua' | 'mod_toml'>('lua');
   const [copied, setCopied] = useState(false);
+  const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
+  const codeScrollRef = useRef<HTMLDivElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
 
   const many = !!pack && pack.weapons.length > 1;
   const shown = many ? (pack!.weapons[activeWeaponIndex] ?? project) : project;
@@ -48,6 +54,10 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
   const luaCode = useMemo(
     () => (visible ? generateLuaCode(shown) : ''),
     [visible, shown],
+  );
+  const sections = useMemo(
+    () => (visible && luaCode ? extractLuaSections(luaCode) : []),
+    [visible, luaCode],
   );
   // One manifest per bundle: for a pack of one the pack generator writes the same
   // file the single-weapon one does (checked by
@@ -72,12 +82,38 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
     return checkLua(luaCode, { mode: 'module', availableRequires });
   }, [visible, luaCode, many, pack, shown]);
 
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  const jumpToLine = (line: number) => {
+    setHighlightedLine(line);
+    if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => setHighlightedLine(null), 2000);
+    window.requestAnimationFrame(() => {
+      const el = codeScrollRef.current?.querySelector(`[data-lua-line="${line}"]`);
+      if (el && 'scrollIntoView' in el) {
+        (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!visible || !jumpTarget) return;
+    setActiveFile('lua');
+    const sec = sections.find((s) => s.id === jumpTarget.sectionId);
+    if (sec) jumpToLine(sec.line);
+  }, [visible, jumpTarget?.nonce, jumpTarget?.sectionId, sections]);
+
   if (!visible) return null;
 
   const getActiveContent = () => {
     if (activeFile === 'lua') return luaCode;
     return modToml;
   };
+  const codeLines = getActiveContent().split('\n');
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(getActiveContent());
@@ -144,6 +180,29 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
         </div>
       </div>
 
+      {activeFile === 'lua' && sections.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-stone-200/80 bg-stone-50/50 px-3 py-1.5 dark:border-stone-800 dark:bg-stone-950/40">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+            {__t('Jump')}
+          </span>
+          {sections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => jumpToLine(sec.line)}
+              className={`cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                highlightedLine === sec.line
+                  ? 'border-forge-500 bg-forge-500/20 text-forge-700 dark:text-forge-300'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-forge-400 hover:text-forge-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:text-forge-300'
+              }`}
+              title={`Line ${sec.line}`}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {activeFile === 'lua' && luaFindings.length > 0 && (
         <div className="border-b border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-900">
           <LuaFindings findings={luaFindings} limit={4} />
@@ -151,8 +210,30 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
       )}
 
       {/* Code Editor Viewport */}
-      <div className="flex-1 overflow-auto bg-stone-950 p-4 font-mono text-xs leading-relaxed text-stone-100">
-        <pre className="whitespace-pre-wrap select-text">{getActiveContent()}</pre>
+      <div
+        ref={codeScrollRef}
+        className="flex-1 overflow-auto bg-stone-950 p-3 font-mono text-xs leading-relaxed text-stone-100"
+      >
+        <div className="select-text">
+          {codeLines.map((lineText, idx) => {
+            const lineNum = idx + 1;
+            const isHighlighted = highlightedLine === lineNum;
+            return (
+              <div
+                key={lineNum}
+                data-lua-line={lineNum}
+                className={`flex gap-3 rounded-xs px-1 transition-colors ${
+                  isHighlighted ? 'bg-forge-500/25 ring-1 ring-forge-400/50' : ''
+                }`}
+              >
+                <span className="w-8 shrink-0 select-none text-right text-stone-600 tabular-nums">
+                  {lineNum}
+                </span>
+                <span className="whitespace-pre-wrap break-words">{lineText || ' '}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Footer Info */}

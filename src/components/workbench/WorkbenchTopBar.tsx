@@ -7,8 +7,10 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Pin,
+  Redo2,
   Search,
   Sun,
+  Undo2,
   X,
 } from 'lucide-react';
 import type { WeaponProject } from '../../types/weapon';
@@ -42,6 +44,10 @@ interface WorkbenchTopBarProps {
   onOpenHelp: () => void;
   editorMode: 'simple' | 'advanced';
   onChangeEditorMode: (mode: 'simple' | 'advanced') => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 interface QuickFindEntry {
@@ -72,6 +78,10 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
   onOpenHelp,
   editorMode,
   onChangeEditorMode,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }) => {
   const isSimple = editorMode === 'simple';
   const locale = useLocale();
@@ -398,8 +408,32 @@ export const WorkbenchTopBar: React.FC<WorkbenchTopBarProps> = ({
         )}
       </div>
 
-      {/* Right: Pin Dock Toggle + Theme + Bundle Sidebar Toggle */}
+      {/* Right: Undo/Redo + Pin Dock Toggle + Theme + Bundle Sidebar Toggle */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {onUndo && onRedo && (
+          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-stone-200 bg-white p-0.5 dark:border-stone-700 dark:bg-stone-900">
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              title={__t('Undo (Ctrl+Z)')}
+              aria-label={__t('Undo')}
+              className="rounded p-1 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-35 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onRedo}
+              disabled={!canRedo}
+              title={__t('Redo (Ctrl+Y)')}
+              aria-label={__t('Redo')}
+              className="rounded p-1 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-35 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
+            >
+              <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {!isSimple && (
           <button
             type="button"

@@ -219,6 +219,7 @@ lua.globals()._py = lua.table_from({
 lua.execute("""
 wa = {
   depth = { BEHIND = 10, OBJECTS = 20, EFFECTS = 30, FRONT = 40 },
+  math = { sin = math.sin, cos = math.cos, atan = math.atan },
   world = {
     frame = function() return _py.frame() end,
     water = function() return _py.water() end,
@@ -825,6 +826,97 @@ check(
     "case 14: attach_actor spares owner & self actor, hits enemy worm & sibling actor, and cleans up when alive=false",
     hits_actor_14 == {("worm", 2), ("actor", 702)} and bool(tracker14["dead"]),
     f"hits={HITS}, tracker_dead={tracker14['dead']}",
+)
+
+# Case 15: contact_aura only_when_moving detects direct step_walk (vx=0, vy=0), velocity, and stops when idle
+py_reset()
+owner15 = make_worm(1, 200, 100, 100, True)
+enemy15 = make_worm(2, 108, 100, 100, False)
+WORMS.extend([owner15, enemy15])
+walker15 = make_actor(710, 100, 100, True)
+walker15["alive"] = True
+walker15["vx"] = 0
+walker15["vy"] = 0
+ACTORS.append(walker15)
+move_aura = scripts.contact_aura(to_lua({
+    "weapon": "w.moveaura",
+    "mine_only": True,
+    "radius": 14,
+    "damage": 5,
+    "only_when_moving": True,
+}))
+move_aura.attach_actor(walker15, owner15)
+# Frame 0..2: stationary sentry (no hits)
+for f in (0, 1, 2):
+    STATE["frame"] = f
+    step_actors()
+hits_stationary = len(HITS)
+# Frame 3: grounded walk step (wfws_actor move_actor_to sets vx=0, vy=0, updates x)
+walker15["x"] = 102
+STATE["frame"] = 3
+step_actors()
+frames_after_walk = [h["frame"] for h in HITS]
+# Frame 4..5: stops again (no new hits)
+for f in (4, 5):
+    STATE["frame"] = f
+    step_actors()
+frames_after_stop = [h["frame"] for h in HITS]
+# Frame 6: moves via velocity even before x/y updates
+walker15["vx"] = 1.5
+STATE["frame"] = 6
+step_actors()
+frames_after_vel = [h["frame"] for h in HITS]
+check(
+    "case 15a: only_when_moving skips stationary actor, hits on direct walk step and velocity, stops when idle",
+    hits_stationary == 0
+    and frames_after_walk == [3]
+    and frames_after_stop == [3]
+    and frames_after_vel == [3, 6],
+    f"stationary={hits_stationary}, walk={frames_after_walk}, stop={frames_after_stop}, vel={frames_after_vel}",
+)
+
+# Case 15b: only_when_moving with interval=3 still detects walking on the interval tick
+py_reset()
+enemy15b = make_worm(2, 108, 100, 100, False)
+WORMS.append(enemy15b)
+walker15b = make_actor(711, 100, 100, True)
+walker15b["alive"] = True
+walker15b["vx"] = 0
+walker15b["vy"] = 0
+ACTORS.append(walker15b)
+move_aura_iv = scripts.contact_aura(to_lua({
+    "weapon": "w.moveaura_iv",
+    "mine_only": True,
+    "radius": 14,
+    "damage": 5,
+    "interval": 3,
+    "only_when_moving": True,
+}))
+move_aura_iv.attach_actor(walker15b, None)
+# Frame 0..1: stationary
+STATE["frame"] = 0
+step_actors()
+STATE["frame"] = 1
+step_actors()
+# Frame 2: walks 1 px (prev_pos is fresh from frame 1) -> first_frame set to 2, (2-2)%3==0 -> hits!
+walker15b["x"] = 101
+STATE["frame"] = 2
+step_actors()
+# Frame 3: stops -> skipped
+STATE["frame"] = 3
+step_actors()
+# Frame 4: walks 1 px -> interval skip ((4-2)%3 != 0)
+walker15b["x"] = 102
+STATE["frame"] = 4
+step_actors()
+# Frame 5: walks 1 px -> interval hit ((5-2)%3 == 0)
+walker15b["x"] = 103
+STATE["frame"] = 5
+step_actors()
+check(
+    "case 15b: only_when_moving with interval=3 keeps prev_pos fresh across skipped frames",
+    [h["frame"] for h in HITS] == [2, 5],
+    f"hits={[h['frame'] for h in HITS]}",
 )
 
 print()

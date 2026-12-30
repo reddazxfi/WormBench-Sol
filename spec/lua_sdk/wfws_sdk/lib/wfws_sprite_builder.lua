@@ -93,6 +93,7 @@ local trail_lib = require("wf-lib/wfws_trail")
 local M = {}
 M.clip_pose = swing.clip_pose
 M.swing = swing
+M.swing_fire = swing.fire
 
 local ANIM_TYPE = {
   track = 2,
@@ -524,7 +525,15 @@ function M.flight(ctx, opts)
   local primary_record_fuse_ms = 0
   local primary_countdown_ms = 0
   local bit_record_fuse_ms = 0
-  if wa.weapons and wa.weapons.data then
+  local user_fuse_selectable = false
+  local fuse_record_read = false
+  -- Read at the first frame that needs it, never while `install` runs: WA
+  -- builds its weapon table after the installs, so there the record is missing
+  -- or still the last match's.
+  local function read_fuse_record()
+    if fuse_record_read then return end
+    fuse_record_read = true
+    if not (wa.weapons and wa.weapons.data) then return end
     local ok, data = pcall(wa.weapons.data, weapon_id)
     if ok and type(data) == "table" then
       primary_record_fuse_ms =
@@ -534,8 +543,8 @@ function M.flight(ctx, opts)
       primary_countdown_ms = tonumber(data.missile and data.missile.countdown) or 0
       bit_record_fuse_ms = tonumber(data.clusters and data.clusters.bit and data.clusters.bit.fuse) or 0
     end
+    user_fuse_selectable = primary_record_fuse_ms <= 0 and primary_countdown_ms > 0
   end
-  local user_fuse_selectable = (primary_record_fuse_ms <= 0 and primary_countdown_ms > 0)
 
   -- Bit identity is decided by when a missile first appears, not by its
   -- sprite. `m.sprite` is WA's render slot and it isn't the pellet index: a
@@ -878,7 +887,7 @@ function M.flight(ctx, opts)
     swap_start_age[id] = nil
   end
 
-  if user_fuse_selectable and wa.on and wa.on.frame then
+  if wa.on and wa.on.frame then
     local fuse_aim_states = {
       aim = true, stand = true, idle = true, walk = true,
       jump = true, fall = true, crouch = true,
@@ -887,6 +896,8 @@ function M.flight(ctx, opts)
       local f = frame_now()
       if f == fuse_last_sample_frame then return end
       fuse_last_sample_frame = f
+      read_fuse_record()
+      if not user_fuse_selectable then return end
       local keys = wa.world.keys and wa.world.keys() or nil
       local digit = keys and keys.digit
       if type(digit) ~= "number" or digit < 1 or digit > 5 then return end
@@ -939,6 +950,7 @@ function M.flight(ctx, opts)
       remember_role(id, ent.ident)
       age[id] = 0
       if missile_fuse_ms[id] == nil then
+        read_fuse_record()
         if ent.ident == "bit" then
           missile_fuse_ms[id] = bit_record_fuse_ms
         elseif primary_record_fuse_ms > 0 then
@@ -1137,6 +1149,31 @@ function M.flight(ctx, opts)
     f.seen = true
     local b = f.actor
     b.x, b.y, b.vx, b.vy = m.x, m.y, 0, 0
+    -- Mirror missile.tint onto the follower actor when present.
+    if wa.missiles and wa.missiles.all then
+      local ms = f.missile
+      if not ms then
+        local ok, list = pcall(wa.missiles.all)
+        if ok and type(list) == "table" then
+          for _, cand in ipairs(list) do
+            if cand.id == id then ms = cand; break end
+          end
+          f.missile = ms
+        end
+      end
+      if ms then
+        local ok, mt = pcall(function() return ms.tint end)
+        if ok then
+          if mt ~= nil then
+            pcall(function() b.tint = mt end)
+            f.tinted = true
+          elseif f.tinted then
+            pcall(function() b.tint = nil end)
+            f.tinted = false
+          end
+        end
+      end
+    end
 
     local active_anim = cfg.anim
     local active_anim_type = cfg.anim_type
@@ -1371,7 +1408,14 @@ local HOLD_OPAQUE = 0xFFFFFFFF
 
 local function hold_make_brush(sheet, blend)
   if not sheet then return nil end
-  return wa.draw.brush{ sprite = sheet, blend = blend or "alpha", depth = HOLD_DEPTH }
+  local spec = { sprite = sheet, blend = blend or "alpha", depth = HOLD_DEPTH }
+  if spec.blend ~= "add" then
+    spec.tint = true
+    local ok, brush = pcall(wa.draw.brush, spec)
+    if ok then return brush end
+    spec.tint = nil
+  end
+  return wa.draw.brush(spec)
 end
 
 -- `hold_quad` colours the box from an alpha, because `brush:box` takes
@@ -2252,7 +2296,10 @@ function M.hold(ctx, spec)
   hold_entries[#hold_entries + 1] = entry
   hold_ensure_hook()
   hold_install_aim_clamp(entry)
-  if clip then swing.ensure(hold_entries, hold_clamp_aim) end
+  if clip then
+    swing.bind(hold_entries, hold_clamp_aim)
+    swing.ensure(hold_entries, hold_clamp_aim)
+  end
   return rust
 end
 

@@ -251,6 +251,17 @@ export const ArmageddonCard: React.FC<ArmageddonCardProps> = ({
                 />
               </div>
               <div>
+                <label className={labelClass}>{__t('Start Delay (ms)')}</label>
+                <NumberInput
+                  min={0}
+                  max={10000}
+                  step={50}
+                  value={cfg.startDelayMs ?? 0}
+                  onChange={(e) => commit({ startDelayMs: Number(e.target.value) })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
                 <label className={labelClass}>{__t('Spawn Height (px)')}</label>
                 <NumberInput
                   min={64}
@@ -258,6 +269,17 @@ export const ArmageddonCard: React.FC<ArmageddonCardProps> = ({
                   step={16}
                   value={cfg.spawnHeight}
                   onChange={(e) => commit({ spawnHeight: Number(e.target.value) })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>{__t('Horizontal Margin (px)')}</label>
+                <NumberInput
+                  min={0}
+                  max={600}
+                  step={16}
+                  value={cfg.marginX ?? 0}
+                  onChange={(e) => commit({ marginX: Number(e.target.value) })}
                   className={inputClass}
                 />
               </div>
@@ -533,6 +555,61 @@ export const ArmageddonCard: React.FC<ArmageddonCardProps> = ({
                             className={inputClass}
                           />
                         </div>
+                        <div>
+                          <label className={labelClass} title={__t('Applies to cluster-burst payloads (clusters.count)')}>
+                            {__t('Cluster Count (optional)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={50}
+                            placeholder={__t('Inherited')}
+                            value={slot.overrideClusterCount ?? ''}
+                            onChange={(e) =>
+                              updateSlot(i, {
+                                overrideClusterCount: e.target.value === '' ? undefined : Number(e.target.value),
+                              })
+                            }
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass} title={__t('Applies to cluster-burst payloads (clusters.bit.explosion.power)')}>
+                            {__t('Cluster Power (optional)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={200}
+                            placeholder={__t('Inherited')}
+                            value={slot.overrideClusterPower ?? ''}
+                            onChange={(e) =>
+                              updateSlot(i, {
+                                overrideClusterPower: e.target.value === '' ? undefined : Number(e.target.value),
+                              })
+                            }
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass} title={__t('Applies to cluster-burst payloads (clusters.bit.fuse)')}>
+                            {__t('Cluster Fuse ms (optional)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={60000}
+                            step={50}
+                            placeholder={__t('Inherited')}
+                            value={slot.overrideClusterFuse ?? ''}
+                            onChange={(e) =>
+                              updateSlot(i, {
+                                overrideClusterFuse: e.target.value === '' ? undefined : Number(e.target.value),
+                              })
+                            }
+                            className={inputClass}
+                          />
+                        </div>
                       </div>
                     )}
 
@@ -775,6 +852,17 @@ export const ArmageddonCard: React.FC<ArmageddonCardProps> = ({
                   />
                   {__t('Camera Wiggle')}
                 </label>
+                <div>
+                  <label className={labelClass}>{__t('Camera Shake (px)')}</label>
+                  <NumberInput
+                    min={1}
+                    max={48}
+                    disabled={cfg.cameraShake === false}
+                    value={cfg.cameraShakePx ?? 14}
+                    onChange={(e) => commit({ cameraShakePx: Number(e.target.value) })}
+                    className={inputClass}
+                  />
+                </div>
                 <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-800 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200">
                   <input
                     type="checkbox"

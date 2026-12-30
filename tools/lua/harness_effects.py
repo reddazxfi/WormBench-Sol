@@ -42,6 +42,7 @@ MINES = []
 wa = lua.table()
 lua.globals()['wa'] = wa
 wa.log = lambda msg: LOGS.append(str(msg))
+wa.world = lua.table()
 
 wa.depth = lua.table()
 wa.depth.FRONT = 1
@@ -648,8 +649,9 @@ check(
 
 # ------------------------------------------------ custom_explosion + emitter fixes ---
 wa._mod = 'px.saw_grenade'
+NOOP_BLAST = lua.eval('function() return 0 end')
 wa.world = wa.world or lua.table()
-wa.world.blast = lambda o: 0
+wa.world.blast = NOOP_BLAST
 captured_burst = []
 orig_burst = fx['burst']
 def capture_burst(spec):
@@ -968,7 +970,7 @@ check(
 )
 
 wa.worms.all = orig_worms_all
-wa.world.blast = orig_world_blast
+wa.world.blast = NOOP_BLAST
 
 # ---------------------------------------------------------------------------
 # fx.wa_explosion: per-mod sprite claim, wa.world.gravity()/water() functions,
@@ -1100,6 +1102,28 @@ check(
     'blast.explode with effect = false and wa_explosion = true spawns tier-4 circl100/elips100 without PX ring',
     'circl100' in blast_wa_sprites and 'elips100' in blast_wa_sprites,
     f'sprites={blast_wa_sprites}',
+)
+
+# 0-HP worm fallback forwards `kind = o.kind` to w:hit
+zero_hits = []
+orig_worms_all = wa.worms.all
+orig_world_blast = wa.world.blast
+zero_w = lua.table()
+zero_w['id'] = 77
+zero_w['hp'] = 0
+zero_w['state'] = 'idle'
+zero_w['x'] = 505.0
+zero_w['y'] = 300.0
+zero_w['hit'] = lambda _self, opts: zero_hits.append(dict(opts.items()))
+wa.worms.all = lambda: lua.table_from([zero_w])
+wa.world.blast = NOOP_BLAST
+blast.explode(lua_table('{ x = 500, y = 300, radius = 50, damage = 40, push = 50, kind = "taze", hole = 0, effect = false, sound = false, owner = WORM }'))
+wa.worms.all = orig_worms_all
+wa.world.blast = NOOP_BLAST
+check(
+    '0-HP blast fallback forwards kind = "taze" to w:hit',
+    len(zero_hits) == 1 and zero_hits[0].get('kind') == 'taze',
+    f'zero_hits={zero_hits}',
 )
 
 wa.world.gravity = orig_gravity

@@ -89,7 +89,7 @@ import {
 } from '../utils/thrownFireAnim';
 import { digSpriteIdAt, digSpriteIds, effectiveDigConfig } from '../utils/digSpriteSequence';
 import { defaultArtFor } from '../utils/defaultArt';
-import { MAX_SHEET_FRAMES, resolvePreviewSpriteStrip } from '../utils/sheetFrames';
+import { MAX_SHEET_FRAMES, resolveEngineSpriteStrip, resolvePreviewSpriteStrip } from '../utils/sheetFrames';
 import {
   completionFrame,
   nativeDirectionFrame,
@@ -3365,14 +3365,21 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
       // The preview will show whatever the browser can draw; the size falls
       // back to the stock art's, like an imported project.
     }
+    const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+    const autoFrames =
+      framesHint && framesHint > 0
+        ? framesHint
+        : sheetWidth && sheetHeight
+          ? resolveEngineSpriteStrip(sheetWidth, sheetHeight, { isGif }).frames
+          : undefined;
     updateHold({
       enabled: true,
       sheetFile: file,
       sheetPreview: previewUrl,
       sheetWidth,
       sheetHeight,
-      ...(framesHint && framesHint > 0
-        ? { frames: framesHint, animate: framesHint > 1, sheetFrames: undefined }
+      ...(autoFrames !== undefined
+        ? { frames: autoFrames, animate: autoFrames > 1, sheetFrames: undefined }
         : {}),
       // The path is worked out when the pack is exported, from the id the
       // weapon has THEN. Baking it in here kept an old id (moon_grenade)

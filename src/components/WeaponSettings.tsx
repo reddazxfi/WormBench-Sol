@@ -578,6 +578,9 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                     panel_icon: project.customIconFile ? project.panel_icon : 'fire_punch',
                     melee: { ...(project.melee ?? DEFAULT_MELEE), enabled: true },
                     aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: true },
+                    ...(project.hold && !project.hold.enabled
+                      ? { hold: { ...project.hold, enabled: true } }
+                      : {}),
                   });
                 } else if (next === 'armageddon') {
                   onChange({
@@ -788,6 +791,10 @@ export const WeaponSettings: React.FC<WeaponSettingsProps> = ({
                       ? project.panel_icon
                       : MELEE_OPTION.defaultDonor,
                     melee: { ...melee, enabled: true },
+                    aimClip: { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: true },
+                    ...(project.hold && !project.hold.enabled
+                      ? { hold: { ...project.hold, enabled: true } }
+                      : {}),
                   });
                 } else {
                   // Off means off: the record keeps its donor (a melee weapon's

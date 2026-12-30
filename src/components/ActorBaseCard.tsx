@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Bot, Image as ImageIcon, MapPin, Shield, Trash2, Upload } from 'lucide-react';
+import { Bot, Image as ImageIcon, MapPin, Shield, Trash2, Upload, Volume2 } from 'lucide-react';
 import type {
   ActorAiActiveOn,
   ActorAiAggroOn,
@@ -17,7 +17,6 @@ import type {
   ActorLayer,
   ActorPhysicsProfile,
   ActorPushedByConfig,
-  ActorSoundsConfig,
   WeaponProject,
 } from '../types/weapon';
 import {
@@ -45,6 +44,7 @@ interface Props {
   project: WeaponProject;
   onChange: (updated: Partial<WeaponProject>) => void;
   onOpenActorSprites?: () => void;
+  onOpenActorSounds?: () => void;
 }
 
 const selectClass =
@@ -80,14 +80,12 @@ const PUSHED_BY_CATEGORIES: { id: keyof ActorPushedByConfig; label: string }[] =
   { id: 'actors', label: 'Actors' },
 ];
 
-const parseSoundValue = (raw: string): number | string | undefined => {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (/^\d+$/.test(trimmed)) return Number(trimmed);
-  return trimmed;
-};
-
-export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorSprites }) => {
+export const ActorBaseCard: React.FC<Props> = ({
+  project,
+  onChange,
+  onOpenActorSprites,
+  onOpenActorSounds,
+}) => {
   const cfg = mergeActorBaseConfig(project.actorBase);
   const supported = supportsActorBase(project);
   const [mapOpen, setMapOpen] = useState(false);
@@ -167,10 +165,6 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
     update({ ai: mergeActorAiConfig({ ...aiCfg, ...patch }) });
   };
 
-  const updateSounds = (patch: Partial<ActorSoundsConfig>) => {
-    update({ sounds: mergeActorSoundsConfig({ ...soundsCfg, ...patch }) });
-  };
-
   const aiNum = (
     id: string,
     label: string,
@@ -197,12 +191,16 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
   const stampAllowed = bodyShapeAllowsStampMask(cfg.bodyShape);
   const maskOutPath = actorMaskPath(project);
   const soundCount = [
+    soundsCfg.enemyDetect,
     soundsCfg.detect,
     soundsCfg.chase,
     soundsCfg.walk,
     soundsCfg.jump,
     soundsCfg.hurt,
     soundsCfg.die,
+    cfg.firing?.chargeSound,
+    cfg.firing?.fireSound,
+    cfg.firing?.emptySound,
   ].filter((v) => v !== undefined && v !== '').length;
 
   const activeLibHooks: string[] = [];
@@ -229,6 +227,21 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
               >
                 <ImageIcon className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
                 <span>{__t('Actor Sprites')}</span>
+              </button>
+            )}
+            {cfg.enabled && onOpenActorSounds && (
+              <button
+                type="button"
+                onClick={onOpenActorSounds}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:bg-stone-800"
+              >
+                <Volume2 className="h-3.5 w-3.5 text-forge-500" aria-hidden="true" />
+                <span>{__t('Actor Sounds')}</span>
+                {soundCount > 0 && (
+                  <span className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-600 dark:bg-white/10 dark:text-stone-300">
+                    {soundCount}
+                  </span>
+                )}
               </button>
             )}
             <button
@@ -750,6 +763,19 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
                 </span>
               </label>
 
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <input
+                  id="actor-stop-on-damage"
+                  type="checkbox"
+                  checked={!!cfg.stopOnDamage}
+                  onChange={(e) => update({ stopOnDamage: e.target.checked })}
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span title={__t('When damaged, stops AI and firing for the rest of the current turn until turn_start.')}>
+                  {__t('Stop Working This Turn on Damage (stop_on_damage)')}
+                </span>
+              </label>
+
               <label
                 className={`flex items-center gap-2 text-xs font-semibold ${
                   cfg.bodyShape === 'none'
@@ -1100,109 +1126,6 @@ export const ActorBaseCard: React.FC<Props> = ({ project, onChange, onOpenActorS
                 </div>
               </div>
             )}
-          </ActorCollapsibleSection>
-
-          {/* 8. Actor Sound States */}
-          <ActorCollapsibleSection
-            title={__t('Actor Sound States')}
-            code="ACTOR.sounds / wa.sound.play"
-            desc={__t('Optional stock sound IDs (numeric) or sound file paths played on detection, chase, walking, jumping, hurt, and death.')}
-            badge={soundCount > 0 ? `${soundCount}` : undefined}
-          >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <div>
-                <TooltipLabel label={__t('Detect Sound')} code="sounds.detect" desc={__t('Played once when locking onto a target.')} htmlFor="actor-snd-detect" />
-                <input
-                  id="actor-snd-detect"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.detect !== undefined ? String(soundsCfg.detect) : ''}
-                  onChange={(e) => updateSounds({ detect: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Chase Sound')} code="sounds.chase" desc={__t('Repeated sound while pursuing a target.')} htmlFor="actor-snd-chase" />
-                <input
-                  id="actor-snd-chase"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.chase !== undefined ? String(soundsCfg.chase) : ''}
-                  onChange={(e) => updateSounds({ chase: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Chase Every')} code="chase_every" desc={__t('50 Hz ticks between repeated chase sounds.')} htmlFor="actor-snd-chase-every" />
-                <UnitNumberInput
-                  id="actor-snd-chase-every"
-                  min={1}
-                  max={500}
-                  step={1}
-                  unit="t"
-                  disabled={soundsCfg.chase === undefined}
-                  value={soundsCfg.chaseEvery}
-                  onChange={(e) => updateSounds({ chaseEvery: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Walk Sound')} code="sounds.walk" desc={__t('Repeated footstep sound while patrolling on land.')} htmlFor="actor-snd-walk" />
-                <input
-                  id="actor-snd-walk"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.walk !== undefined ? String(soundsCfg.walk) : ''}
-                  onChange={(e) => updateSounds({ walk: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Walk Every')} code="walk_every" desc={__t('50 Hz ticks between walk sounds.')} htmlFor="actor-snd-walk-every" />
-                <UnitNumberInput
-                  id="actor-snd-walk-every"
-                  min={1}
-                  max={500}
-                  step={1}
-                  unit="t"
-                  disabled={soundsCfg.walk === undefined}
-                  value={soundsCfg.walkEvery}
-                  onChange={(e) => updateSounds({ walkEvery: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Jump Sound')} code="sounds.jump" desc={__t('Played on patrol/chase jumps.')} htmlFor="actor-snd-jump" />
-                <input
-                  id="actor-snd-jump"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.jump !== undefined ? String(soundsCfg.jump) : ''}
-                  onChange={(e) => updateSounds({ jump: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Hurt Sound')} code="sounds.hurt" desc={__t('Played when hit while surviving damage.')} htmlFor="actor-snd-hurt" />
-                <input
-                  id="actor-snd-hurt"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.hurt !== undefined ? String(soundsCfg.hurt) : ''}
-                  onChange={(e) => updateSounds({ hurt: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-              <div>
-                <TooltipLabel label={__t('Die Sound')} code="sounds.die" desc={__t('Played on actor death/despawn.')} htmlFor="actor-snd-die" />
-                <input
-                  id="actor-snd-die"
-                  type="text"
-                  placeholder={__t('ID or sounds/...')}
-                  value={soundsCfg.die !== undefined ? String(soundsCfg.die) : ''}
-                  onChange={(e) => updateSounds({ die: parseSoundValue(e.target.value) })}
-                  className={`${selectClass} font-mono`}
-                />
-              </div>
-            </div>
           </ActorCollapsibleSection>
 
           {/* Connected Libraries Summary */}

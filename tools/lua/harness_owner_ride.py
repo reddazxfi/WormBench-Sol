@@ -462,6 +462,28 @@ MISSILES.append(lua.table_from({"id": 702, "weapon": "test.native_bit"}))
 emit_missile_frame(702, "test.native_bit", 120, 290, 4.0, 0.0, is_bit=False)
 check("owner_ride without opts.is_bit mounts m.is_bit=False main missile", bool(ride["active"]()) and len(TAKES) == 1)
 
+# ------------------------------------------------------------ 8. Deferred role_fn (nil on frame 1 -> main/bit on frame 2) ---
+reset(space=False)
+owner = make_worm(25, x=100, y=300)
+WORMS.append(owner)
+role_map = {}
+def _role_fn(mid):
+    return role_map.get(int(mid))
+ride = scripts.owner_ride(lua.table_from({"weapon": "test.defer_role", "role_fn": _role_fn}))
+MISSILES.append(lua.table_from({"id": 801, "weapon": "test.defer_role"}))
+MISSILES.append(lua.table_from({"id": 802, "weapon": "test.defer_role"}))
+# Frame 1: undecided (nil) for both missiles
+emit_missile_frame(801, "test.defer_role", 120, 290, 4.0, 0.0)
+emit_missile_frame(802, "test.defer_role", 120, 290, 4.0, 0.0)
+check("owner_ride defers while role_fn returns nil", not ride["active"]() and len(TAKES) == 0)
+# Frame 2: 801 is classified bit, 802 is classified main
+role_map[801] = "bit"
+role_map[802] = "main"
+emit_missile_frame(801, "test.defer_role", 124, 290, 4.0, 0.0)
+check("owner_ride skips missile classified bit after deferral", not ride["active"]() and len(TAKES) == 0)
+emit_missile_frame(802, "test.defer_role", 124, 290, 4.0, 0.0)
+check("owner_ride mounts missile classified main after deferral", bool(ride["active"]()) and len(TAKES) == 1)
+
 print()
 if FAILED:
     print(f"{len(FAILED)} check(s) failed")

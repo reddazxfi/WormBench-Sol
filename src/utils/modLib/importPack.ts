@@ -221,6 +221,21 @@ export async function importBundlePack(
           },
         }
       : {}),
+    ...(entry.actorBase?.firing?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)
+      ? {
+          actorBase: {
+            ...entry.actorBase,
+            firing: {
+              ...entry.actorBase.firing,
+              payloads: entry.actorBase.firing.payloads.map((p) =>
+                p.source === 'bundle' && p.weaponId
+                  ? { ...p, weaponId: remappedComponentIds.get(p.weaponId) ?? p.weaponId }
+                  : p,
+              ),
+            },
+          },
+        }
+      : {}),
   }));
   const skippedMapObjects = bundle.components
     .filter((component) => component.type === 'feature')

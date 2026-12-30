@@ -2973,6 +2973,36 @@ check(
     f"tazed={tazed_19c}, hits={HITS}",
 )
 
+# Case 20: instant beam with grow=0 and hold=0 still lands its discharge hit pass
+py_reset()
+sh20 = lua.eval('_make_worm(201, 100, 100, 0.5, 1, "test.instant0")')
+tg20 = lua.eval('_make_worm(202, 180, 100, 0.5, -1, "stock.bazooka")')
+BODIES.extend([sh20, tg20])
+firing.beam(
+    to_lua({"x": 100, "y": 100, "vx": 1, "vy": 0, "worm": sh20, "weapon": "test.instant0"}),
+    to_lua({
+        "weapon": "test.instant0",
+        "reach": "instant",
+        "grow": 0,
+        "hold": 0,
+        "fade": 4,
+        "hits": "corridor",
+        "width": 12,
+        "range": 300,
+        "stop_on_terrain": False,
+        "damage": 18,
+        "interact": "hit",
+    }),
+)
+for _ in range(5):
+    step_tick()
+hits_20 = [h for h in HITS if h["id"] == 202]
+check(
+    "case 20: instant beam with grow=0 and hold=0 deals damage on discharge",
+    len(hits_20) == 1 and hits_20[0]["amount"] == 18,
+    f"hits={HITS}",
+)
+
 print()
 if failures:
     print(f"FAILED ({len(failures)}):")

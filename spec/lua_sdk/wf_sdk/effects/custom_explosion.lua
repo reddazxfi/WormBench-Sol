@@ -153,7 +153,7 @@ function M.explode(o)
               local force = (dmg / 5) * (push / 100)
               px, py = dx / dist * force, dy / dist * force
             end
-            w:hit{ amount = dmg, vx = px, vy = py }
+            w:hit{ amount = dmg, vx = px, vy = py, kind = o.kind }
             hits = hits + 1
           end
         end

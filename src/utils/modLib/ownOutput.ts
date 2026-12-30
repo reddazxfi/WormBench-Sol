@@ -94,7 +94,8 @@ const EMISSIONS: Record<OwnFeature, (registration: LuaRegistration, split: Split
       registration.event === 'worm_message' &&
       registration.options?.includes('FRAME_FINISH') &&
       registration.handler.includes('BIT_BOOM_LIVE') &&
-      registration.handler.includes('trigger_explosion_fx(')
+      (registration.handler.includes('trigger_explosion_fx(') ||
+        registration.handler.includes('spawn_payload_fire('))
     ) {
       return 'worm_message on FRAME_FINISH firing cluster-bit explosion burst';
     }

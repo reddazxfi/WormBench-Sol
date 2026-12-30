@@ -1,6 +1,7 @@
 import React from 'react';
-import { Grid3X3, Maximize2, Minus, Plus, Shield, Target } from 'lucide-react';
+import { AlertTriangle, Grid3X3, Maximize2, Minus, Plus, Shield, Target } from 'lucide-react';
 import type { CameraPreset } from '../../stage/types';
+import type { CarriedPreviewInfo } from '../../utils/carriedPreview';
 import { t as __t, useLocale } from '../../i18n';
 
 interface WorkbenchStageTopBarProps {
@@ -15,6 +16,8 @@ interface WorkbenchStageTopBarProps {
   onToggleGuides: () => void;
   showWall: boolean;
   onToggleWall: () => void;
+  carriedPreview?: CarriedPreviewInfo | null;
+  onOpenCarriedNotice?: () => void;
 }
 
 const CAM_PRESETS: { id: CameraPreset; label: string; title: string }[] = [
@@ -37,6 +40,8 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = React.m
   onToggleGuides,
   showWall,
   onToggleWall,
+  carriedPreview,
+  onOpenCarriedNotice,
 }) => {
   useLocale();
   const zoomPct = Math.round(cameraZoom * 100);
@@ -180,6 +185,32 @@ export const WorkbenchStageTopBar: React.FC<WorkbenchStageTopBarProps> = React.m
           <Shield className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
+
+      {carriedPreview && (
+        <>
+          <div className="h-4 w-px bg-stone-200 dark:bg-stone-700/80" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => onOpenCarriedNotice?.()}
+            title={__t('Carried Lua graphics or logic may not be modified by editor controls. Click for details.')}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/80 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 transition-colors hover:border-amber-500 hover:bg-amber-100 dark:border-amber-500/50 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-900/60 cursor-pointer whitespace-nowrap"
+          >
+            {carriedPreview.primary ? (
+              <img
+                src={carriedPreview.primary.previewUrl}
+                alt=""
+                width={14}
+                height={14}
+                className="h-3.5 w-3.5 shrink-0 rounded-sm bg-stone-900/80 object-contain object-top"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            ) : (
+              <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            )}
+            <span>{__t('Carried')}</span>
+          </button>
+        </>
+      )}
     </div>
   );
 });

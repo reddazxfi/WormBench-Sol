@@ -82,20 +82,37 @@ export function renamespaceWeapons(pack: PackProject, fromId: string, toId: stri
           : weapon.id.startsWith(`${from}.`)
             ? { ...weapon, id: `${to}${weapon.id.slice(from.length)}` }
             : weapon;
-      if (!remapped.armageddon?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)) {
-        return remapped;
+      let next = remapped;
+      if (next.armageddon?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)) {
+        next = {
+          ...next,
+          armageddon: {
+            ...next.armageddon,
+            payloads: next.armageddon.payloads.map((p) =>
+              p.source === 'bundle' && p.weaponId
+                ? { ...p, weaponId: remapId(p.weaponId) }
+                : p,
+            ),
+          },
+        };
       }
-      return {
-        ...remapped,
-        armageddon: {
-          ...remapped.armageddon,
-          payloads: remapped.armageddon.payloads.map((p) =>
-            p.source === 'bundle' && p.weaponId
-              ? { ...p, weaponId: remapId(p.weaponId) }
-              : p,
-          ),
-        },
-      };
+      if (next.actorBase?.firing?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)) {
+        next = {
+          ...next,
+          actorBase: {
+            ...next.actorBase,
+            firing: {
+              ...next.actorBase.firing,
+              payloads: next.actorBase.firing.payloads.map((p) =>
+                p.source === 'bundle' && p.weaponId
+                  ? { ...p, weaponId: remapId(p.weaponId) }
+                  : p,
+              ),
+            },
+          },
+        };
+      }
+      return next;
     }),
   };
 }
@@ -164,18 +181,79 @@ export function retargetWeaponArt(
     customSprites[key] = asset ? { ...asset, path: move(asset.path) ?? asset.path } : asset;
   }
 
-  const actorBase = project.actorBase?.art?.states
+  const actorBase = project.actorBase
     ? {
         ...project.actorBase,
-        art: {
-          ...project.actorBase.art,
-          states: Object.fromEntries(
-            Object.entries(project.actorBase.art.states).map(([key, spec]) => [
-              key,
-              spec ? { ...spec, sprite: move(spec.sprite) ?? spec.sprite } : spec,
-            ]),
-          ),
-        },
+        ...(project.actorBase.art?.states
+          ? {
+              art: {
+                ...project.actorBase.art,
+                states: Object.fromEntries(
+                  Object.entries(project.actorBase.art.states).map(([key, spec]) => [
+                    key,
+                    spec ? { ...spec, sprite: move(spec.sprite) ?? spec.sprite } : spec,
+                  ]),
+                ),
+              },
+            }
+          : {}),
+        ...(project.actorBase.head
+          ? {
+              head: {
+                ...project.actorBase.head,
+                ...(project.actorBase.head.stockSprite
+                  ? { stockSprite: move(project.actorBase.head.stockSprite) ?? project.actorBase.head.stockSprite }
+                  : {}),
+                ...(project.actorBase.head.fireSprite
+                  ? { fireSprite: move(project.actorBase.head.fireSprite) ?? project.actorBase.head.fireSprite }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(project.actorBase.sounds
+          ? {
+              sounds: {
+                ...project.actorBase.sounds,
+                ...(typeof project.actorBase.sounds.enemyDetect === 'string'
+                  ? { enemyDetect: move(project.actorBase.sounds.enemyDetect) ?? project.actorBase.sounds.enemyDetect }
+                  : {}),
+                ...(typeof project.actorBase.sounds.detect === 'string'
+                  ? { detect: move(project.actorBase.sounds.detect) ?? project.actorBase.sounds.detect }
+                  : {}),
+                ...(typeof project.actorBase.sounds.chase === 'string'
+                  ? { chase: move(project.actorBase.sounds.chase) ?? project.actorBase.sounds.chase }
+                  : {}),
+                ...(typeof project.actorBase.sounds.walk === 'string'
+                  ? { walk: move(project.actorBase.sounds.walk) ?? project.actorBase.sounds.walk }
+                  : {}),
+                ...(typeof project.actorBase.sounds.jump === 'string'
+                  ? { jump: move(project.actorBase.sounds.jump) ?? project.actorBase.sounds.jump }
+                  : {}),
+                ...(typeof project.actorBase.sounds.hurt === 'string'
+                  ? { hurt: move(project.actorBase.sounds.hurt) ?? project.actorBase.sounds.hurt }
+                  : {}),
+                ...(typeof project.actorBase.sounds.die === 'string'
+                  ? { die: move(project.actorBase.sounds.die) ?? project.actorBase.sounds.die }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(project.actorBase.firing
+          ? {
+              firing: {
+                ...project.actorBase.firing,
+                ...(typeof project.actorBase.firing.chargeSound === 'string'
+                  ? { chargeSound: move(project.actorBase.firing.chargeSound) ?? project.actorBase.firing.chargeSound }
+                  : {}),
+                ...(typeof project.actorBase.firing.fireSound === 'string'
+                  ? { fireSound: move(project.actorBase.firing.fireSound) ?? project.actorBase.firing.fireSound }
+                  : {}),
+                ...(typeof project.actorBase.firing.emptySound === 'string'
+                  ? { emptySound: move(project.actorBase.firing.emptySound) ?? project.actorBase.firing.emptySound }
+                  : {}),
+              },
+            }
+          : {}),
       }
     : project.actorBase;
 

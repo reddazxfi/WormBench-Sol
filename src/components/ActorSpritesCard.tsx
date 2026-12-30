@@ -5,17 +5,28 @@ import type {
   ActorArtRotMode,
   ActorArtStateSpec,
   ActorBaseConfig,
+  ActorHeadAimMode,
+  ActorHeadConfig,
+  ActorHeadLayer,
   ActorStateKey,
   WeaponProject,
 } from '../types/weapon';
 import {
   DEFAULT_ACTOR_ART,
   DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_HEAD,
   mergeActorArtConfig,
   mergeActorBaseConfig,
+  mergeActorHeadConfig,
   supportsActorBase,
 } from '../data/actorBase';
-import { actorSpritePath, actorStateSpritePath } from '../utils/luaGenerator';
+import {
+  actorHeadFireSpritePath,
+  actorHeadSpritePath,
+  actorSpritePath,
+  actorStateSpritePath,
+} from '../utils/luaGenerator';
+import { ActorHeadGizmo, type ActorGizmoStateKey } from './simple/ActorHeadGizmo';
 import { imagePixelSize } from '../utils/imagePixelSize';
 import { resolveEngineSpriteStrip } from '../utils/sheetFrames';
 import { stockSpritePreviewFor } from '../utils/stockSpritePreview';
@@ -34,6 +45,7 @@ const ART_STATE_KEYS: { key: ActorStateKey; label: string; hint: string }[] = [
   { key: 'fly', label: 'Fly', hint: 'Used during flying patrol (e.g. wflylnk).' },
   { key: 'chase', label: 'Chase', hint: 'Used when locked on to a target worm.' },
   { key: 'orbit', label: 'Orbit', hint: 'Used while circling a target before detonation.' },
+  { key: 'fire', label: 'Fire', hint: 'Used during firing windup and burst shots.' },
   { key: 'hurt', label: 'Hurt', hint: 'Optional reaction sprite when taking damage.' },
 ];
 
@@ -91,13 +103,104 @@ interface Props {
 export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenActorSettings }) => {
   const cfg = mergeActorBaseConfig(project.actorBase);
   const artCfg = mergeActorArtConfig(cfg.art ?? DEFAULT_ACTOR_ART);
+  const headCfg = mergeActorHeadConfig(cfg.head ?? DEFAULT_ACTOR_HEAD);
   const supported = supportsActorBase(project);
+  const [selectedState, setSelectedState] = useState<ActorGizmoStateKey>('main');
   const spriteRef = useRef<HTMLInputElement>(null);
+  const headSpriteRef = useRef<HTMLInputElement>(null);
+  const headFireSpriteRef = useRef<HTMLInputElement>(null);
   const stateFileRefs = useRef<Partial<Record<ActorStateKey, HTMLInputElement | null>>>({});
 
   const update = (patch: Partial<ActorBaseConfig>) => {
     const next = mergeActorBaseConfig({ ...DEFAULT_ACTOR_BASE, ...cfg, ...patch });
     onChange({ actorBase: next });
+  };
+
+  const updateHead = (patch: Partial<ActorHeadConfig>) => {
+    update({ head: mergeActorHeadConfig({ ...headCfg, ...patch }) });
+  };
+
+  const updateBaseTransform = (patch: {
+    offsetX?: number;
+    offsetY?: number;
+    scale?: number;
+    rotationDeg?: number;
+  }) => {
+    if (selectedState !== 'main') {
+      const curState = artCfg.states[selectedState];
+      if (curState && (curState.sprite || curState.file || curState.previewUrl)) {
+        updateArtState(selectedState, {
+          ...(patch.offsetX !== undefined ? { offsetX: patch.offsetX } : {}),
+          ...(patch.offsetY !== undefined ? { offsetY: patch.offsetY } : {}),
+          ...(patch.scale !== undefined ? { scale: patch.scale } : {}),
+          ...(patch.rotationDeg !== undefined ? { rotationDeg: patch.rotationDeg } : {}),
+        });
+        return;
+      }
+    }
+    const nextArt = mergeActorArtConfig({
+      ...artCfg,
+      ...(patch.offsetX !== undefined ? { offsetX: patch.offsetX } : {}),
+      ...(patch.offsetY !== undefined ? { offsetY: patch.offsetY } : {}),
+      ...(patch.rotationDeg !== undefined ? { rotationDeg: patch.rotationDeg } : {}),
+    });
+    update({
+      ...(patch.scale !== undefined ? { scale: patch.scale } : {}),
+      art: nextArt,
+    });
+  };
+
+  const handleHeadFile = (file: File, which: 'idle' | 'fire') => {
+    const prevUrl = which === 'idle' ? headCfg.spritePreviewUrl : headCfg.fireSpritePreviewUrl;
+    if (prevUrl) URL.revokeObjectURL(prevUrl);
+    const previewUrl = URL.createObjectURL(file);
+    const isGif = /\.gif$/i.test(file.name);
+    if (which === 'idle') {
+      updateHead({
+        enabled: true,
+        spriteMode: 'custom',
+        spriteFile: file,
+        spritePreviewUrl: previewUrl,
+        spriteName: file.name,
+      });
+    } else {
+      updateHead({
+        enabled: true,
+        fireSpriteFile: file,
+        fireSpritePreviewUrl: previewUrl,
+        fireSpriteName: file.name,
+      });
+    }
+    if (!isGif) {
+      void (async () => {
+        try {
+          const { width, height } = await imagePixelSize(previewUrl);
+          const layout = resolveEngineSpriteStrip(width, height, { columns: 1 });
+          if (layout.frames > 1) {
+            if (which === 'idle') {
+              updateHead({
+                enabled: true,
+                spriteMode: 'custom',
+                spriteFile: file,
+                spritePreviewUrl: previewUrl,
+                spriteName: file.name,
+                frames: layout.frames,
+              });
+            } else {
+              updateHead({
+                enabled: true,
+                fireSpriteFile: file,
+                fireSpritePreviewUrl: previewUrl,
+                fireSpriteName: file.name,
+                fireFrames: layout.frames,
+              });
+            }
+          }
+        } catch {
+          // Ignore malformed PNG uploads
+        }
+      })();
+    }
   };
 
   const updateArt = (patch: Partial<ActorArtConfig>) => {
@@ -209,25 +312,6 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
         // Ignore decode errors for malformed uploads
       }
     })();
-  };
-
-  const clearArtStateFile = (key: ActorStateKey) => {
-    const prev = artCfg.states[key];
-    if (!prev) return;
-    if (prev.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-    const nextStates = { ...artCfg.states };
-    if (prev.sprite === actorStateSpritePath(project, key)) {
-      delete nextStates[key];
-    } else {
-      const cleaned = { ...prev };
-      delete cleaned.file;
-      delete cleaned.previewUrl;
-      delete cleaned.fileName;
-      delete cleaned.feetY;
-      delete cleaned.cellH;
-      nextStates[key] = cleaned;
-    }
-    updateArt({ states: nextStates });
   };
 
   const spriteOutPath = actorSpritePath(project);
@@ -360,6 +444,24 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
                   unit="px"
                   value={artCfg.offsetY}
                   onChange={(e) => updateArt({ offsetY: Number(e.target.value) })}
+                />
+              </div>
+
+              <div>
+                <TooltipLabel
+                  label={__t('Base Angle')}
+                  code="art.rotation_deg"
+                  desc={__t('Static rotation offset in degrees (mirrors automatically when facing left).')}
+                  htmlFor="actor-sprite-rot-deg"
+                />
+                <UnitNumberInput
+                  id="actor-sprite-rot-deg"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  unit="deg"
+                  value={artCfg.rotationDeg}
+                  onChange={(e) => updateArt({ rotationDeg: Number(e.target.value) })}
                 />
               </div>
 
@@ -582,114 +684,438 @@ export const ActorSpritesCard: React.FC<Props> = ({ project, onChange, onOpenAct
             </div>
           </ActorCollapsibleSection>
 
-          {/* 3. State Sprites */}
+          {/* 3. Dynamic Transform & State Sprites */}
           <ActorCollapsibleSection
-            title={__t('State Sprites')}
-            code="ACTOR.art.states"
-            desc={__t('Optional state-driven sprites using native stock names (wbrth1, wwalk, wjump, wflylnk) or bundle sprite paths.')}
+            title={__t('Dynamic Sprite & Transform Editor')}
+            code="ACTOR.art.states / ACTOR.head"
+            desc={__t('Select Main or any state button to preview and drag Base offset, scale, and angle (or switch to Head / Gun when attached).')}
             badge={configuredStateCount > 0 ? `${configuredStateCount}` : undefined}
+            defaultOpen
           >
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={__t('Actor state sprites')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedState === 'main'}
+                onClick={() => setSelectedState('main')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedState === 'main'
+                    ? 'border-amber-500 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/50 dark:text-amber-100'
+                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300'
+                }`}
+              >
+                <span>{__t('Main / Base')}</span>
+              </button>
               {ART_STATE_KEYS.map((row) => {
-                const spec = artCfg.states[row.key];
+                const active = selectedState === row.key;
+                const configured = !!(
+                  artCfg.states[row.key]?.sprite ||
+                  artCfg.states[row.key]?.file ||
+                  artCfg.states[row.key]?.previewUrl
+                );
                 return (
-                  <div
+                  <button
                     key={row.key}
-                    className="rounded-md border border-stone-200/80 bg-white/80 p-2 dark:border-stone-800 dark:bg-stone-900/70"
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedState(row.key)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-sky-500 bg-sky-50 text-sky-900 dark:border-sky-500 dark:bg-sky-950/50 dark:text-sky-100'
+                        : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300'
+                    }`}
                   >
-                    <TooltipLabel
-                      label={__t(row.label)}
-                      code={`states.${row.key}`}
-                      desc={__t(row.hint)}
-                      htmlFor={`actor-art-state-${row.key}`}
-                    />
-                    <div className="mb-1.5 flex items-center gap-1.5">
-                      {spec?.previewUrl && (
-                        <img
-                          src={spec.previewUrl}
-                          alt={row.key}
-                          className="h-7 w-7 shrink-0 rounded border border-stone-200 bg-stone-900/10 object-contain p-0.5 dark:border-stone-700"
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                      )}
-                      <input
-                        id={`actor-art-state-${row.key}`}
-                        type="text"
-                        placeholder={row.key === 'idle' ? __t('wbrth1 or sprites/...') : row.key === 'walk' ? 'wwalk' : row.key === 'jump' ? 'wflylnk' : __t('optional')}
-                        value={spec?.sprite ?? ''}
-                        onChange={(e) => updateArtState(row.key, { sprite: e.target.value })}
-                        className={`${selectClass} min-w-0 flex-1 font-mono`}
-                      />
-                      <input
-                        ref={(el) => {
-                          stateFileRefs.current[row.key] = el;
+                    <span>{__t(row.label)}</span>
+                    {configured && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <ActorHeadGizmo
+              actorBase={cfg}
+              selectedState={selectedState}
+              onChangeBase={updateBaseTransform}
+              onChangeHead={updateHead}
+            />
+
+            {selectedState !== 'main' && (() => {
+              const row = ART_STATE_KEYS.find((r) => r.key === selectedState) ?? ART_STATE_KEYS[0];
+              const spec = artCfg.states[row.key];
+              return (
+                <div className="space-y-3 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-stone-800 dark:text-stone-100">
+                        {__t(row.label)}{' '}
+                        <code className="rounded bg-stone-200/70 px-1 py-0.5 font-mono text-[10px] font-normal text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                          states.{row.key}
+                        </code>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{__t(row.hint)}</p>
+                    </div>
+                    {(spec?.sprite || spec?.file || spec?.previewUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (spec?.previewUrl) URL.revokeObjectURL(spec.previewUrl);
+                          const nextStates = { ...artCfg.states };
+                          delete nextStates[row.key];
+                          updateArt({ states: nextStates });
                         }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        <span>{__t('Clear state')}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {spec?.previewUrl && (
+                      <img
+                        src={spec.previewUrl}
+                        alt={row.key}
+                        className="h-10 w-10 shrink-0 rounded border border-stone-200 bg-stone-900/10 object-contain p-0.5 dark:border-stone-700"
+                        style={{ imageRendering: 'pixelated' }}
+                      />
+                    )}
+                    <input
+                      id={`actor-art-state-${row.key}`}
+                      type="text"
+                      placeholder={
+                        row.key === 'idle'
+                          ? __t('wbrth1 or sprites/...')
+                          : row.key === 'walk'
+                            ? 'wwalk'
+                            : row.key === 'jump'
+                              ? 'wflylnk'
+                              : __t('stock name or sprites/...')
+                      }
+                      value={spec?.sprite ?? ''}
+                      onChange={(e) => updateArtState(row.key, { sprite: e.target.value })}
+                      className={`${selectClass} min-w-0 flex-1 font-mono`}
+                    />
+                    <input
+                      ref={(el) => {
+                        stateFileRefs.current[row.key] = el;
+                      }}
+                      type="file"
+                      accept="image/png,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleArtStateFile(row.key, f);
+                        e.target.value = '';
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => stateFileRefs.current[row.key]?.click()}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+                      title={__t('Upload Sprite')}
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{__t('Upload')}</span>
+                    </button>
+                  </div>
+                  {(spec?.sprite || spec?.file || spec?.previewUrl) && (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                        <div>
+                          <TooltipLabel label={__t('Frames')} code="frames" desc={__t('Strip frame count.')} htmlFor={`actor-art-${row.key}-frames`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-frames`}
+                            min={1}
+                            max={256}
+                            step={1}
+                            unit="f"
+                            value={spec.frames ?? 1}
+                            onChange={(e) => updateArtState(row.key, { frames: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <TooltipLabel label={__t('FPS')} code="fps" desc={__t('Playback speed.')} htmlFor={`actor-art-${row.key}-fps`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-fps`}
+                            min={1}
+                            max={50}
+                            step={1}
+                            unit="fps"
+                            value={spec.fps ?? 15}
+                            onChange={(e) => updateArtState(row.key, { fps: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <TooltipLabel label={__t('Scale')} code="scale" desc={__t('State draw scale multiplier.')} htmlFor={`actor-art-${row.key}-scale`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-scale`}
+                            min={0.1}
+                            max={6}
+                            step={0.05}
+                            unit="x"
+                            value={spec.scale ?? 1}
+                            onChange={(e) => updateArtState(row.key, { scale: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <TooltipLabel label={__t('Offset X')} code="offset_x" desc={__t('Per-state horizontal draw offset.')} htmlFor={`actor-art-${row.key}-ox`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-ox`}
+                            min={-120}
+                            max={120}
+                            step={1}
+                            unit="px"
+                            value={spec.offsetX ?? artCfg.offsetX}
+                            onChange={(e) => updateArtState(row.key, { offsetX: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <TooltipLabel label={__t('Offset Y')} code="offset_y" desc={__t('Per-state vertical draw offset.')} htmlFor={`actor-art-${row.key}-oy`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-oy`}
+                            min={-120}
+                            max={120}
+                            step={1}
+                            unit="px"
+                            value={spec.offsetY ?? artCfg.offsetY}
+                            onChange={(e) => updateArtState(row.key, { offsetY: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <TooltipLabel label={__t('Angle')} code="rotation_deg" desc={__t('Per-state static rotation offset.')} htmlFor={`actor-art-${row.key}-rot`} />
+                          <UnitNumberInput
+                            id={`actor-art-${row.key}-rot`}
+                            min={-180}
+                            max={180}
+                            step={1}
+                            unit="deg"
+                            value={spec.rotationDeg ?? artCfg.rotationDeg}
+                            onChange={(e) => updateArtState(row.key, { rotationDeg: Number(e.target.value) })}
+                          />
+                        </div>
+                      </div>
+                      <SheetFrameWarning preview={spec?.previewUrl} frames={spec?.frames ?? 1} />
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+          </ActorCollapsibleSection>
+
+          {/* 4. Body & Head / Turret / Held Weapon Attachment */}
+          <ActorCollapsibleSection
+            title={__t('Head / Turret / Held Weapon')}
+            code="ACTOR.head"
+            desc={__t('Attach a rotating turret head or held weapon (e.g. an AK-47) on top of or behind the base body, with its own independent team color toggle. Drag Head / Gun directly in the transform editor above.')}
+            badge={headCfg.enabled ? headCfg.layer : undefined}
+            defaultOpen={headCfg.enabled}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-100">
+                <input
+                  id="actor-head-enabled"
+                  type="checkbox"
+                  checked={headCfg.enabled}
+                  onChange={(e) => updateHead({ enabled: e.target.checked })}
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span>{__t('Enable Head / Turret Attachment')}</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <input
+                  id="actor-head-team-tint"
+                  type="checkbox"
+                  checked={headCfg.teamColorMod}
+                  disabled={!headCfg.enabled}
+                  onChange={(e) => updateHead({ teamColorMod: e.target.checked })}
+                  className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                />
+                <span title={__t('Independent of the base actor Team Color Mod. Leave off for steel guns on a tinted soldier base.')}>
+                  {__t('Head Team Color Mod (independent)')}
+                </span>
+              </label>
+            </div>
+
+            {headCfg.enabled && (
+              <div className="space-y-3">
+                {/* Head Idle & Fire Strip Uploads */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="space-y-2 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-stone-800 dark:text-stone-100">{__t('Head / Gun Sprite')}</span>
+                      <select
+                        value={headCfg.spriteMode}
+                        onChange={(e) => updateHead({ spriteMode: e.target.value === 'stock' ? 'stock' : 'custom' })}
+                        className="rounded border border-stone-200 bg-white px-2 py-0.5 text-[11px] dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                      >
+                        <option value="custom">{__t('Custom PNG/GIF')}</option>
+                        <option value="stock">{__t('Stock Name')}</option>
+                      </select>
+                    </div>
+                    {headCfg.spriteMode === 'stock' ? (
+                      <input
+                        type="text"
+                        placeholder="e.g. wbazooka or grenade"
+                        value={headCfg.stockSprite ?? ''}
+                        onChange={(e) => updateHead({ stockSprite: e.target.value })}
+                        className={`${selectClass} font-mono`}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={headSpriteRef}
+                          type="file"
+                          accept="image/png,image/gif"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleHeadFile(f, 'idle');
+                            e.target.value = '';
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => headSpriteRef.current?.click()}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+                        >
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{headCfg.spriteName || __t('Upload Head PNG')}</span>
+                        </button>
+                        <span className="truncate font-mono text-[10px] text-stone-500">{actorHeadSpritePath(project)}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                      <UnitNumberInput min={1} max={256} unit="f" value={headCfg.frames} onChange={(e) => updateHead({ frames: Number(e.target.value) })} />
+                      <UnitNumberInput min={1} max={50} unit="fps" value={headCfg.fps} onChange={(e) => updateHead({ fps: Number(e.target.value) })} />
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                        <input type="checkbox" checked={headCfg.loop} onChange={(e) => updateHead({ loop: e.target.checked })} className="h-3 w-3 rounded text-forge-600" />
+                        <span>{__t('Loop')}</span>
+                      </label>
+                    </div>
+                    <SheetFrameWarning preview={headCfg.spritePreviewUrl} frames={headCfg.frames} />
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border border-stone-200/80 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-stone-800 dark:text-stone-100">{__t('Fire / Recoil Strip (optional)')}</span>
+                      {(headCfg.fireSpriteFile || headCfg.fireSprite) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (headCfg.fireSpritePreviewUrl) URL.revokeObjectURL(headCfg.fireSpritePreviewUrl);
+                            updateHead({ fireSpriteFile: undefined, fireSpritePreviewUrl: undefined, fireSpriteName: undefined, fireSprite: undefined });
+                          }}
+                          className="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline dark:text-rose-400"
+                        >
+                          {__t('Clear')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={headFireSpriteRef}
                         type="file"
                         accept="image/png,image/gif"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) handleArtStateFile(row.key, f);
+                          if (f) handleHeadFile(f, 'fire');
                           e.target.value = '';
                         }}
                       />
                       <button
                         type="button"
-                        onClick={() => stateFileRefs.current[row.key]?.click()}
-                        className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                        title={__t('Upload Sprite')}
+                        onClick={() => headFireSpriteRef.current?.click()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                       >
                         <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{headCfg.fireSpriteName || __t('Upload Fire PNG')}</span>
                       </button>
-                      {(spec?.file || spec?.previewUrl) && (
-                        <button
-                          type="button"
-                          onClick={() => clearArtStateFile(row.key)}
-                          className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
-                          title={__t('Clear uploaded sprite')}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
+                      <span className="truncate font-mono text-[10px] text-stone-500">{actorHeadFireSpritePath(project)}</span>
                     </div>
-                    {(spec?.sprite || spec?.file || spec?.previewUrl) && (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <UnitNumberInput
-                          id={`actor-art-${row.key}-frames`}
-                          min={1}
-                          max={256}
-                          step={1}
-                          unit="f"
-                          className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          value={spec.frames ?? 1}
-                          onChange={(e) => updateArtState(row.key, { frames: Number(e.target.value) })}
-                        />
-                        <UnitNumberInput
-                          id={`actor-art-${row.key}-fps`}
-                          min={1}
-                          max={50}
-                          step={1}
-                          unit="fps"
-                          className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          value={spec.fps ?? 15}
-                          onChange={(e) => updateArtState(row.key, { fps: Number(e.target.value) })}
-                        />
-                        <UnitNumberInput
-                          id={`actor-art-${row.key}-scale`}
-                          min={0.1}
-                          max={6}
-                          step={0.1}
-                          unit="x"
-                          className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          value={spec.scale ?? 1}
-                          onChange={(e) => updateArtState(row.key, { scale: Number(e.target.value) })}
-                        />
-                      </div>
-                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                      <UnitNumberInput min={1} max={256} unit="f" value={headCfg.fireFrames} onChange={(e) => updateHead({ fireFrames: Number(e.target.value) })} />
+                      <UnitNumberInput min={1} max={50} unit="fps" value={headCfg.fireFps} onChange={(e) => updateHead({ fireFps: Number(e.target.value) })} />
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                        <input type="checkbox" checked={headCfg.fireLoop} onChange={(e) => updateHead({ fireLoop: e.target.checked })} className="h-3 w-3 rounded text-forge-600" />
+                        <span>{__t('Loop')}</span>
+                      </label>
+                    </div>
+                    <SheetFrameWarning preview={headCfg.fireSpritePreviewUrl} frames={headCfg.fireFrames} />
                   </div>
-                );
-              })}
-            </div>
+                </div>
+
+                {/* Transform & Aim Controls */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <div>
+                    <TooltipLabel label={__t('Offset X')} code="offset_x" desc={__t('Pivot X relative to base center.')} htmlFor="actor-head-ox" />
+                    <UnitNumberInput id="actor-head-ox" min={-120} max={120} unit="px" value={headCfg.offsetX} onChange={(e) => updateHead({ offsetX: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Offset Y')} code="offset_y" desc={__t('Pivot Y relative to base center (negative is up).')} htmlFor="actor-head-oy" />
+                    <UnitNumberInput id="actor-head-oy" min={-120} max={120} unit="px" value={headCfg.offsetY} onChange={(e) => updateHead({ offsetY: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Pivot Radius')} code="pivot_radius" desc={__t('Radial push along aim angle (like hold weapRadius).')} htmlFor="actor-head-pr" />
+                    <UnitNumberInput id="actor-head-pr" min={-60} max={60} unit="px" value={headCfg.pivotRadius} onChange={(e) => updateHead({ pivotRadius: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Head Scale')} code="scale" desc={__t('Draw scale multiplier for head sprite.')} htmlFor="actor-head-sc" />
+                    <UnitNumberInput id="actor-head-sc" min={0.1} max={8} step={0.05} unit="x" value={headCfg.scale} onChange={(e) => updateHead({ scale: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Art Angle')} code="rotation_deg" desc={__t('Base art rotation offset in degrees.')} htmlFor="actor-head-rot" />
+                    <UnitNumberInput id="actor-head-rot" min={-180} max={180} unit="deg" value={headCfg.rotationDeg} onChange={(e) => updateHead({ rotationDeg: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Muzzle Length')} code="muzzle_length" desc={__t('Distance from head pivot to barrel tip.')} htmlFor="actor-head-muz" />
+                    <UnitNumberInput id="actor-head-muz" min={0} max={120} unit="px" value={headCfg.muzzleLength} onChange={(e) => updateHead({ muzzleLength: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Layer Order')} code="layer" desc={__t('Draw head in front of or behind base sprite.')} htmlFor="actor-head-layer" />
+                    <select id="actor-head-layer" className={selectClass} value={headCfg.layer} onChange={(e) => updateHead({ layer: e.target.value as ActorHeadLayer })}>
+                      <option value="front">{__t('Front of Base')}</option>
+                      <option value="back">{__t('Behind Base')}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Aim Mode')} code="aim_mode" desc={__t('Track solved firing angle, direct target line, or fixed rest angle.')} htmlFor="actor-head-aim" />
+                    <select id="actor-head-aim" className={selectClass} value={headCfg.aimMode} onChange={(e) => updateHead({ aimMode: e.target.value as ActorHeadAimMode })}>
+                      <option value="firing">{__t('Track Firing Solution')}</option>
+                      <option value="target">{__t('Track Enemy Directly')}</option>
+                      <option value="fixed">{__t('Fixed Rest Angle')}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Turn Rate')} code="turn_rate" desc={__t('Angular slew rate per tick (1 = instant).')} htmlFor="actor-head-tr" />
+                    <UnitNumberInput id="actor-head-tr" min={0.05} max={1} step={0.05} value={headCfg.turnRate} onChange={(e) => updateHead({ turnRate: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Rest Angle')} code="rest_angle_deg" desc={__t('Idle angle when no target is locked.')} htmlFor="actor-head-rest" />
+                    <UnitNumberInput id="actor-head-rest" min={-90} max={90} unit="deg" value={headCfg.restAngleDeg} onChange={(e) => updateHead({ restAngleDeg: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Clamp Up')} code="clamp_up_deg" desc={__t('Max upward elevation angle.')} htmlFor="actor-head-up" />
+                    <UnitNumberInput id="actor-head-up" min={0} max={90} unit="deg" value={headCfg.clampUpDeg} onChange={(e) => updateHead({ clampUpDeg: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <TooltipLabel label={__t('Clamp Down')} code="clamp_down_deg" desc={__t('Max downward depression angle.')} htmlFor="actor-head-dn" />
+                    <UnitNumberInput id="actor-head-dn" min={0} max={90} unit="deg" value={headCfg.clampDownDeg} onChange={(e) => updateHead({ clampDownDeg: Number(e.target.value) })} />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    <input type="checkbox" checked={headCfg.flipWithFacing} onChange={(e) => updateHead({ flipWithFacing: e.target.checked })} className="h-3.5 w-3.5 rounded text-forge-600" />
+                    <span>{__t('Flip vertically when aiming left (keeps gun upright)')}</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    <input type="checkbox" checked={headCfg.mirrorOffsetWithFacing} onChange={(e) => updateHead({ mirrorOffsetWithFacing: e.target.checked })} className="h-3.5 w-3.5 rounded text-forge-600" />
+                    <span>{__t('Mirror Offset X with facing')}</span>
+                  </label>
+                </div>
+              </div>
+            )}
           </ActorCollapsibleSection>
         </div>
       )}

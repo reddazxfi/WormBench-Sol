@@ -12,7 +12,18 @@ import type {
   ActorArtStateSpec,
   ActorBaseConfig,
   ActorBodyShape,
+  ActorFiringAimMode,
+  ActorFiringArcPref,
+  ActorFiringConfig,
+  ActorFiringMoveBehavior,
+  ActorFiringPayloadSlot,
+  ActorFiringPayloadSource,
+  ActorFiringSlotSelection,
+  ActorFiringTargetPriority,
   ActorGrabMode,
+  ActorHeadAimMode,
+  ActorHeadConfig,
+  ActorHeadLayer,
   ActorHitByConfig,
   ActorHitsConfig,
   ActorLayer,
@@ -23,10 +34,16 @@ import type {
   ActorPushedByConfig,
   ActorSoundsConfig,
   ActorStateKey,
+  ArmageddonMineRules,
   WeaponProject,
 } from '../types/weapon';
 import { stockDonor } from './stockDonors';
 import { DEFAULT_ROAM_TILT } from './spriteBuilder';
+import {
+  DEFAULT_ARMAGEDDON_MINE_RULES,
+  classifyArmageddonWeapon,
+  type ArmageddonPayloadClassification,
+} from './armageddon';
 
 export const DEFAULT_ACTOR_HITS: ActorHitsConfig = {
   land: true,
@@ -119,10 +136,12 @@ export const DEFAULT_ACTOR_ART: ActorArtConfig = {
   tiltRest: 90,
   offsetX: 0,
   offsetY: 0,
+  rotationDeg: 0,
   states: {},
 };
 
 export const DEFAULT_ACTOR_SOUNDS: ActorSoundsConfig = {
+  enemyDetect: undefined,
   detect: undefined,
   chase: undefined,
   chaseEvery: 15,
@@ -131,6 +150,7 @@ export const DEFAULT_ACTOR_SOUNDS: ActorSoundsConfig = {
   jump: undefined,
   hurt: undefined,
   die: undefined,
+  files: undefined,
 };
 
 export const ACTOR_MAP_TEAMS: ActorMapTeam[] = [
@@ -195,6 +215,7 @@ export const DEFAULT_ACTOR_BASE: ActorBaseConfig = {
   includeTouchedStub: false,
   includeContactStub: false,
   sleepIdle: false,
+  stopOnDamage: false,
   collectsCrates: false,
 };
 
@@ -513,7 +534,342 @@ function normalizeLayer(v: unknown): ActorLayer {
   return v === 'missile' || v === 'object' ? v : 'object';
 }
 
-const ACTOR_STATE_KEYS: ActorStateKey[] = ['idle', 'walk', 'jump', 'fly', 'chase', 'orbit', 'hurt'];
+export const DEFAULT_ACTOR_HEAD: ActorHeadConfig = {
+  enabled: false,
+  spriteMode: 'custom',
+  stockSprite: '',
+  frames: 1,
+  fps: 12,
+  loop: true,
+  fireFrames: 1,
+  fireFps: 18,
+  fireLoop: false,
+  offsetX: 0,
+  offsetY: -8,
+  mirrorOffsetWithFacing: true,
+  pivotRadius: 0,
+  scale: 1,
+  rotationDeg: 0,
+  flipWithFacing: true,
+  layer: 'front',
+  teamColorMod: false,
+  aimMode: 'firing',
+  restAngleDeg: 0,
+  turnRate: 0.35,
+  clampUpDeg: 80,
+  clampDownDeg: 60,
+  muzzleLength: 14,
+};
+
+export const ACTOR_FIRING_MAX_PAYLOADS = 3;
+
+export const ACTOR_FIRING_STOCK_SLOTS: { id: string; label: string; windFactor: number; gravityFactor: number }[] = [
+  { id: 'stock.grenade', label: 'Grenade', windFactor: 0, gravityFactor: 1 },
+  { id: 'stock.cluster_bomb', label: 'Cluster Bomb', windFactor: 0, gravityFactor: 1 },
+  { id: 'stock.banana_bomb', label: 'Banana Bomb', windFactor: 0, gravityFactor: 1 },
+  { id: 'stock.bazooka', label: 'Bazooka', windFactor: 1, gravityFactor: 1 },
+  { id: 'stock.mortar', label: 'Mortar', windFactor: 0, gravityFactor: 1 },
+  { id: 'stock.homing_missile', label: 'Homing Missile', windFactor: 0, gravityFactor: 0.3 },
+  { id: 'stock.holy_hand_grenade', label: 'Holy Hand Grenade', windFactor: 0, gravityFactor: 1 },
+  { id: 'stock.petrol_bomb', label: 'Petrol Bomb', windFactor: 0, gravityFactor: 1 },
+];
+
+export function createDefaultActorFiringSlot(
+  id = 'slot-1',
+  source: ActorFiringPayloadSource = 'stock',
+  weaponId = 'stock.grenade',
+  weight = 100,
+): ActorFiringPayloadSlot {
+  return {
+    id,
+    source,
+    weaponId,
+    weight,
+    minSpeed: 6,
+    maxSpeed: 22,
+    windFactor: source === 'stock' && weaponId === 'stock.bazooka' ? 1 : 0,
+    gravityFactor: 1,
+    autoFuse: false,
+    fusePadMs: 100,
+  };
+}
+
+export const DEFAULT_ACTOR_FIRING_SLOT: ActorFiringPayloadSlot = createDefaultActorFiringSlot();
+
+export const DEFAULT_ACTOR_FIRING: ActorFiringConfig = {
+  enabled: false,
+  activeOn: 'always',
+  slotSelection: 'weighted',
+  payloads: [createDefaultActorFiringSlot('slot-1', 'stock', 'stock.grenade', 100)],
+  aimMode: 'ballistic',
+  arcPref: 'auto',
+  checkTerrainArc: true,
+  leadFactor: 0,
+  minRange: 28,
+  maxRange: 420,
+  senseEvery: 6,
+  los: false,
+  aggroOn: 'always',
+  friendlyFire: false,
+  targetPriority: 'nearest',
+  detectDelayMs: 400,
+  windupTicks: 18,
+  burstCount: 1,
+  burstIntervalMs: 120,
+  pellets: 1,
+  spreadDeg: 0,
+  reaimEachShot: true,
+  cooldownTicks: 90,
+  ammoPerTurn: 0,
+  maxVolleys: 0,
+  dieWhenEmpty: false,
+  moveWhileFiring: 'pause',
+  requireGrounded: false,
+  muzzleOffsetX: 0,
+  muzzleOffsetY: -8,
+};
+
+export interface ActorFiringPreset {
+  id: string;
+  label: string;
+  hint: string;
+  apply: (cfg: ActorBaseConfig) => ActorBaseConfig;
+}
+
+export const ACTOR_FIRING_PRESETS: ActorFiringPreset[] = [
+  {
+    id: 'grenade_sentry',
+    label: 'Grenade Sentry Turret',
+    hint: 'Stationary sentry with rotating head that lobs grenades over terrain with auto-fuse.',
+    apply: (cfg) => ({
+      ...cfg,
+      origin: 'bottom',
+      physics: 'gravity',
+      gravity: 1,
+      ai: mergeActorAiConfig({ ...(cfg.ai ?? DEFAULT_ACTOR_AI), mode: 'none', engageMode: 'none' }),
+      head: mergeActorHeadConfig({
+        ...(cfg.head ?? DEFAULT_ACTOR_HEAD),
+        enabled: true,
+        layer: 'front',
+        teamColorMod: false,
+        aimMode: 'firing',
+        pivotRadius: 0,
+        muzzleLength: 14,
+      }),
+      firing: mergeActorFiringConfig({
+        ...(cfg.firing ?? DEFAULT_ACTOR_FIRING),
+        enabled: true,
+        activeOn: 'always',
+        aimMode: 'ballistic',
+        arcPref: 'auto',
+        checkTerrainArc: true,
+        los: false,
+        windupTicks: 20,
+        burstCount: 1,
+        cooldownTicks: 100,
+        ammoPerTurn: 1,
+        moveWhileFiring: 'pause',
+        requireGrounded: false,
+        payloads: [
+          {
+            ...createDefaultActorFiringSlot('slot-1', 'stock', 'stock.grenade', 100),
+            minSpeed: 5,
+            maxSpeed: 20,
+            windFactor: 0,
+            gravityFactor: 1,
+            autoFuse: true,
+            fusePadMs: 120,
+          },
+        ],
+      }),
+    }),
+  },
+  {
+    id: 'ak47_soldier',
+    label: 'Walking AK-47 Soldier',
+    hint: 'Grounded walker that closes to standoff range, stops on its feet, and fires a 3-round burst.',
+    apply: (cfg) => ({
+      ...cfg,
+      origin: 'bottom',
+      teamColorMod: true,
+      physics: 'gravity',
+      gravity: 1,
+      ai: mergeActorAiConfig({
+        ...(cfg.ai ?? DEFAULT_ACTOR_AI),
+        mode: 'walk',
+        engageMode: 'standoff',
+        standoffMin: 110,
+        standoffMax: 240,
+        detectRadius: 340,
+        aggroOn: 'always',
+      }),
+      head: mergeActorHeadConfig({
+        ...(cfg.head ?? DEFAULT_ACTOR_HEAD),
+        enabled: true,
+        layer: 'front',
+        teamColorMod: false,
+        flipWithFacing: true,
+        mirrorOffsetWithFacing: true,
+        aimMode: 'firing',
+        offsetX: 0,
+        offsetY: -2,
+        pivotRadius: 6,
+        muzzleLength: 16,
+      }),
+      firing: mergeActorFiringConfig({
+        ...(cfg.firing ?? DEFAULT_ACTOR_FIRING),
+        enabled: true,
+        activeOn: 'always',
+        aimMode: 'direct',
+        los: true,
+        minRange: 20,
+        maxRange: 320,
+        windupTicks: 15,
+        burstCount: 3,
+        burstIntervalMs: 100,
+        pellets: 1,
+        spreadDeg: 3,
+        cooldownTicks: 95,
+        moveWhileFiring: 'pause',
+        requireGrounded: true,
+        payloads: [
+          {
+            ...createDefaultActorFiringSlot('slot-1', 'stock', 'stock.bazooka', 100),
+            minSpeed: 18,
+            maxSpeed: 24,
+            windFactor: 0,
+            gravityFactor: 0,
+          },
+        ],
+      }),
+    }),
+  },
+  {
+    id: 'laser_turret',
+    label: 'Laser Turret',
+    hint: 'Stationary direct-LOS turret tuned for a sibling beam weapon or fast straight rocket.',
+    apply: (cfg) => ({
+      ...cfg,
+      origin: 'bottom',
+      physics: 'gravity',
+      gravity: 1,
+      ai: mergeActorAiConfig({ ...(cfg.ai ?? DEFAULT_ACTOR_AI), mode: 'none', engageMode: 'none' }),
+      head: mergeActorHeadConfig({
+        ...(cfg.head ?? DEFAULT_ACTOR_HEAD),
+        enabled: true,
+        layer: 'front',
+        teamColorMod: false,
+        aimMode: 'firing',
+        muzzleLength: 16,
+      }),
+      firing: mergeActorFiringConfig({
+        ...(cfg.firing ?? DEFAULT_ACTOR_FIRING),
+        enabled: true,
+        activeOn: 'always',
+        aimMode: 'direct',
+        los: true,
+        minRange: 24,
+        maxRange: 480,
+        windupTicks: 25,
+        burstCount: 1,
+        cooldownTicks: 110,
+        moveWhileFiring: 'pause',
+        requireGrounded: false,
+      }),
+    }),
+  },
+  {
+    id: 'gunship_drone',
+    label: 'Flying Gunship Drone',
+    hint: 'Gravity-free drone that holds standoff distance in the air and fires while moving.',
+    apply: (cfg) => ({
+      ...cfg,
+      origin: 'center',
+      physics: 'flying',
+      gravity: 0,
+      ai: mergeActorAiConfig({
+        ...(cfg.ai ?? DEFAULT_ACTOR_AI),
+        mode: 'fly',
+        engageMode: 'standoff',
+        standoffMin: 120,
+        standoffMax: 240,
+        detectRadius: 360,
+        aggroOn: 'always',
+      }),
+      firing: mergeActorFiringConfig({
+        ...(cfg.firing ?? DEFAULT_ACTOR_FIRING),
+        enabled: true,
+        activeOn: 'always',
+        aimMode: 'direct',
+        los: true,
+        minRange: 30,
+        maxRange: 360,
+        windupTicks: 12,
+        burstCount: 2,
+        burstIntervalMs: 140,
+        cooldownTicks: 90,
+        moveWhileFiring: 'continue',
+        requireGrounded: false,
+        payloads: [
+          {
+            ...createDefaultActorFiringSlot('slot-1', 'stock', 'stock.bazooka', 100),
+            minSpeed: 14,
+            maxSpeed: 20,
+            windFactor: 0,
+            gravityFactor: 0.2,
+          },
+        ],
+      }),
+    }),
+  },
+  {
+    id: 'mine_mortar',
+    label: 'Burst Mine Mortar',
+    hint: 'Stationary high-arc mortar that lobs pairs of mines over cover.',
+    apply: (cfg) => ({
+      ...cfg,
+      origin: 'bottom',
+      physics: 'gravity',
+      gravity: 1,
+      ai: mergeActorAiConfig({ ...(cfg.ai ?? DEFAULT_ACTOR_AI), mode: 'none', engageMode: 'none' }),
+      head: mergeActorHeadConfig({
+        ...(cfg.head ?? DEFAULT_ACTOR_HEAD),
+        enabled: true,
+        layer: 'front',
+        teamColorMod: false,
+        aimMode: 'firing',
+        muzzleLength: 14,
+      }),
+      firing: mergeActorFiringConfig({
+        ...(cfg.firing ?? DEFAULT_ACTOR_FIRING),
+        enabled: true,
+        activeOn: 'always',
+        aimMode: 'ballistic',
+        arcPref: 'high',
+        checkTerrainArc: true,
+        los: false,
+        windupTicks: 24,
+        burstCount: 2,
+        burstIntervalMs: 180,
+        cooldownTicks: 130,
+        moveWhileFiring: 'pause',
+        requireGrounded: false,
+        payloads: [
+          {
+            ...createDefaultActorFiringSlot('slot-1', 'mine', '', 100),
+            minSpeed: 6,
+            maxSpeed: 22,
+            windFactor: 0,
+            gravityFactor: 1,
+            mineRules: { ...DEFAULT_ARMAGEDDON_MINE_RULES, fuse: 1500, arm: 0, damage: 45, radius: 44 },
+          },
+        ],
+      }),
+    }),
+  },
+];
+
+const ACTOR_STATE_KEYS: ActorStateKey[] = ['idle', 'walk', 'jump', 'fly', 'chase', 'orbit', 'fire', 'hurt'];
 
 export function mergeActorAiConfig(raw?: Partial<ActorAiConfig> | null): ActorAiConfig {
   const s = raw ?? {};
@@ -613,6 +969,15 @@ export function mergeActorArtConfig(raw?: Partial<ActorArtConfig> | null): Actor
           frames: entry.frames !== undefined ? clampInt(Number(entry.frames), 1, 256) : undefined,
           fps: entry.fps !== undefined ? clampInt(Number(entry.fps), 1, 50) : undefined,
           scale: entry.scale !== undefined ? clampNum(Number(entry.scale), 0.1, 8) : undefined,
+          ...(entry.offsetX !== undefined && Number.isFinite(Number(entry.offsetX))
+            ? { offsetX: clampNum(Number(entry.offsetX), -120, 120) }
+            : {}),
+          ...(entry.offsetY !== undefined && Number.isFinite(Number(entry.offsetY))
+            ? { offsetY: clampNum(Number(entry.offsetY), -120, 120) }
+            : {}),
+          ...(entry.rotationDeg !== undefined && Number.isFinite(Number(entry.rotationDeg))
+            ? { rotationDeg: clampNum(Number(entry.rotationDeg), -180, 180) }
+            : {}),
           ...(entry.feetY !== undefined && Number.isFinite(Number(entry.feetY))
             ? { feetY: Math.max(0, Math.round(Number(entry.feetY))) }
             : {}),
@@ -634,6 +999,7 @@ export function mergeActorArtConfig(raw?: Partial<ActorArtConfig> | null): Actor
     tiltRest: clampNum(Number(s.tiltRest ?? DEFAULT_ACTOR_ART.tiltRest), 0, 180),
     offsetX: clampNum(Number(s.offsetX ?? DEFAULT_ACTOR_ART.offsetX), -120, 120),
     offsetY: clampNum(Number(s.offsetY ?? DEFAULT_ACTOR_ART.offsetY), -120, 120),
+    rotationDeg: clampNum(Number(s.rotationDeg ?? DEFAULT_ACTOR_ART.rotationDeg), -180, 180),
     states,
   };
 }
@@ -646,6 +1012,7 @@ export function mergeActorSoundsConfig(raw?: Partial<ActorSoundsConfig> | null):
     return undefined;
   };
   return {
+    enemyDetect: clean(s.enemyDetect),
     detect: clean(s.detect),
     chase: clean(s.chase),
     chaseEvery: clampInt(Number(s.chaseEvery ?? DEFAULT_ACTOR_SOUNDS.chaseEvery), 1, 500),
@@ -654,6 +1021,7 @@ export function mergeActorSoundsConfig(raw?: Partial<ActorSoundsConfig> | null):
     jump: clean(s.jump),
     hurt: clean(s.hurt),
     die: clean(s.die),
+    ...(s.files && Object.keys(s.files).length > 0 ? { files: { ...s.files } } : {}),
   };
 }
 
@@ -719,6 +1087,196 @@ export function actorMapDefaultHealth(project: WeaponProject): number {
   if (map.health !== null) return map.health;
   const base = mergeActorBaseConfig(project.actorBase);
   return Math.max(0, Math.min(10000, Math.round(base.health)));
+}
+
+export function mergeActorHeadConfig(raw?: Partial<ActorHeadConfig> | null): ActorHeadConfig {
+  const s = raw ?? {};
+  const layer: ActorHeadLayer = s.layer === 'back' ? 'back' : 'front';
+  const aimMode: ActorHeadAimMode =
+    s.aimMode === 'target' || s.aimMode === 'fixed' ? s.aimMode : 'firing';
+  const spriteMode = s.spriteMode === 'stock' ? 'stock' : 'custom';
+  return {
+    ...DEFAULT_ACTOR_HEAD,
+    ...s,
+    enabled: s.enabled === true,
+    spriteMode,
+    stockSprite: typeof s.stockSprite === 'string' ? s.stockSprite.trim() : '',
+    frames: clampInt(Number(s.frames ?? DEFAULT_ACTOR_HEAD.frames), 1, 256),
+    fps: clampInt(Number(s.fps ?? DEFAULT_ACTOR_HEAD.fps), 1, 50),
+    loop: s.loop ?? DEFAULT_ACTOR_HEAD.loop,
+    fireFrames: clampInt(Number(s.fireFrames ?? DEFAULT_ACTOR_HEAD.fireFrames), 1, 256),
+    fireFps: clampInt(Number(s.fireFps ?? DEFAULT_ACTOR_HEAD.fireFps), 1, 50),
+    fireLoop: s.fireLoop ?? DEFAULT_ACTOR_HEAD.fireLoop,
+    offsetX: clampNum(Number(s.offsetX ?? DEFAULT_ACTOR_HEAD.offsetX), -120, 120),
+    offsetY: clampNum(Number(s.offsetY ?? DEFAULT_ACTOR_HEAD.offsetY), -120, 120),
+    mirrorOffsetWithFacing: s.mirrorOffsetWithFacing ?? DEFAULT_ACTOR_HEAD.mirrorOffsetWithFacing,
+    pivotRadius: clampNum(Number(s.pivotRadius ?? DEFAULT_ACTOR_HEAD.pivotRadius), -60, 60),
+    scale: clampNum(Number(s.scale ?? DEFAULT_ACTOR_HEAD.scale), 0.1, 8),
+    rotationDeg: clampNum(Number(s.rotationDeg ?? DEFAULT_ACTOR_HEAD.rotationDeg), -180, 180),
+    flipWithFacing: s.flipWithFacing ?? DEFAULT_ACTOR_HEAD.flipWithFacing,
+    layer,
+    teamColorMod: s.teamColorMod ?? DEFAULT_ACTOR_HEAD.teamColorMod,
+    aimMode,
+    restAngleDeg: clampNum(Number(s.restAngleDeg ?? DEFAULT_ACTOR_HEAD.restAngleDeg), -90, 90),
+    turnRate: clampNum(Number(s.turnRate ?? DEFAULT_ACTOR_HEAD.turnRate), 0.05, 1.0),
+    clampUpDeg: clampNum(Number(s.clampUpDeg ?? DEFAULT_ACTOR_HEAD.clampUpDeg), 0, 90),
+    clampDownDeg: clampNum(Number(s.clampDownDeg ?? DEFAULT_ACTOR_HEAD.clampDownDeg), 0, 90),
+    muzzleLength: clampNum(Number(s.muzzleLength ?? DEFAULT_ACTOR_HEAD.muzzleLength), 0, 120),
+  };
+}
+
+function mergeActorFiringSlot(raw: Partial<ActorFiringPayloadSlot>, idx: number): ActorFiringPayloadSlot {
+  const source: ActorFiringPayloadSource =
+    raw.source === 'bundle' || raw.source === 'mine' || raw.source === 'flame' ? raw.source : 'stock';
+  const minSpeed = clampNum(Number(raw.minSpeed ?? 6), 0.5, 60);
+  const maxSpeed = Math.max(minSpeed, clampNum(Number(raw.maxSpeed ?? 22), 0.5, 60));
+  const mineRules: ArmageddonMineRules | undefined = raw.mineRules
+    ? { ...DEFAULT_ARMAGEDDON_MINE_RULES, ...raw.mineRules }
+    : source === 'mine'
+      ? { ...DEFAULT_ARMAGEDDON_MINE_RULES }
+      : undefined;
+  return {
+    id: raw.id || `slot-${idx + 1}`,
+    source,
+    weaponId: typeof raw.weaponId === 'string' ? raw.weaponId : '',
+    weight: Math.max(0, clampInt(Number(raw.weight ?? 100), 0, 1000)),
+    minSpeed,
+    maxSpeed,
+    windFactor: clampNum(Number(raw.windFactor ?? 0), -2, 2),
+    gravityFactor: clampNum(Number(raw.gravityFactor ?? 1), 0, 3),
+    autoFuse: raw.autoFuse === true,
+    fusePadMs: clampInt(Number(raw.fusePadMs ?? 100), -500, 5000),
+    ...(raw.overrideFuse !== undefined ? { overrideFuse: clampInt(Number(raw.overrideFuse), 0, 60000) } : {}),
+    ...(raw.overridePower !== undefined ? { overridePower: clampInt(Number(raw.overridePower), 0, 200) } : {}),
+    ...(mineRules ? { mineRules } : {}),
+    ...(raw.flameCount !== undefined ? { flameCount: clampInt(Number(raw.flameCount), 1, 24) } : {}),
+    ...(raw.flameDuration !== undefined ? { flameDuration: clampInt(Number(raw.flameDuration), 200, 15000) } : {}),
+    ...(raw.flameDamage !== undefined ? { flameDamage: clampInt(Number(raw.flameDamage), 0, 100) } : {}),
+  };
+}
+
+export function mergeActorFiringConfig(raw?: Partial<ActorFiringConfig> | null): ActorFiringConfig {
+  const s = raw ?? {};
+  const activeOn: ActorAiActiveOn =
+    s.activeOn === 'enemy_turn' || s.activeOn === 'own_turn' || s.activeOn === 'after_retreat'
+      ? s.activeOn
+      : 'always';
+  const slotSelection: ActorFiringSlotSelection = s.slotSelection === 'cycle' ? 'cycle' : 'weighted';
+  const aimMode: ActorFiringAimMode = s.aimMode === 'direct' ? 'direct' : 'ballistic';
+  const arcPref: ActorFiringArcPref = s.arcPref === 'low' || s.arcPref === 'high' ? s.arcPref : 'auto';
+  const aggroOn: ActorAiAggroOn =
+    s.aggroOn === 'moved' || s.aggroOn === 'turn_owner' || s.aggroOn === 'damaged' ? s.aggroOn : 'always';
+  const targetPriority: ActorFiringTargetPriority =
+    s.targetPriority === 'lowest_hp' || s.targetPriority === 'turn_worm' ? s.targetPriority : 'nearest';
+  const moveWhileFiring: ActorFiringMoveBehavior = s.moveWhileFiring === 'continue' ? 'continue' : 'pause';
+  const cleanSnd = (v: number | string | undefined): number | string | undefined => {
+    if (typeof v === 'number') return v > 0 ? Math.round(v) : undefined;
+    if (typeof v === 'string') return v.trim() !== '' ? v.trim() : undefined;
+    return undefined;
+  };
+  const minRange = clampInt(Number(s.minRange ?? DEFAULT_ACTOR_FIRING.minRange), 0, 2000);
+  const maxRange = Math.max(minRange, clampInt(Number(s.maxRange ?? DEFAULT_ACTOR_FIRING.maxRange), 10, 2500));
+  const rawPayloads =
+    Array.isArray(s.payloads) && s.payloads.length > 0
+      ? s.payloads.slice(0, ACTOR_FIRING_MAX_PAYLOADS)
+      : DEFAULT_ACTOR_FIRING.payloads;
+  return {
+    ...DEFAULT_ACTOR_FIRING,
+    ...s,
+    enabled: s.enabled === true,
+    activeOn,
+    slotSelection,
+    payloads: rawPayloads.map((p, i) => mergeActorFiringSlot(p, i)),
+    aimMode,
+    arcPref,
+    checkTerrainArc: s.checkTerrainArc ?? DEFAULT_ACTOR_FIRING.checkTerrainArc,
+    leadFactor: clampNum(Number(s.leadFactor ?? DEFAULT_ACTOR_FIRING.leadFactor), 0, 1),
+    minRange,
+    maxRange,
+    senseEvery: clampInt(Number(s.senseEvery ?? DEFAULT_ACTOR_FIRING.senseEvery), 1, 60),
+    los: s.los ?? DEFAULT_ACTOR_FIRING.los,
+    aggroOn,
+    friendlyFire: s.friendlyFire === true,
+    targetPriority,
+    detectDelayMs: clampInt(Number(s.detectDelayMs ?? DEFAULT_ACTOR_FIRING.detectDelayMs), 0, 10000),
+    windupTicks: clampInt(Number(s.windupTicks ?? DEFAULT_ACTOR_FIRING.windupTicks), 0, 300),
+    burstCount: clampInt(Number(s.burstCount ?? DEFAULT_ACTOR_FIRING.burstCount), 1, 30),
+    burstIntervalMs: clampInt(Number(s.burstIntervalMs ?? DEFAULT_ACTOR_FIRING.burstIntervalMs), 20, 5000),
+    pellets: clampInt(Number(s.pellets ?? DEFAULT_ACTOR_FIRING.pellets), 1, 16),
+    spreadDeg: clampNum(Number(s.spreadDeg ?? DEFAULT_ACTOR_FIRING.spreadDeg), 0, 90),
+    reaimEachShot: s.reaimEachShot ?? DEFAULT_ACTOR_FIRING.reaimEachShot,
+    cooldownTicks: clampInt(Number(s.cooldownTicks ?? DEFAULT_ACTOR_FIRING.cooldownTicks), 0, 3000),
+    ammoPerTurn: clampInt(Number(s.ammoPerTurn ?? DEFAULT_ACTOR_FIRING.ammoPerTurn), 0, 50),
+    maxVolleys: clampInt(Number(s.maxVolleys ?? DEFAULT_ACTOR_FIRING.maxVolleys), 0, 200),
+    dieWhenEmpty: s.dieWhenEmpty === true,
+    moveWhileFiring,
+    requireGrounded: s.requireGrounded === true,
+    muzzleOffsetX: clampNum(Number(s.muzzleOffsetX ?? DEFAULT_ACTOR_FIRING.muzzleOffsetX), -120, 120),
+    muzzleOffsetY: clampNum(Number(s.muzzleOffsetY ?? DEFAULT_ACTOR_FIRING.muzzleOffsetY), -120, 120),
+    chargeSound: cleanSnd(s.chargeSound),
+    fireSound: cleanSnd(s.fireSound),
+    emptySound: cleanSnd(s.emptySound),
+  };
+}
+
+export type ActorFiringPayloadClassification = ArmageddonPayloadClassification | {
+  kind: 'flame';
+  label: string;
+  warnings: string[];
+};
+
+export function classifyActorFiringSlot(
+  slot: ActorFiringPayloadSlot,
+  bundleWeapons: WeaponProject[] = [],
+): ActorFiringPayloadClassification {
+  if (slot.source === 'mine') {
+    return {
+      kind: 'mine',
+      label: 'Thrown Mine',
+      warnings: [],
+    };
+  }
+  if (slot.source === 'flame') {
+    return {
+      kind: 'flame',
+      label: 'Flame Spray',
+      warnings: [],
+    };
+  }
+  if (slot.source === 'stock') {
+    if (!slot.weaponId) {
+      return {
+        kind: 'unsupported',
+        label: 'Missing',
+        warnings: ['Select a stock weapon to fire.'],
+      };
+    }
+    return {
+      kind: 'missile',
+      label: 'Stock Missile',
+      warnings: [],
+    };
+  }
+  const target = bundleWeapons.find((w) => w.id === slot.weaponId);
+  if (!target) {
+    return {
+      kind: 'unsupported',
+      label: 'Missing',
+      warnings: [
+        slot.weaponId
+          ? `Bundle weapon "${slot.weaponId}" was not found in this pack.`
+          : 'Select a weapon from this bundle.',
+      ],
+    };
+  }
+  if (target.actorBase?.enabled) {
+    return {
+      kind: 'unsupported',
+      label: 'Actor',
+      warnings: ['An actor firing slot cannot launch another Actor Base weapon directly.'],
+    };
+  }
+  return classifyArmageddonWeapon(target);
 }
 
 export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): ActorBaseConfig {
@@ -794,10 +1352,13 @@ export function mergeActorBaseConfig(raw?: Partial<ActorBaseConfig> | null): Act
     includeTouchedStub: src.includeTouchedStub ?? DEFAULT_ACTOR_BASE.includeTouchedStub,
     includeContactStub: src.includeContactStub ?? DEFAULT_ACTOR_BASE.includeContactStub,
     sleepIdle: src.sleepIdle ?? DEFAULT_ACTOR_BASE.sleepIdle,
+    stopOnDamage: src.stopOnDamage === true,
     collectsCrates: src.collectsCrates ?? DEFAULT_ACTOR_BASE.collectsCrates,
     ...(src.ai ? { ai: mergeActorAiConfig(src.ai) } : {}),
     ...(src.art ? { art: mergeActorArtConfig(src.art) } : {}),
     ...(src.sounds ? { sounds: mergeActorSoundsConfig(src.sounds) } : {}),
+    ...(src.head ? { head: mergeActorHeadConfig(src.head) } : {}),
+    ...(src.firing ? { firing: mergeActorFiringConfig(src.firing) } : {}),
     map: mergeActorMapConfig(src.map),
   };
 }

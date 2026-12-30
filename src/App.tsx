@@ -39,6 +39,15 @@ import {
 } from './utils/pack';
 import { checkLua } from './utils/luaCheck';
 import { rebaseToDonor } from './utils/donorRebase';
+import {
+  canRedo,
+  canUndo,
+  commitHistory,
+  createHistory,
+  redoHistory,
+  undoHistory,
+  type CommitOptions,
+} from './utils/history';
 import { DEFAULT_EXPLOSION_EFFECT } from './data/explosionPresets';
 import { DEFAULT_AIM_CLIP } from './data/aimClip';
 import { DEFAULT_MELEE } from './data/melee';
@@ -96,6 +105,8 @@ import {
 import { StageThemeModal } from './components/workbench/StageThemeModal';
 import { WorkbenchHelpModal } from './components/workbench/WorkbenchHelpModal';
 import { WorkbenchRolePreviewStrip } from './components/workbench/WorkbenchRolePreviewStrip';
+import { CarriedLuaNoticeModal } from './components/workbench/CarriedLuaNoticeModal';
+import { extractCarriedPreview } from './utils/carriedPreview';
 import { t as __t, useLocale, count , Rich } from './i18n';
 
 type ActiveModal =
@@ -224,21 +235,43 @@ const INITIAL_PROJECT: WeaponProject = {
 export default function App() {
   useLocale();
 
-  const [pack, setPack] = useState<PackProject>(() => ({
-    id: INITIAL_PROJECT.id,
-    name: INITIAL_PROJECT.name,
-    author: INITIAL_PROJECT.author,
-    version: INITIAL_PROJECT.version,
-    weapons: [INITIAL_PROJECT],
-  }));
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [history, setHistory] = useState(() =>
+    createHistory<{ pack: PackProject; activeIndex: number }>({
+      pack: {
+        id: INITIAL_PROJECT.id,
+        name: INITIAL_PROJECT.name,
+        author: INITIAL_PROJECT.author,
+        version: INITIAL_PROJECT.version,
+        weapons: [INITIAL_PROJECT],
+      },
+      activeIndex: 0,
+    }),
+  );
+  const pack = history.present.pack;
+  const activeIndex = Math.min(history.present.activeIndex, Math.max(0, pack.weapons.length - 1));
   const project = pack.weapons[activeIndex] ?? pack.weapons[0];
   const weaponMode = useMemo(() => resolveWeaponMode(project), [project]);
+  const [codeJumpTarget, setCodeJumpTarget] = useState<{ sectionId: string; nonce: number } | null>(null);
 
+  const historyRef = useRef(history);
+  historyRef.current = history;
   const packRef = useRef(pack);
   packRef.current = pack;
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
+
+  const commitPackState = useCallback(
+    (
+      updater: (prev: { pack: PackProject; activeIndex: number }) => {
+        pack: PackProject;
+        activeIndex: number;
+      },
+      opts?: CommitOptions,
+    ) => {
+      setHistory((h) => commitHistory(h, updater(h.present), opts));
+    },
+    [],
+  );
 
   // Explicit modal state machine + PXL library state
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
@@ -504,6 +537,11 @@ export default function App() {
   const [mobileSearchSignal, setMobileSearchSignal] = useState(0);
 
   const panels = useMemo(() => buildWorkbenchPanels(project), [project]);
+  const carriedPreview = useMemo(() => extractCarriedPreview(project), [project]);
+  const [carriedNoticeOpen, setCarriedNoticeOpen] = useState(false);
+  useEffect(() => {
+    if (!carriedPreview) setCarriedNoticeOpen(false);
+  }, [carriedPreview]);
   const panelsRef = useRef(panels);
   panelsRef.current = panels;
   const openWindowIds = useMemo(() => windows.map((w) => w.id), [windows]);
@@ -730,6 +768,32 @@ export default function App() {
   const luaErrorCount = luaCounts.errors;
   const luaWarningCount = luaCounts.warnings;
 
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3500);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (!canUndo(historyRef.current)) return;
+    setHistory((h) => undoHistory(h));
+    showToast(__t('Undone'));
+  }, [showToast]);
+
+  const handleRedo = useCallback(() => {
+    if (!canRedo(historyRef.current)) return;
+    setHistory((h) => redoHistory(h));
+    showToast(__t('Redone'));
+  }, [showToast]);
+
+  const jumpToLuaSection = useCallback(
+    (sectionId: string) => {
+      setCodeJumpTarget((prev) => ({ sectionId, nonce: (prev?.nonce ?? 0) + 1 }));
+      openOrFocusWindow('code', { subTab: 'files' });
+    },
+    [openOrFocusWindow],
+  );
+
   // Stable global keyboard shortcuts (reads latest modal/windows/panels from refs)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -742,19 +806,33 @@ export default function App() {
         }
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
+      const isTextInput =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!target?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          if (activeModalRef.current === null && !isTextInput) {
+            e.preventDefault();
+            handleUndo();
+          }
+          return;
+        }
+        if (k === 'y' || (k === 'z' && e.shiftKey)) {
+          if (activeModalRef.current === null && !isTextInput) {
+            e.preventDefault();
+            handleRedo();
+          }
+          return;
+        }
+        return;
+      }
+      if (e.altKey) return;
       const interactiveRole = target?.closest(
         'button, a, summary, input, textarea, select, [contenteditable="true"], [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"]',
       );
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        target?.isContentEditable ||
-        (e.key === ' ' && interactiveRole)
-      ) {
+      if (isTextInput || (e.key === ' ' && interactiveRole)) {
         return;
       }
       if (e.defaultPrevented) return;
@@ -784,13 +862,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [triggerFire, closeWindow, toggleWindow]);
-
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3500);
-  }, []);
+  }, [triggerFire, closeWindow, toggleWindow, handleUndo, handleRedo]);
 
   const updateProject = useCallback((patch: Partial<WeaponProject>) => {
     if (patch.burst !== undefined && patch.burst !== 'clusters') {
@@ -804,77 +876,107 @@ export default function App() {
         return cur;
       });
     }
-    setPack((prev) => {
-      const idx = activeIndexRef.current;
-      const current = prev.weapons[idx] ?? prev.weapons[0];
-      const donor =
-        patch.based_on !== undefined && patch.based_on !== current.based_on
-          ? patch.based_on
-          : undefined;
-      const leavingMelee =
-        (current.fireType === 'melee' || !!current.melee?.enabled) &&
-        patch.fireType !== undefined &&
-        patch.fireType !== 'melee';
-      const next: WeaponProject = {
-        ...current,
-        ...patch,
-        ...(leavingMelee && !patch.melee?.enabled
-          ? { melee: { ...(current.melee ?? DEFAULT_MELEE), ...(patch.melee ?? {}), enabled: false } }
-          : {}),
-        ...(leavingMelee && !patch.aimClip?.enabled
-          ? {
-              aimClip: {
-                ...(current.aimClip ?? DEFAULT_AIM_CLIP),
-                ...(patch.aimClip ?? {}),
-                enabled: false,
-              },
-            }
-          : {}),
-      };
-      const rebased = donor && !next.useWepFile ? rebaseToDonor(next, donor) : next;
-      return withWeapon(prev, idx, rebased);
-    });
-  }, []);
+    const isMajorChange =
+      patch.fireType !== undefined ||
+      patch.based_on !== undefined ||
+      patch.useWepFile !== undefined;
+    commitPackState(
+      (prevState) => {
+        const prev = prevState.pack;
+        const idx = Math.min(prevState.activeIndex, Math.max(0, prev.weapons.length - 1));
+        const current = prev.weapons[idx] ?? prev.weapons[0];
+        const donor =
+          patch.based_on !== undefined && patch.based_on !== current.based_on
+            ? patch.based_on
+            : undefined;
+        const leavingMelee =
+          (current.fireType === 'melee' || !!current.melee?.enabled) &&
+          patch.fireType !== undefined &&
+          patch.fireType !== 'melee';
+        const next: WeaponProject = {
+          ...current,
+          ...patch,
+          ...(leavingMelee && !patch.melee?.enabled
+            ? { melee: { ...(current.melee ?? DEFAULT_MELEE), ...(patch.melee ?? {}), enabled: false } }
+            : {}),
+          ...(leavingMelee && !patch.aimClip?.enabled
+            ? {
+                aimClip: {
+                  ...(current.aimClip ?? DEFAULT_AIM_CLIP),
+                  ...(patch.aimClip ?? {}),
+                  enabled: false,
+                },
+              }
+            : {}),
+        };
+        const rebased = donor && !next.useWepFile ? rebaseToDonor(next, donor) : next;
+        return { pack: withWeapon(prev, idx, rebased), activeIndex: idx };
+      },
+      isMajorChange ? undefined : { coalesceKey: 'weapon-edit' },
+    );
+  }, [commitPackState]);
 
-  const updatePack = useCallback((patch: Partial<PackProject>) => {
-    setPack((prev) => syncPackToSoleWeapon({ ...prev, ...patch }));
-  }, []);
+  const updatePack = useCallback(
+    (patch: Partial<PackProject>) => {
+      commitPackState(
+        (prevState) => ({
+          pack: syncPackToSoleWeapon({ ...prevState.pack, ...patch }),
+          activeIndex: prevState.activeIndex,
+        }),
+        { coalesceKey: 'pack-edit' },
+      );
+    },
+    [commitPackState],
+  );
 
   const selectWeapon = useCallback((index: number) => {
     const next = Math.max(0, Math.min(packRef.current.weapons.length - 1, index));
-    setActiveIndex(next);
+    setHistory((h) => ({ ...h, present: { ...h.present, activeIndex: next } }));
     setPreviewFlightRole('auto');
   }, []);
 
   const addBlankWeapon = useCallback(() => {
-    const result = addWeaponToPack(packRef.current, {
-      ...INITIAL_PROJECT,
-      id: '',
-      name: 'New Weapon',
-      customIconFile: undefined,
-      customIconPreview: undefined,
+    commitPackState((prevState) => {
+      const result = addWeaponToPack(prevState.pack, {
+        ...INITIAL_PROJECT,
+        id: '',
+        name: 'New Weapon',
+        customIconFile: undefined,
+        customIconPreview: undefined,
+      });
+      return { pack: result.pack, activeIndex: result.index };
     });
-    setPack(result.pack);
-    setActiveIndex(result.index);
-  }, []);
+  }, [commitPackState]);
 
-  const duplicateWeapon = useCallback((index: number) => {
-    const result = duplicateWeaponInPack(packRef.current, index);
-    setPack(result.pack);
-    setActiveIndex(result.index);
-  }, []);
+  const duplicateWeapon = useCallback(
+    (index: number) => {
+      commitPackState((prevState) => {
+        const result = duplicateWeaponInPack(prevState.pack, index);
+        return { pack: result.pack, activeIndex: result.index };
+      });
+    },
+    [commitPackState],
+  );
 
-  const removeWeapon = useCallback((index: number) => {
-    const result = removeWeaponFromPack(packRef.current, index);
-    setPack(result.pack);
-    setActiveIndex(result.index);
-  }, []);
+  const removeWeapon = useCallback(
+    (index: number) => {
+      commitPackState((prevState) => {
+        const result = removeWeaponFromPack(prevState.pack, index);
+        return { pack: result.pack, activeIndex: result.index };
+      });
+    },
+    [commitPackState],
+  );
 
-  const moveWeapon = useCallback((index: number, delta: -1 | 1) => {
-    const result = moveWeaponInPack(packRef.current, index, delta);
-    setPack(result.pack);
-    setActiveIndex(result.index);
-  }, []);
+  const moveWeapon = useCallback(
+    (index: number, delta: -1 | 1) => {
+      commitPackState((prevState) => {
+        const result = moveWeaponInPack(prevState.pack, index, delta);
+        return { pack: result.pack, activeIndex: result.index };
+      });
+    },
+    [commitPackState],
+  );
 
   const openAppendModBrowser = useCallback(() => {
     setActiveModal({ kind: 'modBrowser', mode: 'append' });
@@ -958,21 +1060,26 @@ export default function App() {
       const importedIcon = replace && mode === 'replace' ? parsed.modIcon : undefined;
       if (replace && mode === 'append') {
         const incoming = buildImportedWeapon(INITIAL_PROJECT, parsed);
-        const result = addWeaponToPack(packRef.current, incoming);
-        setPack(result.pack);
-        setActiveIndex(result.index);
+        commitPackState((prevState) => {
+          const result = addWeaponToPack(prevState.pack, incoming);
+          return { pack: result.pack, activeIndex: result.index };
+        });
         showToast(__t('Added {name} to the bundle.', { name: parsed.name || __t('weapon') }));
         return;
       }
-      setPack((prevPack) => {
-        const idx = activeIndexRef.current;
+      commitPackState((prevState) => {
+        const prevPack = prevState.pack;
+        const idx = Math.min(prevState.activeIndex, Math.max(0, prevPack.weapons.length - 1));
         const open = prevPack.weapons[idx] ?? prevPack.weapons[0];
         const prev = replace ? INITIAL_PROJECT : open;
         const merged = buildImportedWeapon(prev, parsed);
         const next = withWeapon(prevPack, idx, merged);
-        return importedIcon
-          ? { ...next, iconFile: importedIcon.file, iconPreview: importedIcon.preview }
-          : next;
+        return {
+          pack: importedIcon
+            ? { ...next, iconFile: importedIcon.file, iconPreview: importedIcon.preview }
+            : next,
+          activeIndex: idx,
+        };
       });
       showToast(
         parsed.useWepFile && parsed.wepFile
@@ -982,13 +1089,12 @@ export default function App() {
           : __t('Imported {name} record into project.', { name: parsed.name || __t('weapon') }),
       );
     },
-    [showToast],
+    [commitPackState, showToast],
   );
 
   const handleImportPack = useCallback(
     (imported: PackProject, warnings: string[] = []) => {
-      setPack(imported);
-      setActiveIndex(0);
+      commitPackState(() => ({ pack: imported, activeIndex: 0 }));
       setImportWarnings(warnings);
       showToast(
         warnings.length > 0
@@ -1003,7 +1109,7 @@ export default function App() {
             }),
       );
     },
-    [showToast],
+    [commitPackState, showToast],
   );
 
   const addPxlFiles = useCallback(
@@ -1075,9 +1181,10 @@ export default function App() {
       summary: string[],
     ) => {
       const incoming = buildImportedWeapon(INITIAL_PROJECT, imported);
-      const result = addWeaponToPack(packRef.current, incoming);
-      setPack(result.pack);
-      setActiveIndex(result.index);
+      commitPackState((prevState) => {
+        const result = addWeaponToPack(prevState.pack, incoming);
+        return { pack: result.pack, activeIndex: result.index };
+      });
       setActivePxlScope(scope);
       const notes = summary.filter((s) => /^(icon|hold|firing|flight|sounds)/.test(s));
       showToast(
@@ -1089,7 +1196,7 @@ export default function App() {
           : __t('Added {name} to the bundle.', { name: imported.name || __t('weapon') }),
       );
     },
-    [showToast],
+    [commitPackState, showToast],
   );
 
   const handleAddAllPxlWeapons = useCallback(
@@ -1101,16 +1208,17 @@ export default function App() {
       libName: string,
       skipped: string[] = [],
     ) => {
-      let nextPack = packRef.current;
-      let firstAddedIndex = activeIndexRef.current;
-      items.forEach((item, idx) => {
-        const incoming = buildImportedWeapon(INITIAL_PROJECT, item.project);
-        const res = addWeaponToPack(nextPack, incoming);
-        nextPack = res.pack;
-        if (idx === 0) firstAddedIndex = res.index;
+      commitPackState((prevState) => {
+        let nextPack = prevState.pack;
+        let firstAddedIndex = prevState.activeIndex;
+        items.forEach((item, idx) => {
+          const incoming = buildImportedWeapon(INITIAL_PROJECT, item.project);
+          const res = addWeaponToPack(nextPack, incoming);
+          nextPack = res.pack;
+          if (idx === 0) firstAddedIndex = res.index;
+        });
+        return { pack: nextPack, activeIndex: firstAddedIndex };
       });
-      setPack(nextPack);
-      setActiveIndex(firstAddedIndex);
       setActivePxlScope(items[0]?.scope);
       const skipNote =
         skipped.length > 0
@@ -1284,6 +1392,10 @@ export default function App() {
           onOpenHelp={() => setActiveModal({ kind: 'help' })}
           editorMode={editorMode}
           onChangeEditorMode={setEditorMode}
+          canUndo={canUndo(history)}
+          canRedo={canRedo(history)}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
         />
 
         {importWarnings.length > 0 && (
@@ -1359,6 +1471,8 @@ export default function App() {
               onToggleGuides={handleToggleGuides}
               showWall={showWall}
               onToggleWall={handleToggleWall}
+              carriedPreview={carriedPreview}
+              onOpenCarriedNotice={() => setCarriedNoticeOpen(true)}
             />
           );
 
@@ -1367,6 +1481,8 @@ export default function App() {
               project={project}
               previewRole={previewFlightRole}
               onSelectRole={handleSelectRoleAndFire}
+              carriedPreview={carriedPreview}
+              onOpenCarriedNotice={() => setCarriedNoticeOpen(true)}
             />
           );
 
@@ -1498,6 +1614,7 @@ export default function App() {
                       onOpenWindow={openOrFocusWindow}
                       onFocusStage={selectCameraPreset}
                       onTriggerExplosion={triggerExplosion}
+                      codeJumpTarget={codeJumpTarget}
                     />
                   </div>
                 ) : mobileTab === 'tools' ? (
@@ -1655,6 +1772,7 @@ export default function App() {
                     onOpenWindow={openOrFocusWindow}
                     onFocusStage={selectCameraPreset}
                     onTriggerExplosion={triggerExplosion}
+                    codeJumpTarget={codeJumpTarget}
                   />
                   {renderHud(false)}
                 </main>
@@ -1742,6 +1860,7 @@ export default function App() {
                           onOpenWindow={openOrFocusWindow}
                           onFocusStage={selectCameraPreset}
                           onTriggerExplosion={triggerExplosion}
+                          codeJumpTarget={codeJumpTarget}
                         />
                       ) : (
                         <div
@@ -1807,6 +1926,7 @@ export default function App() {
                       onMoveWeapon={moveWeapon}
                       onCopyId={copyId}
                       onOpenWindow={openOrFocusWindow}
+                      onJumpToLua={jumpToLuaSection}
                       width={rightSidebarWidth}
                     />
                   </div>
@@ -1927,6 +2047,16 @@ export default function App() {
           isOpen={activeModal?.kind === 'wep'}
           onClose={() => setActiveModal(null)}
           onApply={(parsed) => handleApplyWepImport(parsed, 'replace')}
+        />
+
+        <CarriedLuaNoticeModal
+          open={carriedNoticeOpen && !!carriedPreview}
+          info={carriedPreview}
+          onClose={() => setCarriedNoticeOpen(false)}
+          onOpenCarriedLua={() => {
+            setCarriedNoticeOpen(false);
+            openOrFocusWindow('code', { subTab: 'carried' });
+          }}
         />
 
         <TooltipTap />

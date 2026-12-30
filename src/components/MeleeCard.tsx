@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Plus, Swords, Target, Trash2, Undo2, Volume2 } from 'lucide-react';
 import type { CustomSoundAsset, MeleeHit, MeleeHitTargets, MeleeSound, WeaponProject } from '../types/weapon';
+import { DEFAULT_AIM_CLIP } from '../data/aimClip';
 import { DEFAULT_MELEE, meleeHitTargets, meleeStrikes, meleeTotalDamage } from '../data/melee';
 import { SOUND_PRIORITIES } from '../data/soundPresets';
 import { KeyTickInput } from './KeyTickInput';
@@ -240,9 +241,9 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
   const patchStrike = (index: number, patch: Partial<MeleeHit>) =>
     setStrikes(strikes.map((hit, i) => (i === index ? { ...hit, ...patch } : hit)));
   const pastEnd = strikes.filter((hit) => hit.frame > clipTicks).length;
-  // The swing the hit rides: enabling the strike turns the Space clip on, so the
-  // panel never shows a hit frame with nothing to land on.
-  const swingOn = !!clip?.enabled || melee.enabled;
+  // The swing the hit rides: enabling the strike turns the Space clip on, so this
+  // reads the real checkbox state rather than masking it when manually turned off.
+  const swingOn = !!clip?.enabled;
   const hitscan = melee.enabled && !!project.hold?.enabled && swingOn;
 
   const update = (patch: Partial<typeof melee>) => onChange({ melee: { ...melee, ...patch } });
@@ -275,9 +276,7 @@ export const MeleeCard: React.FC<MeleeCardProps> = ({ project, onChange }) => {
               // `project` and the second would undo the first.
               const patch: Partial<WeaponProject> = { melee: { ...melee, enabled } };
               if (enabled) {
-                if (project.aimClip && !project.aimClip.enabled) {
-                  patch.aimClip = { ...project.aimClip, enabled: true };
-                }
+                patch.aimClip = { ...(project.aimClip ?? DEFAULT_AIM_CLIP), enabled: true };
                 if (project.hold && !project.hold.enabled) {
                   patch.hold = { ...project.hold, enabled: true };
                 }

@@ -1,20 +1,37 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Code2,
   Copy,
   FolderPlus,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { PackProject, WeaponProject } from '../../types/weapon';
 import { sanitizeModFolder } from '../../utils/luaGenerator';
 import { renamespaceWeapons } from '../../utils/pack';
 import { slugId } from '../../utils/weaponId';
+import { getActiveWeaponModules, lintWeaponConfig } from '../../utils/weaponPipeline';
 import { weaponKindLabel } from '../PackRail';
 import { BundleIconThumb } from './BundleIconThumb';
 import { WeaponIconThumb } from './WeaponIconThumb';
-import { CONTACT_AURA_UI_ENABLED } from '../../data/contactAura';
+import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
+import { supportsCollisionEffect } from '../../data/collisionEffects';
+import { supportsDigLand } from '../../data/digLand';
+import { supportsEmitter } from '../../data/emitter';
+import { supportsFireSequence } from '../../data/fireSequence';
+import { supportsOwnerRide } from '../../data/ownerRide';
+import { supportsTerrainStamp } from '../../data/terrainStamp';
+import {
+  supportsExplosionEffect,
+  supportsExplosionSound,
+  supportsIntervalSound,
+  supportsLaunchSound,
+  supportsRibbonTrail,
+} from '../EffectsCards';
 import type { WorkbenchWindowId } from './workbenchPanels';
 import { t as __t, useLocale } from '../../i18n';
 
@@ -38,6 +55,7 @@ interface WorkbenchRightSidebarProps {
     id: WorkbenchWindowId,
     opts?: { subTab?: string; focusCamera?: boolean },
   ) => void;
+  onJumpToLua?: (sectionId: string) => void;
   width?: number;
 }
 
@@ -61,6 +79,7 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React
   onMoveWeapon,
   onCopyId,
   onOpenWindow,
+  onJumpToLua,
   width,
 }) => {
   useLocale();
@@ -90,14 +109,28 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React
 
   const folder = sanitizeModFolder(pack.id);
   const fxCount = [
-    project.ribbonTrail?.enabled,
-    project.explosionEffect?.enabled,
-    project.emitter?.enabled,
-    project.terrainStamp?.enabled,
-    CONTACT_AURA_UI_ENABLED && project.contactAura?.enabled,
+    supportsRibbonTrail(project) && project.ribbonTrail?.enabled,
+    supportsExplosionEffect(project) && project.explosionEffect?.enabled,
+    supportsCollisionEffect(project) && project.collisionEffect?.enabled,
+    supportsEmitter(project) && project.emitter?.enabled,
+    (supportsLaunchSound(project) ||
+      supportsExplosionSound(project) ||
+      supportsIntervalSound(project)) &&
+      (project.customSounds?.launchEnabled ||
+        project.customSounds?.explosionEnabled ||
+        project.customSounds?.intervalEnabled),
+    supportsTerrainStamp(project) && project.terrainStamp?.enabled,
+    supportsDigLand(project) && project.digLand?.enabled,
+    CONTACT_AURA_UI_ENABLED &&
+      supportsContactAura(project) &&
+      project.contactAura?.enabled,
+    supportsOwnerRide(project) && project.ownerRide?.enabled,
+    supportsFireSequence(project) && project.fireSequence?.enabled,
     project.muzzleFlash?.enabled,
     project.missileSprite?.trail?.enabled,
   ].filter(Boolean).length;
+  const activeModules = useMemo(() => getActiveWeaponModules(project), [project]);
+  const configWarnings = useMemo(() => lintWeaponConfig(project), [project]);
 
   return (
     <aside
@@ -416,6 +449,102 @@ export const WorkbenchRightSidebar: React.FC<WorkbenchRightSidebarProps> = React
             </button>
           </div>
         </section>
+
+        {/* 4. ACTIVE MODULES / EXPORT PIPELINE */}
+        <section className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              {__t('Active Modules')} ({activeModules.length})
+            </span>
+          </div>
+          {activeModules.length === 0 ? (
+            <p className="text-[10px] text-stone-400 dark:text-stone-500">
+              {__t('Base record only (no Lua modules enabled).')}
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1">
+              {activeModules.map((m) => (
+                <div
+                  key={m.id}
+                  title={
+                    m.hiddenByMode
+                      ? __t('Enabled but hidden in the current weapon mode (possible carryover).')
+                      : __t('Open {label} settings', { label: m.label })
+                  }
+                  className={`inline-flex items-center overflow-hidden rounded-md border text-[10px] font-medium ${
+                    m.hiddenByMode
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200'
+                      : 'border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-950/60 dark:text-stone-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenWindow(m.windowId, { subTab: m.subTab, focusCamera: true })}
+                    className="cursor-pointer px-1.5 py-0.5 hover:bg-forge-500/10"
+                  >
+                    {__t(m.label)}
+                  </button>
+                  {m.luaSectionId && onJumpToLua && (
+                    <button
+                      type="button"
+                      onClick={() => onJumpToLua(m.luaSectionId!)}
+                      title={__t('Jump to Lua block')}
+                      aria-label={__t('Jump to {label} in Lua', { label: m.label })}
+                      className="cursor-pointer border-l border-current/15 px-1 py-0.5 hover:bg-forge-500/15"
+                    >
+                      <Code2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onUpdateWeapon(m.disablePatch)}
+                    title={__t('Disable {label}', { label: m.label })}
+                    aria-label={__t('Disable {label}', { label: m.label })}
+                    className="cursor-pointer border-l border-current/15 px-1 py-0.5 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                  >
+                    <X className="h-2.5 w-2.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 5. CONFIG WARNINGS */}
+        {configWarnings.length > 0 && (
+          <section className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
+            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              {__t('Config Warnings')} ({configWarnings.length})
+            </span>
+            <div className="space-y-1.5">
+              {configWarnings.map((w) => (
+                <div
+                  key={w.id}
+                  className="rounded-lg border border-amber-200 bg-amber-50/80 p-2 text-[10px] leading-snug text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenWindow(w.windowId, { subTab: w.subTab, focusCamera: true })}
+                    className="block w-full cursor-pointer text-left font-semibold hover:underline"
+                  >
+                    {__t(w.title)}
+                  </button>
+                  <p className="mt-0.5 text-amber-800/85 dark:text-amber-300/85">{__t(w.detail)}</p>
+                  {w.fixPatch && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateWeapon(w.fixPatch!)}
+                      className="mt-1 inline-flex cursor-pointer items-center rounded border border-amber-400/70 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-600/60 dark:bg-stone-900 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                    >
+                      {__t(w.fixLabel ?? 'Fix')}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </aside>
   );

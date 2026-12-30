@@ -278,10 +278,46 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
       cutCrater(b.x, b.y, blastRadius);
 
       // 2. Spawn visual burst
-      spawnExplosionParticles(b.x, b.y, b.isClustlet ? 14 : 32, project.burst === 'fire');
+      const luaFireOn = project.burst === 'clusters' && !!project.fireConfig?.enabled;
+      const luaFireTarget = project.fireConfig?.target ?? 'main';
+      const spawnsFireHere =
+        (!b.isClustlet && project.burst === 'fire') ||
+        (luaFireOn && (b.isClustlet ? luaFireTarget !== 'main' : luaFireTarget !== 'bit'));
+      spawnExplosionParticles(b.x, b.y, b.isClustlet ? 14 : 32, spawnsFireHere);
+
+      const spawnSpreadingFlamesAt = (fx: number, fy: number) => {
+        const fireCfg = project.fireConfig || {
+          burn_time_ms: 1500,
+          spread_delay_ms: 30,
+          spread_generations: 10,
+          decay_mode: 'instant',
+        };
+        const count = Math.max(1, Math.min(30, fireCfg.spread_generations || 10));
+        const newFlames: SimulatedFlame[] = [];
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI * (0.15 + Math.random() * 0.7);
+          const spd = Math.random() * 4 + 1.5;
+          newFlames.push({
+            id: Math.random(),
+            x: fx,
+            y: fy - 2,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            burnRemainingMs: fireCfg.burn_time_ms || 1500,
+            settled: false,
+            color: ['#f97316', '#ef4444', '#fbbf24'][Math.floor(Math.random() * 3)],
+            size: Math.random() * 3 + 2,
+            generation: 0,
+          });
+        }
+        setFlames((prev) => [...prev, ...newFlames]);
+      };
 
       // 3. Payload Burst: Clustlets
       if (!b.isClustlet && (project.burst === 'clusters' || bodyConfig.cluster)) {
+        if (luaFireOn && luaFireTarget !== 'bit') {
+          spawnSpreadingFlamesAt(b.x, b.y);
+        }
         const count = Math.max(1, clustletConfig.count || 5);
         const spreadRad = ((clustletConfig.spread || 45) * Math.PI) / 180;
         // Base launch power relative to 24 px/tick
@@ -315,33 +351,9 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
         }
         setProjectiles((prev) => [...prev.filter((p) => p.id !== b.id), ...newClustlets]);
       }
-      // 4. Payload Burst: Spreading Fire
-      else if (!b.isClustlet && project.burst === 'fire') {
-        const fireCfg = project.fireConfig || {
-          burn_time_ms: 1500,
-          spread_delay_ms: 30,
-          spread_generations: 10,
-          decay_mode: 'instant',
-        };
-        const count = 10;
-        const newFlames: SimulatedFlame[] = [];
-        for (let i = 0; i < count; i++) {
-          const angle = -Math.PI * (0.15 + Math.random() * 0.7);
-          const spd = Math.random() * 4 + 1.5;
-          newFlames.push({
-            id: Math.random(),
-            x: b.x,
-            y: b.y - 2,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            burnRemainingMs: fireCfg.burn_time_ms || 1500,
-            settled: false,
-            color: ['#f97316', '#ef4444', '#fbbf24'][Math.floor(Math.random() * 3)],
-            size: Math.random() * 3 + 2,
-            generation: 0,
-          });
-        }
-        setFlames((prev) => [...prev, ...newFlames]);
+      // 4. Payload Burst: Spreading Fire (native or Lua on cluster bits)
+      else if (spawnsFireHere) {
+        spawnSpreadingFlamesAt(b.x, b.y);
         setProjectiles((prev) => prev.filter((p) => p.id !== b.id));
       } else {
         // Simple end
@@ -1114,9 +1126,9 @@ export const ProjectileSimulation: React.FC<ProjectileSimulationProps> = ({ proj
                   <Rich text="Clustlets: <b>{bits} bits</b> @ {spread}° spread fan, {damage} dmg each" vars={{ bits: clustletConfig.count || 5, spread: clustletConfig.spread || 45, damage: clustletConfig.damage || 30 }} />
                 </div>
               )}
-              {project.burst === 'fire' && (
+              {(project.burst === 'fire' || (project.burst === 'clusters' && !!project.fireConfig?.enabled)) && (
                 <div className="col-span-2 text-orange-500">
-                  <Rich text="Fire: <b>{burn}ms burn</b>, {generations} generations" vars={{ burn: project.fireConfig.burn_time_ms || 1500, generations: project.fireConfig.spread_generations || 10 }} />
+                  <Rich text="Fire: <b>{burn}ms burn</b>, {generations} {unit}" vars={{ burn: project.fireConfig.burn_time_ms || 1500, generations: project.fireConfig.spread_generations || 10, unit: project.burst === 'clusters' ? 'flames (Lua)' : 'generations' }} />
                 </div>
               )}
             </div>

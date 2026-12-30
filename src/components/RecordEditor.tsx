@@ -1944,44 +1944,109 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       )}
 
       {/* PANEL 3: Explodes Into */}
-      {normalizedTab === 'burst' && (
+      {normalizedTab === 'burst' && (() => {
+        const hasClusters = project.burst === 'clusters';
+        const hasFire = project.burst === 'fire' || (hasClusters && !!project.fireConfig?.enabled);
+        const isPlain = !hasClusters && !hasFire;
+        const luaFireTarget: 'main' | 'bit' | 'all' =
+          project.fireConfig?.target === 'bit' || project.fireConfig?.target === 'all'
+            ? project.fireConfig.target
+            : 'main';
+        const isNativeAirstrike =
+          project.fireType === 'cursor' && !project.teleport && !project.airstrike?.enabled;
+        return (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
             title={__t("Explodes Into")}
-            code="missile.burst"
-            desc={__t("What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire.")}
+            code={hasClusters && hasFire ? 'clusters + wa.fire.spawn' : 'missile.burst'}
+            desc={__t("What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire (combines with Cluster Bits via Lua wa.fire.spawn).")}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
-            {(
-              [
-                { id: 'nothing', label: 'Plain Blast', icon: CircleDot, desc: 'Single explosion with no extra submunitions.' },
-                { id: 'clusters', label: 'Cluster Bits', icon: Sparkles, desc: 'Splits into multiple smaller projectiles on detonation.' },
-                { id: 'fire', label: 'Spreading Fire', icon: Flame, desc: 'Drops napalm flames that ignite and spread across terrain.' },
-              ] as const
-            ).map((b) => {
-              const Icon = b.icon;
-              const isSelected = (project.burst || 'nothing') === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => onChange({ burst: b.id })}
-                  title={buildTooltip(b.desc, `"${b.id}"`)}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
-                      : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-forge-500' : ''}`} aria-hidden="true" />
-                  <span>{__t(b.label)}</span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-pressed={isPlain}
+              onClick={() =>
+                onChange({
+                  burst: 'nothing',
+                  fireConfig: { ...project.fireConfig, enabled: false },
+                })
+              }
+              title={buildTooltip('Single explosion with no extra submunitions.', '"nothing"')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isPlain
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <CircleDot className={`h-3.5 w-3.5 ${isPlain ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Plain Blast')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={hasClusters}
+              onClick={() => {
+                if (hasClusters) {
+                  onChange(
+                    hasFire
+                      ? { burst: 'fire', fireConfig: { ...project.fireConfig, enabled: false } }
+                      : { burst: 'nothing' },
+                  );
+                } else if (project.burst === 'fire') {
+                  onChange({
+                    burst: 'clusters',
+                    fireConfig: { ...project.fireConfig, enabled: true },
+                  });
+                } else {
+                  onChange({ burst: 'clusters' });
+                }
+              }}
+              title={buildTooltip('Splits into multiple smaller projectiles on detonation.', '"clusters"')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hasClusters
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${hasClusters ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Cluster Bits')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={hasFire}
+              onClick={() => {
+                if (project.burst === 'fire') {
+                  onChange({
+                    burst: 'nothing',
+                    fireConfig: { ...project.fireConfig, enabled: false },
+                  });
+                } else if (hasClusters) {
+                  onChange({
+                    fireConfig: { ...project.fireConfig, enabled: !project.fireConfig?.enabled },
+                  });
+                } else {
+                  onChange({
+                    burst: 'fire',
+                    fireConfig: { ...project.fireConfig, enabled: false },
+                  });
+                }
+              }}
+              title={buildTooltip(
+                'Drops napalm flames that ignite and spread across terrain (uses native missile.fire without clustlets, or Lua wa.fire.spawn alongside Cluster Bits).',
+                hasClusters ? 'wa.fire.spawn' : '"fire"',
+              )}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hasFire
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <Flame className={`h-3.5 w-3.5 ${hasFire ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Spreading Fire')}</span>
+            </button>
           </div>
 
-          {(!project.burst || project.burst === 'nothing') && (
+          {isPlain && (
             <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
 {__t("Detonates in a single explosion without spawning extra cluster projectiles or fire.")}
             </p>
@@ -2659,29 +2724,76 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             </div>
           )}
 
-          {project.burst === 'fire' && (
+          {hasFire && (
             <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-              <SubSectionTitle title={__t("Spreading Fire Settings")} code="missile.fire" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div>
-                  <TooltipLabel
-                    label={__t("Spread Delay")}
-                    code="missile.fire.spread_delay_ms"
-                    desc={__t("Milliseconds before a flame spawns the next spreading generation.")}
-                  />
-                  <UnitNumberInput
-                    value={project.fireConfig.spread_delay_ms}
-                    onChange={(e) =>
-                      onChange({ fireConfig: { ...project.fireConfig, spread_delay_ms: Number(e.target.value) } })
-                    }
-                    unit="ms"
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SubSectionTitle
+                  title={__t("Spreading Fire Settings")}
+                  code={hasClusters ? 'wa.fire.spawn (Lua)' : 'missile.fire (Native)'}
+                />
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                    hasClusters
+                      ? 'border-amber-400/70 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300'
+                      : 'border-sky-300/80 bg-sky-50 text-sky-800 dark:border-sky-500/40 dark:bg-sky-950/40 dark:text-sky-300'
+                  }`}
+                >
+                  {hasClusters ? __t('Lua path') : __t('Native path')}
+                </span>
+              </div>
+
+              {hasClusters && isNativeAirstrike && (
+                <div className="rounded-lg border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200">
+                  {__t('Native air strikes cannot run Lua on_explode. Enable Airstrike Takeover, or turn off Cluster Bits to use native missile.fire.')}
                 </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {hasClusters ? (
+                  <div>
+                    <TooltipLabel
+                      label={__t("Triggers On")}
+                      code="wa.fire.spawn"
+                      desc={__t("Which detonations spawn flames when paired with Cluster Bits.")}
+                    />
+                    <select
+                      value={luaFireTarget}
+                      onChange={(e) =>
+                        onChange({
+                          fireConfig: {
+                            ...project.fireConfig,
+                            target: e.target.value as 'main' | 'bit' | 'all',
+                          },
+                        })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="main">{__t('Main Round')}</option>
+                      <option value="bit">{__t('Cluster Bits')}</option>
+                      <option value="all">{__t('Main + Cluster Bits')}</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <TooltipLabel
+                      label={__t("Spread Delay")}
+                      code="missile.fire.spread_delay_ms"
+                      desc={__t("Milliseconds before a flame spawns the next spreading generation.")}
+                    />
+                    <UnitNumberInput
+                      value={project.fireConfig.spread_delay_ms}
+                      onChange={(e) =>
+                        onChange({ fireConfig: { ...project.fireConfig, spread_delay_ms: Number(e.target.value) } })
+                      }
+                      unit="ms"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <TooltipLabel
                     label={__t("Burn Duration")}
-                    code="missile.fire.burn_time_ms"
+                    code={hasClusters ? 'duration' : 'missile.fire.burn_time_ms'}
                     desc={__t("Nominal settled burn time before flames go out.")}
                   />
                   <UnitNumberInput
@@ -2695,9 +2807,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div>
                   <TooltipLabel
-                    label={__t("Spread Generations")}
-                    code="missile.fire.spread_generations"
-                    desc={__t("How many times flames can branch outward (0 keeps initial flames only).")}
+                    label={hasClusters ? __t("Flame Count") : __t("Spread Generations")}
+                    code={hasClusters ? 'count' : 'missile.fire.spread_generations'}
+                    desc={
+                      hasClusters
+                        ? __t("Number of flames spawned by wa.fire.spawn.")
+                        : __t("How many times flames can branch outward (0 keeps initial flames only).")
+                    }
                   />
                   <NumberInput
                     min={0}
@@ -2713,7 +2829,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 <div>
                   <TooltipLabel
                     label={__t("Fuel Burn Mode")}
-                    code="missile.fire.decay_mode"
+                    code={hasClusters ? 'decay_mode' : 'missile.fire.decay_mode'}
                     desc={__t("Controls whether flames decay immediately while burning or hold until the next turn start.")}
                   />
                   <select
@@ -2731,11 +2847,59 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <option value="at_turn_start">{__t("At Turn Start (Holds until turn start)")}</option>
                   </select>
                 </div>
+
+                {hasClusters && (
+                  <>
+                    <div>
+                      <TooltipLabel
+                        label={__t("Flame Damage")}
+                        code="damage"
+                        desc={__t("Damage value passed to wa.fire.spawn (WA Petrol Bomb default is 20).")}
+                      />
+                      <NumberInput
+                        min={0}
+                        max={200}
+                        value={project.fireConfig.damage ?? 20}
+                        onChange={(e) =>
+                          onChange({
+                            fireConfig: {
+                              ...project.fireConfig,
+                              damage: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <TooltipLabel
+                        label={__t("Upward Power")}
+                        code="up_power"
+                        desc={__t("Upward splash power passed to wa.fire.spawn (default 100).")}
+                      />
+                      <NumberInput
+                        min={0}
+                        max={500}
+                        value={project.fireConfig.up_power ?? 100}
+                        onChange={(e) =>
+                          onChange({
+                            fireConfig: {
+                              ...project.fireConfig,
+                              up_power: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* PANEL 4: Sprites, Trail & Native Audio */}
       {normalizedTab === 'sprite' && (

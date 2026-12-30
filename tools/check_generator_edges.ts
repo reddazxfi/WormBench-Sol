@@ -16,9 +16,17 @@
  */
 import { DEFAULT_ARMAGEDDON } from '../src/data/armageddon';
 import {
+  DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_FIRING,
+  DEFAULT_ACTOR_FIRING_SLOT,
+  DEFAULT_ACTOR_SOUNDS,
+  mergeActorMapConfig,
+} from '../src/data/actorBase';
+import {
   parseCustomLua,
   hookBodyOf,
   autoDependenciesForProject,
+  generateActorMapEntry,
   generateLuaCode,
   generateModToml,
   generatePackToml,
@@ -1790,14 +1798,29 @@ local afterHook = 42`;
     },
   });
   check(
-    'directional airstrike takeover emits air.install, air.strike, projectile, omits on_select.cursor and omits "blast" kind',
+    'directional airstrike takeover emits air.install, air.strike, projectile, sound_enter = 52, omits on_select.cursor and omits "blast" kind',
     dirTakeover.includes('require("wf-lib/wfws_airstrike")') &&
       dirTakeover.includes('air.install(ctx, {') &&
       dirTakeover.includes('on_click = function(ev) air.strike(ev) end,') &&
       dirTakeover.includes('copy_from = "stock.bazooka",') &&
+      dirTakeover.includes('sound_enter = 52,') &&
       !dirTakeover.includes('on_select = { cursor = true }') &&
       !dirTakeover.includes('boom_hit_kind = "blast"'),
     dirTakeover,
+  );
+
+  const silentEnterTakeover = generateLuaCode({
+    ...nativeCursor,
+    airstrike: {
+      ...DEFAULT_AIRSTRIKE,
+      enabled: true,
+      plane: { ...DEFAULT_AIRSTRIKE.plane, soundEnter: { id: 0 } },
+    },
+  });
+  check(
+    'airstrike takeover omits sound_enter when soundEnter.id is 0',
+    !silentEnterTakeover.includes('sound_enter ='),
+    silentEnterTakeover,
   );
 
   const directTakeover = generateLuaCode({
@@ -1893,15 +1916,17 @@ local afterHook = 42`;
   const meleeSpecialToml = generateModToml(meleeSpecial);
   const dragonPos = getStockPanelPosition('dragon_ball');
   check(
-    'melee on a special slot coerces copy_from to stock.sheep_launcher while keeping slot default_position',
-    meleeSpecialLua.includes('copy_from = "stock.sheep_launcher"') &&
+    'melee on a special slot coerces copy_from to stock.handgun while keeping slot default_position',
+    meleeSpecialLua.includes('copy_from = "stock.handgun"') &&
       !meleeSpecialLua.includes('copy_from = "stock.dragon_ball"') &&
       !meleeSpecialLua.includes('fires = { subtype = 3 }') &&
+      meleeSpecialLua.includes('fires = { subtype = 9 }') &&
       !meleeSpecialLua.includes('finish = "end_turn"') &&
       !meleeSpecialLua.includes('retreat = 5000') &&
-      meleeSpecialLua.includes('explode_on_space = false,') &&
-      meleeSpecialLua.includes('ends_on_contact = {  },') &&
-      meleeSpecialLua.includes('missile = {') &&
+      !meleeSpecialLua.includes('missile = {') &&
+      meleeSpecialLua.includes('gun = {') &&
+      meleeSpecialLua.includes('on_fire = true,') &&
+      meleeSpecialLua.includes('sb.swing_fire(ev)') &&
       meleeSpecialToml.includes(`default_position = { row = "${dragonPos.row}", column = ${dragonPos.column} }`),
     meleeSpecialLua,
   );
@@ -3576,6 +3601,7 @@ local afterHook = 42`;
       oil: true,
       actors: true,
       spareShooter: true,
+      onlyWhenMoving: true,
       explosion: {
         enabled: true,
         mode: 'blast',
@@ -3613,6 +3639,7 @@ local afterHook = 42`;
   check(
     'hideCrosshair emits crosshair = false and aura blast + beam claim plasma sheets cleanly',
     hcLua.includes('crosshair = false,') &&
+      hcLua.includes('only_when_moving = true,') &&
       hcLua.includes('mode = "blast",') &&
       hcLua.includes('radius = 40,') &&
       hcLua.includes('terrain_radius = 14,') &&
@@ -3648,6 +3675,7 @@ local afterHook = 42`;
       oil: true,
       actors: true,
       spareShooter: true,
+      onlyWhenMoving: false,
       explosion: {
         enabled: true,
         mode: 'explode',
@@ -3673,6 +3701,7 @@ local afterHook = 42`;
       maLua.includes('mode = "explode",') &&
       maLua.includes('at = "source",') &&
       maLua.includes('below = false,') &&
+      !maLua.includes('only_when_moving = true,') &&
       !maLua.includes('role_fn = sb.role'),
     maLua,
   );
@@ -3769,6 +3798,31 @@ local afterHook = 42`;
       rideLua.includes('if RIDE then RIDE.on_explode(ev) end') &&
       rideToml.includes('wfws.sdk'),
     rideLua,
+  );
+
+  const clusterRideProj = makeProject({
+    fireType: 'power',
+    burst: 'clusters',
+    missileSprite: {
+      ...makeProject({}).missileSprite,
+      enabled: true,
+      mode: 'custom',
+      sheet: 'rocket.png',
+      sheetFile: new File(['x'], 'rocket.png', { type: 'image/png' }),
+    },
+    bitFlight: { ...DEFAULT_ROLE_ART, mode: 'builder', frames: 4 },
+    ownerRide: {
+      ...DEFAULT_OWNER_RIDE,
+      enabled: true,
+      mode: 'ride',
+    },
+  });
+  const clusterRideLua = generateLuaCode(clusterRideProj);
+  check(
+    'ownerRide with cluster builder emits role_fn = sb.role for deferred classification',
+    clusterRideLua.includes('role_fn = sb.role,') &&
+      clusterRideLua.includes('is_bit = function(id) return sb.role(id) == "bit" end,'),
+    clusterRideLua,
   );
 
   const tpProj = makeProject({
@@ -4572,6 +4626,7 @@ local afterHook = 42`;
     slot: 'bazooka',
     based_on: 'stock.bazooka',
     fireType: 'beam',
+    electricTazeMines: true,
     beam: {
       ...DEFAULT_BEAM,
       enabled: true,
@@ -4648,6 +4703,11 @@ local afterHook = 42`;
   check(
     'custom armageddon emits wfws_armageddon require, arma.install, and on_fire',
     armaLua.includes('local arma = require("wf-lib/wfws_armageddon")') &&
+      armaLua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      armaLua.includes('fx.install{') &&
+      armaLua.includes('fx.SPARK') &&
+      armaLua.includes('fx.BLOB') &&
+      armaLua.includes('fx.SMOKE') &&
       armaLua.includes('arma.install(ctx, {') &&
       armaLua.includes('on_fire = function(ev) arma.fire(ev) end') &&
       armaLua.includes('triggered = true,') &&
@@ -4673,6 +4733,652 @@ local afterHook = 42`;
       armaToml.includes('"wfws.sdk"') &&
       armaToml.includes('"px.electric"'),
     armaToml,
+  );
+
+  const parityArma = makeProject({
+    id: 'pack.parity_arma',
+    name: 'Parity Armageddon',
+    fireType: 'special',
+    specialSubtype: 19,
+    recordOverrides: { 'utility.effect': 'scripted' },
+    armageddon: {
+      ...DEFAULT_ARMAGEDDON,
+      enabled: true,
+      startDelayMs: 500,
+      marginX: 80,
+      cameraShake: true,
+      cameraShakePx: 22,
+      payloads: [
+        {
+          id: 'slot-1',
+          source: 'stock',
+          weaponId: 'stock.cluster_bomb',
+          weight: 100,
+          overrideClusterCount: 8,
+          overrideClusterPower: 35,
+          overrideClusterFuse: 1200,
+        },
+      ],
+    },
+  });
+  const parityArmaLua = generateLuaCode(parityArma);
+  check(
+    'custom armageddon emits start_delay_ms, margin_x, camera_shake_px, and per-payload clusters overrides',
+    parityArmaLua.includes('start_delay_ms = 500,') &&
+      parityArmaLua.includes('margin_x = 80,') &&
+      parityArmaLua.includes('camera_shake_px = 22,') &&
+      parityArmaLua.includes('clusters = {') &&
+      parityArmaLua.includes('count = 8,') &&
+      parityArmaLua.includes('power = 35') &&
+      parityArmaLua.includes('fuse = 1200,'),
+    parityArmaLua,
+  );
+}
+
+// ---- Actor Base Head + Firing (independent tint, beam payload, launches) ----
+{
+  const siblingBeam = makeProject({
+    id: 'pack.turret_beam',
+    name: 'Turret Beam',
+    fireType: 'beam',
+    electricTazeMines: true,
+    beam: {
+      ...DEFAULT_BEAM,
+      enabled: true,
+      electricTaze: true,
+      range: 420,
+      damageMin: 20,
+      damageMax: 20,
+    },
+    explosionEffect: { ...DEFAULT_EXPLOSION_EFFECT, enabled: true, damageType: 'electric', radius: 36 },
+  });
+  const siblingMissile = makeProject({
+    id: 'pack.turret_rocket',
+    name: 'Turret Rocket',
+    fireType: 'power',
+  });
+  const turret = makeProject({
+    id: 'pack.sentry_turret',
+    name: 'Sentry Turret',
+    fireType: 'power',
+    actorBase: {
+      enabled: true,
+      spriteMode: 'custom',
+      spriteFrames: 1,
+      spriteFps: 10,
+      loop: true,
+      origin: 'bottom',
+      scale: 1,
+      teamColorMod: true,
+      physics: 'gravity',
+      gravity: 1,
+      persist: true,
+      drown: true,
+      grab: 'object',
+      magnetic: 0,
+      bodyShape: 'worm',
+      bodyLayer: 'object',
+      hits: { land: true, worms: false, mines: false, crates: false, objects: true, missiles: false },
+      hitByAll: true,
+      hitBy: { worms: true, missiles: true, arrows: true, mines: true, actors: true, bullets: true, melee: true, fire: true, dragon_ball: true, blasts: true },
+      pushedBy: { worms: 1, missiles: 1, arrows: 1, mines: 1, actors: 1 },
+      stampMask: false,
+      maskRope: false,
+      planterIgnore: true,
+      speed: 2,
+      scaleByPower: false,
+      standoff: 16,
+      offsetX: 0,
+      offsetY: 0,
+      health: 50,
+      lifetimeTicks: 0,
+      explodeOnDeath: true,
+      deathDamage: 40,
+      includeTouchedStub: false,
+      includeContactStub: false,
+      sleepIdle: false,
+      head: {
+        enabled: true,
+        spriteMode: 'custom',
+        frames: 2,
+        fps: 12,
+        loop: true,
+        fireFrames: 1,
+        fireFps: 18,
+        fireLoop: false,
+        offsetX: 0,
+        offsetY: -10,
+        mirrorOffsetWithFacing: true,
+        pivotRadius: 4,
+        scale: 1,
+        rotationDeg: 0,
+        flipWithFacing: true,
+        layer: 'back',
+        teamColorMod: false,
+        aimMode: 'firing',
+        restAngleDeg: 0,
+        turnRate: 0.35,
+        clampUpDeg: 80,
+        clampDownDeg: 45,
+        muzzleLength: 16,
+      },
+      firing: {
+        enabled: true,
+        activeOn: 'always',
+        slotSelection: 'cycle',
+        detectDelayMs: 0,
+        payloads: [
+          {
+            id: 'slot-1',
+            source: 'bundle',
+            weaponId: 'pack.turret_rocket',
+            weight: 100,
+            minSpeed: 8,
+            maxSpeed: 22,
+            windFactor: 0,
+            gravityFactor: 1,
+            autoFuse: true,
+            fusePadMs: 120,
+          },
+          {
+            id: 'slot-2',
+            source: 'bundle',
+            weaponId: 'pack.turret_beam',
+            weight: 100,
+            minSpeed: 20,
+            maxSpeed: 20,
+            windFactor: 0,
+            gravityFactor: 0,
+            autoFuse: false,
+            fusePadMs: 0,
+          },
+        ],
+        aimMode: 'ballistic',
+        arcPref: 'auto',
+        checkTerrainArc: true,
+        leadFactor: 0,
+        minRange: 28,
+        maxRange: 420,
+        senseEvery: 6,
+        los: false,
+        aggroOn: 'always',
+        friendlyFire: false,
+        targetPriority: 'nearest',
+        windupTicks: 18,
+        burstCount: 3,
+        burstIntervalMs: 100,
+        pellets: 1,
+        spreadDeg: 2,
+        reaimEachShot: true,
+        cooldownTicks: 90,
+        ammoPerTurn: 1,
+        maxVolleys: 4,
+        dieWhenEmpty: false,
+        moveWhileFiring: 'pause',
+        requireGrounded: true,
+        muzzleOffsetX: 0,
+        muzzleOffsetY: -8,
+      },
+    },
+  });
+  const bundle = [turret, siblingMissile, siblingBeam];
+  const lua = generateLuaCode(turret, { bundleWeapons: bundle });
+  const toml = generatePackToml({
+    id: 'pack',
+    name: 'Test Pack',
+    version: '0.1.0',
+    author: 'Tester',
+    weapons: bundle,
+  });
+  check(
+    'actor head emits independent team_tint, layer, and muzzle_length',
+    lua.includes('head = {') &&
+      lua.includes('team_tint = true,') &&
+      lua.includes('team_tint = false,') &&
+      lua.includes('layer = "back",') &&
+      lua.includes('muzzle_length = 16,') &&
+      lua.includes('actor_head.png'),
+    lua,
+  );
+  check(
+    'actor firing emits payloads, beam_spec, active_on, move_while_firing, require_grounded, and fx/zap requires',
+    lua.includes('firing = {') &&
+      lua.includes('active_on = "always",') &&
+      lua.includes('move_while_firing = "pause",') &&
+      lua.includes('require_grounded = true,') &&
+      lua.includes('burst_count = 3,') &&
+      lua.includes('beam_spec = {') &&
+      lua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      lua.includes('zap.set_message_electric(20, 0, -1)'),
+    lua,
+  );
+  check(
+    'actor firing adds sibling missile to mod.toml launches and declares head sprite',
+    toml.includes('launches = ["pack.turret_rocket"]') &&
+      toml.includes('[sprites."sprites/sentry_turret/actor_head.png"]'),
+    toml,
+  );
+  const rotatedBase = makeProject({
+    id: 'pack.rotated_base',
+    name: 'Rotated Base',
+    fireType: 'power',
+    actorBase: {
+      ...turret.actorBase!,
+      head: undefined,
+      firing: undefined,
+      art: {
+        rot: 'upright',
+        turnRate: 1,
+        tiltUp: 25,
+        tiltDown: 25,
+        tiltRest: 90,
+        offsetX: 3,
+        offsetY: -5,
+        rotationDeg: 18,
+        states: {
+          idle: { sprite: 'wbrth1', frames: 20, fps: 14, offsetX: -2, offsetY: 4, rotationDeg: -12 },
+        },
+      },
+    },
+  });
+  const rotLua = generateLuaCode(rotatedBase);
+  check(
+    'actor base art.rotation_deg and per-state offset/rotation emit cleanly',
+    rotLua.includes('rotation_deg = 18,') &&
+      rotLua.includes('offset_x = 3,') &&
+      rotLua.includes('offset_y = -5,') &&
+      rotLua.includes('offset_x = -2, offset_y = 4, rotation_deg = -12'),
+    rotLua,
+  );
+}
+
+// ---- Spreading Fire: native (no clustlets) vs Lua wa.fire.spawn (clusters) ----
+{
+  const nativeFire = makeProject({
+    id: 'wfws.fire.native',
+    based_on: 'stock.grenade',
+    donorBaseline: stockDonorBaseline('grenade'),
+    burst: 'fire',
+    fireConfig: {
+      spread_delay_ms: 40,
+      burn_time_ms: 2500,
+      spread_generations: 7,
+      decay_mode: 'at_turn_start',
+      enabled: true, // ignored on native burst='fire'
+      target: 'bit',
+    },
+  });
+  const nativeLua = generateLuaCode(nativeFire);
+  check(
+    'burst=fire without clustlets stays strictly on the native missile.fire path',
+    nativeLua.includes('burst = "fire",') &&
+      nativeLua.includes('fire = {') &&
+      nativeLua.includes('spread_delay_ms = 40,') &&
+      nativeLua.includes('burn_time_ms = 2500,') &&
+      nativeLua.includes('spread_generations = 7,') &&
+      nativeLua.includes('decay_mode = "at_turn_start",') &&
+      !nativeLua.includes('spawn_payload_fire') &&
+      !nativeLua.includes('on_explode') &&
+      checkLua(nativeLua, { mode: 'module' }).filter((f) => f.severity === 'error').length === 0,
+    nativeLua,
+  );
+
+  for (const target of ['main', 'bit', 'all'] as const) {
+    const clusterFire = makeProject({
+      id: `wfws.fire.cluster_${target}`,
+      based_on: 'stock.cluster_bomb',
+      donorBaseline: stockDonorBaseline('cluster_bomb'),
+      burst: 'clusters',
+      fireConfig: {
+        enabled: true,
+        spread_delay_ms: 30,
+        burn_time_ms: 3200,
+        spread_generations: 9,
+        decay_mode: 'at_turn_start',
+        target,
+        damage: 14,
+        up_power: 130,
+      },
+    });
+    const lua = generateLuaCode(clusterFire);
+    const errs = checkLua(lua, { mode: 'module' }).filter((f) => f.severity === 'error');
+    const guardOk =
+      target === 'all'
+        ? lua.includes('        spawn_payload_fire(ev.x, ev.y, ev.worm)')
+        : target === 'main'
+          ? lua.includes('if not payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end')
+          : lua.includes('if payload_fire_is_bit then spawn_payload_fire(ev.x, ev.y, ev.worm) end');
+    check(
+      `burst=clusters + fireConfig.enabled (${target}) keeps clusters and emits wa.fire.spawn`,
+      !lua.includes('burst = "fire",') &&
+        !lua.includes('fire = {') &&
+        lua.includes('local function spawn_payload_fire(x, y, owner)') &&
+        lua.includes('wa.fire.spawn({') &&
+        lua.includes('count = 9,') &&
+        lua.includes('duration = 3200,') &&
+        lua.includes('up_power = 130,') &&
+        lua.includes('damage = 14,') &&
+        lua.includes('decay_mode = "at_turn_start",') &&
+        guardOk &&
+        errs.length === 0,
+      errs.length > 0 ? JSON.stringify(errs) : lua,
+    );
+  }
+
+  // Main fire + bit explosionEffect: fire runs before fxTarget's early return.
+  const mixedTarget = makeProject({
+    id: 'wfws.fire.mixed_targets',
+    based_on: 'stock.cluster_bomb',
+    donorBaseline: stockDonorBaseline('cluster_bomb'),
+    burst: 'clusters',
+    fireConfig: {
+      enabled: true,
+      spread_delay_ms: 30,
+      burn_time_ms: 2000,
+      spread_generations: 6,
+      decay_mode: 'instant',
+      target: 'main',
+      damage: 18,
+      up_power: 110,
+    },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'effect',
+      target: 'bit',
+    },
+  });
+  const mixedLua = generateLuaCode(mixedTarget);
+  const fireIdx = mixedLua.indexOf('spawn_payload_fire(ev.x, ev.y, ev.worm)');
+  const returnIdx = mixedLua.indexOf('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end');
+  check(
+    'cluster fire target=main runs before explosionEffect target=bit early return',
+    fireIdx > 0 && returnIdx > fireIdx &&
+      mixedLua.includes('trigger_explosion_fx(e.x, e.y, e.worm)') &&
+      !mixedLua.includes('spawn_payload_fire(e.x, e.y, e.worm)') &&
+      checkLua(mixedLua, { mode: 'module' }).filter((f) => f.severity === 'error').length === 0,
+    mixedLua,
+  );
+}
+
+// ---- fx / blast / trail / wf.sdk / px.electric emission completeness ----
+{
+  const checkNoUndefOrErr = (lua: string) =>
+    checkLua(lua, { mode: 'module' }).filter(
+      (f) => f.severity === 'error' || f.rule === 'undefined-global',
+    );
+
+  // Test 1: Custom Armageddon with sibling electric beam (taze_mines = true,
+  // matching wfws.geddon.new_weapon) AND a second sibling beam with
+  // explosionEffect (mode='blast', shape='star', style='plasma', waExplosion=true).
+  const armaBeamTaze = makeProject({
+    id: 'wfws.geddon.taze_beam',
+    name: 'Taze Beam',
+    slot: 'handgun',
+    based_on: 'stock.handgun',
+    fireType: 'beam',
+    electricTazeMines: true,
+    beam: { ...DEFAULT_BEAM, enabled: true, electricTaze: true },
+  });
+  const armaBeamBlast = makeProject({
+    id: 'wfws.geddon.blast_beam',
+    name: 'Blast Beam',
+    slot: 'handgun',
+    based_on: 'stock.handgun',
+    fireType: 'beam',
+    beam: { ...DEFAULT_BEAM, enabled: true },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      shape: 'star',
+      style: 'plasma',
+      waExplosion: true,
+      radius: 40,
+      damage: 30,
+    },
+  });
+  const armaGeddon = makeProject({
+    id: 'wfws.geddon.new_weapon',
+    name: 'BeamGeddon',
+    slot: 'armageddon',
+    based_on: 'stock.armageddon',
+    donorBaseline: stockDonorBaseline('armageddon'),
+    fireType: 'special',
+    specialSubtype: 24,
+    armageddon: {
+      ...DEFAULT_ARMAGEDDON,
+      enabled: true,
+      payloads: [
+        { id: 'slot-1', source: 'bundle', weaponId: armaBeamTaze.id, weight: 100 },
+        { id: 'slot-2', source: 'bundle', weaponId: armaBeamBlast.id, weight: 50 },
+      ],
+    },
+  });
+  const armaBundle = [armaGeddon, armaBeamTaze, armaBeamBlast];
+  const armaLua = generateLuaCode(armaGeddon, { bundleWeapons: armaBundle });
+  const armaDeps = autoDependenciesForProject(armaGeddon, armaBundle).map((d) => d.id);
+  const armaIssues = checkNoUndefOrErr(armaLua);
+  check(
+    'armageddon with taze_mine + blast star plasma waExplosion sibling beams emits fx, trail, blast, sheets, deps, and 0 undef globals',
+    armaLua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      armaLua.includes('local trail = require("wf-lib/effects/trail")') &&
+      armaLua.includes('local blast = require("wf-lib/effects/custom_explosion")') &&
+      armaLua.includes('fx.install{ trail = false, wa_explosion = true,') &&
+      armaLua.includes('fx.SPARK') &&
+      armaLua.includes('fx.BLOB') &&
+      armaLua.includes('fx.SMOKE') &&
+      armaLua.includes('fx.STAR') &&
+      armaLua.includes('beam_plasma.png') &&
+      armaDeps.includes('wfws.sdk') &&
+      armaDeps.includes('px.electric') &&
+      armaDeps.includes('wf.sdk') &&
+      armaIssues.length === 0,
+    armaIssues.length > 0 ? JSON.stringify(armaIssues) : armaLua,
+  );
+
+  // Test 2: Actor Base firing a sibling beam with explosionEffect
+  // (mode='blast', shape='star', style='soft', damageType='electric') + electricTazeMines.
+  const actorBeam = makeProject({
+    id: 'wfws.actor.soft_beam',
+    name: 'Soft Beam',
+    slot: 'handgun',
+    based_on: 'stock.handgun',
+    fireType: 'beam',
+    electricTazeMines: true,
+    beam: { ...DEFAULT_BEAM, enabled: true, electricTaze: true },
+    explosionEffect: {
+      ...DEFAULT_EXPLOSION_EFFECT,
+      enabled: true,
+      mode: 'blast',
+      shape: 'star',
+      style: 'soft',
+      damageType: 'electric',
+      radius: 36,
+      damage: 25,
+    },
+  });
+  const actorTurret = makeProject({
+    id: 'wfws.actor.turret',
+    name: 'Beam Turret',
+    slot: 'grenade',
+    based_on: 'stock.grenade',
+    donorBaseline: stockDonorBaseline('grenade'),
+    fireType: 'power',
+    electricTazeMines: true,
+    actorBase: {
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      firing: {
+        ...DEFAULT_ACTOR_FIRING,
+        enabled: true,
+        payloads: [{ ...DEFAULT_ACTOR_FIRING_SLOT, id: 'slot-1', source: 'bundle', weaponId: actorBeam.id, weight: 100 }],
+      },
+    },
+  });
+  const actorBundle = [actorTurret, actorBeam];
+  const actorLua = generateLuaCode(actorTurret, { bundleWeapons: actorBundle });
+  const actorDeps = autoDependenciesForProject(actorTurret, actorBundle).map((d) => d.id);
+  const actorIssues = checkNoUndefOrErr(actorLua);
+  check(
+    'actor base firing sibling blast star soft electric beam emits fx, blast, fx.install, fx.STAR, beam_soft.png, deps, and 0 undef globals',
+    actorLua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      actorLua.includes('local blast = require("wf-lib/effects/custom_explosion")') &&
+      actorLua.includes('fx.install{') &&
+      actorLua.includes('fx.STAR') &&
+      actorLua.includes('beam_soft.png') &&
+      actorDeps.includes('px.electric') &&
+      actorDeps.includes('wf.sdk') &&
+      actorIssues.length === 0,
+    actorIssues.length > 0 ? JSON.stringify(actorIssues) : actorLua,
+  );
+
+  // Test 3: Standalone electric beam with electricTazeMines (no explosionEffect).
+  const standaloneTazeBeam = makeProject({
+    id: 'wfws.beam.taze_mines_only',
+    name: 'Standalone Taze Beam',
+    slot: 'handgun',
+    based_on: 'stock.handgun',
+    donorBaseline: stockDonorBaseline('handgun'),
+    fireType: 'beam',
+    electricTazeMines: true,
+    beam: { ...DEFAULT_BEAM, enabled: true, electricTaze: true },
+  });
+  const standaloneLua = generateLuaCode(standaloneTazeBeam);
+  const standaloneDeps = autoDependenciesForProject(standaloneTazeBeam).map((d) => d.id);
+  const standaloneIssues = checkNoUndefOrErr(standaloneLua);
+  check(
+    'standalone electric beam with electricTazeMines emits local fx, local trail, fx.install, claims fx.SPARK, and lists wf.sdk dep',
+    standaloneLua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      standaloneLua.includes('local trail = require("wf-lib/effects/trail")') &&
+      standaloneLua.includes('fx.install{') &&
+      standaloneLua.includes('fx.SPARK') &&
+      standaloneDeps.includes('wf.sdk') &&
+      standaloneIssues.length === 0,
+    standaloneIssues.length > 0 ? JSON.stringify(standaloneIssues) : standaloneLua,
+  );
+
+  // Test 4: Bounce collision impact FX (no explosionEffect) claims fx.SPARK, fx.BLOB, fx.SMOKE.
+  const bounceFxProj = makeProject({
+    id: 'wfws.bounce.fx_only',
+    name: 'Bounce FX',
+    slot: 'grenade',
+    based_on: 'stock.grenade',
+    donorBaseline: stockDonorBaseline('grenade'),
+    fireType: 'power',
+    collisionEffect: {
+      ...DEFAULT_COLLISION_EFFECT,
+      enabled: true,
+      impact: { ...DEFAULT_COLLISION_IMPACT, enabled: true },
+    },
+  });
+  const bounceLua = generateLuaCode(bounceFxProj);
+  const bounceIssues = checkNoUndefOrErr(bounceLua);
+  check(
+    'bounce collision impact FX without explosionEffect claims fx.SPARK, fx.BLOB, fx.SMOKE and has 0 undef globals',
+    bounceLua.includes('local fx = require("wf-lib/effects/px_effects")') &&
+      bounceLua.includes('fx.install{') &&
+      bounceLua.includes('fx.SPARK') &&
+      bounceLua.includes('fx.BLOB') &&
+      bounceLua.includes('fx.SMOKE') &&
+      bounceIssues.length === 0,
+    bounceIssues.length > 0 ? JSON.stringify(bounceIssues) : bounceLua,
+  );
+}
+
+// ---- Actor stopOnDamage, detectDelayMs, and sounds.enemyDetect ----
+{
+  const actorOptsProj = makeProject({
+    id: 'wfws.actor.opts_test',
+    name: 'Actor Opts Test',
+    slot: 'grenade',
+    based_on: 'stock.grenade',
+    donorBaseline: stockDonorBaseline('grenade'),
+    fireType: 'power',
+    actorBase: {
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      stopOnDamage: true,
+      sounds: {
+        ...DEFAULT_ACTOR_SOUNDS,
+        enemyDetect: 'sounds/actor_opts_test/actor_enemy_detect.wav',
+        detect: 42,
+      },
+      firing: {
+        ...DEFAULT_ACTOR_FIRING,
+        enabled: true,
+        detectDelayMs: 600,
+      },
+    },
+  });
+  const actorOptsLua = generateLuaCode(actorOptsProj);
+  check(
+    'actor base emits stop_on_damage, sounds.enemy_detect, detects WAV in sounds list, and detect_delay_ms',
+    actorOptsLua.includes('stop_on_damage = true,') &&
+      actorOptsLua.includes('enemy_detect = "sounds/actor_opts_test/actor_enemy_detect.wav",') &&
+      actorOptsLua.includes('detect = 42,') &&
+      actorOptsLua.includes('detect_delay_ms = 600,') &&
+      actorOptsLua.includes('sounds = { "sounds/actor_opts_test/actor_enemy_detect.wav" }'),
+    actorOptsLua,
+  );
+}
+
+// ---- Map actor module initializes contact aura (including only_when_moving) ----
+{
+  const mapAuraProj = makeProject({
+    id: 'wfws.actor.map_aura',
+    name: 'Map Aura Ram',
+    slot: 'cluster_bomb',
+    based_on: 'stock.cluster_bomb',
+    donorBaseline: stockDonorBaseline('cluster_bomb'),
+    fireType: 'power',
+    actorBase: {
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      map: mergeActorMapConfig({
+        enabled: true,
+        kindId: '',
+        label: 'Map Aura Ram',
+        team: 'Neutral',
+        facing: 'auto',
+      }),
+    },
+    contactAura: {
+      enabled: true,
+      target: 'main',
+      radius: 10,
+      damage: 0,
+      push: 2.32,
+      lift: 0.4,
+      interval: 2,
+      hitCooldown: 1,
+      kind: 'prod',
+      worms: true,
+      mines: true,
+      crates: true,
+      oil: false,
+      actors: true,
+      spareShooter: true,
+      onlyWhenMoving: true,
+    },
+  });
+  const mapEntry = generateActorMapEntry({
+    id: 'wfws.actor.map_pack',
+    name: 'Map Pack',
+    author: 'Test',
+    version: '1.0.0',
+    weapons: [mapAuraProj],
+  });
+  const modLua = mapEntry?.modules[0]?.lua ?? '';
+  check(
+    'generateActorMapEntry emits AURA = scripts.contact_aura{, mine_only = true, and only_when_moving = true',
+    !!mapEntry &&
+      modLua.includes('local AURA') &&
+      modLua.includes('AURA.attach_actor(a, worm)') &&
+      modLua.includes('AURA = scripts.contact_aura{') &&
+      modLua.includes('mine_only = true,') &&
+      modLua.includes('only_when_moving = true,'),
+    modLua,
   );
 }
 

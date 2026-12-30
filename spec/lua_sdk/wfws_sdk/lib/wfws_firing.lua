@@ -1054,7 +1054,7 @@ end
 function M.clear_detached(weapon_id)
   for i = #BEAM_ORDER, 1, -1 do
     local b = BEAMS[BEAM_ORDER[i]]
-    if b and b.detached and (weapon_id == nil or b.weapon == weapon_id) then
+    if b and b.detached and (weapon_id == nil or b.weapon == weapon_id or b.rain_weapon == weapon_id) then
       beam_release_guard(b)
       beam_remove_entry(b)
     end
@@ -1177,6 +1177,8 @@ local BEAM_KEYS = {
   look = true,
   visibility = true,
   detached = true,
+  rain_weapon = true,
+  ignore_actor_id = true,
   end_sprite = true,
   orb_sprite = true,
   on_hit = true,
@@ -1248,14 +1250,21 @@ local function actor_hittable(a)
   if not a or a.alive == false or a.visible == false or a.hit == nil then return false end
   local hb = a.hit_by
   if hb == "all" then return true end
-  if type(hb) == "table" then return next(hb) ~= nil end
+  -- `hit_by` reads back with every key present, false where nothing hits: an
+  -- actor without a body (a driver, a follower) has them all false.
+  if type(hb) == "table" then
+    for _, on in next, hb do
+      if on then return true end
+    end
+  end
   return false
 end
 
-local function beam_target_allowed(body, targets_mode, mines_enabled)
+local function beam_target_allowed(body, targets_mode, mines_enabled, ignore_actor_id)
   if not body or body.id == nil then return false end
   local k = body.kind
   if k == "grave" then return false end
+  if k == "actor" and ignore_actor_id ~= nil and body.id == ignore_actor_id then return false end
   if targets_mode == "worms" then
     return k == "worm" and (body.hp == nil or body.hp > 0)
   end
@@ -1766,7 +1775,7 @@ local function beam_update_live_aim(b, owner)
 end
 
 local function beam_add_candidate(list, seen, b, body)
-  if not beam_target_allowed(body, b.targets, beam_mines_enabled(b)) then return end
+  if not beam_target_allowed(body, b.targets, beam_mines_enabled(b), b.ignore_actor_id) then return end
   if b.spare_shooter and body.kind == "worm" and body.id == b.owner_id then return end
   local key = beam_body_key(body)
   if seen[key] or b.hit_ignore[key] then return end
@@ -1895,7 +1904,7 @@ local function beam_find_overlap_target(b)
       ignore = ignore_list,
     })
     if ok_c and hit_c and ov_obj ~= nil and ov_obj.id ~= nil then
-      if beam_target_allowed(ov_obj, b.targets, mines_enabled)
+      if beam_target_allowed(ov_obj, b.targets, mines_enabled, b.ignore_actor_id)
           and not (b.spare_shooter and ov_obj.kind == "worm" and ov_obj.id == b.owner_id) then
         return ov_obj
       end
@@ -1918,9 +1927,9 @@ local function beam_find_overlap_target(b)
   return best
 end
 
-local function beam_run_hits(b, frame)
+local function beam_run_hits(b, frame, force)
   if b.hits == "none" then return end
-  if b.phase == "end" then return end
+  if not force and b.phase == "end" then return end
 
   local is_arc = (b.path == "arc" and b.bulge ~= 0 and b.len > 0)
   local anx, any = 0, 0
@@ -1960,7 +1969,7 @@ local function beam_run_hits(b, frame)
     if not b.first_target then return end
     if b.reach == "progressive" and b.head + 4 < b.first_dist then return end
     local obj = b.first_target
-    if not beam_target_allowed(obj, b.targets, beam_mines_enabled(b)) then
+    if not beam_target_allowed(obj, b.targets, beam_mines_enabled(b), b.ignore_actor_id) then
       b.first_done = true
       return
     end
@@ -2996,7 +3005,9 @@ function M.beam(ev, spec)
     id = NEXT_BEAM,
     owner_handle = owner_handle,
     owner_id = owner_id,
+    ignore_actor_id = spec.ignore_actor_id or (ev and ev.ignore_actor_id) or nil,
     detached = detached,
+    rain_weapon = spec.rain_weapon,
     facing = det_facing,
     weapon = weapon_id,
     frame = start_frame,
@@ -3183,7 +3194,7 @@ function M.beam(ev, spec)
     end
     if b.reach == "instant" then
       b.head = b.len
-      beam_run_hits(b, cur_frame)
+      beam_run_hits(b, cur_frame, true)
       beam_step_trajectory_fire(b)
       if b.cut_enabled and (b.hit_terrain or not b.stop_on_terrain) then
         beam_apply_cut(b, cur_frame)
@@ -3249,6 +3260,7 @@ function M.beam(ev, spec)
     x = b.x0,
     y = b.y0,
     persist = not detached,
+    holds_turn = true,
     owner = spawn_owner,
     visibility = b.visibility,
     on = function(a)

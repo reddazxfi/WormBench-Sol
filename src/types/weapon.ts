@@ -854,13 +854,16 @@ export type ActorAiActiveOn = 'always' | 'enemy_turn' | 'own_turn' | 'after_retr
 export type ActorAiAggroOn = 'always' | 'moved' | 'turn_owner' | 'damaged';
 export type ActorAiEngageMode = 'none' | 'explode' | 'orbit' | 'dive' | 'standoff';
 export type ActorArtRotMode = 'upright' | 'direction' | 'roam';
-export type ActorStateKey = 'idle' | 'walk' | 'jump' | 'fly' | 'chase' | 'orbit' | 'hurt';
+export type ActorStateKey = 'idle' | 'walk' | 'jump' | 'fly' | 'chase' | 'orbit' | 'fire' | 'hurt';
 
 export interface ActorArtStateSpec {
   sprite: string;
   frames?: number;
   fps?: number;
   scale?: number;
+  offsetX?: number;
+  offsetY?: number;
+  rotationDeg?: number;
   /** Lowest opaque pixel row inside a cell (0-based), for bottom-origin Lua draw parity with actor.rs. */
   feetY?: number;
   /** Cell height in pixels corresponding to `feetY`. */
@@ -879,6 +882,8 @@ export interface ActorArtConfig {
   /** Sprite-only draw offset in pixels, before any bottom-origin lift. */
   offsetX: number;
   offsetY: number;
+  /** Static base rotation offset in degrees (mirrored with facing). */
+  rotationDeg: number;
   states: Partial<Record<ActorStateKey, ActorArtStateSpec>>;
 }
 
@@ -935,7 +940,20 @@ export interface ActorAiConfig {
   standoffMax: number;
 }
 
+export type ActorSoundRole =
+  | 'enemy_detect'
+  | 'detect'
+  | 'chase'
+  | 'walk'
+  | 'jump'
+  | 'hurt'
+  | 'die'
+  | 'charge'
+  | 'fire'
+  | 'empty';
+
 export interface ActorSoundsConfig {
+  enemyDetect?: number | string;
   detect?: number | string;
   chase?: number | string;
   chaseEvery: number;
@@ -944,6 +962,7 @@ export interface ActorSoundsConfig {
   jump?: number | string;
   hurt?: number | string;
   die?: number | string;
+  files?: Partial<Record<ActorSoundRole, CustomSoundAsset>>;
 }
 
 export type ActorMapTeam =
@@ -975,6 +994,107 @@ export interface ActorMapPlacementConfig {
   facing: ActorMapFacing;
   /** Optional object clearer category (`bees`, `sentries`, ...). Empty turns it off. */
   clearWith: string;
+}
+
+export type ActorHeadLayer = 'front' | 'back';
+export type ActorHeadAimMode = 'firing' | 'target' | 'fixed';
+
+export interface ActorHeadConfig {
+  enabled: boolean;
+  spriteMode: 'custom' | 'stock';
+  stockSprite?: string;
+  spriteFile?: File;
+  spritePreviewUrl?: string;
+  spriteName?: string;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  fireSpriteFile?: File;
+  fireSpritePreviewUrl?: string;
+  fireSpriteName?: string;
+  fireSprite?: string;
+  fireFrames: number;
+  fireFps: number;
+  fireLoop: boolean;
+  offsetX: number;
+  offsetY: number;
+  mirrorOffsetWithFacing: boolean;
+  pivotRadius: number;
+  scale: number;
+  rotationDeg: number;
+  flipWithFacing: boolean;
+  layer: ActorHeadLayer;
+  /** Independent of ActorBaseConfig.teamColorMod. */
+  teamColorMod: boolean;
+  aimMode: ActorHeadAimMode;
+  restAngleDeg: number;
+  turnRate: number;
+  clampUpDeg: number;
+  clampDownDeg: number;
+  muzzleLength: number;
+}
+
+export type ActorFiringPayloadSource = 'bundle' | 'stock' | 'mine' | 'flame';
+export type ActorFiringAimMode = 'ballistic' | 'direct';
+export type ActorFiringArcPref = 'auto' | 'low' | 'high';
+export type ActorFiringTargetPriority = 'nearest' | 'lowest_hp' | 'turn_worm';
+export type ActorFiringMoveBehavior = 'continue' | 'pause';
+export type ActorFiringSlotSelection = 'weighted' | 'cycle';
+
+export interface ActorFiringPayloadSlot {
+  id: string;
+  source: ActorFiringPayloadSource;
+  /** Sibling bundle weapon id for 'bundle', or stock slot ('grenade', 'bazooka', ...) for 'stock'. */
+  weaponId: string;
+  weight: number;
+  minSpeed: number;
+  maxSpeed: number;
+  windFactor: number;
+  gravityFactor: number;
+  autoFuse: boolean;
+  fusePadMs: number;
+  overrideFuse?: number;
+  overridePower?: number;
+  mineRules?: ArmageddonMineRules;
+  flameCount?: number;
+  flameDuration?: number;
+  flameDamage?: number;
+}
+
+export interface ActorFiringConfig {
+  enabled: boolean;
+  activeOn: ActorAiActiveOn;
+  slotSelection: ActorFiringSlotSelection;
+  payloads: ActorFiringPayloadSlot[];
+  aimMode: ActorFiringAimMode;
+  arcPref: ActorFiringArcPref;
+  checkTerrainArc: boolean;
+  leadFactor: number;
+  minRange: number;
+  maxRange: number;
+  senseEvery: number;
+  los: boolean;
+  aggroOn: ActorAiAggroOn;
+  friendlyFire: boolean;
+  targetPriority: ActorFiringTargetPriority;
+  detectDelayMs: number;
+  windupTicks: number;
+  burstCount: number;
+  burstIntervalMs: number;
+  pellets: number;
+  spreadDeg: number;
+  reaimEachShot: boolean;
+  cooldownTicks: number;
+  ammoPerTurn: number;
+  maxVolleys: number;
+  dieWhenEmpty: boolean;
+  moveWhileFiring: ActorFiringMoveBehavior;
+  requireGrounded: boolean;
+  muzzleOffsetX: number;
+  muzzleOffsetY: number;
+  chargeSound?: number | string;
+  fireSound?: number | string;
+  emptySound?: number | string;
 }
 
 /**
@@ -1025,12 +1145,15 @@ export interface ActorBaseConfig {
   includeTouchedStub: boolean;
   includeContactStub: boolean;
   sleepIdle: boolean;
+  stopOnDamage?: boolean;
   /** Collects crates on collision during the actor's alliance turn by warping them onto the active allied worm. */
   collectsCrates?: boolean;
   ai?: ActorAiConfig;
   art?: ActorArtConfig;
   sounds?: ActorSoundsConfig;
   map?: ActorMapPlacementConfig;
+  head?: ActorHeadConfig;
+  firing?: ActorFiringConfig;
 }
 
 export interface FireSequenceHoming {
@@ -1667,6 +1790,7 @@ export interface ContactAuraConfig {
   oil: boolean;
   actors: boolean;
   spareShooter: boolean;
+  onlyWhenMoving: boolean;
   explosion?: ContactAuraExplosionConfig;
   beam?: ContactAuraBeamConfig;
 }
@@ -1941,10 +2065,18 @@ export interface DigActionConfig {
 }
 
 export interface FirePayloadConfig {
+  /** Lua-path Spreading Fire alongside `burst === 'clusters'` (`wa.fire.spawn`). */
+  enabled?: boolean;
   spread_delay_ms: number;
   burn_time_ms: number;
   spread_generations: number;
   decay_mode: 'instant' | 'at_turn_start';
+  /** Lua-path trigger scope when paired with clustlets (default `'main'`). */
+  target?: 'main' | 'bit' | 'all';
+  /** Lua-path flame damage passed to `wa.fire.spawn` (default `20`, WA Petrol Bomb). */
+  damage?: number;
+  /** Lua-path upward splash power passed to `wa.fire.spawn` (default `100`). */
+  up_power?: number;
 }
 
 /**
@@ -2469,6 +2601,9 @@ export interface ArmageddonPayloadSlot {
   speedScale?: number;
   overridePower?: number;
   overrideFuse?: number;
+  overrideClusterCount?: number;
+  overrideClusterPower?: number;
+  overrideClusterFuse?: number;
   mineRules?: ArmageddonMineRules;
   beamRules?: ArmageddonBeamRules;
 }
@@ -2478,7 +2613,9 @@ export interface ArmageddonConfig {
   count: number;
   intervalMs: number;
   intervalJitterMs: number;
+  startDelayMs?: number;
   spawnHeight: number;
+  marginX?: number;
   angleFromDeg: number;
   angleToDeg: number;
   speed: number;
@@ -2487,6 +2624,7 @@ export interface ArmageddonConfig {
   soundChancePct: number;
   focusCamera: boolean;
   cameraShake?: boolean;
+  cameraShakePx?: number;
   stopOnTurnEnd: boolean;
   payloads: ArmageddonPayloadSlot[];
 }

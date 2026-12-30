@@ -94,6 +94,13 @@ function resetOtherModes(
   keep: 'none' | 'beam' | 'melee' | 'airstrike',
 ): Partial<WeaponProject> {
   return {
+    teleport: false,
+    specialSubtype: 0,
+    canister: undefined,
+    ...(p.actorBase ? { actorBase: { ...p.actorBase, enabled: false } } : {}),
+    ...(p.mineLaunch ? { mineLaunch: { ...p.mineLaunch, enabled: false } } : {}),
+    ...(p.armageddon ? { armageddon: { ...p.armageddon, enabled: false } } : {}),
+    ...(p.fireSequence ? { fireSequence: { ...p.fireSequence, enabled: false } } : {}),
     ...(keep === 'beam'
       ? {}
       : { beam: p.beam ? { ...p.beam, enabled: false } : undefined }),

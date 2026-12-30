@@ -1,13 +1,10 @@
 // The app-side exporter: the ZIP and its download. The emitter itself lives in
 // `packExporter.ts`, which can be exercised without Vite's `?raw` imports.
 import JSZip from 'jszip';
-import { isTauri } from '@tauri-apps/api/core';
-import { downloadDir, join } from '@tauri-apps/api/path';
-import { save } from '@tauri-apps/plugin-dialog';
-import { writeFile } from '@tauri-apps/plugin-fs';
 import { PackProject, WeaponProject } from '../types/weapon';
 import { singleWeaponPack } from './luaGenerator';
 import { emitPackFiles } from './packExporter';
+import { t as __t } from '../i18n';
 
 export {
   emitPackFiles,
@@ -19,7 +16,7 @@ export {
 
 /** True when running inside the Tauri desktop executable rather than a browser. */
 export function isDesktopBuild(): boolean {
-  return typeof window !== 'undefined' && isTauri();
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 /**
@@ -78,6 +75,11 @@ export type ExportSaveResult = {
  */
 export async function saveExportBlob(blob: Blob, fileName: string): Promise<ExportSaveResult> {
   if (isDesktopBuild()) {
+    const [{ downloadDir, join }, { save }, { writeFile }] = await Promise.all([
+      import('@tauri-apps/api/path'),
+      import('@tauri-apps/plugin-dialog'),
+      import('@tauri-apps/plugin-fs'),
+    ]);
     let defaultPath = fileName;
     try {
       defaultPath = await join(await downloadDir(), fileName);
@@ -86,7 +88,7 @@ export async function saveExportBlob(blob: Blob, fileName: string): Promise<Expo
     }
     const selected = await save({
       defaultPath,
-      filters: [{ name: 'WormBench bundle', extensions: ['zip'] }],
+      filters: [{ name: __t('WormBench bundle'), extensions: ['zip'] }],
     });
     if (!selected) return { path: null, cancelled: true };
     const path = /\.zip$/i.test(selected) ? selected : `${selected}.zip`;

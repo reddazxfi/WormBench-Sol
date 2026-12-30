@@ -3,6 +3,8 @@ import {
   mergeActorAiConfig,
   mergeActorArtConfig,
   mergeActorBaseConfig,
+  mergeActorFiringConfig,
+  mergeActorHeadConfig,
 } from '../../data/actorBase';
 import { recordField } from '../../utils/recordField';
 import {
@@ -22,7 +24,22 @@ export type ActorSimState =
   | 'chase'
   | 'orbit'
   | 'dive'
-  | 'alert';
+  | 'alert'
+  | 'fire';
+
+export interface ActorFiredShot {
+  kind: 'projectile' | 'beam' | 'mine' | 'flame';
+  startTick: number;
+  x0: number;
+  y0: number;
+  vx: number;
+  vy: number;
+  endX: number;
+  endY: number;
+  gravity: number;
+  durationTicks: number;
+  beamColor?: string;
+}
 
 export interface ActorSimSample {
   x: number;
@@ -33,6 +50,8 @@ export interface ActorSimSample {
   aiState: ActorSimState;
   animAge: number;
   angleDeg: number;
+  headAngleDeg?: number;
+  headFiring?: boolean;
   alive: boolean;
   explodeAge: number;
   targetId: number | null;
@@ -41,6 +60,7 @@ export interface ActorSimSample {
 
 export interface ActorSimPlan {
   samples: ActorSimSample[];
+  shots: ActorFiredShot[];
   totalFrames: number;
   explodeTick: number;
   explodeX: number;
@@ -113,6 +133,8 @@ export function simulateActorPlan(
   const cfg = mergeActorBaseConfig(project.actorBase);
   const ai: ActorAiConfig = mergeActorAiConfig(cfg.ai);
   const art: ActorArtConfig = mergeActorArtConfig(cfg.art);
+  const head = cfg.head?.enabled ? mergeActorHeadConfig(cfg.head) : null;
+  const firing = cfg.firing?.enabled ? mergeActorFiringConfig(cfg.firing) : null;
   const power = Number(recordField(project, 'missile.power', 25));
   const launchSpeed =
     cfg.speed * (cfg.scaleByPower ? Math.max(0.1, power / 25) : 1);
@@ -195,6 +217,131 @@ export function simulateActorPlan(
 
   const totalFrames = 220;
   const samples: ActorSimSample[] = [];
+  const shots: ActorFiredShot[] = [];
+
+  const normDeg = (d: number) => {
+    let r = ((d + 180) % 360 + 360) % 360 - 180;
+    if (r <= -180) r += 360;
+    return r;
+  };
+  const clampHeadDeg = (worldDeg: number, f: 1 | -1): number => {
+    const d = normDeg(worldDeg);
+    if (!head) return d;
+    const upLim = Math.abs(head.clampUpDeg);
+    const dnLim = Math.abs(head.clampDownDeg);
+    if (f < 0) {
+      const elev = d >= 0 ? 180 - d : -180 - d;
+      const ce = clamp(elev, -upLim, dnLim);
+      return ce >= 0 ? normDeg(180 - ce) : normDeg(-180 - ce);
+    }
+    return clamp(d, -upLim, dnLim);
+  };
+  const muzzleAt = (ax: number, ay: number, f: 1 | -1, hDeg: number) => {
+    if (head) {
+      const hox = head.mirrorOffsetWithFacing ? head.offsetX * f : head.offsetX;
+      const px = ax + art.offsetX + hox;
+      const py = ay + art.offsetY + head.offsetY;
+      const rad = (hDeg * Math.PI) / 180;
+      const reach = head.pivotRadius + head.muzzleLength;
+      return { x: px + Math.cos(rad) * reach, y: py + Math.sin(rad) * reach };
+    }
+    return {
+      x: ax + (firing?.muzzleOffsetX ?? 0) * f,
+      y: ay + (firing?.muzzleOffsetY ?? -8),
+    };
+  };
+  const stageSegmentBlocked = (x0: number, y0: number, x1: number, y1: number): boolean => {
+    const steps = 6;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const sx = x0 + (x1 - x0) * t;
+      const sy = y0 + (y1 - y0) * t;
+      if (sampleSolidAt(sx, sy, showWall, 0)) return true;
+    }
+    return false;
+  };
+  const solvePreviewShot = (
+    mx: number,
+    my: number,
+    tx: number,
+    ty: number,
+  ): { vx: number; vy: number; T: number; angleDeg: number; kind: ActorFiredShot['kind']; grav: number } | null => {
+    if (!firing || firing.payloads.length === 0) return null;
+    const slot = firing.payloads[0];
+    const kind: ActorFiredShot['kind'] =
+      slot.source === 'mine'
+        ? 'mine'
+        : slot.source === 'flame'
+          ? 'flame'
+          : slot.source === 'bundle' && firing.aimMode === 'direct'
+            ? 'beam'
+            : 'projectile';
+    if (firing.aimMode === 'direct' || kind === 'beam') {
+      const dx0 = tx - mx;
+      const dy0 = ty - my;
+      const dist = Math.hypot(dx0, dy0);
+      if (dist < 1) return null;
+      if (firing.los && stageSegmentBlocked(mx, my, tx, ty)) return null;
+      const spd = Math.max(1, slot.maxSpeed || 20);
+      return {
+        vx: (dx0 / dist) * spd,
+        vy: (dy0 / dist) * spd,
+        T: Math.max(1, Math.round(dist / spd)),
+        angleDeg: (Math.atan2(dy0, dx0) * 180) / Math.PI,
+        kind,
+        grav: 0,
+      };
+    }
+    const g = 0.24 * (slot.gravityFactor ?? 1);
+    const tStart = firing.arcPref === 'high' ? 140 : 12;
+    const tEnd = firing.arcPref === 'high' ? 12 : 140;
+    const tStep = firing.arcPref === 'high' ? -4 : 4;
+    for (let T = tStart; firing.arcPref === 'high' ? T >= tEnd : T <= tEnd; T += tStep) {
+      const half = 0.5 * T * (T + 1);
+      const svx = (tx - mx) / T;
+      const svy = (ty - my - g * half) / T;
+      const spd = Math.hypot(svx, svy);
+      if (spd < slot.minSpeed || spd > slot.maxSpeed) continue;
+      if (firing.checkTerrainArc) {
+        let blocked = false;
+        const segs = 6;
+        let px = mx + svx * 2;
+        let py = my + svy * 2 + g * 3;
+        for (let s = 1; s <= segs; s += 1) {
+          const t = 2 + ((T - 4) * s) / segs;
+          const nx = mx + svx * t;
+          const ny = my + svy * t + 0.5 * g * t * (t + 1);
+          if (stageSegmentBlocked(px, py, nx, ny)) {
+            blocked = true;
+            break;
+          }
+          px = nx;
+          py = ny;
+        }
+        if (blocked) continue;
+      }
+      return {
+        vx: svx,
+        vy: svy,
+        T,
+        angleDeg: (Math.atan2(svy, svx) * 180) / Math.PI,
+        kind,
+        grav: g,
+      };
+    }
+    return null;
+  };
+
+  let headAngleDeg = head
+    ? (facing < 0 ? normDeg(180 - head.restAngleDeg) : head.restAngleDeg)
+    : 0;
+  let aimTargetDeg: number | null = null;
+  let firePhase: 'idle' | 'windup' | 'burst' | 'cooldown' = 'idle';
+  let fireTimer = 0;
+  let burstLeft = 0;
+  let fireAnimUntil = -1;
+  let fireTargetId: number | null = null;
+  let fireSol: ReturnType<typeof solvePreviewShot> = null;
 
   const setState = (next: ActorSimState, tick: number) => {
     if (aiState !== next) {
@@ -395,7 +542,11 @@ export function simulateActorPlan(
         } else {
           const dir: 1 | -1 = tdx >= 0 ? 1 : -1;
           curFacing = dir;
-          if (ai.engageMode === 'dive' && dist <= 160 && jumpCd <= 0 && ai.jumpSpeed > 0) {
+          if (ai.engageMode === 'standoff' && dist <= (ai.standoffMax || 160)) {
+            // Stand still inside standoff band (never backpedal off a ledge).
+            vx = 0;
+            setState(firePhase === 'windup' || firePhase === 'burst' ? 'fire' : 'idle', tick);
+          } else if (ai.engageMode === 'dive' && dist <= 160 && jumpCd <= 0 && ai.jumpSpeed > 0) {
             applyJump(dir, false, tick, 1.2, 'dive');
           } else if (tdy < -26 && Math.abs(tdx) <= 140 && jumpCd <= 0 && ai.jumpSpeed > 0) {
             applyJump(dir, false, tick);
@@ -665,6 +816,99 @@ export function simulateActorPlan(
       }
     }
 
+    // 4b. Actor Firing preview state machine
+    if (firing && explodeTick < 0) {
+      const canShoot = !firing.requireGrounded || currentlyFlying || grounded;
+      const pickFireTarget = () => {
+        let best = null;
+        let bestDist = Infinity;
+        for (const t of layout.targets) {
+          const d = Math.hypot(t.x - x, t.y - y);
+          if (d >= firing.minRange && d <= firing.maxRange && d < bestDist) {
+            bestDist = d;
+            best = t;
+          }
+        }
+        return best;
+      };
+      if (firePhase === 'cooldown') {
+        if (tick >= fireTimer) firePhase = 'idle';
+      } else if (firePhase === 'idle' && canShoot) {
+        const ft = pickFireTarget();
+        if (ft) {
+          const m = muzzleAt(x, y, curFacing, headAngleDeg);
+          const sol = solvePreviewShot(m.x, m.y, ft.x, ft.y - 6);
+          if (sol) {
+            fireTargetId = ft.id;
+            fireSol = sol;
+            aimTargetDeg = sol.angleDeg;
+            curFacing = ft.x >= x ? 1 : -1;
+            burstLeft = Math.max(1, firing.burstCount);
+            firePhase = firing.windupTicks > 0 ? 'windup' : 'burst';
+            fireTimer = tick + Math.max(0, firing.windupTicks);
+          }
+        } else {
+          aimTargetDeg = null;
+        }
+      } else if (firePhase === 'windup') {
+        const ft = layout.targets.find((t) => t.id === fireTargetId);
+        if (ft) {
+          const m = muzzleAt(x, y, curFacing, headAngleDeg);
+          const sol = solvePreviewShot(m.x, m.y, ft.x, ft.y - 6);
+          if (sol) {
+            fireSol = sol;
+            aimTargetDeg = sol.angleDeg;
+            curFacing = ft.x >= x ? 1 : -1;
+          }
+        }
+        if (tick >= fireTimer) {
+          firePhase = 'burst';
+          fireTimer = tick;
+        }
+      } else if (firePhase === 'burst' && tick >= fireTimer) {
+        const ft = layout.targets.find((t) => t.id === fireTargetId);
+        const m = muzzleAt(x, y, curFacing, headAngleDeg);
+        const sol = (ft && firing.reaimEachShot ? solvePreviewShot(m.x, m.y, ft.x, ft.y - 6) : null) ?? fireSol;
+        const intTicks = Math.max(1, Math.round(firing.burstIntervalMs / 20));
+        if (sol) {
+          const endX = sol.kind === 'beam' && ft ? ft.x : m.x + sol.vx * sol.T;
+          const endY =
+            sol.kind === 'beam' && ft
+              ? ft.y - 6
+              : m.y + sol.vy * sol.T + 0.5 * sol.grav * sol.T * (sol.T + 1);
+          shots.push({
+            kind: sol.kind,
+            startTick: tick,
+            x0: m.x,
+            y0: m.y,
+            vx: sol.vx,
+            vy: sol.vy,
+            endX,
+            endY,
+            gravity: sol.grav,
+            durationTicks: sol.kind === 'beam' ? 14 : Math.max(8, sol.T),
+          });
+          fireAnimUntil = tick + Math.max(8, intTicks);
+        }
+        burstLeft -= 1;
+        if (burstLeft <= 0) {
+          firePhase = 'cooldown';
+          fireTimer = tick + Math.max(0, firing.cooldownTicks);
+        } else {
+          fireTimer = tick + intTicks;
+        }
+      }
+      if (firing.moveWhileFiring === 'pause' && (firePhase === 'windup' || firePhase === 'burst')) {
+        if (currentlyFlying) {
+          vx *= 0.82;
+          vy *= 0.82;
+        } else if (grounded) {
+          vx = 0;
+        }
+        if (art.states.fire) setState('fire', tick);
+      }
+    }
+
     // 5. Visual orientation & turn_rate smoothing matching wfws_actor.lua
     if (vx > 0.12) curFacing = 1;
     else if (vx < -0.12) curFacing = -1;
@@ -685,6 +929,23 @@ export function simulateActorPlan(
     const turnRate = clamp(art.turnRate ?? 1.0, 0.05, 1.0);
     angleDeg += shortArc(angleDeg, targetDeg) * turnRate;
 
+    if (head) {
+      const restWorld = curFacing < 0 ? normDeg(180 - head.restAngleDeg) : head.restAngleDeg;
+      let desired = restWorld;
+      if (head.aimMode === 'firing' && aimTargetDeg !== null) {
+        desired = aimTargetDeg;
+      } else if (head.aimMode === 'target') {
+        const tid = fireTargetId ?? targetId;
+        const t = tid !== null ? layout.targets.find((wt) => wt.id === tid) : null;
+        if (t) {
+          if (Math.abs(t.x - x) > 1) curFacing = t.x >= x ? 1 : -1;
+          desired = (Math.atan2(t.y - y, t.x - x) * 180) / Math.PI;
+        }
+      }
+      desired = clampHeadDeg(desired, curFacing);
+      headAngleDeg = normDeg(headAngleDeg + shortArc(headAngleDeg, desired) * clamp(head.turnRate, 0.05, 1.0));
+    }
+
     samples.push({
       x,
       y,
@@ -694,6 +955,8 @@ export function simulateActorPlan(
       aiState,
       animAge: tick - stateStartTick,
       angleDeg,
+      headAngleDeg,
+      headFiring: tick < fireAnimUntil,
       alive: explodeTick < 0,
       explodeAge: explodeTick >= 0 ? 0 : -1,
       targetId,
@@ -703,6 +966,7 @@ export function simulateActorPlan(
 
   return {
     samples,
+    shots,
     totalFrames,
     explodeTick,
     explodeX,

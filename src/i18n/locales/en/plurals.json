@@ -43,17 +43,9 @@
     "library",
     "libraries"
   ],
-  "asset": [
-    "asset",
-    "assets"
-  ],
   "menuHeading": [
     "menu heading",
     "menu headings"
-  ],
-  "item": [
-    "item",
-    "items"
   ],
   "frame": [
     "frame",
@@ -74,14 +66,6 @@
   "declaration": [
     "declaration",
     "declarations"
-  ],
-  "sheet": [
-    "sheet",
-    "sheets"
-  ],
-  "sound": [
-    "sound",
-    "sounds"
   ],
   "boxTest": [
     "box test",

@@ -64,7 +64,9 @@ export const PackRail: React.FC<PackRailProps> = ({
     <div className="border-t border-stone-200/80 pt-3 dark:border-stone-800">
       <div className="flex items-center justify-between gap-1 px-1 pb-2">
         <span className="text-[11px] font-medium text-stone-500 tabular-nums dark:text-stone-400">
-          {many ? `Bundle · ${activeIndex + 1} / ${pack.weapons.length}` : 'Bundle · 1 weapon'}
+          {many
+            ? __t('Bundle · {current} / {total}', { current: activeIndex + 1, total: pack.weapons.length })
+            : __t('Bundle · 1 weapon')}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -99,7 +101,7 @@ export const PackRail: React.FC<PackRailProps> = ({
             >
               {pack.weapons.map((weapon, index) => (
                 <option key={`${weapon.id}-${index}`} value={index}>
-                  {`${index + 1}. ${weapon.name || weapon.id} (${weaponKindLabel(weapon)})`}
+                  {`${index + 1}. ${weapon.name || weapon.id} (${__t(weaponKindLabel(weapon))})`}
                 </option>
               ))}
             </select>

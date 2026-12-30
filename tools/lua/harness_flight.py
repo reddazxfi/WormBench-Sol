@@ -692,20 +692,18 @@ check(
     str([b.spec.get("sprite") for b in TRAIL_BRUSHES]),
 )
 
-# ---- Strict WormBench 1.0 heuristics (no m.is_bit/m.action/m.state/m.homing) --
-# 1. Burst timing classifies bit after main round ends (ignores m.is_bit).
+# ---- Engine missile-state fields (WormBench commit f3e0db077) ----------------
+# 1. `m.is_bit`: engine boolean classifies without opts.is_bit or burst timing
 flight("test.native_bit", track=False, bits=bits_table())
-WORLD["frame"] = 500
-step(201, 0, "test.native_bit")
-WORLD["frame"] = 501
-step(202, 0, "test.native_bit")
+step(201, 0, "test.native_bit", extra={"is_bit": False})
+step(202, 0, "test.native_bit", extra={"is_bit": True})
 check(
-    "1.0 burst heuristic classifies main vs bit without m.is_bit",
+    "native m.is_bit classifies main vs bit without burst heuristics",
     sb.role(201) == "main" and sb.role(202) == "bit",
     f"201={sb.role(201)}, 202={sb.role(202)}",
 )
 
-# 2. Homing window uses 50 Hz arm/time timer (ignores m.homing).
+# 2. `m.homing`: overrides arm/time timer when exposed
 flight(
     "test.native_homing",
     track=False,
@@ -717,63 +715,80 @@ flight(
     }),
 )
 looked = len(LOOKS)
-# Frame 1 (20ms < 40ms): stays on base sheet.
-step(210, 0, "test.native_homing")
+# Past arm=40ms (3 frames = 60ms), m.homing=False still stays on base
+for _ in range(3):
+    step(210, 0, "test.native_homing", extra={"action": "homing", "state": "arming", "homing": False})
 check(
-    "1.0 homing timer stays on base before arm ms",
+    "native m.homing=False stays on base sheet even past arm timer",
     len(LOOKS) == looked,
     repr(LOOKS[looked:]),
 )
-# Frame 2 (40ms >= 40ms): switches to homing sheet.
-step(210, 0, "test.native_homing")
+step(210, 0, "test.native_homing", extra={"action": "homing", "state": "locked", "homing": True})
 check(
-    "1.0 homing timer switches to homing sheet at arm ms",
+    "native m.homing=True switches to homing sheet via look",
     len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/homing.png",
     repr(LOOKS[looked:]),
 )
-# Frames 3..7 (60..140ms >= arm+time): reverts to base sheet.
-for _ in range(5):
-    step(210, 0, "test.native_homing")
+step(210, 0, "test.native_homing", extra={"action": "homing", "state": "expired", "homing": False})
 check(
-    "1.0 homing timer reverts to base sheet after arm+time",
+    "native m.homing=False after lock reverts to base sheet",
     len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
     repr(LOOKS[looked:]),
 )
 
-# 3. Digging uses terrain probes around the nose (ignores m.action/m.state).
+# 3. `m.action == "dig"` + `m.state == "digging"` (primary and cluster bits)
 flight(
     "test.native_dig",
     track=False,
     bits=bits_table(),
-    dig=lua.table_from({"sheet": "sprites/test/dig.png", "anim": "track", "hold": 1}),
+    dig=lua.table_from({"sheet": "sprites/test/dig.png", "anim": "track"}),
 )
-WORLD["solid"] = False
+WORLD["solid"] = True
 looked = len(LOOKS)
-step(220, 0, "test.native_dig")
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "diving", "is_bit": False})
 check(
-    "1.0 dig probe stays on base sheet in open air",
+    "native dig: state='diving' does not dig even when terrain is solid",
     len(LOOKS) == looked,
     repr(LOOKS[looked:]),
 )
-WORLD["solid"] = True
-step(220, 0, "test.native_dig")
+WORLD["solid"] = False
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "digging", "is_bit": False})
 check(
-    "1.0 dig probe switches to dig sheet when terrain is solid",
+    "native dig: state='digging' switches to dig sheet even with solid=False",
     len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/dig.png",
     repr(LOOKS[looked:]),
 )
-WORLD["solid"] = False
-# hold=1 keeps digging for 1 frame, then reverts on the following frame.
-step(220, 0, "test.native_dig")
-step(220, 0, "test.native_dig")
+WORLD["solid"] = True
+step(220, 0, "test.native_dig", extra={"action": "dig", "state": "done", "is_bit": False})
 check(
-    "1.0 dig probe reverts to base sheet after leaving solid terrain",
+    "native dig: state='done' reverts to base sheet even when terrain is solid",
     len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
     repr(LOOKS[looked:]),
 )
+# Digging cluster bit (m.is_bit=True) and non-dig action ("none")
+spawns_before = len(SPAWNS)
+looked = len(LOOKS)
+WORLD["solid"] = False
+step(221, 0, "test.native_dig", extra={"action": "dig", "state": "digging", "is_bit": True})
+check(
+    "native dig: works identically on digging cluster bits (is_bit=True)",
+    len(SPAWNS) == spawns_before + 1
+    and SPAWNS[-1]["sprite"] == "sprites/test/dig.png"
+    and len(LOOKS) == looked,
+    f"spawns={len(SPAWNS)-spawns_before}, sprite={SPAWNS[-1]['sprite'] if SPAWNS else None}",
+)
+looked = len(LOOKS)
+WORLD["solid"] = True
+step(222, 0, "test.native_dig", extra={"action": "none", "is_bit": False})
+check(
+    "native dig: m.action='none' does not fall back to terrain probes",
+    len(LOOKS) == looked,
+    repr(LOOKS[looked:]),
+)
+WORLD["solid"] = False
 
-# 4. Roaming animal uses Space rising edge + fly_pose (ignores m.action/m.state).
-WORMS.append({"id": 3, "turn": True})
+# 4. `m.action == "roam"` flight + pre-takeoff `roam_cfg` bugfix
+# 4a. Custom walk (`main`) + custom fly (`roam.sheet`), no stock `walk` id
 flight(
     "test.native_roam_custom",
     track=False,
@@ -782,7 +797,7 @@ flight(
 WORLD["keys"]["space"] = False
 spawns_before = len(SPAWNS)
 looked = len(LOOKS)
-step(230, 0, "test.native_roam_custom")
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "walking", "is_bit": False})
 check(
     "pre-takeoff roam_cfg bugfix: walking animal draws main sheet before takeoff",
     len(SPAWNS) == spawns_before + 1
@@ -790,36 +805,46 @@ check(
     and len(LOOKS) == looked,
     f"spawn={SPAWNS[-1]['sprite'] if SPAWNS else None}, looks={LOOKS[looked:]}",
 )
-WORLD["keys"]["space"] = True
-step(230, 0, "test.native_roam_custom")
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "flying", "is_bit": False})
 check(
-    "1.0 roam switches to roam_fly.png on Space rising edge",
+    "native roam: state='flying' switches to roam_fly.png without Space key",
     len(LOOKS) - looked == 1 and LOOKS[-1][1] == "sprites/test/roam_fly.png",
     repr(LOOKS[looked:]),
 )
-WORLD["keys"]["space"] = False
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "swimming", "is_bit": False})
+check(
+    "native roam: state='swimming' keeps roam_fly.png",
+    len(LOOKS) - looked == 1,
+    repr(LOOKS[looked:]),
+)
+step(230, 0, "test.native_roam_custom", extra={"action": "roam", "state": "falling", "is_bit": False})
+check(
+    "native roam: state='falling' exits flight art back to main sheet",
+    len(LOOKS) - looked == 2 and LOOKS[-1][1] == "sprites/test/missile.png",
+    repr(LOOKS[looked:]),
+)
 
-# 4b. Stock walk (`walk = 900`): stays native while walking, takes over on fly_pose 699.
+# 4b. Stock walk (`walk = 900`): stays native while walking, takes over on state='flying'
 flight(
     "test.native_roam_stock",
     track=False,
     roam=lua.table_from({"walk": 900, "fly": 699, "sheet": "sprites/test/roam_fly.png", "anim": "track"}),
 )
 spawns_before = len(SPAWNS)
-step(231, 900, "test.native_roam_stock")
+step(231, 900, "test.native_roam_stock", extra={"action": "roam", "state": "walking", "is_bit": False})
 check(
-    "1.0 roam stock walk stays NATIVE (no follower) on ground",
+    "native roam stock walk: stays NATIVE (no follower) while state='walking'",
     len(SPAWNS) == spawns_before,
     str(len(SPAWNS) - spawns_before),
 )
-step(231, 699, "test.native_roam_stock")
+step(231, 900, "test.native_roam_stock", extra={"action": "roam", "state": "flying", "is_bit": False})
 check(
-    "1.0 roam stock walk spawns roam_fly.png when fly_pose 699 appears",
+    "native roam stock walk: spawns roam_fly.png on state='flying' without Space",
     len(SPAWNS) == spawns_before + 1 and SPAWNS[-1]["sprite"] == "sprites/test/roam_fly.png",
     str(SPAWNS[-1]["sprite"] if len(SPAWNS) > spawns_before else None),
 )
 
-# 5. `anim = "roam"` groundedness uses Space takeoff state (ignores m.action/m.state).
+# 5. `m.action == "roam"` groundedness (`walking` vs `airborne` / `underwater`)
 flight(
     "test.native_roam_ground",
     track=False,
@@ -827,20 +852,19 @@ flight(
     roam=True,
     tilt=lua.table_from({"rest": 90, "up": 25, "down": 25}),
 )
-WORLD["keys"]["space"] = False
 GFX_CALLS.clear()
-step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0)
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "walking", "is_bit": False})
 walk_angle = GFX_CALLS[-1][1]["angle"]
-WORLD["keys"]["space"] = True
 GFX_CALLS.clear()
-step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0)
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "airborne", "is_bit": False})
 air_angle = GFX_CALLS[-1][1]["angle"]
-WORLD["keys"]["space"] = False
-WORMS.clear()
+GFX_CALLS.clear()
+step(232, 0, "test.native_roam_ground", vx=2.0, vy=-10.0, extra={"action": "roam", "state": "underwater", "is_bit": False})
+water_angle = GFX_CALLS[-1][1]["angle"]
 check(
-    "1.0 roam groundedness: walking clamps tilt (65 deg), flying tracks full pitch (<20 deg)",
-    abs(walk_angle - 65.0) < 0.01 and air_angle < 20.0,
-    f"walk={walk_angle}, air={air_angle}",
+    "native roam groundedness: walking clamps tilt (65 deg), airborne/underwater track full pitch (<20 deg)",
+    abs(walk_angle - 65.0) < 0.01 and air_angle < 20.0 and water_angle < 20.0,
+    f"walk={walk_angle}, air={air_angle}, water={water_angle}",
 )
 
 # 6. Opt-in `turn_rate` smoothing vs instant snap default

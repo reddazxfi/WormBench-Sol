@@ -1,6 +1,6 @@
 import type { WeaponProject } from '../../types/weapon';
 import { DEFAULT_AIM_CLIP, evalClip, type ClipPose } from '../../data/aimClip';
-import { DEFAULT_MELEE, meleeScan, meleeStrikes } from '../../data/melee';
+import { DEFAULT_MELEE, MELEE_SLACK, meleeHits, meleeScan, meleeStrikes } from '../../data/melee';
 import { DEFAULT_STAGE_LAYOUT, type StageLayout } from '../types';
 
 export interface MeleeHitResult {
@@ -12,6 +12,14 @@ export interface MeleeHitResult {
   boxCenterY: number;
   halfW: number;
   halfH: number;
+  originX: number;
+  originY: number;
+  scanAngle: number;
+  scanVx: number;
+  scanVy: number;
+  radius: number;
+  width: number;
+  slack: number;
   hitTargetIds: number[];
 }
 
@@ -23,6 +31,14 @@ export interface MeleeSimSnapshot {
   scanCenterY: number;
   halfW: number;
   halfH: number;
+  originX: number;
+  originY: number;
+  scanAngle: number;
+  scanVx: number;
+  scanVy: number;
+  radius: number;
+  width: number;
+  slack: number;
   strikes: MeleeHitResult[];
   activeHit: MeleeHitResult | null;
   knockbackAge: number;
@@ -48,28 +64,44 @@ export function evaluateMeleeSnapshot(
   const swingDeg = melee.followSwing ? (swingPose?.angle ?? 0) : 0;
   const scan = meleeScan(aimT, facing, swingDeg);
 
-  const dist = Math.max(12, melee.radius || 34);
-  const halfW = Math.max(8, (melee.radius || 34) * 0.5);
-  const halfH = Math.max(8, melee.width || 16);
-  const scanCenterX = shooter.x + scan.vx * (dist * 0.5);
-  const scanCenterY = shooter.y + scan.vy * (dist * 0.5);
+  const radius = Math.max(1, melee.radius ?? 34);
+  const width = Math.max(0, melee.width ?? 16);
+  const slack = MELEE_SLACK;
+  const dist = radius;
+  const halfW = (radius + slack) * 0.5;
+  const halfH = width;
+  const mid = (radius - slack) * 0.5;
+  const scanCenterX = shooter.x + scan.vx * mid;
+  const scanCenterY = shooter.y + scan.vy * mid;
 
   const strikesList = meleeStrikes(melee);
   const strikes: MeleeHitResult[] = strikesList.map((s) => {
-    const hitTargets = layout.targets.filter(
-      (w) =>
-        Math.abs(w.x - scanCenterX) <= halfW + 14 &&
-        Math.abs(w.y - scanCenterY) <= halfH + 14,
-    ).map((w) => w.id);
+    const strikeTick = Math.max(0, Math.round(s.frame));
+    const strikePose = evalClip(clip, strikeTick);
+    const strikeSwingDeg = melee.followSwing ? (strikePose?.angle ?? 0) : 0;
+    const strikeScan = meleeScan(aimT, facing, strikeSwingDeg);
+    const strikeCenterX = shooter.x + strikeScan.vx * mid;
+    const strikeCenterY = shooter.y + strikeScan.vy * mid;
+    const hitTargets = layout.targets
+      .filter((w) => meleeHits(w, shooter, strikeScan, dist, width, slack))
+      .map((w) => w.id);
     return {
-      tick: Math.max(1, Math.round(s.frame)),
+      tick: strikeTick,
       damage: s.damage,
       poison: melee.poisonPower ?? 0,
       taze: !!project.electricTazeMines && melee.kind === 'taze',
-      boxCenterX: scanCenterX,
-      boxCenterY: scanCenterY,
+      boxCenterX: strikeCenterX,
+      boxCenterY: strikeCenterY,
       halfW,
       halfH,
+      originX: shooter.x,
+      originY: shooter.y,
+      scanAngle: strikeScan.angle,
+      scanVx: strikeScan.vx,
+      scanVy: strikeScan.vy,
+      radius: dist,
+      width,
+      slack,
       hitTargetIds: hitTargets,
     };
   });
@@ -94,6 +126,14 @@ export function evaluateMeleeSnapshot(
     scanCenterY,
     halfW,
     halfH,
+    originX: shooter.x,
+    originY: shooter.y,
+    scanAngle: scan.angle,
+    scanVx: scan.vx,
+    scanVy: scan.vy,
+    radius: dist,
+    width,
+    slack,
     strikes,
     activeHit,
     knockbackAge,

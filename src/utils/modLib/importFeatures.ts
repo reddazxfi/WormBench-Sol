@@ -16,8 +16,12 @@
  * Art and sounds are attached as `File`s, so re-exporting writes the same
  * pixels/samples instead of the default art.
  */
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import type {
+  ArmageddonBeamRules,
+  ArmageddonConfig,
+  ArmageddonMineRules,
+  ArmageddonPayloadSlot,
+  ArmageddonPayloadSource,
   ActorAiActiveOn,
   ActorAiAggroOn,
   ActorAiConfig,
@@ -30,10 +34,23 @@ import type {
   ActorArtStateSpec,
   ActorBaseConfig,
   ActorBodyShape,
+  ActorFiringAimMode,
+  ActorFiringArcPref,
+  ActorFiringConfig,
+  ActorFiringMoveBehavior,
+  ActorFiringPayloadSlot,
+  ActorFiringPayloadSource,
+  ActorFiringSlotSelection,
+  ActorFiringTargetPriority,
   ActorGrabMode,
+  ActorHeadAimMode,
+  ActorHeadConfig,
+  ActorHeadLayer,
   ActorLayer,
   ActorPhysicsProfile,
+  ActorSoundRole,
   ActorStateKey,
+  CustomSoundAsset,
   AirstrikeAltitudeMode,
   AirstrikeBoomHitKind,
   AirstrikeBoomMode,
@@ -110,6 +127,10 @@ import type {
 } from '../../types/weapon';
 import { DEFAULT_MELEE, DEFAULT_MELEE_HIT_TARGETS } from '../../data/melee';
 import { mergeFlightTrailConfig } from '../../data/flightTrail';
+import {
+  DEFAULT_ARMAGEDDON,
+  cloneArmageddonConfig,
+} from '../../data/armageddon';
 import { cloneAirstrikeConfig, DEFAULT_AIRSTRIKE } from '../../data/airstrike';
 import {
   beamArtStyleFromPath,
@@ -163,10 +184,13 @@ import { mergeOwnerRideConfig } from '../../data/ownerRide';
 import { DEFAULT_DIG_LAND, mergeDigLandConfig } from '../../data/digLand';
 import { DEFAULT_EMITTER } from '../../data/emitter';
 import { DEFAULT_FIRE_SEQUENCE, DEFAULT_FIRE_SEQUENCE_HOMING } from '../../data/fireSequence';
+import { DEFAULT_FIRE } from '../../data/defaults';
 import {
   DEFAULT_ACTOR_AI,
   DEFAULT_ACTOR_ART,
   DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_FIRING,
+  DEFAULT_ACTOR_HEAD,
   DEFAULT_ACTOR_HIT_BY,
   DEFAULT_ACTOR_HITS,
   DEFAULT_ACTOR_PUSHED_BY,
@@ -174,6 +198,8 @@ import {
   mergeActorAiConfig,
   mergeActorArtConfig,
   mergeActorBaseConfig,
+  mergeActorFiringConfig,
+  mergeActorHeadConfig,
   mergeActorSoundsConfig,
 } from '../../data/actorBase';
 import {
@@ -997,9 +1023,7 @@ function readBurstRows(table: LuaTable, config: ExplosionEffectConfig): Explosio
     ellipseX: num(ellipse?.['1']) ?? num(ellipse?.x) ?? config.ellipseX,
     ellipseY: num(ellipse?.['2']) ?? num(ellipse?.y) ?? config.ellipseY,
     smoke: isTable(smoke) ? true : bool(smoke) ?? false,
-    waExplosion: TARGET_WORMBENCH_1_0
-      ? false
-      : isTable(table.wa_explosion) || bool(table.wa_explosion) === true,
+    waExplosion: isTable(table.wa_explosion) || bool(table.wa_explosion) === true,
     rebuffer: isTable(rebuffer) ? true : bool(rebuffer) ?? false,
     ...(rbTable && num(rbTable.at) !== undefined ? { rebufferAt: Math.round(num(rbTable.at)!) } : {}),
     ...(rbMode ? { rebufferMode: rbMode } : {}),
@@ -1102,6 +1126,7 @@ function customExplodeBody(
   stripOwnedBurst = false,
   stripOwnedRide = false,
   stripOwnedImpact = false,
+  stripOwnedPayloadFire = false,
 ): string {
   const tableForm = /on_explode\s*=\s*\{\s*on\s*=\s*function\s*\(\s*(\w*)\s*\)/.exec(
     moduleText,
@@ -1169,14 +1194,28 @@ function customExplodeBody(
     // generated from the burst card's Target select, and left in they come back
     // as the bundle's body (WF 52 carried the pair as its whole hook).
     if (
+      (stripOwnedBurst || stripOwnedPayloadFire) &&
+      (/^if ev\.missile then BIT_BOOM_DONE\[ev\.missile\] = true end$/.test(trimmed) ||
+        /^BIT_BOOM_MAIN = \{/.test(trimmed))
+    ) {
+      continue;
+    }
+    if (
+      stripOwnedPayloadFire &&
+      (/^local payload_fire_is_bit = /.test(trimmed) ||
+        /^(?:if (?:not )?payload_fire_is_bit then )?spawn_payload_fire\(ev\.x, ev\.y, ev\.worm\)(?: end)?$/.test(
+          trimmed,
+        ))
+    ) {
+      continue;
+    }
+    if (
       stripOwnedBurst &&
       (/^local explode_role = sb\.role /.test(trimmed) ||
         /^if explode_role (?:==|~=) "bit" then (?:if RIDE then RIDE\.on_explode\(ev\) end; )?return end$/.test(
           trimmed,
         ) ||
-        /^if ev\.missile then BIT_BOOM_DONE\[ev\.missile\] = true end$/.test(trimmed) ||
-        /^BIT_BOOM_MAIN = \{/.test(trimmed) ||
-        /^if not \(ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\) then (?:if RIDE then RIDE\.on_explode\(ev\) end; )?return end$/.test(
+        /^if (?:not \()?ev\.missile and BIT_BOOM_LIVE\[ev\.missile\]\)? then (?:if RIDE then RIDE\.on_explode\(ev\) end; )?return end$/.test(
           trimmed,
         ) ||
         /^trigger_explosion_fx\(/.test(trimmed))
@@ -2562,12 +2601,14 @@ export async function readBundleFeatures(args: {
       mode: isBlast ? 'blast' : 'effect',
       // The guard the generator puts at the top of the hook: it returns for the
       // part the author did not pick.
-      target: moduleText.includes('if explode_role == "bit" then return end')
-        ? 'main'
-        : moduleText.includes('if explode_role ~= "bit" then return end') ||
-            moduleText.includes('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end')
-          ? 'bit'
-          : 'all',
+      target:
+        moduleText.includes('if explode_role == "bit" then return end') ||
+        moduleText.includes('if ev.missile and BIT_BOOM_LIVE[ev.missile] then return end')
+          ? 'main'
+          : moduleText.includes('if explode_role ~= "bit" then return end') ||
+              moduleText.includes('if not (ev.missile and BIT_BOOM_LIVE[ev.missile]) then return end')
+            ? 'bit'
+            : 'all',
     };
     project.explosionEffect = {
       ...resolvedEffect,
@@ -2576,8 +2617,44 @@ export async function readBundleFeatures(args: {
     notes.push(isBlast ? 'explosion burst (blast)' : 'explosion burst (overlay)');
   }
 
+  // ---- Lua-path Spreading Fire alongside clusters (`spawn_payload_fire`) --
+  const payloadFireFnMatch =
+    /\blocal\s+function\s+spawn_payload_fire\s*\(\s*x\s*,\s*y\s*,\s*owner\s*\)/.exec(
+      moduleText,
+    );
+  if (payloadFireFnMatch) {
+    const fnBody = extractBalancedLuaBody(moduleText, payloadFireFnMatch);
+    const fireCall = readCallTable(fnBody, 'wa.fire.spawn');
+    if (fireCall?.table) {
+      const ft = fireCall.table;
+      const target: 'main' | 'bit' | 'all' = moduleText.includes(
+        'if not payload_fire_is_bit then spawn_payload_fire(',
+      )
+        ? 'main'
+        : moduleText.includes('if payload_fire_is_bit then spawn_payload_fire(')
+          ? 'bit'
+          : 'all';
+      const decayMode: 'instant' | 'at_turn_start' =
+        str(ft.decay_mode) === 'at_turn_start' ? 'at_turn_start' : 'instant';
+      project.fireConfig = {
+        ...DEFAULT_FIRE,
+        enabled: true,
+        burn_time_ms: Math.max(200, Math.round(num(ft.duration) ?? DEFAULT_FIRE.burn_time_ms)),
+        spread_generations: Math.max(
+          0,
+          Math.round(num(ft.count) ?? DEFAULT_FIRE.spread_generations),
+        ),
+        decay_mode: decayMode,
+        target,
+        damage: Math.max(0, Math.round(num(ft.damage) ?? 20)),
+        up_power: Math.max(0, Math.round(num(ft.up_power) ?? 100)),
+      };
+      notes.push('spreading fire (Lua wa.fire.spawn)');
+    }
+  }
+
   // ---- Collision / Impact (`IMPACT` + `wa.on.missile_contact`) -----------
-  const impactTable = TARGET_WORMBENCH_1_0 ? null : firstTable(scan, 'IMPACT');
+  const impactTable = firstTable(scan, 'IMPACT');
   if (impactTable && /\bwa\.on\.missile_contact\b/.test(maskLuaCode(moduleText))) {
     const rawScope = str(impactTable.scope);
     const scope = rawScope === 'clusters' || rawScope === 'both' ? rawScope : 'main';
@@ -3090,7 +3167,7 @@ export async function readBundleFeatures(args: {
     const artStatesTbl = isTable(artTbl?.states) ? artTbl!.states : undefined;
     const artStates: Partial<Record<ActorStateKey, ActorArtStateSpec>> = {};
     if (artStatesTbl) {
-      for (const k of ['idle', 'walk', 'jump', 'fly', 'chase', 'orbit', 'hurt'] as ActorStateKey[]) {
+      for (const k of ['idle', 'walk', 'jump', 'fly', 'chase', 'orbit', 'fire', 'hurt'] as ActorStateKey[]) {
         const stRaw = artStatesTbl[k];
         const rawSprite = isTable(stRaw) ? str(stRaw.sprite) : str(stRaw);
         if (!rawSprite) continue;
@@ -3112,6 +3189,13 @@ export async function readBundleFeatures(args: {
             frames: num(stRaw.frames) ?? declFrames,
             fps: num(stRaw.fps) ?? declFps,
             scale: num(stRaw.scale),
+            ...(num(stRaw.offset_x) !== undefined ? { offsetX: num(stRaw.offset_x) } : {}),
+            ...(num(stRaw.offset_y) !== undefined ? { offsetY: num(stRaw.offset_y) } : {}),
+            ...(num(stRaw.rotation_deg) !== undefined ? { rotationDeg: num(stRaw.rotation_deg) } : {}),
+            ...(num(stRaw.feet_y) !== undefined ? { feetY: Math.max(0, Math.round(num(stRaw.feet_y)!)) } : {}),
+            ...(num(stRaw.cell_h) !== undefined && num(stRaw.cell_h)! > 0
+              ? { cellH: Math.max(1, Math.round(num(stRaw.cell_h)!)) }
+              : {}),
             ...(stFile ? { file: stFile, fileName: stFile.name } : {}),
             ...(stPreviewUrl ? { previewUrl: stPreviewUrl } : {}),
           };
@@ -3139,25 +3223,240 @@ export async function readBundleFeatures(args: {
           tiltRest: num(artTbl.tilt_rest) ?? DEFAULT_ACTOR_ART.tiltRest,
           offsetX: num(artTbl.offset_x) ?? DEFAULT_ACTOR_ART.offsetX,
           offsetY: num(artTbl.offset_y) ?? DEFAULT_ACTOR_ART.offsetY,
+          rotationDeg: num(artTbl.rotation_deg) ?? DEFAULT_ACTOR_ART.rotationDeg,
           states: artStates,
         })
       : undefined;
 
     const readSndVal = (v: LuaValue | undefined): number | string | undefined =>
       num(v) !== undefined ? num(v) : str(v);
+    const loadActorSoundFile = async (
+      role: ActorSoundRole,
+      val: number | string | undefined,
+      out: Partial<Record<ActorSoundRole, CustomSoundAsset>>,
+    ) => {
+      if (typeof val !== 'string' || !val.trim()) return;
+      const loaded = await readAsset(files, bundleDir, val.trim());
+      if (loaded?.file) {
+        out[role] = {
+          file: loaded.file,
+          fileName: loaded.file.name,
+          previewUrl: loaded.preview,
+          size: loaded.file.size,
+        };
+      }
+    };
+    const importedSoundFiles: Partial<Record<ActorSoundRole, CustomSoundAsset>> = {};
+    const sndEnemyDetect = sndTbl ? readSndVal(sndTbl.enemy_detect) : undefined;
+    const sndDetect = sndTbl ? readSndVal(sndTbl.detect) : undefined;
+    const sndChase = sndTbl ? readSndVal(sndTbl.chase) : undefined;
+    const sndWalk = sndTbl ? readSndVal(sndTbl.walk) : undefined;
+    const sndJump = sndTbl ? readSndVal(sndTbl.jump) : undefined;
+    const sndHurt = sndTbl ? readSndVal(sndTbl.hurt) : undefined;
+    const sndDie = sndTbl ? readSndVal(sndTbl.die) : undefined;
+    if (sndTbl) {
+      await loadActorSoundFile('enemy_detect', sndEnemyDetect, importedSoundFiles);
+      await loadActorSoundFile('detect', sndDetect, importedSoundFiles);
+      await loadActorSoundFile('chase', sndChase, importedSoundFiles);
+      await loadActorSoundFile('walk', sndWalk, importedSoundFiles);
+      await loadActorSoundFile('jump', sndJump, importedSoundFiles);
+      await loadActorSoundFile('hurt', sndHurt, importedSoundFiles);
+      await loadActorSoundFile('die', sndDie, importedSoundFiles);
+    }
     const importedSounds = sndTbl
       ? mergeActorSoundsConfig({
           ...DEFAULT_ACTOR_SOUNDS,
-          detect: readSndVal(sndTbl.detect),
-          chase: readSndVal(sndTbl.chase),
+          enemyDetect: sndEnemyDetect,
+          detect: sndDetect,
+          chase: sndChase,
           chaseEvery: num(sndTbl.chase_every) ?? DEFAULT_ACTOR_SOUNDS.chaseEvery,
-          walk: readSndVal(sndTbl.walk),
+          walk: sndWalk,
           walkEvery: num(sndTbl.walk_every) ?? DEFAULT_ACTOR_SOUNDS.walkEvery,
-          jump: readSndVal(sndTbl.jump),
-          hurt: readSndVal(sndTbl.hurt),
-          die: readSndVal(sndTbl.die),
+          jump: sndJump,
+          hurt: sndHurt,
+          die: sndDie,
+          ...(Object.keys(importedSoundFiles).length > 0 ? { files: importedSoundFiles } : {}),
         })
       : undefined;
+
+    const headTbl = isTable(at.head) ? at.head : undefined;
+    let importedHead: ActorHeadConfig | undefined;
+    if (headTbl && (bool(headTbl.enabled) ?? true)) {
+      const hSprite = str(headTbl.sprite) ?? '';
+      const hIsStock = !!hSprite && !hSprite.includes('/') && !hSprite.includes('\\') && !hSprite.includes('.');
+      let hFile: File | undefined;
+      let hPreviewUrl: string | undefined;
+      let hDeclFrames: number | undefined;
+      let hDeclFps: number | undefined;
+      if (hSprite && !hIsStock) {
+        const loaded = await readAsset(files, bundleDir, hSprite);
+        const decl = spriteDecl(weapon, hSprite);
+        hFile = loaded?.file;
+        hPreviewUrl = loaded?.preview;
+        hDeclFrames = numFrom(decl?.frames) ?? loaded?.frames;
+        hDeclFps = numFrom(decl?.fps);
+      }
+      const hfSprite = str(headTbl.fire_sprite) ?? '';
+      const hfIsStock = !!hfSprite && !hfSprite.includes('/') && !hfSprite.includes('\\') && !hfSprite.includes('.');
+      let hfFile: File | undefined;
+      let hfPreviewUrl: string | undefined;
+      let hfDeclFrames: number | undefined;
+      let hfDeclFps: number | undefined;
+      if (hfSprite && !hfIsStock) {
+        const loaded = await readAsset(files, bundleDir, hfSprite);
+        const decl = spriteDecl(weapon, hfSprite);
+        hfFile = loaded?.file;
+        hfPreviewUrl = loaded?.preview;
+        hfDeclFrames = numFrom(decl?.frames) ?? loaded?.frames;
+        hfDeclFps = numFrom(decl?.fps);
+      }
+      const rawLayer = str(headTbl.layer);
+      const rawAim = str(headTbl.aim_mode);
+      importedHead = mergeActorHeadConfig({
+        ...DEFAULT_ACTOR_HEAD,
+        enabled: true,
+        spriteMode: hIsStock ? 'stock' : 'custom',
+        stockSprite: hIsStock ? hSprite : '',
+        spriteFile: hFile,
+        spritePreviewUrl: hPreviewUrl,
+        spriteName: hFile?.name,
+        frames: num(headTbl.frames) ?? hDeclFrames ?? 1,
+        fps: num(headTbl.fps) ?? hDeclFps ?? 12,
+        loop: bool(headTbl.loop) ?? true,
+        fireSprite: hfSprite || undefined,
+        fireSpriteFile: hfFile,
+        fireSpritePreviewUrl: hfPreviewUrl,
+        fireSpriteName: hfFile?.name,
+        fireFrames: num(headTbl.fire_frames) ?? hfDeclFrames ?? 1,
+        fireFps: num(headTbl.fire_fps) ?? hfDeclFps ?? 18,
+        fireLoop: bool(headTbl.fire_loop) ?? false,
+        offsetX: num(headTbl.offset_x) ?? 0,
+        offsetY: num(headTbl.offset_y) ?? 0,
+        mirrorOffsetWithFacing: bool(headTbl.mirror_offset) ?? true,
+        pivotRadius: num(headTbl.pivot_radius) ?? 0,
+        scale: num(headTbl.scale) ?? 1,
+        rotationDeg: num(headTbl.rotation_deg) ?? 0,
+        flipWithFacing: bool(headTbl.flip_with_facing) ?? true,
+        layer: (rawLayer === 'back' ? 'back' : 'front') as ActorHeadLayer,
+        teamColorMod: bool(headTbl.team_tint) ?? false,
+        aimMode: (rawAim === 'target' || rawAim === 'fixed' ? rawAim : 'firing') as ActorHeadAimMode,
+        restAngleDeg: num(headTbl.rest_angle_deg) ?? 0,
+        turnRate: num(headTbl.turn_rate) ?? 0.35,
+        clampUpDeg: num(headTbl.clamp_up_deg) ?? 80,
+        clampDownDeg: num(headTbl.clamp_down_deg) ?? 60,
+        muzzleLength: num(headTbl.muzzle_length) ?? 14,
+      });
+    }
+
+    const firingTbl = isTable(at.firing) ? at.firing : undefined;
+    let importedFiring: ActorFiringConfig | undefined;
+    if (firingTbl && (bool(firingTbl.enabled) ?? true)) {
+      const payloadsRaw = isTable(firingTbl.payloads) ? firingTbl.payloads : undefined;
+      const parsedPayloads: ActorFiringPayloadSlot[] = [];
+      if (payloadsRaw) {
+        const ordered = Array.isArray(payloadsRaw)
+          ? payloadsRaw
+          : Object.keys(payloadsRaw)
+              .filter((k) => /^\d+$/.test(k))
+              .sort((a, b) => Number(a) - Number(b))
+              .map((k) => (payloadsRaw as Record<string, LuaValue>)[k]);
+        ordered.forEach((entry, idx) => {
+          if (!isTable(entry)) return;
+          const rawSrc = str(entry.source);
+          const rawKind = str(entry.kind);
+          const source: ActorFiringPayloadSource =
+            rawSrc === 'bundle' || rawSrc === 'mine' || rawSrc === 'flame' || rawSrc === 'stock'
+              ? rawSrc
+              : rawKind === 'mine'
+                ? 'mine'
+                : rawKind === 'flame'
+                  ? 'flame'
+                  : rawKind === 'beam'
+                    ? 'bundle'
+                    : 'stock';
+          const mrTbl = isTable(entry.mine_rules) ? entry.mine_rules : undefined;
+          parsedPayloads.push({
+            id: `slot-${idx + 1}`,
+            source,
+            weaponId: str(entry.weapon) ?? '',
+            weight: num(entry.weight) ?? 100,
+            minSpeed: num(entry.min_speed) ?? 6,
+            maxSpeed: num(entry.max_speed) ?? 22,
+            windFactor: num(entry.wind_factor) ?? 0,
+            gravityFactor: num(entry.gravity_factor) ?? 1,
+            autoFuse: bool(entry.auto_fuse) ?? false,
+            fusePadMs: num(entry.fuse_pad_ms) ?? 100,
+            ...(num(entry.override_fuse) !== undefined ? { overrideFuse: num(entry.override_fuse) } : {}),
+            ...(num(entry.override_power) !== undefined ? { overridePower: num(entry.override_power) } : {}),
+            ...(mrTbl
+              ? {
+                  mineRules: {
+                    fuse: num(mrTbl.fuse),
+                    arm: num(mrTbl.arm),
+                    damage: num(mrTbl.damage),
+                    radius: num(mrTbl.radius),
+                    dudProof: bool(mrTbl.dud_proof),
+                    triggered: bool(mrTbl.triggered),
+                    terrainKeepSpeedPct: num(mrTbl.terrain_keep_speed_pct),
+                  },
+                }
+              : {}),
+            ...(num(entry.flame_count) !== undefined ? { flameCount: num(entry.flame_count) } : {}),
+            ...(num(entry.flame_duration) !== undefined ? { flameDuration: num(entry.flame_duration) } : {}),
+            ...(num(entry.flame_damage) !== undefined ? { flameDamage: num(entry.flame_damage) } : {}),
+          });
+        });
+      }
+      const rawActOn = str(firingTbl.active_on);
+      const rawSel = str(firingTbl.slot_selection);
+      const rawAimMode = str(firingTbl.aim_mode);
+      const rawArc = str(firingTbl.arc_pref);
+      const rawAggro = str(firingTbl.aggro_on);
+      const rawPrio = str(firingTbl.target_priority);
+      const rawMove = str(firingTbl.move_while_firing);
+      const firingChargeSnd = readSndVal(firingTbl.charge_sound);
+      const firingFireSnd = readSndVal(firingTbl.fire_sound);
+      const firingEmptySnd = readSndVal(firingTbl.empty_sound);
+      await loadActorSoundFile('charge', firingChargeSnd, importedSoundFiles);
+      await loadActorSoundFile('fire', firingFireSnd, importedSoundFiles);
+      await loadActorSoundFile('empty', firingEmptySnd, importedSoundFiles);
+      importedFiring = mergeActorFiringConfig({
+        ...DEFAULT_ACTOR_FIRING,
+        enabled: true,
+        activeOn: (rawActOn === 'enemy_turn' || rawActOn === 'own_turn' || rawActOn === 'after_retreat' ? rawActOn : 'always') as ActorAiActiveOn,
+        slotSelection: (rawSel === 'cycle' ? 'cycle' : 'weighted') as ActorFiringSlotSelection,
+        payloads: parsedPayloads.length > 0 ? parsedPayloads : DEFAULT_ACTOR_FIRING.payloads,
+        aimMode: (rawAimMode === 'direct' ? 'direct' : 'ballistic') as ActorFiringAimMode,
+        arcPref: (rawArc === 'low' || rawArc === 'high' ? rawArc : 'auto') as ActorFiringArcPref,
+        checkTerrainArc: bool(firingTbl.check_terrain_arc) ?? true,
+        leadFactor: num(firingTbl.lead_factor) ?? 0,
+        minRange: num(firingTbl.min_range) ?? DEFAULT_ACTOR_FIRING.minRange,
+        maxRange: num(firingTbl.max_range) ?? DEFAULT_ACTOR_FIRING.maxRange,
+        senseEvery: num(firingTbl.sense_every) ?? DEFAULT_ACTOR_FIRING.senseEvery,
+        los: bool(firingTbl.los) ?? false,
+        aggroOn: (rawAggro === 'moved' || rawAggro === 'turn_owner' || rawAggro === 'damaged' ? rawAggro : 'always') as ActorAiAggroOn,
+        friendlyFire: bool(firingTbl.friendly_fire) ?? false,
+        targetPriority: (rawPrio === 'lowest_hp' || rawPrio === 'turn_worm' ? rawPrio : 'nearest') as ActorFiringTargetPriority,
+        detectDelayMs: num(firingTbl.detect_delay_ms) ?? 0,
+        windupTicks: num(firingTbl.windup_ticks) ?? DEFAULT_ACTOR_FIRING.windupTicks,
+        burstCount: num(firingTbl.burst_count) ?? DEFAULT_ACTOR_FIRING.burstCount,
+        burstIntervalMs: num(firingTbl.burst_interval_ms) ?? DEFAULT_ACTOR_FIRING.burstIntervalMs,
+        pellets: num(firingTbl.pellets) ?? 1,
+        spreadDeg: num(firingTbl.spread_deg) ?? 0,
+        reaimEachShot: bool(firingTbl.reaim_each_shot) ?? true,
+        cooldownTicks: num(firingTbl.cooldown_ticks) ?? DEFAULT_ACTOR_FIRING.cooldownTicks,
+        ammoPerTurn: num(firingTbl.ammo_per_turn) ?? 0,
+        maxVolleys: num(firingTbl.max_volleys) ?? 0,
+        dieWhenEmpty: bool(firingTbl.die_when_empty) ?? false,
+        moveWhileFiring: (rawMove === 'continue' ? 'continue' : 'pause') as ActorFiringMoveBehavior,
+        requireGrounded: bool(firingTbl.require_grounded) ?? false,
+        muzzleOffsetX: num(firingTbl.muzzle_offset_x) ?? 0,
+        muzzleOffsetY: num(firingTbl.muzzle_offset_y) ?? DEFAULT_ACTOR_FIRING.muzzleOffsetY,
+        chargeSound: firingChargeSnd,
+        fireSound: firingFireSnd,
+        emptySound: firingEmptySnd,
+      });
+    }
 
     const hitByAll = hitByRaw === 'all' || !hitByTbl;
     const stampMask = maskTbl !== undefined ? true : (bool(at.stamp_mask) ?? false);
@@ -3173,6 +3472,10 @@ export async function readBundleFeatures(args: {
       spritePreviewUrl,
       spriteFrames,
       spriteFps,
+      ...(num(at.feet_y) !== undefined ? { spriteFeetY: Math.max(0, Math.round(num(at.feet_y)!)) } : {}),
+      ...(num(at.cell_h) !== undefined && num(at.cell_h)! > 0
+        ? { spriteCellH: Math.max(1, Math.round(num(at.cell_h)!)) }
+        : {}),
       loop: bool(at.loop) ?? true,
       origin: str(at.origin) === 'center' ? 'center' : 'bottom',
       scale: num(at.scale) ?? 1,
@@ -3238,10 +3541,20 @@ export async function readBundleFeatures(args: {
       includeContactStub:
         (bool(at.contact_stub) ?? false) || /\bon_contact\s*=/.test(moduleText),
       sleepIdle: bool(at.sleep_idle) ?? false,
+      stopOnDamage: bool(at.stop_on_damage) ?? false,
       collectsCrates: bool(at.collects_crates) ?? false,
       ...(importedAi ? { ai: importedAi } : {}),
       ...(importedArt ? { art: importedArt } : {}),
-      ...(importedSounds ? { sounds: importedSounds } : {}),
+      ...(importedSounds || Object.keys(importedSoundFiles).length > 0
+        ? {
+            sounds: mergeActorSoundsConfig({
+              ...(importedSounds ?? DEFAULT_ACTOR_SOUNDS),
+              ...(Object.keys(importedSoundFiles).length > 0 ? { files: importedSoundFiles } : {}),
+            }),
+          }
+        : {}),
+      ...(importedHead ? { head: importedHead } : {}),
+      ...(importedFiring ? { firing: importedFiring } : {}),
     }) satisfies ActorBaseConfig;
     notes.push(`actor base (${physics}, shape=${bodyShape})`);
   }
@@ -3531,7 +3844,7 @@ export async function readBundleFeatures(args: {
             rebufferAt: ibRb && num(ibRb.at) !== undefined ? Math.round(num(ibRb.at)!) : 12,
             starPoints: num(ibTbl.points) !== undefined ? Math.round(num(ibTbl.points)!) : 5,
             spin: num(ibTbl.spin) ?? 0.18,
-            ...(!TARGET_WORMBENCH_1_0 && (isTable(ibTbl.wa_explosion) || bool(ibTbl.wa_explosion) === true) ? { waExplosion: true } : {}),
+            ...(isTable(ibTbl.wa_explosion) || bool(ibTbl.wa_explosion) === true ? { waExplosion: true } : {}),
             ...(ibCenterGlow ? { centerGlow: ibCenterGlow } : {}),
           };
         }
@@ -3931,6 +4244,7 @@ export async function readBundleFeatures(args: {
     /(?:fx\.burst|blast\.explode)\s*\{/.test(moduleWithoutNonExplodeBursts),
     !!project.ownerRide?.enabled,
     !!impactTable,
+    !!project.fireConfig?.enabled,
   );
   if (custom) {
     carriedHooks.push({
@@ -4117,7 +4431,8 @@ export async function readBundleFeatures(args: {
       if (num(planeT.exit_margin) !== undefined) air.plane.exitMargin = num(planeT.exit_margin)!;
       if (num(planeT.timeout_frames) !== undefined) air.plane.timeoutFrames = num(planeT.timeout_frames)!;
       if (num(planeT.fade_out_frames) !== undefined) air.plane.fadeOutFrames = num(planeT.fade_out_frames)!;
-      if (planeT.sound_enter !== undefined) air.plane.soundEnter = await loadAirSound(planeT.sound_enter);
+      air.plane.soundEnter =
+        planeT.sound_enter !== undefined ? await loadAirSound(planeT.sound_enter) : { id: 0 };
       if (planeT.sound_loop !== undefined) air.plane.soundLoop = await loadAirSound(planeT.sound_loop);
       if (num(planeT.sound_loop_ticks) !== undefined) air.plane.soundLoopTicks = num(planeT.sound_loop_ticks)!;
       if (planeT.sound_exit !== undefined) air.plane.soundExit = await loadAirSound(planeT.sound_exit);
@@ -4131,7 +4446,7 @@ export async function readBundleFeatures(args: {
         const radM = /\bradius\s*=\s*(\d+)/.exec(body);
         const rgbM = /\br\s*=\s*(\d+)\s*,\s*g\s*=\s*(\d+)\s*,\s*b\s*=\s*(\d+)/.exec(body);
         const smokeFalse = /\bsmoke\s*=\s*false/.test(body);
-        const waExpTrue = !TARGET_WORMBENCH_1_0 && /\bwa_explosion\s*=\s*true/.test(body);
+        const waExpTrue = /\bwa_explosion\s*=\s*true/.test(body);
         air.plane.boomFxBurst = {
           enabled: true,
           radius: radM ? Number(radM[1]) : air.plane.boomFxBurst.radius,
@@ -4378,6 +4693,107 @@ export async function readBundleFeatures(args: {
     notes.push(`airstrike takeover (${air.entry.mode} / ${air.release.mode})`);
   }
 
+  // ---- Lua Custom Armageddon takeover (`arma.install(ctx, { ... })`) -------
+  const armaCall = readCallTable(moduleText, 'arma.install');
+  if (armaCall && isTable(armaCall.table)) {
+    const t = armaCall.table;
+    const arma: ArmageddonConfig = cloneArmageddonConfig(DEFAULT_ARMAGEDDON);
+    arma.enabled = true;
+    if (num(t.count) !== undefined) arma.count = Math.max(1, Math.min(300, Math.round(num(t.count)!)));
+    if (num(t.interval_ms) !== undefined) arma.intervalMs = Math.max(20, Math.round(num(t.interval_ms)!));
+    if (num(t.interval_jitter_ms) !== undefined) arma.intervalJitterMs = Math.max(0, Math.round(num(t.interval_jitter_ms)!));
+    if (num(t.start_delay_ms) !== undefined) arma.startDelayMs = Math.max(0, Math.min(10000, Math.round(num(t.start_delay_ms)!)));
+    if (num(t.spawn_height) !== undefined) arma.spawnHeight = Math.max(64, Math.round(num(t.spawn_height)!));
+    if (num(t.margin_x) !== undefined) arma.marginX = Math.max(0, Math.min(600, Math.round(num(t.margin_x)!)));
+    if (num(t.angle_from) !== undefined) arma.angleFromDeg = num(t.angle_from)!;
+    if (num(t.angle_to) !== undefined) arma.angleToDeg = num(t.angle_to)!;
+    if (num(t.speed) !== undefined) arma.speed = num(t.speed)!;
+    if (num(t.speed_variation) !== undefined) arma.speedVariation = num(t.speed_variation)!;
+    if (num(t.sound_id) !== undefined) arma.soundId = Math.max(0, Math.round(num(t.sound_id)!));
+    if (num(t.sound_chance_pct) !== undefined) arma.soundChancePct = Math.max(0, Math.min(100, Math.round(num(t.sound_chance_pct)!)));
+    if (bool(t.focus_camera) !== undefined) arma.focusCamera = bool(t.focus_camera)!;
+    if (bool(t.camera_shake) !== undefined) arma.cameraShake = bool(t.camera_shake)!;
+    if (num(t.camera_shake_px) !== undefined) arma.cameraShakePx = Math.max(1, Math.min(48, Math.round(num(t.camera_shake_px)!)));
+    if (bool(t.stop_on_turn_end) !== undefined) arma.stopOnTurnEnd = bool(t.stop_on_turn_end)!;
+
+    if (isTable(t.payloads)) {
+      const parsedPayloads: ArmageddonPayloadSlot[] = [];
+      for (let i = 1; i <= 3; i += 1) {
+        const entry = t.payloads[i];
+        if (!isTable(entry)) break;
+        const rawWep = str(entry.weapon) ?? '';
+        const exprText =
+          typeof entry.weapon === 'object' &&
+          entry.weapon !== null &&
+          'kind' in entry.weapon &&
+          entry.weapon.kind === 'expr' &&
+          typeof entry.weapon.text === 'string'
+            ? entry.weapon.text.trim()
+            : '';
+        let source: ArmageddonPayloadSource = 'bundle';
+        let weaponId = rawWep;
+        if (entry.weapon === 'ctx.id' || exprText === 'ctx.id' || rawWep === '') {
+          source = 'meteor';
+          weaponId = '';
+        } else if (rawWep.startsWith('stock.')) {
+          source = 'stock';
+        }
+        const slot: ArmageddonPayloadSlot = {
+          id: `slot-${i}`,
+          source,
+          weaponId,
+          weight: Math.max(0, Math.round(num(entry.weight) ?? 100)),
+        };
+        if (num(entry.speed_scale) !== undefined) slot.speedScale = num(entry.speed_scale)!;
+        if (isTable(entry.missile)) {
+          if (num(entry.missile.fuse) !== undefined) slot.overrideFuse = Math.round(num(entry.missile.fuse)!);
+          if (isTable(entry.missile.explosion) && num(entry.missile.explosion.power) !== undefined) {
+            slot.overridePower = Math.round(num(entry.missile.explosion.power)!);
+          }
+        }
+        if (isTable(entry.clusters)) {
+          if (num(entry.clusters.count) !== undefined) {
+            slot.overrideClusterCount = Math.max(0, Math.min(50, Math.round(num(entry.clusters.count)!)));
+          }
+          if (isTable(entry.clusters.bit)) {
+            if (num(entry.clusters.bit.fuse) !== undefined) {
+              slot.overrideClusterFuse = Math.max(0, Math.min(60000, Math.round(num(entry.clusters.bit.fuse)!)));
+            }
+            if (isTable(entry.clusters.bit.explosion) && num(entry.clusters.bit.explosion.power) !== undefined) {
+              slot.overrideClusterPower = Math.max(0, Math.min(200, Math.round(num(entry.clusters.bit.explosion.power)!)));
+            }
+          }
+        }
+        if (isTable(entry.mine)) {
+          const mr: ArmageddonMineRules = {};
+          if (num(entry.mine.fuse) !== undefined) mr.fuse = Math.round(num(entry.mine.fuse)!);
+          if (num(entry.mine.arm) !== undefined) mr.arm = Math.round(num(entry.mine.arm)!);
+          if (num(entry.mine.damage) !== undefined) mr.damage = Math.round(num(entry.mine.damage)!);
+          if (num(entry.mine.radius) !== undefined) mr.radius = Math.round(num(entry.mine.radius)!);
+          if (bool(entry.mine.dud_proof) !== undefined) mr.dudProof = bool(entry.mine.dud_proof)!;
+          if (bool(entry.mine.triggered) !== undefined) mr.triggered = bool(entry.mine.triggered)!;
+          if (num(entry.mine.terrain_keep_speed_pct) !== undefined) mr.terrainKeepSpeedPct = Math.round(num(entry.mine.terrain_keep_speed_pct)!);
+          if (num(entry.mine.gravity) !== undefined) mr.gravityPct = Math.round(num(entry.mine.gravity)! * 100);
+          if (num(entry.mine.wind) !== undefined) mr.windPct = Math.round(num(entry.mine.wind)! * 100);
+          slot.mineRules = mr;
+        }
+        if (str(entry.kind) === 'beam' || isTable(entry.beam)) {
+          const br: ArmageddonBeamRules = {
+            sequenceMode: str(entry.sequence_mode) === 'capped' ? 'capped' : 'ignore',
+            maxSequenceShots: Math.max(1, Math.min(5, Math.round(num(entry.max_sequence) ?? 5))),
+            penetrationPct: Math.max(0, Math.min(100, Math.round(num(entry.penetration_pct) ?? 50))),
+          };
+          slot.beamRules = br;
+        }
+        parsedPayloads.push(slot);
+      }
+      if (parsedPayloads.length > 0) arma.payloads = parsedPayloads;
+    }
+
+    project.armageddon = arma;
+    notes.push(`custom armageddon (${arma.count} drops, ${arma.payloads.length} payload(s))`);
+  }
+
   if (moduleText.includes('wf-lib/electric/taze_mine')) {
     project.electricTazeMines = true;
   }
@@ -4481,6 +4897,7 @@ export async function readBundleFeatures(args: {
       oil: bool(at.oil) ?? true,
       actors: bool(at.actors) ?? true,
       spareShooter: bool(at.spare_shooter) ?? true,
+      onlyWhenMoving: bool(at.only_when_moving) ?? false,
       ...(explosion ? { explosion: { ...DEFAULT_CONTACT_AURA_EXPLOSION, ...explosion } } : {}),
       ...(auraBeam ? { beam: { ...DEFAULT_CONTACT_AURA_BEAM, ...auraBeam } } : {}),
     });

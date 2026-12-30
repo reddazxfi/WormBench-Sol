@@ -1,4 +1,5 @@
 import type { PxlItem, PxlItemKind, PxlRawFile } from '../../types/pxl';
+import { t as __t } from '../../i18n';
 
 const PXL_MAGIC = [0x02, 0x01, 0xcd, 0x1b] as const;
 const KIND_FILE = 0x02;
@@ -68,7 +69,10 @@ export function readPxl(buffer: ArrayBuffer, fileName = 'library.pxl'): PxlRawFi
       'pxl-truncated',
       fileName,
       0,
-      `${fileName}: truncated .pxl header (${bytes.length} bytes, need at least 9)`,
+      __t('{fileName}: truncated .pxl header ({bytes} bytes, need at least 9)', {
+        fileName,
+        bytes: bytes.length,
+      }),
     );
   }
   for (let i = 0; i < PXL_MAGIC.length; i++) {
@@ -77,7 +81,7 @@ export function readPxl(buffer: ArrayBuffer, fileName = 'library.pxl'): PxlRawFi
         'pxl-magic',
         fileName,
         0,
-        `${fileName}: not a .pxl library (bad magic at offset 0x0)`,
+        __t('{fileName}: not a .pxl library (bad magic at offset 0x0)', { fileName }),
       );
     }
   }
@@ -90,7 +94,11 @@ export function readPxl(buffer: ArrayBuffer, fileName = 'library.pxl'): PxlRawFi
       'pxl-count',
       fileName,
       5,
-      `${fileName}: item count ${itemCount} exceeds limit (${MAX_ITEMS})`,
+      __t('{fileName}: item count {count} exceeds limit ({limit})', {
+        fileName,
+        count: itemCount,
+        limit: MAX_ITEMS,
+      }),
     );
   }
 
@@ -175,7 +183,11 @@ export function readPxl(buffer: ArrayBuffer, fileName = 'library.pxl'): PxlRawFi
       'pxl-resync',
       fileName,
       furthestOffset,
-      `${fileName}: failed to parse ${itemCount} items cleanly to EOF (stuck near offset 0x${furthestOffset.toString(16)})`,
+      __t('{fileName}: failed to parse {count} items cleanly to EOF (stuck near offset 0x{offset})', {
+        fileName,
+        count: itemCount,
+        offset: furthestOffset.toString(16),
+      }),
     );
   }
 

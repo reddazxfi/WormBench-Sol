@@ -11,12 +11,12 @@
  * mapping into the panels is the next step; until then the panels show the
  * `.wep`/donor values and the export still writes what the bundle declared.
  */
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import type { CarriedLua, CarriedLuaArt, WeaponProject } from '../../types/weapon';
 import { checkLua } from '../luaCheck';
 import { maskLuaCode, stripNotGeneratedMarkers } from '../luaText';
 import { parseWepBinary } from '../wepParser';
 import { copyNamespace, isUnderNamespace, slugId } from '../weaponId';
+import { t as __t, count as __count } from '../../i18n';
 import { mapRecord } from './mapRecord';
 import { splitModule } from './splitModule';
 import { ownOutputOf } from './ownOutput';
@@ -148,7 +148,10 @@ function fireTypeOf(record: LuaTable | undefined): WeaponProject['fireType'] | u
 export function api5OnlyError(apiVersion: number | undefined, name: string): Error | null {
   if (apiVersion === undefined || apiVersion >= 5) return null;
   return new Error(
-    `${name} is a WormBench Lua API ${apiVersion} bundle. WormBench 1.0 is API 5 and refuses older manifests, so the editor only imports API 5: update the Lua to API 5 and set api_version = 5 (see the 1.0 release notes).`,
+    __t(
+      '{name} is a WormBench Lua API {apiVersion} bundle. WormBench 1.0 is API 5 and refuses older manifests, so the editor only imports API 5: update the Lua to API 5 and set api_version = 5 (see the 1.0 release notes).',
+      { name, apiVersion },
+    ),
   );
 }
 
@@ -420,10 +423,18 @@ export async function importBundleWeapon(
     const ourEmitterHandOff =
       !!features.project.emitter?.enabled &&
       (body.body.includes('emitter_start(') || body.body.includes('EMITTER.follow ='));
+    const ourArmageddonFire =
+      !!features.project.armageddon?.enabled &&
+      /^arma\.fire\([^)]*\)$/.test(normalizedFireBody);
+    const ourMeleeFire =
+      !!features.project.melee?.enabled &&
+      /^sb\.swing_fire\([^)]*\)$/.test(normalizedFireBody);
     if (ourLaunchPlay) {
       notes.push('on_fire is the launch WAV this editor emits: rebuilt from the card');
     } else if (ourEmitterHandOff) {
       notes.push('on_fire is the emitter hand-off this editor emits: rebuilt from the card');
+    } else if (ourArmageddonFire || ourMeleeFire) {
+      claimAbsorbed.push('on_fire');
     } else {
       carriedHookList.push({
         key: 'on_fire',
@@ -620,7 +631,7 @@ export async function importBundleWeapon(
           return {
             ...base,
             map: mergeActorMapConfig({
-              enabled: !TARGET_WORMBENCH_1_0,
+              enabled: true,
               kindId: customKind,
               label: mo.label && mo.label !== name ? mo.label : '',
               category: mo.category || 'Actors',
@@ -674,7 +685,7 @@ export async function importBundleWeapon(
       burst: mapped.burst,
       roamConfig: isGroundedRoam ? { ...mapped.roamConfig, grounded: true } : mapped.roamConfig,
       digConfig: mapped.digConfig,
-      fireConfig: mapped.fireConfig,
+      fireConfig: features.project.fireConfig ?? mapped.fireConfig,
       recordOverrides: mapped.recordOverrides,
       recordExtra: mapped.recordExtra,
       specialSubtype: mapped.specialSubtype ?? project.specialSubtype,
@@ -816,17 +827,16 @@ export async function importBundleWeapon(
     // everything that arrived. `check_carried_lua.ts` pins the shape.
     const requires = carried.preamble.reduce((sum, block) => sum + block.requires.length, 0);
     const helpers = carried.preamble.length + carried.prologue.length - requires;
-    const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
     carriedSummary = [
       transformedHooks.length > 0
-        ? `${count(transformedHooks.length, 'hook')} (${transformedHooks.map((hook) => hook.key).join(', ')})`
+        ? `${__count(transformedHooks.length, 'hook')} (${transformedHooks.map((hook) => hook.key).join(', ')})`
         : '',
       carriedRegistrations.length > 0
-        ? `${count(carriedRegistrations.length, 'registration')} (${carriedRegistrations.map((registration) => `wa.on.${registration.event}`).join(', ')})`
+        ? `${__count(carriedRegistrations.length, 'registration')} (${carriedRegistrations.map((registration) => `wa.on.${registration.event}`).join(', ')})`
         : '',
-      helpers > 0 ? count(helpers, 'declaration') : '',
-      requires > 0 ? count(requires, 'require') : '',
-      carried.refused.length > 0 ? `${count(carried.refused.length, 'refusal')}` : '',
+      helpers > 0 ? __count(helpers, 'declaration') : '',
+      requires > 0 ? __count(requires, 'require') : '',
+      carried.refused.length > 0 ? `${__count(carried.refused.length, 'refusal')}` : '',
     ]
       .filter(Boolean)
       .join(', ');

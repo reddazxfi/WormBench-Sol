@@ -7,7 +7,6 @@ import type {
   WeaponProject,
 } from '../types/weapon';
 import { actorBaseActive } from './actorBase';
-import { TARGET_WORMBENCH_1_0 } from './targetVersion';
 import { takeoverMissileActive } from './airstrike';
 import { DEFAULT_EXPLOSION_EFFECT } from './explosionPresets';
 import { fireSequenceMissileActive } from './fireSequence';
@@ -145,7 +144,6 @@ export function mergeCollisionEffectConfig(
  * mines, actor bases, canisters, melee, beams, hitscan guns, sprays, and specials.
  */
 export function supportsCollisionEffect(project: WeaponProject): boolean {
-  if (TARGET_WORMBENCH_1_0) return false;
   if (project.canister) return false;
   if (project.melee?.enabled) return false;
   if (project.mineLaunch?.enabled) return false;

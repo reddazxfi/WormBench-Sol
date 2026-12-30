@@ -1,6 +1,3 @@
-import { isTauri } from '@tauri-apps/api/core';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { readDir as tauriReadDir, readFile as tauriReadFile } from '@tauri-apps/plugin-fs';
 import type { StagePropAsset, StageSpriteFrame, StageTheme } from '../../stage/types';
 import { assetUrl } from '../assetUrl';
 import { loadWaLevelTheme } from './readLevelTheme';
@@ -485,8 +482,16 @@ export interface DesktopWaLevelEntry {
  * Tauri desktop helper: lets the user pick `D:\Worms Armageddon\DATA\Level`
  * and lists all level folders containing a `level.dir` file.
  */
+function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
 export async function browseDesktopWaLevelFolder(): Promise<DesktopWaLevelEntry[]> {
-  if (typeof window === 'undefined' || !isTauri()) return [];
+  if (!isTauriRuntime()) return [];
+  const [{ open: openDialog }, { readDir: tauriReadDir }] = await Promise.all([
+    import('@tauri-apps/plugin-dialog'),
+    import('@tauri-apps/plugin-fs'),
+  ]);
   const chosen = await openDialog({
     directory: true,
     multiple: false,
@@ -518,6 +523,7 @@ export async function browseDesktopWaLevelFolder(): Promise<DesktopWaLevelEntry[
 }
 
 export async function loadDesktopWaLevel(entry: DesktopWaLevelEntry): Promise<StageTheme> {
+  const { readFile: tauriReadFile } = await import('@tauri-apps/plugin-fs');
   const levelBytes = await tauriReadFile(entry.levelPath);
   const waterBytes = entry.waterPath ? await tauriReadFile(entry.waterPath) : undefined;
   const theme = loadWaLevelTheme(entry.name, levelBytes, waterBytes);

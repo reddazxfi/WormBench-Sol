@@ -222,7 +222,7 @@ export function createPxEmitterSim(
       Math.round(lo + (hi - lo) * rand01(seed, i)) + (i - 1) * cos.preset.bolts.stagger;
   }
   const ringSegments = Math.max(8, Math.round(cfg.ring.segments));
-  for (let i = 0; i <= ringSegments; i += 1) sim.ringNoise[i] = rand01(seed, i + 500) * 2 - 1;
+  for (let i = 0; i < ringSegments; i += 1) sim.ringNoise[i] = rand01(seed, i + 500) * 2 - 1;
   return sim;
 }
 
@@ -252,6 +252,14 @@ export function stepPxEmitterSim(
   } else {
     sim.dead = true;
     sim.shed += 1;
+  }
+
+  if (sim.t % 2 === 0) {
+    const ringSegments = Math.max(8, Math.round(cfg.ring.segments));
+    sim.ringNoise.length = ringSegments;
+    for (let i = 0; i < ringSegments; i += 1) {
+      sim.ringNoise[i] = rand01(seed + sim.t, i + 500) * 2 - 1;
+    }
   }
 
   const cos = cosmetics(cfg);
@@ -547,7 +555,7 @@ export function drawPxEmitterState(
         const points: RibbonPoint[] = [];
         const n = bolt.segments;
         const dome = width * 0.5;
-        for (let i = 1; i <= n; i += 1) {
+        for (let i = 1; i <= n + 1; i += 1) {
           const t = ((i - 1) / n) * bolt.progress;
           const p = boltPoint(bolt, t);
           const ahead = boltPoint(bolt, t + 0.02);
@@ -595,10 +603,16 @@ export function drawPxEmitterState(
       const rColour = hexOf(ringRgb.r, ringRgb.g, ringRgb.b);
       const ringIsStar = ring.shape === 'star';
       const ringStarPts = Math.max(3, Math.min(12, Math.round(ring.starPoints ?? 5)));
-      const build = (radiusScale: number, styleWidth: (w: number) => number, tintColour: string) => {
+      const build = (
+        radiusScale: number,
+        styleWidth: (w: number) => number,
+        tintColour: string,
+        noiseScale = 1,
+      ) => {
         const points: RibbonPoint[] = [];
         for (let i = 0; i <= segments; i += 1) {
-          const j = (sim.ringNoise[i % Math.max(1, sim.ringNoise.length)] ?? 0) * ring.noise;
+          const j =
+            (sim.ringNoise[i % Math.max(1, sim.ringNoise.length)] ?? 0) * ring.noise * noiseScale;
           const a = i * ((Math.PI * 2) / segments);
           const starMul = ringIsStar ? 1 + 0.34 * Math.cos(a * ringStarPts) : 1;
           const ux = Math.cos(a) * ex * starMul;
@@ -618,13 +632,13 @@ export function drawPxEmitterState(
         }
         return points;
       };
+      const flare = hexOf(ringRgb.r * 0.72, ringRgb.g * 0.72, ringRgb.b * 0.72);
       if (!ring.thin) {
-        const flare = hexOf(ringRgb.r * 0.72, ringRgb.g * 0.72, ringRgb.b * 0.72);
-        ribbon(build(0.85, (f) => f * widths.coreW, flare), 'beam', true);
+        ribbon(build(0.85, (f) => f * widths.coreW, flare, 0.5), 'beam', false);
       }
-      ribbon(build(1, (f) => f * widths.coreW, rColour), 'beam', true);
+      ribbon(build(1, (f) => f * widths.coreW, rColour, 1), 'beam', false);
       if (widths.glowW > 0 && !ring.thin) {
-        ribbon(build(1, (f) => f * widths.glowW, rColour), 'glow', true);
+        ribbon(build(1, (f) => f * widths.glowW, flare, 1), 'glow', false);
       }
     }
   }

@@ -25,12 +25,12 @@ import type {
 } from '../../types/weapon';
 import type { LuaTable, LuaValue } from './luaTable';
 import { herdFlag } from '../../data/herding';
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import { stockSpriteId } from '../../data/stockSprites';
 import {
   ARMAGEDDON_METEOR_FIELDS,
   ARMAGEDDON_METEOR_PREFIX,
   ARMAGEDDON_SUBTYPE,
+  COLLISION_FLAGS,
 } from '../../data/recordSchema';
 
 const isTable = (value: LuaValue | undefined): value is LuaTable =>
@@ -111,8 +111,27 @@ const text = (value: LuaValue | undefined): string | undefined => {
   return undefined;
 };
 
-const mask = (value: LuaValue | undefined): CollisionMask | undefined =>
-  isTable(value) ? (value as CollisionMask) : undefined;
+const maskFromBits = (bits: number): CollisionMask => {
+  const value = bits >>> 0;
+  const out: CollisionMask = {};
+  let known = 0;
+  for (const [key, bit] of Object.entries(COLLISION_FLAGS)) {
+    if (key === 'worms' || !bit) continue;
+    if ((value & bit) === bit) {
+      (out as Record<string, boolean | number>)[key] = true;
+      known |= bit;
+    }
+  }
+  const extra = value & ~known & 0xffffffff;
+  if (extra !== 0) out.extra_bits = extra >>> 0;
+  return out;
+};
+
+const mask = (value: LuaValue | undefined): CollisionMask | undefined => {
+  if (isTable(value)) return value as CollisionMask;
+  if (typeof value === 'number' && Number.isFinite(value)) return maskFromBits(value);
+  return undefined;
+};
 
 const homingKind = (value: LuaValue | undefined): HomingKind | undefined =>
   value === 'lock' || value === 'dodge' || value === 'off' || value === 'avoid'
@@ -803,10 +822,8 @@ export function mapRecord(
       // count (`herd = 3`) is read as "on" instead of crashing the install on
       // the next export.
       if (group === 'fires' && field === 'herd') {
-        if (!TARGET_WORMBENCH_1_0) {
-          const flag = herdFlag(value);
-          if (flag !== undefined) overrides[`${group}.${field}`] = flag;
-        }
+        const flag = herdFlag(value);
+        if (flag !== undefined) overrides[`${group}.${field}`] = flag;
       } else {
         overrides[`${group}.${field}`] = value;
       }

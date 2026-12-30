@@ -37,7 +37,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import {
   WeaponProject,
   PackArtSlot,
@@ -47,6 +46,7 @@ import {
 } from '../src/types/weapon';
 import {
   generateLuaCode,
+  armageddonBundleLaunches,
   autoDependenciesForProject,
   airstrikePlaneSheetPath,
   airstrikeStrafeSheetPath,
@@ -74,13 +74,20 @@ import {
   missileSwapSheetPath,
   wepBundlePath,
   actorSpritePath,
+  actorHeadSpritePath,
   actorMaskPath,
 } from '../src/utils/luaGenerator';
 import {
   ACTOR_BASE_PRESETS,
   DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_FIRING,
+  DEFAULT_ACTOR_HEAD,
   actorBaseActive,
+  createDefaultActorFiringSlot,
+  mergeActorAiConfig,
   mergeActorBaseConfig,
+  mergeActorFiringConfig,
+  mergeActorHeadConfig,
 } from '../src/data/actorBase';
 import { patchCanisterWep } from '../src/utils/canisterWep';
 import {
@@ -89,6 +96,7 @@ import {
   muzzleFlashUsesCustomSheet,
 } from '../src/data/muzzleFlash';
 import { DEFAULT_AIRSTRIKE } from '../src/data/airstrike';
+import { DEFAULT_ARMAGEDDON } from '../src/data/armageddon';
 import { DEFAULT_BEAM, beamActive } from '../src/data/beam';
 import { DEFAULT_EXPLOSION_EFFECT, EXPLOSION_PRESETS } from '../src/data/explosionPresets';
 import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
@@ -670,6 +678,8 @@ function makeOp(partial: {
   customLua?: string;
   /** Opt-in Lua airstrike takeover (`wf-lib/wfws_airstrike`). */
   airstrike?: WeaponProject['airstrike'];
+  /** Opt-in Lua Armageddon takeover (`wf-lib/wfws_armageddon`). */
+  armageddon?: WeaponProject['armageddon'];
   /** Direct beam firing config (`wf-lib/wfws_firing` `beam`). */
   beam?: Partial<NonNullable<WeaponProject['beam']>>;
   /** Muzzle flash FX config (`wf-lib/wfws_trail`). */
@@ -777,6 +787,7 @@ function makeOp(partial: {
     ...(partial.digLand ? { digLand: { ...DEFAULT_DIG_LAND, ...partial.digLand } } : {}),
     ...(partial.actorBase ? { actorBase: mergeActorBaseConfig(partial.actorBase) } : {}),
     airstrike: partial.airstrike,
+    ...(partial.armageddon ? { armageddon: partial.armageddon } : {}),
     extraDependencies: [],
     hold: {
       enabled: false,
@@ -4215,6 +4226,7 @@ const TESTS: TestCase[] = [
         oil: true,
         actors: true,
         spareShooter: true,
+        onlyWhenMoving: false,
       },
     }),
     intent:
@@ -4660,14 +4672,7 @@ const EXTRA_TESTS: TestCase[] = [
         ...DEFAULT_ACTOR_BASE,
         ...(ACTOR_BASE_PRESETS.find((p) => p.id === 'walking_guard')!.patch),
         enabled: true,
-        ...(TARGET_WORMBENCH_1_0
-          ? {
-              spriteMode: 'custom' as const,
-              spriteFile: file(SHEEP_PNG, 'walking_guard.png'),
-              spriteFrames: 1,
-              spriteFps: 10,
-            }
-          : { spriteMode: 'none' as const }),
+        spriteMode: 'none',
         sounds: {
           detect: 42,
           chase: 50,
@@ -4750,6 +4755,216 @@ const EXTRA_TESTS: TestCase[] = [
     watch:
       'Instant heading snap (`turn_rate` ignored), diving below water, chasing past `max_chase_dist`, or missing `on_explode_fx` blast.',
   },
+  {
+    project: makeOp({
+      id: 'wftest.97_custom_armageddon_mix',
+      name: 'WF 97 Custom Armageddon Mix',
+      slot: 'low_gravity',
+      fireType: 'special',
+      specialSubtype: 19,
+      overrides: { 'utility.effect': 'scripted' },
+      armageddon: {
+        ...DEFAULT_ARMAGEDDON,
+        enabled: true,
+        count: 30,
+        intervalMs: 140,
+        intervalJitterMs: 80,
+        spawnHeight: 696,
+        angleFromDeg: -30,
+        angleToDeg: 30,
+        speed: 20,
+        speedVariation: 4,
+        payloads: [
+          {
+            id: 'slot-1',
+            source: 'bundle',
+            weaponId: 'wftest.01_builder_track',
+            weight: 40,
+          },
+          {
+            id: 'slot-2',
+            source: 'stock',
+            weaponId: 'stock.mine',
+            weight: 30,
+            mineRules: {
+              fuse: 1000,
+              arm: 0,
+              damage: 55,
+              radius: 48,
+              dudProof: true,
+              triggered: true,
+              terrainKeepSpeedPct: 75,
+              gravityPct: 100,
+              windPct: 100,
+            },
+          },
+          {
+            id: 'slot-3',
+            source: 'bundle',
+            weaponId: 'wftest.71_beam_gatling',
+            weight: 30,
+            beamRules: {
+              sequenceMode: 'capped',
+              maxSequenceShots: 3,
+              penetrationPct: 50,
+            },
+          },
+        ],
+      },
+    }),
+    intent:
+      'Custom Armageddon Lua takeover (`wf-lib/wfws_armageddon`) built on a scripted turn utility with 3 weighted payloads: bundle missile (`wftest.01_builder_track` via `launches`), Minegeddon (`stock.mine` with 1.1 `triggered` + `terrain_keep_speed_pct`), and orbital sky beams (`wftest.71_beam_gatling`, capped 3-shot sequence, 50% penetration, FIFO queue at 24).',
+    expect:
+      'Fires 30 mixed drops across -30 to +30 deg with 140 ms + 80 ms jitter: tracked missiles, armed bouncing mines, and sky beams traced to water that hurt the owner too.',
+    watch:
+      'Missing `launches` entry for WF 01, sky beams ignoring penetration or owner hurt, or stuck turn if beam cap queues.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.98_sentry_ballistic_turret',
+      name: 'WF 98 Sentry Ballistic Turret',
+      slot: 'grenade',
+      fireType: 'power',
+      body: { damage: 0 },
+      actorBase: mergeActorBaseConfig({
+        ...DEFAULT_ACTOR_BASE,
+        enabled: true,
+        origin: 'bottom',
+        teamColorMod: true,
+        physics: 'gravity',
+        gravity: 1,
+        persist: true,
+        health: 50,
+        explodeOnDeath: true,
+        deathDamage: 40,
+        ai: mergeActorAiConfig({ mode: 'none', engageMode: 'none' }),
+        head: mergeActorHeadConfig({
+          ...DEFAULT_ACTOR_HEAD,
+          enabled: true,
+          spriteMode: 'custom',
+          layer: 'front',
+          teamColorMod: false,
+          aimMode: 'firing',
+          offsetX: 0,
+          offsetY: -10,
+          muzzleLength: 14,
+          turnRate: 0.35,
+          clampUpDeg: 85,
+          clampDownDeg: 45,
+        }),
+        firing: mergeActorFiringConfig({
+          ...DEFAULT_ACTOR_FIRING,
+          enabled: true,
+          activeOn: 'always',
+          aimMode: 'ballistic',
+          arcPref: 'auto',
+          checkTerrainArc: true,
+          los: false,
+          minRange: 30,
+          maxRange: 480,
+          detectDelayMs: 400,
+          windupTicks: 20,
+          burstCount: 1,
+          cooldownTicks: 100,
+          ammoPerTurn: 1,
+          maxVolleys: 5,
+          moveWhileFiring: 'pause',
+          requireGrounded: false,
+          payloads: [
+            {
+              ...createDefaultActorFiringSlot('slot-1', 'stock', 'stock.grenade', 100),
+              minSpeed: 5,
+              maxSpeed: 22,
+              windFactor: 0,
+              gravityFactor: 1,
+              autoFuse: true,
+              fusePadMs: 120,
+            },
+          ],
+        }),
+      }),
+    }),
+    intent:
+      'Stationary sentry turret (`wf-lib/wfws_actor_firing`) with a rotating head attachment (base team-tinted, head untinted), 400 ms detection-to-shot delay, discrete ballistic grenade lobbing with terrain clearance trace, auto-fuse, turn-start ammo reset, and 5-shot total ammo limit.',
+    expect:
+      'Spawns a team-colored sentry base with an untinted rotating head that pauses 400 ms after spotting an enemy, traces clear arcs over walls, lobs auto-fused grenades once per turn, and stops after 5 total shots.',
+    watch:
+      'Head inherits base team tint, grenades clip into walls, or ammo fails to reset on turn start.',
+  },
+  {
+    project: makeOp({
+      id: 'wftest.99_walking_burst_soldier',
+      name: 'WF 99 Walking Burst Soldier',
+      slot: 'bazooka',
+      fireType: 'power',
+      body: { damage: 0 },
+      actorBase: mergeActorBaseConfig({
+        ...DEFAULT_ACTOR_BASE,
+        enabled: true,
+        origin: 'bottom',
+        teamColorMod: true,
+        physics: 'gravity',
+        gravity: 1,
+        persist: true,
+        health: 40,
+        explodeOnDeath: true,
+        deathDamage: 30,
+        ai: mergeActorAiConfig({
+          mode: 'walk',
+          engageMode: 'standoff',
+          standoffMin: 100,
+          standoffMax: 240,
+          detectRadius: 360,
+          aggroOn: 'always',
+        }),
+        head: mergeActorHeadConfig({
+          ...DEFAULT_ACTOR_HEAD,
+          enabled: true,
+          spriteMode: 'custom',
+          layer: 'front',
+          teamColorMod: false,
+          flipWithFacing: true,
+          mirrorOffsetWithFacing: true,
+          aimMode: 'firing',
+          offsetX: 0,
+          offsetY: -2,
+          pivotRadius: 6,
+          muzzleLength: 16,
+        }),
+        firing: mergeActorFiringConfig({
+          ...DEFAULT_ACTOR_FIRING,
+          enabled: true,
+          activeOn: 'always',
+          aimMode: 'direct',
+          los: true,
+          minRange: 20,
+          maxRange: 340,
+          windupTicks: 15,
+          burstCount: 3,
+          burstIntervalMs: 100,
+          spreadDeg: 3,
+          cooldownTicks: 95,
+          moveWhileFiring: 'pause',
+          requireGrounded: true,
+          payloads: [
+            {
+              ...createDefaultActorFiringSlot('slot-1', 'bundle', 'wftest.01_builder_track', 100),
+              minSpeed: 18,
+              maxSpeed: 24,
+              windFactor: 0,
+              gravityFactor: 0,
+            },
+          ],
+        }),
+      }),
+    }),
+    intent:
+      'Walking soldier (`ai.mode = "walk"`, `engage = "standoff"` stopping without backpedaling) with team-tinted base + untinted held gun head (`flip_with_facing`, `pivot_radius = 6`), firing a 3-round burst of sibling bundle weapon `wftest.01_builder_track` only when grounded.',
+    expect:
+      'Walks toward an enemy until inside 240 px standoff range, stops on its feet, aims its gun head, and fires a 3-round sequential burst via `mod.toml` `launches`.',
+    watch:
+      'Backpedals off ledges, shoots while airborne, or misses `wftest.01_builder_track` in `launches`.',
+  },
 ];
 // The swap tests ship FAMAS art, so they are always in; the canister pair needs
 // the PXL's record and strips.
@@ -4797,12 +5012,18 @@ if (badSlots.length > 0) {
   process.exit(1);
 }
 
+const ALL_PROJECTS = TESTS.map((test) => test.project);
+
 for (const test of TESTS) {
   const project = test.project;
   const folder = sanitizeModFolder(project.id);
+  if (project.armageddon?.enabled) usesBuilders = true;
 
   // Lua
-  writeFileSync(join(BUNDLE, 'weapons', `${folder}.lua`), generateLuaCode(project));
+  writeFileSync(
+    join(BUNDLE, 'weapons', `${folder}.lua`),
+    generateLuaCode(project, { bundleWeapons: ALL_PROJECTS }),
+  );
 
   // Pack-art files the Lua points at.
   for (const slot of Object.keys(project.packArt) as PackArtSlot[]) {
@@ -5129,6 +5350,13 @@ for (const test of TESTS) {
       writeFileSync(join(BUNDLE, mPath), mBytes);
       usedSheets.add(mPath);
     }
+    if (project.actorBase.head?.enabled && project.actorBase.head.spriteMode === 'custom') {
+      const hPath = actorHeadSpritePath(project);
+      mkdirSync(join(BUNDLE, dirname(hPath)), { recursive: true });
+      const hBytes = (project.actorBase.head.spriteFile && FILE_BYTES.get(project.actorBase.head.spriteFile)) || GRENADE_PNG;
+      writeFileSync(join(BUNDLE, hPath), hBytes);
+      usedSheets.add(hPath);
+    }
   }
 
   // Beam WAVs (shared beam sprites live once inside `wf-lib/wfws_sdk/sprites/`).
@@ -5155,6 +5383,7 @@ for (const test of TESTS) {
   }
 
   const position = getStockPanelPosition(project.slot);
+  const launches = armageddonBundleLaunches(project, ALL_PROJECTS);
   componentBlocks.push(
     [
       '[[components]]',
@@ -5165,6 +5394,7 @@ for (const test of TESTS) {
       `entry = ${quote(`weapons/${folder}.lua`)}`,
       `icon = ${quote(project.panel_icon)}`,
       `default_position = { row = ${quote(position.row)}, column = ${position.column} }`,
+      ...(launches.length > 0 ? [`launches = [${launches.map(quote).join(', ')}]`] : []),
       '',
     ].join('\n')
   );
@@ -5210,11 +5440,13 @@ for (const rel of [
   'lib/wfws_sprite_builder.lua',
   'lib/wfws_swing.lua',
   'lib/wfws_airstrike.lua',
+  'lib/wfws_armageddon.lua',
+  'lib/wfws_actor_firing.lua',
   'lib/wfws_firing.lua',
   'lib/wfws_trail.lua',
   'lib/wfws_scripts.lua',
   'lib/wfws_actor.lua',
-  ...(TARGET_WORMBENCH_1_0 ? [] : ['lib/map_actor.lua']),
+  'lib/map_actor.lua',
   'sprites/beam.png',
   'sprites/beam_glow.png',
   'sprites/beam_glow_endpoint.png',
@@ -5233,26 +5465,46 @@ for (const rel of [
   writeFileSync(dest, readFileSync(join(ROOT, 'spec', 'lua_sdk', 'wfws_sdk', rel)));
 }
 
-// Profile: every test weapon placed, infinite ammo, plus the stock donors and
-// the two always-available utilities.
+// Profile: every test weapon placed in numeric order on F1..F12 (10 columns
+// per row), infinite ammo, plus Ninja Rope and Skip Go on the utility row.
+// Donor `stock.*` entries are omitted on purpose: WormBench snapshots stock
+// records for `copy_from` / `launches`, and owning `[weapons]` automatically
+// zeroes ammo, delay, and crate weight for every unlisted stock weapon so
+// Intermediate's baseline ammo cannot leak or overflow the 130-cell panel cap.
+const testNumber = (id: string) => Number(id.match(/^wftest\.(\d+)_/)?.[1] ?? 9999);
+const orderedTests = [...TESTS].sort((a, b) => {
+  const diff = testNumber(a.project.id) - testNumber(b.project.id);
+  return diff !== 0 ? diff : a.project.id.localeCompare(b.project.id);
+});
+if (orderedTests.length > 120) {
+  throw new Error(
+    `Test pack has ${orderedTests.length} weapons, exceeding the 120 slots across F1..F12 (10 columns per row).`
+  );
+}
+
 const profile: string[] = [
-  `description = "All ${TESTS.length} WormBench behaviour tests in one match."`,
+  `description = "All ${orderedTests.length} WormBench behaviour tests in one match."`,
   '',
   '[weapons]',
 ];
-// Each stock slot once: tests share donor slots, and a repeated key is a TOML
-// error, so the loader refused the whole profile.
-const stockListed = new Set<string>();
-for (const test of TESTS) {
-  profile.push(`${quote(test.project.id)} = true`);
-  const stock = `stock.${test.project.slot}`;
-  if (stockListed.has(stock)) continue;
-  stockListed.add(stock);
-  profile.push(`${quote(stock)} = true`);
+for (let i = 0; i < orderedTests.length; i++) {
+  const test = orderedTests[i];
+  const row = `F${Math.floor(i / 10) + 1}`;
+  const column = (i % 10) + 1;
+  profile.push(`${quote(test.project.id)} = { row = ${quote(row)}, column = ${column} }`);
 }
-profile.push('"stock.ninja_rope" = true', '"stock.skip_go" = true', '');
-for (const test of TESTS) {
-  profile.push(`[weapon_settings.${quote(test.project.id)}]`, 'ammo = -1', '');
+profile.push(
+  '"stock.ninja_rope" = { row = "utility", column = 1 }',
+  '"stock.skip_go" = { row = "utility", column = 2 }',
+  '',
+  '[weapon_settings."stock.ninja_rope"]',
+  'ammo = -1',
+  'delay = 0',
+  'crate = 0',
+  ''
+);
+for (const test of orderedTests) {
+  profile.push(`[weapon_settings.${quote(test.project.id)}]`, 'ammo = -1', 'delay = 0', 'crate = 0', '');
 }
 writeFileSync(join(BUNDLE, 'profiles', `${PROFILE}.toml`), profile.join('\n'));
 
@@ -5261,7 +5513,9 @@ const readme: string[] = [
   '# WormBench Test Pack',
   '',
   `Drop \`wftest_pack/\` into \`WormBench/Mods/\`, pick the **${PROFILE}** profile, and`,
-  'every test weapon is on the panel with infinite ammo.',
+  'every test weapon is on the panel in numeric order (F1..F12, 10 per row) with infinite ammo,',
+  'plus Ninja Rope and Skip Go on the utility row. Stock donors are omitted so Intermediate ammo',
+  'does not leak onto the panel or exceed the 130-cell panel cap.',
   '',
   'All art is derived from the FAMAS sheets in `spec/`, not from WA: the main missile sheets are',
   'single frames for the sprite builder, cluster bits use 360° rotation strips',
@@ -5284,13 +5538,13 @@ const readme: string[] = [
   '| # | Weapon | Slot | Tests | Expected in game |',
   '|---|---|---|---|---|',
 ];
-for (const test of TESTS) {
+for (const test of orderedTests) {
   readme.push(
     `| ${test.project.id.split('.')[1].slice(0, 2)} | ${test.project.name} | ${test.project.slot} | ${test.intent} | ${test.expect} |`
   );
 }
 readme.push('', '## Per-weapon notes', '');
-for (const test of TESTS) {
+for (const test of orderedTests) {
   readme.push(
     `### ${test.project.name}`,
     '',

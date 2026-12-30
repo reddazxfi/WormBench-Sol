@@ -72,6 +72,7 @@ export const DEFAULT_CONTACT_AURA: ContactAuraConfig = {
   oil: true,
   actors: true,
   spareShooter: true,
+  onlyWhenMoving: false,
   explosion: { ...DEFAULT_CONTACT_AURA_EXPLOSION },
   beam: { ...DEFAULT_CONTACT_AURA_BEAM },
 };
@@ -205,6 +206,7 @@ export function mergeContactAuraConfig(
     oil: raw?.oil !== false,
     actors: raw?.actors !== false,
     spareShooter: raw?.spareShooter !== false,
+    onlyWhenMoving: !!raw?.onlyWhenMoving,
     explosion: mergeContactAuraExplosion(raw?.explosion),
     beam: mergeContactAuraBeam(raw?.beam),
   };

@@ -23,7 +23,6 @@ import { fireSequenceMissileActive, supportsFireSequence } from '../../data/fire
 import { visibleRecordTabs, type RecordTabId } from '../../data/recordTabs';
 import { CONTACT_AURA_UI_ENABLED, supportsContactAura } from '../../data/contactAura';
 import { supportsCollisionEffect } from '../../data/collisionEffects';
-import { TARGET_WORMBENCH_1_0 } from '../../data/targetVersion';
 import { supportsDigLand } from '../../data/digLand';
 import { supportsEmitter } from '../../data/emitter';
 import { supportsOwnerRide } from '../../data/ownerRide';
@@ -49,7 +48,9 @@ export type WorkbenchWindowId =
   | 'audio'
   | 'code'
   | 'actor'
-  | 'actor_sprites';
+  | 'actor_sprites'
+  | 'actor_firing'
+  | 'actor_sounds';
 
 export interface WorkbenchSubTabDef {
   id: string;
@@ -85,6 +86,7 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
     fireSeqMissile,
     project.specialSubtype,
     !!project.canister,
+    !!project.armageddon?.enabled,
   );
 
   const panels: WorkbenchPanelDef[] = [
@@ -241,13 +243,9 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       short: 'Libs',
       group: 'FX',
       icon: Sparkles,
-      hint: TARGET_WORMBENCH_1_0
-        ? CONTACT_AURA_UI_ENABLED
-          ? 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land, owner ride & contact aura'
-          : 'Ribbon trail, explosion burst/blast, live emitter, terrain stamp, dig land & owner ride'
-        : CONTACT_AURA_UI_ENABLED
-          ? 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land, owner ride & contact aura'
-          : 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land & owner ride',
+      hint: CONTACT_AURA_UI_ENABLED
+        ? 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land, owner ride & contact aura'
+        : 'Ribbon trail, explosion burst/blast, impact bounce, live emitter, terrain stamp, dig land & owner ride',
       defaultSize: 'wide',
       cameraPreset: 'targets',
       activeDot:
@@ -390,13 +388,48 @@ export function buildWorkbenchPanels(project: WeaponProject): WorkbenchPanelDef[
       short: 'Actor Sprites',
       group: 'Output',
       icon: ImageIcon,
-      hint: 'Actor display sprite, origin anchor, sprite offsets, rotation, and state-driven sprites',
+      hint: 'Actor display sprite, origin anchor, sprite offsets, rotation, head/turret gizmo, and state-driven sprites',
       defaultSize: 'wide',
       cameraPreset: 'stage',
       activeDot:
         !!project.actorBase?.spritePreviewUrl ||
+        !!project.actorBase?.head?.enabled ||
         Object.keys(project.actorBase?.art?.states ?? {}).length > 0,
-      keywords: ['actor', 'sprites', 'origin', 'offset', 'scale', 'tint', 'rotation', 'turn', 'states', 'art'],
+      keywords: ['actor', 'sprites', 'origin', 'offset', 'scale', 'tint', 'rotation', 'turn', 'states', 'art', 'head', 'turret'],
+    });
+    panels.push({
+      id: 'actor_firing',
+      label: 'Actor Firing',
+      short: 'Actor Firing',
+      group: 'Output',
+      icon: Crosshair,
+      hint: 'Turret & shooter payloads, Pyroman ballistic lobbing, burst firing, cooldowns, and ammo per turn',
+      defaultSize: 'wide',
+      cameraPreset: 'stage',
+      activeDot: !!project.actorBase?.firing?.enabled,
+      keywords: ['actor', 'firing', 'turret', 'shoot', 'ballistic', 'lob', 'burst', 'beam', 'sentry', 'ak47', 'standoff', 'cooldown', 'ammo'],
+    });
+    panels.push({
+      id: 'actor_sounds',
+      label: 'Actor Sounds',
+      short: 'Actor Sounds',
+      group: 'Output',
+      icon: Volume2,
+      hint: 'Stock sound IDs and custom WAV uploads for enemy detection, aggro, movement, hurt, death, and firing',
+      defaultSize: 'wide',
+      activeDot: !!(
+        project.actorBase?.sounds?.enemyDetect !== undefined ||
+        project.actorBase?.sounds?.detect !== undefined ||
+        project.actorBase?.sounds?.chase !== undefined ||
+        project.actorBase?.sounds?.walk !== undefined ||
+        project.actorBase?.sounds?.jump !== undefined ||
+        project.actorBase?.sounds?.hurt !== undefined ||
+        project.actorBase?.sounds?.die !== undefined ||
+        project.actorBase?.firing?.chargeSound !== undefined ||
+        project.actorBase?.firing?.fireSound !== undefined ||
+        project.actorBase?.firing?.emptySound !== undefined
+      ),
+      keywords: ['actor', 'sounds', 'audio', 'wav', 'detect', 'aggro', 'enemy', 'chase', 'walk', 'jump', 'hurt', 'die', 'charge', 'fire', 'empty'],
     });
   }
 
@@ -423,6 +456,10 @@ export function iconForWorkbenchWindow(id: WorkbenchWindowId): React.ElementType
       return Bot;
     case 'actor_sprites':
       return ImageIcon;
+    case 'actor_firing':
+      return Crosshair;
+    case 'actor_sounds':
+      return Volume2;
     case 'airstrike':
       return Plane;
     case 'beam':

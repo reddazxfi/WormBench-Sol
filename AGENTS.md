@@ -65,7 +65,7 @@ bun run tauri:build    # desktop installer
 ## 3. App Architecture, UI & Copy Rules
 
 - **Bundle state (`App.tsx`)**: Owns one `PackProject`, `activeIndex`, and derived active `WeaponProject`. `updateProject(patch)` merges and rebases on donor changes (`rebaseToDonor`), then persists via `withWeapon` (preserving a sole weapon's equality via `syncPackToSoleWeapon`, or folding multi-weapon entries into `<packId>.<leaf>` via `foldWeaponIntoBundle` + `retargetWeaponArt`).
-- **Workspace navigation**: `activeTab: 'editor' | 'hold' | 'effects' | 'code'` (hotkeys `1`–`4`, ignored inside inputs/selects/contentEditable).
+- **Workspace navigation**: Workbench windows toggle with hotkeys `1`-`6` (`Space` fire, `P` pause, `Ctrl+K` quick-find, `Esc` close; ignored inside inputs/selects/contentEditable).
 - **Record workbench (`visibleRecordTabs`)**: Owned by `RecordEditor` tab bar:
   - Projectiles / air strikes: `missile`, `action`, `burst`, `sprite`, `callbacks` (Explodes Into holds Ejection, Bit Targets, Bit Action; `bitActionOf()` resolves bit action).
   - Beams (`fireType === 'beam'`): `beam` (Beam & Cone), `beam_prebuffer` (Pre-Buffer Beam), `beam_explosion` (Impact Explosion), `callbacks` (Lua Script).
@@ -77,15 +77,15 @@ bun run tauri:build    # desktop installer
   - **Zero em dashes** anywhere in UI, Lua comments, tools, or docs; use commas/colons instead. No `"API 4.0"` UI wording (say `"WormBench format"` / `"WormBench bundle"`).
   - Mount `TooltipTap` once in `App` for touch-friendly `title` help icons.
   - Validate strip heights with `SheetFrameWarning` (`height % frames === 0`); use `StockSpriteInput` for record sprite fields (auto-resolving names/IDs and flagging `0x10000` masks).
-  - All 50 Hz previews (`HoldPreview`, `RibbonTrailPreview`, `ExplosionPreview`, `EmitterPreview`, `BeamPreview`, `AirstrikePreview`) use SDK math + nearest-neighbour sampling where appropriate (`imageSmoothingEnabled = false` on `BeamPreview`). Default unuploaded sprite is hand-drawn `spec/holyhandgrenade.png` (`public/assets/defaults/default_hand_grenade.png`). Keep footer credits in `App.tsx` aligned with `README.md`.
+  - Default unuploaded sprite is `public/assets/defaults/default_hand_grenade.png` (`spec/holyhandgrenade.png`). Keep footer credits in `WorkbenchBottomBar.tsx` aligned with `README.md`.
 
 ---
 
 ## 4. Domain Model & Importers (`.wep`, `.pxl`, `modLib`)
 
-- **WormBench bundle layout**: `mod.toml` (`api_version = 5`, `format_version = 2`), `weapons/<mod>.lua`, optional `weps/<file>.wep`, `sprites/<mod>/*`, `sounds/<mod>/*`. Exports ship **no** `profiles/<Name>.toml`: a bundled profile only adds a separate selection to the loader's Bundled profiles list, so the player places the weapons in their own profile. Exports never include `wf-lib/`; `mod.toml` dependencies resolve from the installed SDKs. `copy_from = "stock.<slot>"` and `wep = "..."` are mutually exclusive.
-- **Weapon options (`[[components.options]]`)**: Declared on the component. Because no profile ships, the author's value is written as the declared `default` (only a value equal to it leaves the declaration unchanged). `data = true` binds an integer weapon data field.
-- **API 5 only**: The importer refuses a bundle whose manifest `api_version` is below 5 (`api5OnlyError` in `src/utils/modLib/importWeapon.ts`, also checked at the pack level); WormBench 1.0 refuses it too, and the editor writes API 5 only. Pending engine keys missing from older `wbcheck` builds live in `PENDING_ENGINE_KEYS` in `tools/check_pack_fixture.ts`.
+- **WormBench bundle layout**: `mod.toml` (`api_version = 5`, `format_version = 2`), `weapons/<mod>.lua`, optional `weps/<file>.wep`, `sprites/<mod>/*`, `sounds/<mod>/*`. No bundled `profiles/` or `wf-lib/`; SDK deps resolve from installed `Mods/wf-lib/`. `copy_from = "stock.<slot>"` and `wep = "..."` are mutually exclusive.
+- **Weapon options (`[[components.options]]`)**: Declared on the component; author's value is written as `default` (unchanged if equal). `data = true` binds an integer data field.
+- **API 5 only**: Importer refuses `api_version < 5` (`api5OnlyError` in `importWeapon.ts`, pack-level too); editor writes API 5 only. Pending engine keys missing from older `wbcheck` live in `PENDING_ENGINE_KEYS` (`tools/check_pack_fixture.ts`).
 - **`.wep` parser (`wepParser.ts`)**: Magic `[0x06, 0xDD, 0xBB, 0x5A]`, Latin-1 name at `0x1E4`, `0x1D0` record slab at byte 4. Air strikes apply `STRIKE_SHIFT = 0x14` to body fields (not `strike.*`); Armageddon (special 24) shifts the meteor body `+4` into `armageddon.meteor.*`. Use `decodeRecordId()` to strip `0x10000` flags and `??` everywhere for numbers so `0` survives. Stores decoded `wepBaseline` for diffing; never trust filenames over decoded fields.
 - **`.pxl` reader (`src/utils/pxl/`)**: Zero-copy slice parser `readPxl`, `0x1E4` trailer `readWepManifest`, C-script scanner `readSpriteScripts` (`GetAttachment`/`LoadSprite`, `CWormAnimParams`, `WeapSpriteParams`, `CSoundFile`), and `importPxlWeapon` (`scriptHold` vs `project.wormSprites` poses + `SpritePickButton` picker).
 - **Mod reader (`src/utils/modLib/`)**:

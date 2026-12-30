@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import type { RibbonTrailConfig } from '../types/weapon';
 import { assetUrl } from '../utils/assetUrl';
-import { quantizeTintHex, tintedSheet } from '../utils/sheetTint';
+import { getCachedCanvas, quantizeTintHex, setCachedCanvas, tintedSheet } from '../utils/sheetTint';
 import frozenWormSrc from '../../spec/wicestnd.png';
 import { t as __t, Rich, useLocale } from '../i18n';
 
@@ -16,6 +16,16 @@ const TRAIL_SHEETS = {
   beam_plasma: assetUrl('assets/effects/beam_plasma.png'),
   glow_plasma: assetUrl('assets/effects/beam_glow_plasma.png'),
 };
+
+function trailRainbowHex(hue: number): string {
+  const bucket = Math.round((((hue % 1) + 1) % 1) * 48) / 48;
+  const rad = bucket * Math.PI * 2;
+  const ch = (offset: number) =>
+    Math.max(0, Math.min(255, Math.round(180 + 75 * Math.sin(rad + offset))))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch(0)}${ch(2.0943951)}${ch(4.1887902)}`;
+}
 
 function trailNoiseAt(idx: number): number {
   const h = (((idx % 256) + 1) * 1103515245 + 12345) % 2147483648;
@@ -101,6 +111,7 @@ export function RibbonTrailPreview({
 }: RibbonTrailPreviewProps) {
   const locale = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tintCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const [playing, setPlaying] = useState(true);
   const [showWormRef, setShowWormRef] = useState(true);
   const [replay, setReplay] = useState(0);
@@ -351,12 +362,24 @@ export function RibbonTrailPreview({
         return { x: pt.x - (dy / len) * disp, y: pt.y + (dx / len) * disp };
       });
 
+    const getSheetTinted = (key: keyof typeof TRAIL_SHEETS, hex: string): HTMLCanvasElement | undefined => {
+      const raw = sheets[key];
+      if (!raw || !raw.complete || raw.naturalWidth === 0) return undefined;
+      const norm = quantizeTintHex(hex);
+      const cacheKey = `${raw.src}|${norm}`;
+      const hit = getCachedCanvas(tintCacheRef.current, cacheKey);
+      if (hit) return hit;
+      return setCachedCanvas(tintCacheRef.current, cacheKey, tintedSheet(raw, norm));
+    };
+
     const drawRibbonPass = (
       pxPts: { x: number; y: number }[],
-      sheet: HTMLCanvasElement | undefined,
+      sheetKey: keyof typeof TRAIL_SHEETS,
+      fallbackKey: keyof typeof TRAIL_SHEETS,
+      staticSheet: HTMLCanvasElement | undefined,
       baseWidth: number,
     ) => {
-      if (!sheet || baseWidth <= 0 || pxPts.length < 2) return;
+      if (baseWidth <= 0 || pxPts.length < 2) return;
       const n = pxPts.length;
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < n - 1; i += 1) {
@@ -369,6 +392,11 @@ export function RibbonTrailPreview({
         // Matches trail.lua: `local f = math.max(0.1, (i + 1) / (n + 1))`
         const f = Math.max(0.1, (i + 2) / (n + 1));
         const segW = Math.max(0.5, f * baseWidth);
+        const sheet = config.rainbow
+          ? getSheetTinted(sheetKey, trailRainbowHex(tick * 0.012 + f * 0.35)) ??
+            getSheetTinted(fallbackKey, trailRainbowHex(tick * 0.012 + f * 0.35))
+          : staticSheet;
+        if (!sheet) continue;
         ctx.save();
         ctx.globalAlpha = Math.min(1, f);
         ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
@@ -383,6 +411,10 @@ export function RibbonTrailPreview({
     const coreW = Math.max(0, Number(config.coreWidth) || 0);
     const glowW = Math.max(0, Number(config.glowWidth) || 0);
     const style = config.style ?? 'classic';
+    const beamKey: keyof typeof TRAIL_SHEETS =
+      style === 'soft' ? 'beam_soft' : style === 'plasma' ? 'beam_plasma' : 'beam';
+    const glowKey: keyof typeof TRAIL_SHEETS =
+      style === 'soft' ? 'glow_soft' : style === 'plasma' ? 'glow_plasma' : 'glow';
     const beamSheet =
       style === 'soft'
         ? tinted.beam_soft ?? tinted.beam
@@ -400,12 +432,12 @@ export function RibbonTrailPreview({
       if (pts.length < 2) return;
       const rawPts = pts.map((p) => ({ x: p.nx * width, y: p.ny * height }));
       const strandA = displaced(rawPts, 1, phaseOffset);
-      drawRibbonPass(strandA, beamSheet, coreW);
-      if (glowW > 0) drawRibbonPass(strandA, glowSheet, glowW);
+      drawRibbonPass(strandA, beamKey, 'beam', beamSheet, coreW);
+      if (glowW > 0) drawRibbonPass(strandA, glowKey, 'glow', glowSheet, glowW);
       if (mode === 'helix') {
         const strandB = displaced(rawPts, -1, phaseOffset);
-        drawRibbonPass(strandB, beamSheet, coreW * 0.85);
-        if (glowW > 0) drawRibbonPass(strandB, glowSheet, glowW * 0.85);
+        drawRibbonPass(strandB, beamKey, 'beam', beamSheet, coreW * 0.85);
+        if (glowW > 0) drawRibbonPass(strandB, glowKey, 'glow', glowSheet, glowW * 0.85);
       }
     };
 

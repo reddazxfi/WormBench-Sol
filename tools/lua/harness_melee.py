@@ -31,6 +31,7 @@ WORM = {
     "id": 1, "hp": 100, "turn": True, "visible": True, "body_visible": True,
     "weapon": "test.bat", "x": 1000, "y": 1000, "vx": 0, "vy": 0,
     "facing": 1, "aim": 0.5, "aim_target": 0.0, "state": "ready",
+    "shots_fired": 0, "shots_to_fire": 1,
     "taken": False,
 }
 # `facing = 1` points the barrel right, so the worm it reaches stands at x + 24.
@@ -174,6 +175,7 @@ def make_brush(spec):
             "tint": color,
             "x": x,
             "y": y,
+            "w": w,
         })
 
     def boxes_fn(_self, lst, count=None, _vis=None):
@@ -186,6 +188,7 @@ def make_brush(spec):
                 "tint": lst[base + 7],
                 "x": lst[base + 1],
                 "y": lst[base + 2],
+                "w": lst[base + 3],
             })
 
     return lua.table_from({"box": box_fn, "boxes": boxes_fn})
@@ -351,6 +354,11 @@ def step(n, space=False):
     draw_fn()
     msg_fn(all_worms()[1], wa.msg.FRAME_FINISH)
     draw_fn()
+    for i, rec in enumerate(RECORDS):
+        if rec["shots_fired"] is not None:
+            WORMS[i]["shots_fired"] = rec["shots_fired"]
+        if rec["shots_to_fire"] is not None:
+            WORMS[i]["shots_to_fire"] = rec["shots_to_fire"]
 
 
 failures = []
@@ -536,6 +544,18 @@ check(
     any(line.startswith("[wfws] Space pressed") for line in LOG),
     "; ".join(LOG) or "no lines",
 )
+# Airborne (NO_SWING_STATE) Space press on a clipped weapon must stay silent.
+LOG.clear()
+WORM["weapon"] = "test.bat"
+WORM["state"] = "falling"
+step(310)
+step(311, space=True)
+check(
+    "airborne Space press on clipped weapon logs no false noclip warning",
+    not [line for line in LOG if line.startswith("[wfws] Space pressed")],
+    "; ".join(LOG) or "no lines",
+)
+WORM["state"] = "idle"
 WORM["weapon"] = "test.bat"
 
 # The aim clamp (`aim_clamp`): the pose and the strike stop that many degrees
@@ -1016,6 +1036,199 @@ CRATES.clear()
 OIL.clear()
 MINES.clear()
 WORM["weapon"] = "test.bat"
+
+# Test clip key `mirror = true` flips weapon quad width sign while keeping hand unflipped.
+QUADS.clear()
+mirror_spec = build_spec(weapon="test.mirror_clip")
+mirror_spec["hand"] = "hand_rad.png"
+mirror_spec["swing"] = lua.table_from({
+    "ticks": 6,
+    "keys": lua.table_from([
+        lua.table_from({"t": 0, "angle": 0, "dx": 0, "dy": 0, "mirror": True}),
+        lua.table_from({"t": 4, "angle": 0, "dx": 0, "dy": 0, "mirror": False}),
+    ]),
+})
+sb.hold(ctx, mirror_spec)
+WORM["weapon"] = "test.mirror_clip"
+WORM["facing"] = 1
+WORLD["frame"] = 1300
+step(1300)
+step(1301, space=True)
+QUADS.clear()
+step(1302)
+weap_t1 = [q for q in QUADS if q["sheet"] == "sprites/test.bat/hold.png"]
+hand_t1 = [q for q in QUADS if q["sheet"] != "sprites/test.bat/hold.png"]
+
+for n in range(1303, 1306):
+    step(n)
+QUADS.clear()
+step(1306)
+weap_t4 = [q for q in QUADS if q["sheet"] == "sprites/test.bat/hold.png"]
+hand_t4 = [q for q in QUADS if q["sheet"] != "sprites/test.bat/hold.png"]
+
+check(
+    "clip key mirror=true flips weapon quad width sign and keeps hand unflipped",
+    len(weap_t1) > 0 and weap_t1[-1]["w"] < 0
+    and len(hand_t1) > 0 and hand_t1[-1]["w"] > 0
+    and len(weap_t4) > 0 and weap_t4[-1]["w"] > 0
+    and len(hand_t4) > 0 and hand_t4[-1]["w"] > 0,
+    f"weap_t1={weap_t1[-1:] if weap_t1 else []}, hand_t1={hand_t1[-1:] if hand_t1 else []}, weap_t4={weap_t4[-1:] if weap_t4 else []}",
+)
+# Drain mirror_clip's swing before starting the artificial gun melee suite
+for n in range(1307, 1315):
+    step(n, space=False)
+WORM["weapon"] = "test.bat"
+
+# ---------------------------------- artificial gun melee (sb.swing_fire) ---
+gun_spec = build_spec(weapon="test.gun_melee", hits=[{"frame": 0, "damage": 10}, {"frame": 4, "damage": 15}])
+gun_spec["swing"] = lua.table_from({
+    "ticks": 6,
+    "on_fire": True,
+    "keys": lua.table_from([
+        lua.table_from({"t": 0, "angle": 0, "dx": 0, "dy": 0}),
+        lua.table_from({"t": 4, "angle": -45, "dx": 2, "dy": -2}),
+        lua.table_from({"t": 6, "angle": 0, "dx": 0, "dy": 0}),
+    ]),
+})
+sb.hold(ctx, gun_spec)
+WORM["weapon"] = "test.gun_melee"
+WORM["state"] = "firing"
+WORM["shots_fired"] = 0
+WORM["shots_to_fire"] = 1
+VICTIM["hp"] = 100
+VICTIM["x"] = 1024
+VICTIM["y"] = 1000
+WORLD["frame"] = 1400
+EVENTS.clear()
+
+# Space press must NOT start an `on_fire = true` swing clip
+step(1400, space=False)
+step(1401, space=True)
+check(
+    "on_fire=true swing ignores Space-key edge polling",
+    VICTIM["hp"] == 100,
+    f"victim_hp={VICTIM['hp']}",
+)
+
+# `sb.swing_fire(ev)` starts the swing, locks shots_fired=0/shots_to_fire=1, lands frame 0 hit
+for k, v in WORM.items():
+    RECORDS[0][k] = v
+ev = lua.table_from({"worm": FRESH(1), "weapon": "test.gun_melee"})
+started = sb.swing_fire(ev)
+WORM["shots_fired"] = RECORDS[0]["shots_fired"]
+WORM["shots_to_fire"] = RECORDS[0]["shots_to_fire"]
+check(
+    "sb.swing_fire starts swing, locks gun firing state, and lands frame 0 strike",
+    started is True and WORM["shots_fired"] == 0 and WORM["shots_to_fire"] == 1 and VICTIM["hp"] == 90,
+    f"started={started}, shots={WORM['shots_fired']}/{WORM['shots_to_fire']}, victim_hp={VICTIM['hp']}",
+)
+
+# Repeat `sb.swing_fire` mid-swing is swallowed and keeps lock
+repeat_mid = sb.swing_fire(lua.table_from({"worm": FRESH(1), "weapon": "test.gun_melee"}))
+WORM["shots_fired"] = RECORDS[0]["shots_fired"]
+WORM["shots_to_fire"] = RECORDS[0]["shots_to_fire"]
+check(
+    "repeat sb.swing_fire mid-swing is swallowed and preserves lock",
+    repeat_mid is False and WORM["shots_fired"] == 0 and WORM["shots_to_fire"] == 1 and VICTIM["hp"] == 90,
+    f"repeat_mid={repeat_mid}, shots={WORM['shots_fired']}/{WORM['shots_to_fire']}, victim_hp={VICTIM['hp']}",
+)
+
+# Advance through hit frame 4 and completion tick 6
+for n in range(1402, 1407):
+    step(n, space=False)
+check(
+    "driven gun swing hits frame 4 while holding shots_fired=0",
+    VICTIM["hp"] == 75 and WORM["shots_fired"] == 0 and WORM["shots_to_fire"] == 1,
+    f"victim_hp={VICTIM['hp']}, shots={WORM['shots_fired']}/{WORM['shots_to_fire']}",
+)
+step(1407, space=False)  # tick 6 -> clip done, releases guard
+check(
+    "driven gun swing releases shots_fired=shots_to_fire on clip completion",
+    WORM["shots_fired"] == 1 and WORM["shots_to_fire"] == 1,
+    f"shots={WORM['shots_fired']}/{WORM['shots_to_fire']}",
+)
+
+# Post-swing drain window (10 ticks) swallows repeat on_fire
+WORLD["frame"] = 1412
+repeat_drain = sb.swing_fire(lua.table_from({"worm": FRESH(1), "weapon": "test.gun_melee"}))
+WORM["shots_fired"] = RECORDS[0]["shots_fired"]
+check(
+    "post-swing drain window swallows repeat on_fire and keeps shots exhausted",
+    repeat_drain is False and WORM["shots_fired"] == 1 and VICTIM["hp"] == 75,
+    f"repeat_drain={repeat_drain}, shots={WORM['shots_fired']}, victim_hp={VICTIM['hp']}",
+)
+
+# Weapon swap mid-swing cancels driven swing and releases shots_fired
+WORLD["frame"] = 1430
+VICTIM["hp"] = 100
+WORM["shots_fired"] = 0
+WORM["shots_to_fire"] = 1
+for k, v in WORM.items():
+    RECORDS[0][k] = v
+started2 = sb.swing_fire(lua.table_from({"worm": FRESH(1), "weapon": "test.gun_melee"}))
+WORM["weapon"] = "stock.bazooka"
+step(1431)
+step(1434)
+check(
+    "mid-swing weapon swap cancels driven swing and releases shots_fired",
+    started2 is True and WORM["shots_fired"] == 1 and VICTIM["hp"] == 90,
+    f"started2={started2}, shots={WORM['shots_fired']}, victim_hp={VICTIM['hp']}",
+)
+
+# Incapacitating state (blasted) cancels driven swing and releases shots_fired
+WORLD["frame"] = 1460
+WORM["weapon"] = "test.gun_melee"
+WORM["state"] = "firing"
+VICTIM["hp"] = 100
+WORM["shots_fired"] = 0
+WORM["shots_to_fire"] = 1
+for k, v in WORM.items():
+    RECORDS[0][k] = v
+started3 = sb.swing_fire(lua.table_from({"worm": FRESH(1), "weapon": "test.gun_melee"}))
+WORM["state"] = "blasted"
+step(1461)
+step(1464)
+check(
+    "incapacitating state (blasted) cancels driven swing and releases shots_fired",
+    started3 is True and WORM["shots_fired"] == 1 and VICTIM["hp"] == 90,
+    f"started3={started3}, shots={WORM['shots_fired']}, victim_hp={VICTIM['hp']}",
+)
+
+# Legacy Space-polled swing: weapon=None keeps playing, incapacitated cancels
+legacy_spec = build_spec(weapon="test.legacy_swap", hits=[{"frame": 3, "damage": 20}])
+sb.hold(ctx, legacy_spec)
+WORM["weapon"] = "test.legacy_swap"
+WORM["state"] = "ready"
+VICTIM["hp"] = 100
+WORLD["frame"] = 1500
+step(1500, space=False)
+step(1501, space=True)
+WORM["weapon"] = None  # post-ghost-fire WA drops weapon to nil
+for n in range(1502, 1506):
+    step(n, space=False)
+check(
+    "legacy Space-polled swing continues when weapon drops to nil post-fire",
+    VICTIM["hp"] == 80,
+    f"victim_hp={VICTIM['hp']}",
+)
+
+WORM["weapon"] = "test.legacy_swap"
+WORM["state"] = "ready"
+VICTIM["hp"] = 100
+WORLD["frame"] = 1530
+step(1530, space=False)
+step(1531, space=True)
+WORM["state"] = "blasted"
+for n in range(1532, 1536):
+    step(n, space=False)
+check(
+    "legacy Space-polled swing cancels when worm is incapacitated",
+    VICTIM["hp"] == 100,
+    f"victim_hp={VICTIM['hp']}",
+)
+
+WORM["weapon"] = "test.bat"
+WORM["state"] = "ready"
 
 print()
 for line in LOG:

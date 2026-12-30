@@ -1,5 +1,6 @@
 import { LUA_KEYWORDS, lineOf, maskLuaCode, notGeneratedLineRanges, scanBlockEnd } from './luaText';
 import { CLAIM_HOOK_KEYS } from '../data/luaHooks';
+import { t as __t } from '../i18n';
 
 const CLAIM_HOOK_SET = new Set<string>(CLAIM_HOOK_KEYS);
 
@@ -154,7 +155,10 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
       rule: 'lua-size',
       severity: 'error',
       line: 1,
-      message: `${code.length} characters: the editor carries at most ${MAX_BYTES}, so a body this large can't be read or written reliably.`,
+      message: __t(
+        "{count} characters: the editor carries at most {max}, so a body this large can't be read or written reliably.",
+        { count: code.length, max: MAX_BYTES },
+      ),
     });
   }
   const nul = code.indexOf('\u0000');
@@ -163,7 +167,7 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
       rule: 'lua-nul',
       severity: 'error',
       line: lineOf(code, nul),
-      message: 'A NUL byte in Lua source: the loader reads a C string and stops there.',
+      message: __t('A NUL byte in Lua source: the loader reads a C string and stops there.'),
     });
   }
 
@@ -199,9 +203,15 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
         message:
           name === 'random'
             ? floatForm
-              ? '`math.random()` returns a float from the machine\'s own generator: it differs per peer and the match desyncs, and the engine nils the call. `wa.random()` is the raw 32-bit draw, `wa.random(a, b)` a range.'
-              : '`math.random` isn\'t lockstep safe and the engine nils it: each peer draws a different number from its own generator, so a match desyncs and a call from the simulation raises. Use `wa.random(a, b)` for the shared draw.'
-            : '`math.randomseed` is nil in the engine: the per-client generator is stripped, so this call raises. There is no seed to set, every draw comes from `wa.random`.',
+              ? __t(
+                  "`math.random()` returns a float from the machine's own generator: it differs per peer and the match desyncs, and the engine nils the call. `wa.random()` is the raw 32-bit draw, `wa.random(a, b)` a range.",
+                )
+              : __t(
+                  "`math.random` isn't lockstep safe and the engine nils it: each peer draws a different number from its own generator, so a match desyncs and a call from the simulation raises. Use `wa.random(a, b)` for the shared draw.",
+                )
+            : __t(
+                '`math.randomseed` is nil in the engine: the per-client generator is stripped, so this call raises. There is no seed to set, every draw comes from `wa.random`.',
+              ),
         ...(name === 'random' && !floatForm
           ? { fix: { from: 'math.random', to: 'wa.random' } }
           : {}),
@@ -215,7 +225,10 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
       rule: 'lockstep-rng',
       severity: 'warning',
       line: lineOf(code, at),
-      message: `\`math.${name}\` isn't lockstep safe: the C library result can differ between machines and desync the match. Use \`${fixTo}\`. It's silent inside \`wa.on.draw\`/\`wa.on.hud\`, where per-client drawing can't desync anything.`,
+      message: __t(
+        "`math.{name}` isn't lockstep safe: the C library result can differ between machines and desync the match. Use `{fixTo}`. It's silent inside `wa.on.draw`/`wa.on.hud`, where per-client drawing can't desync anything.",
+        { name, fixTo },
+      ),
       fix: { from: `math.${name}`, to: fixTo },
     });
   }
@@ -231,8 +244,9 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
       rule: 'lockstep-pairs',
       severity: 'info',
       line: lineOf(code, at),
-      message:
+      message: __t(
         '`pairs()` walks a table in hash order, which differs per peer. Use `ipairs` or a sorted key list when the result reaches the simulation.',
+      ),
     });
   }
 
@@ -253,7 +267,10 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
         rule: 'undeclared-require',
         severity: 'error',
         line: lineOf(code, at),
-        message: `\`require("${id}")\` isn't declared as a dependency, so the module wouldn't resolve at load.`,
+        message: __t(
+          '`require("{id}")` isn\'t declared as a dependency, so the module wouldn\'t resolve at load.',
+          { id },
+        ),
       });
     }
   }
@@ -277,8 +294,9 @@ export function checkLua(code: string, options: LuaCheckOptions = {}): LuaFindin
         rule: 'module-wa',
         severity: 'error',
         line: lineOf(code, at),
-        message:
+        message: __t(
           '`wa` read outside `install`: a module is loaded before the engine hands it a world, so this is a nil index at load. Move it inside `install`.',
+        ),
       });
     }
   }
@@ -317,9 +335,13 @@ function checkBrackets(code: string, masked: string): LuaFinding[] {
             rule: 'lua-ast',
             severity: 'error',
             line: lineOf(code, i),
-            message: `Unbalanced \`${ch}\`: it doesn't close the \`${top?.ch ?? 'nothing'}\`${
-              top ? ` on line ${lineOf(code, top.at)}` : ''
-            }.`,
+            message: top
+              ? __t("Unbalanced `{ch}`: it doesn't close the `{open}` on line {line}.", {
+                  ch,
+                  open: top.ch,
+                  line: lineOf(code, top.at),
+                })
+              : __t("Unbalanced `{ch}`: it doesn't close any open bracket.", { ch }),
           },
         ];
       }
@@ -332,7 +354,7 @@ function checkBrackets(code: string, masked: string): LuaFinding[] {
         rule: 'lua-ast',
         severity: 'error',
         line: lineOf(code, top.at),
-        message: `\`${top.ch}\` is never closed.`,
+        message: __t('`{ch}` is never closed.', { ch: top.ch }),
       },
     ];
   }
@@ -378,7 +400,7 @@ function checkBlocks(code: string, masked: string): LuaFinding[] {
             rule: 'lua-ast',
             severity: 'error',
             line: lineOf(code, m.index),
-            message: `\`${name}\` closes a block that was never opened.`,
+            message: __t('`{name}` closes a block that was never opened.', { name }),
           },
         ];
       }
@@ -390,7 +412,11 @@ function checkBlocks(code: string, masked: string): LuaFinding[] {
             rule: 'lua-ast',
             severity: 'error',
             line: lineOf(code, m.index),
-            message: `\`${name}\` doesn't close the \`${top.kind}\` opened on line ${lineOf(code, top.at)}.`,
+            message: __t("`{name}` doesn't close the `{kind}` opened on line {line}.", {
+              name,
+              kind: top.kind,
+              line: lineOf(code, top.at),
+            }),
           },
         ];
       }
@@ -402,7 +428,10 @@ function checkBlocks(code: string, masked: string): LuaFinding[] {
         rule: 'lua-ast',
         severity: 'error',
         line: lineOf(code, stack[0].at),
-        message: `This block is never closed: ${stack.length} block(s) still open at the end of the file.`,
+        message: __t(
+          'This block is never closed: {count} block(s) still open at the end of the file.',
+          { count: stack.length },
+        ),
       },
     ];
   }
@@ -623,8 +652,13 @@ function checkGlobals(code: string, masked: string, options: LuaCheckOptions): L
       line: lineOf(code, m.index),
       name,
       message: guarded
-        ? `\`${name}\` is read but nothing declares it: the \`or\` fallback handles the nil, so this runs.`
-        : `\`${name}\` is read but nothing declares it: the engine hands a pack only \`wa\` and Lua's own library, so this is a nil at run time.`,
+        ? __t('`{name}` is read but nothing declares it: the `or` fallback handles the nil, so this runs.', {
+            name,
+          })
+        : __t(
+            "`{name}` is read but nothing declares it: the engine hands a pack only `wa` and Lua's own library, so this is a nil at run time.",
+            { name },
+          ),
     });
   }
   // One finding per name, on its first line: a dangling `aura` in a loop is one

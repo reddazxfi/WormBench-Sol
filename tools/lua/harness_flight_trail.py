@@ -286,6 +286,17 @@ trail.forget(pool, 7)
 check("forget drops the accumulator", pool["acc"][7] is None)
 check("forget leaves live particles", pool["n"] == 1)
 
+# Stale-id GC sweeps abandoned missile entries when forget() is never called.
+reset()
+pool = create(power=10)
+WORLD["frame"] = 1
+emit(pool, mid=99)
+check("emit populates acc and seen before stale GC", pool["acc"][99] is not None and pool["seen"][99] == 1)
+WORLD["frame"] = 450
+trail.step(450)
+check("stale-id GC clears acc, last_x, last_y after >300 idle ticks",
+      pool["acc"][99] is None and pool["last_x"][99] is None and pool["last_y"][99] is None and pool["seen"][99] is None)
+
 reset()
 pool = create(rotate="none")
 WORLD["frame"] = 1

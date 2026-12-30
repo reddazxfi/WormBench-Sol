@@ -9,7 +9,6 @@
  *
  * Run: `bun run tools/check_mod_import.ts` (exits 1 on a failure).
  */
-import { TARGET_WORMBENCH_1_0 } from '../src/data/targetVersion';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +20,7 @@ import { importBundleWeapon } from '../src/utils/modLib/importWeapon';
 import {
   extraHandSheetPath,
   generateLuaCode,
+  generateActorMapEntry,
   generateModToml,
   holdSheetPath,
 } from '../src/utils/luaGenerator';
@@ -42,9 +42,16 @@ import {
   DEFAULT_CONTACT_AURA_EXPLOSION,
 } from '../src/data/contactAura';
 import { DEFAULT_OWNER_RIDE } from '../src/data/ownerRide';
+import { DEFAULT_ARMAGEDDON } from '../src/data/armageddon';
+import {
+  DEFAULT_ACTOR_BASE,
+  DEFAULT_ACTOR_FIRING,
+  DEFAULT_ACTOR_SOUNDS,
+} from '../src/data/actorBase';
 import { DEFAULT_CUSTOM_SOUNDS } from '../src/data/soundPresets';
 import { DEFAULT_BODY, DEFAULT_DIG, DEFAULT_FIRE, DEFAULT_ROAM } from '../src/data/defaults';
 import { DEFAULT_COLLISION_EFFECT, DEFAULT_COLLISION_IMPACT } from '../src/data/collisionEffects';
+import { stockDonorBaseline } from '../src/data/stockDonors';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BUNDLE = join(ROOT, 'test_pack', 'wftest_pack');
@@ -176,7 +183,8 @@ for (const weapon of weapons) {
         actorSounds?.walk !== undefined ||
         actorSounds?.jump !== undefined ||
         actorSounds?.hurt !== undefined ||
-        actorSounds?.die !== undefined
+        actorSounds?.die !== undefined ||
+        p.armageddon?.enabled
       ),
     );
   }
@@ -607,7 +615,7 @@ for (const [name, p] of projects) {
     if (!original.includes(from)) continue;
     check(`${name}: regen keeps ${from}`, lua.includes(to));
   }
-  if (original.includes('sounds = {')) {
+  if (original.includes('sounds = {') && !p.armageddon?.enabled) {
     check(`${name}: regen keeps sounds`, lua.includes('sounds = {'));
   }
   check(`${name}: regen is non-empty`, lua.includes('wa.weapons.replace'));
@@ -1521,31 +1529,33 @@ return {
     ),
     'the damage (and its kind) has to stay in the weapon, not in the library',
   );
-  // A strike used to keep the trigger with `eat_fire`, which skipped WA's whole
-  // shot: no ammo, no launch step, and the clip then zeroed the turn clock, so
-  // the turn ended whether or not the record asked for it. Now the record fires
-  // a ghost and WA owns the turn.
+  // A strike used to keep the trigger with `eat_fire` (skipping WA's shot) or
+  // fire a 6 s ghost missile. Now it uses a zeroed gun donor with `on_fire`
+  // calling `sb.swing_fire(ev)`, locking `shots_fired` across the swing clip.
   check(
     'WF 50: a strike does not eat the trigger',
     !lua.includes('eat_fire') && lua.includes('local hold = sb.hold(ctx, {'),
     'the claim still swallows FireWeapon, so WA never takes the shot',
   );
   check(
-    'WF 50: the shot it fires is a ghost',
-    ['sprite = 0,', 'animation = 0,', 'explode_on_space = false,', 'ends_on_contact = {  },', 'trail = { sprite = 0 },', 'action = "none",', 'burst = "nothing",'].every(
-      (row) => lua.includes(row),
-    ) && !lua.includes('retreat = 5000,'),
-    'a melee that fires a real shot would draw, blast and hurt, or hardcode retreat over scheme rules',
+    'WF 50: the strike uses a zeroed artificial gun donor',
+    lua.includes('copy_from = "stock.handgun"') &&
+      lua.includes('gun = {') &&
+      lua.includes('bullets = 1,') &&
+      lua.includes('shot_interval_ms = 0,') &&
+      lua.includes('damage = 0,') &&
+      lua.includes('hits = {},') &&
+      lua.includes('explosion = { push_pct = 0 },') &&
+      lua.includes('impact_effect = 0,') &&
+      !lua.includes('missile = {'),
+    'a melee gun must use a zeroed gun record with no missile table',
   );
-  // WA hands the turn over when the shot it fired is gone or the retreat runs
-  // out, so a ghost that detonated on contact at the worm's feet still ended the
-  // turn a frame after the swing. A nonzero `fuse` is also WA's "timed, not
-  // impact detonated" switch, but it must stay short: a long fuse holds the
-  // turn open until the shot expires (a one hour ghost softlocked a match).
   check(
-    'WF 50: the ghost fuse cannot hold the turn',
-    lua.includes('fuse = 6000,') && !lua.includes('fuse = 3600000,'),
-    'a ghost that outlives the retreat leaves the turn waiting for a shot that is not going anywhere',
+    'WF 50: the swing is driven by on_fire and sb.swing_fire(ev)',
+    lua.includes('on_fire = true,') &&
+      lua.includes('on_fire = function(ev)') &&
+      lua.includes('sb.swing_fire(ev)'),
+    'missing swing.on_fire = true or on_fire -> sb.swing_fire(ev)',
   );
   const ownRetreat: WeaponProject = {
     ...full,
@@ -1553,19 +1563,14 @@ return {
   };
   const ownRetreatLua = generateLuaCode(ownRetreat);
   check(
-    'WF 50: an author retreat does not lengthen the ghost',
-    ownRetreatLua.includes('retreat = 8000,') && ownRetreatLua.includes('fuse = 6000,'),
-    'the ghost fuse followed the retreat, so the shot held the turn open for longer than the scheme',
+    'WF 50: an author retreat stays untouched without a ghost fuse',
+    ownRetreatLua.includes('retreat = 8000,') && !ownRetreatLua.includes('fuse = 6000,'),
+    'unexpected ghost fuse alongside author retreat',
   );
   check(
     'WF 50: the clip leaves the turn to the game',
     !lua.includes('finish = "end_turn"'),
     'zeroing the turn clock at the clip end is the arbitrary turn end',
-  );
-  check(
-    'WF 50: the base is the Sheep Launcher',
-    lua.includes('copy_from = "stock.sheep_launcher"'),
-    "WA's bat resolves its own hit in one frame, so the worm never animates",
   );
   check(
     'WF 50: a re-export keeps the strike',
@@ -1829,23 +1834,13 @@ entry = "weapons/mine.lua"
     const imported = await importBundleWeapon(herdWeapon, herdFiles);
     const p = imported.project as WeaponProject;
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: placed record drops fires.herd on import'
-        : 'a placed record imports fires.herd without a fires.subtype',
-      TARGET_WORMBENCH_1_0
-        ? p.recordOverrides?.['fires.herd'] === undefined &&
-            p.recordOverrides?.['fires.subtype'] === undefined
-        : p.recordOverrides?.['fires.herd'] === true &&
-            p.recordOverrides?.['fires.subtype'] === undefined,
+      'a placed record imports fires.herd without a fires.subtype',
+      p.recordOverrides?.['fires.herd'] === true && p.recordOverrides?.['fires.subtype'] === undefined,
       JSON.stringify(p.recordOverrides),
     );
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: and does not re-emit fires.herd'
-        : 'and re-emits the herd flag',
-      TARGET_WORMBENCH_1_0
-        ? !generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd =')
-        : generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
+      'and re-emits the herd flag',
+      generateLuaCode(fullProject(p, 'Herd Mine')).includes('herd = true,'),
     );
   }
 
@@ -1878,14 +1873,10 @@ entry = "weapons/mine.lua"
     const p = imported.project as WeaponProject;
     const countLua = generateLuaCode(fullProject(p, 'Herd Count Mine'));
     check(
-      TARGET_WORMBENCH_1_0
-        ? 'WormBench 1.0: old numeric fires.herd is dropped on import and not emitted'
-        : 'an old numeric fires.herd reads as on and re-emits true',
-      TARGET_WORMBENCH_1_0
-        ? p.recordOverrides?.['fires.herd'] === undefined && !countLua.includes('herd =')
-        : p.recordOverrides?.['fires.herd'] === true &&
-            countLua.includes('herd = true,') &&
-            !countLua.includes('herd = 3,'),
+      'an old numeric fires.herd reads as on and re-emits true',
+      p.recordOverrides?.['fires.herd'] === true &&
+        countLua.includes('herd = true,') &&
+        !countLua.includes('herd = 3,'),
       JSON.stringify(p.recordOverrides),
     );
   }
@@ -2931,6 +2922,7 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
       oil: false,
       actors: true,
       spareShooter: false,
+      onlyWhenMoving: true,
     },
   };
   const auraToml = generateModToml(auraRtProject);
@@ -2965,6 +2957,7 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
       ca.oil === false &&
       ca.actors === true &&
       ca.spareShooter === false &&
+      ca.onlyWhenMoving === true &&
       auraToml.includes('wfws.sdk') &&
       auraToml.includes('px.electric') &&
       !auraCarriedText.includes('contact_aura'),
@@ -3533,29 +3526,360 @@ quoted = ["a\\"b,c", "d"] # escaped quote with comma
     const ce = imp.project.collisionEffect;
     const expected = c.collisionEffect!;
     check(
-      TARGET_WORMBENCH_1_0
-        ? `WormBench 1.0: collisionEffect (${c.label}) emits no IMPACT or missile_contact`
-        : `collisionEffect round-trips (${c.label}) without carriedLua or explosionEffect hijacking`,
-      TARGET_WORMBENCH_1_0
-        ? !lua.includes('local IMPACT =') && !lua.includes('missile_contact')
-        : !!ce?.enabled &&
-            ce.scope === expected.scope &&
-            ce.limit === expected.limit &&
-            ce.minSpeed === expected.minSpeed &&
-            ce.triggers.land === expected.triggers.land &&
-            ce.triggers.worms === expected.triggers.worms &&
-            ce.triggers.objects === expected.triggers.objects &&
-            ce.spawnClusters.enabled === expected.spawnClusters.enabled &&
-            ce.spawnClusters.count === expected.spawnClusters.count &&
-            ce.impact.enabled === expected.impact.enabled &&
-            ce.impact.sound === expected.impact.sound &&
-            (ce.impact.fireSpawn?.enabled ?? false) === (expected.impact.fireSpawn?.enabled ?? false) &&
-            !imp.project.explosionEffect?.enabled &&
-            (imp.project.carriedLua?.hooks?.length ?? 0) === 0 &&
-            (imp.project.carriedLua?.registrations?.length ?? 0) === 0,
+      `collisionEffect round-trips (${c.label}) without carriedLua or explosionEffect hijacking`,
+      !!ce?.enabled &&
+        ce.scope === expected.scope &&
+        ce.limit === expected.limit &&
+        ce.minSpeed === expected.minSpeed &&
+        ce.triggers.land === expected.triggers.land &&
+        ce.triggers.worms === expected.triggers.worms &&
+        ce.triggers.objects === expected.triggers.objects &&
+        ce.spawnClusters.enabled === expected.spawnClusters.enabled &&
+        ce.spawnClusters.count === expected.spawnClusters.count &&
+        ce.impact.enabled === expected.impact.enabled &&
+        ce.impact.sound === expected.impact.sound &&
+        (ce.impact.fireSpawn?.enabled ?? false) === (expected.impact.fireSpawn?.enabled ?? false) &&
+        !imp.project.explosionEffect?.enabled &&
+        (imp.project.carriedLua?.hooks?.length ?? 0) === 0 &&
+        (imp.project.carriedLua?.registrations?.length ?? 0) === 0,
       JSON.stringify({ ce, ex: imp.project.explosionEffect?.enabled, carried: imp.project.carriedLua }),
     );
   }
+}
+
+// WF 97 Custom Armageddon Mix round-trips without `arma.fire(ev)` leaking into carriedLua
+{
+  const wf97 = projects.get('WF 97 Custom Armageddon Mix');
+  check(
+    'WF 97: custom armageddon imports cleanly without carriedLua leakage',
+    !!wf97?.armageddon?.enabled &&
+      (wf97.carriedLua?.hooks?.length ?? 0) === 0 &&
+      (wf97.carriedLua?.registrations?.length ?? 0) === 0,
+    JSON.stringify({ enabled: wf97?.armageddon?.enabled, carried: wf97?.carriedLua }),
+  );
+  const armaParitySrc: WeaponProject = {
+    ...fullProject(wf97!, 'Arma Parity RT'),
+    id: 'wfws.arma_parity_rt',
+    fireType: 'special',
+    specialSubtype: 19,
+    recordOverrides: { 'utility.effect': 'scripted' },
+    armageddon: {
+      ...DEFAULT_ARMAGEDDON,
+      enabled: true,
+      startDelayMs: 400,
+      marginX: 96,
+      cameraShake: true,
+      cameraShakePx: 20,
+      payloads: [
+        {
+          id: 'slot-1',
+          source: 'stock',
+          weaponId: 'stock.cluster_bomb',
+          weight: 100,
+          overrideClusterCount: 6,
+          overrideClusterPower: 40,
+          overrideClusterFuse: 900,
+        },
+      ],
+    },
+  };
+  const armaParityFiles: ModFile[] = [
+    { path: 'mod.toml', text: generateModToml(armaParitySrc) },
+    { path: 'weapons/arma_parity_rt.lua', text: generateLuaCode(armaParitySrc) },
+  ];
+  const armaParityImp = await importBundleWeapon(
+    readWeapons(readBundles(armaParityFiles), armaParityFiles)[0],
+    armaParityFiles,
+  );
+  check(
+    'custom armageddon startDelayMs, marginX, cameraShakePx, and cluster overrides round-trip',
+    armaParityImp.project.armageddon?.startDelayMs === 400 &&
+      armaParityImp.project.armageddon?.marginX === 96 &&
+      armaParityImp.project.armageddon?.cameraShakePx === 20 &&
+      armaParityImp.project.armageddon?.payloads[0]?.overrideClusterCount === 6 &&
+      armaParityImp.project.armageddon?.payloads[0]?.overrideClusterPower === 40 &&
+      armaParityImp.project.armageddon?.payloads[0]?.overrideClusterFuse === 900,
+    JSON.stringify(armaParityImp.project.armageddon),
+  );
+}
+
+// WF 98 / WF 99 Actor Base Head + Firing round-trip cleanly without carriedLua leakage
+{
+  const wf98 = projects.get('WF 98 Sentry Ballistic Turret');
+  check(
+    'WF 98: sentry turret head & firing round-trip cleanly',
+    !!wf98?.actorBase?.enabled &&
+      !!wf98.actorBase.head?.enabled &&
+      wf98.actorBase.teamColorMod === true &&
+      wf98.actorBase.head.teamColorMod === false &&
+      wf98.actorBase.head.muzzleLength === 14 &&
+      !!wf98.actorBase.firing?.enabled &&
+      wf98.actorBase.firing.aimMode === 'ballistic' &&
+      wf98.actorBase.firing.activeOn === 'always' &&
+      wf98.actorBase.firing.ammoPerTurn === 1 &&
+      wf98.actorBase.firing.maxVolleys === 5 &&
+      wf98.actorBase.firing.detectDelayMs === 400 &&
+      (wf98.carriedLua?.hooks?.length ?? 0) === 0 &&
+      (wf98.carriedLua?.registrations?.length ?? 0) === 0,
+    JSON.stringify({ head: wf98?.actorBase?.head, firing: wf98?.actorBase?.firing, carried: wf98?.carriedLua }),
+  );
+  const wf99 = projects.get('WF 99 Walking Burst Soldier');
+  check(
+    'WF 99: walking burst soldier head, standoff, & firing round-trip cleanly',
+    !!wf99?.actorBase?.enabled &&
+      wf99.actorBase.ai?.mode === 'walk' &&
+      wf99.actorBase.ai?.engageMode === 'standoff' &&
+      !!wf99.actorBase.head?.enabled &&
+      wf99.actorBase.head.pivotRadius === 6 &&
+      !!wf99.actorBase.firing?.enabled &&
+      wf99.actorBase.firing.burstCount === 3 &&
+      wf99.actorBase.firing.requireGrounded === true &&
+      wf99.actorBase.firing.moveWhileFiring === 'pause' &&
+      (wf99.carriedLua?.hooks?.length ?? 0) === 0 &&
+      (wf99.carriedLua?.registrations?.length ?? 0) === 0,
+    JSON.stringify({ ai: wf99?.actorBase?.ai, head: wf99?.actorBase?.head, firing: wf99?.actorBase?.firing, carried: wf99?.carriedLua }),
+  );
+
+  // Base art.rotation_deg and per-state offset/rotation round-trip
+  const rotBaseFiles: ModFile[] = [
+    {
+      path: 'rotbase/mod.toml',
+      text: 'id = "t.rotbase"\nname = "RotBase"\nversion = "0.1.0"\napi_version = 5\nformat_version = 2\ndependencies = ["wfws.sdk"]\n\n[[components]]\nid = "t.rotbase.unit"\ntype = "weapon"\nname = "RotBase"\nentry = "weapons/rotbase.lua"\n',
+    },
+    {
+      path: 'rotbase/weapons/rotbase.lua',
+      text: `local actor = require("wf-lib/wfws_actor")
+return {
+  install = function(ctx)
+    local ACTOR = {
+      weapon = ctx.id,
+      speed = 2,
+      sprite = false,
+      origin = "center",
+      art = {
+        rot = "upright",
+        offset_x = 3,
+        offset_y = -5,
+        rotation_deg = 18,
+        states = {
+          idle = { sprite = "wbrth1", frames = 20, fps = 14, offset_x = -2, offset_y = 4, rotation_deg = -12 },
+        },
+      },
+    }
+    wa.weapons.replace{
+      name = "RotBase",
+      copy_from = "stock.grenade",
+      on_fire = function(ev) actor.spawn(ACTOR, ev) end,
+    }
+  end,
+}`,
+    },
+  ];
+  const rbW = readWeapons(readBundles(rotBaseFiles), rotBaseFiles)[0];
+  if (rbW) {
+    const rbImp = await importBundleWeapon(rbW, rotBaseFiles);
+    const rbArt = rbImp.project.actorBase?.art;
+    const rbIdle = rbArt?.states?.idle;
+    check(
+      'actor base art.rotation_deg and per-state offset/rotation round-trip through importer',
+      rbArt?.offsetX === 3 &&
+        rbArt?.offsetY === -5 &&
+        rbArt?.rotationDeg === 18 &&
+        rbIdle?.offsetX === -2 &&
+        rbIdle?.offsetY === 4 &&
+        rbIdle?.rotationDeg === -12,
+      JSON.stringify({ art: rbArt }),
+    );
+  }
+}
+
+// ---- Spreading Fire (Lua path) alongside Cluster Bits round-trip ----------
+for (const target of ['main', 'bit', 'all'] as const) {
+  const srcProj: WeaponProject = {
+    ...fullProject(project('WF 05 Cluster Direction')!, 'WF 05 Cluster Direction'),
+    id: `wfws.fire_cluster_${target}`,
+    name: `Fire Cluster ${target}`,
+    based_on: 'cluster_bomb',
+    slot: 'cluster_bomb',
+    donorBaseline: stockDonorBaseline('cluster_bomb'),
+    burst: 'clusters',
+    fireConfig: {
+      enabled: true,
+      spread_delay_ms: 30,
+      burn_time_ms: 2800,
+      spread_generations: 8,
+      decay_mode: 'at_turn_start',
+      target,
+      damage: 16,
+      up_power: 125,
+    },
+  };
+  const lua = generateLuaCode(srcProj);
+  const toml = generateModToml(srcProj);
+  const rtFiles: ModFile[] = [
+    { path: `fire_cluster_${target}/mod.toml`, text: toml },
+    { path: `fire_cluster_${target}/weapons/${srcProj.id.split('.')[1]}.lua`, text: lua },
+  ];
+  const rtWeapon = readWeapons(readBundles(rtFiles), rtFiles)[0];
+  if (!rtWeapon) {
+    check(`fire cluster (${target}) round-trip weapon found`, false, 'readWeapons returned empty');
+    continue;
+  }
+  const rtImp = await importBundleWeapon(rtWeapon, rtFiles);
+  const fc = rtImp.project.fireConfig;
+  const carriedHooks = rtImp.project.carriedLua?.hooks ?? [];
+  const carriedRegs = rtImp.project.carriedLua?.registrations ?? [];
+  check(
+    `fire cluster (${target}) round-trips without carriedLua leakage`,
+    rtImp.project.burst === 'clusters' &&
+      fc?.enabled === true &&
+      fc.target === target &&
+      fc.burn_time_ms === 2800 &&
+      fc.spread_generations === 8 &&
+      fc.decay_mode === 'at_turn_start' &&
+      fc.damage === 16 &&
+      fc.up_power === 125 &&
+      carriedHooks.length === 0 &&
+      carriedRegs.length === 0,
+    JSON.stringify({ burst: rtImp.project.burst, fc, carriedHooks, carriedRegs }),
+  );
+}
+
+// ---- Actor stopOnDamage, detectDelayMs, and sounds.enemyDetect round-trip ----
+{
+  const srcActorProj: WeaponProject = {
+    ...fullProject(project('WF 98 Sentry Ballistic Turret')!, 'Actor Opts RT'),
+    id: 'wfws.actor_opts_rt',
+    name: 'Actor Opts RT',
+    based_on: 'grenade',
+    slot: 'grenade',
+    donorBaseline: stockDonorBaseline('grenade'),
+    fireType: 'power',
+    actorBase: {
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      stopOnDamage: true,
+      sounds: {
+        ...DEFAULT_ACTOR_SOUNDS,
+        enemyDetect: 71,
+        detect: 72,
+      },
+      firing: {
+        ...DEFAULT_ACTOR_FIRING,
+        enabled: true,
+        detectDelayMs: 520,
+      },
+    },
+  };
+  const rtFiles: ModFile[] = [
+    { path: 'actor_opts_rt/mod.toml', text: generateModToml(srcActorProj) },
+    { path: 'actor_opts_rt/weapons/actor_opts_rt.lua', text: generateLuaCode(srcActorProj) },
+  ];
+  const rtWeapon = readWeapons(readBundles(rtFiles), rtFiles)[0];
+  const rtImp = rtWeapon ? await importBundleWeapon(rtWeapon, rtFiles) : null;
+  const ab = rtImp?.project.actorBase;
+  const carriedHooks = rtImp?.project.carriedLua?.hooks ?? [];
+  check(
+    'actor stopOnDamage, detectDelayMs, and sounds.enemyDetect round-trip without carriedLua leakage',
+    ab?.stopOnDamage === true &&
+      ab.sounds?.enemyDetect === 71 &&
+      ab.sounds?.detect === 72 &&
+      ab.firing?.detectDelayMs === 520 &&
+      carriedHooks.length === 0,
+    JSON.stringify({ ab: ab ? { stopOnDamage: ab.stopOnDamage, sounds: ab.sounds, detectDelayMs: ab.firing?.detectDelayMs } : null, carriedHooks }),
+  );
+}
+
+// ---- Actor feet_y / cell_h survive import -> export and reach map-actor modules ----
+{
+  const srcFeetProj: WeaponProject = {
+    ...fullProject(project('WF 98 Sentry Ballistic Turret')!, 'Actor Feet RT'),
+    id: 'wfws.actor_feet_rt',
+    name: 'Actor Feet RT',
+    based_on: 'cluster_bomb',
+    slot: 'cluster_bomb',
+    donorBaseline: stockDonorBaseline('cluster_bomb'),
+    fireType: 'power',
+    actorBase: {
+      ...DEFAULT_ACTOR_BASE,
+      enabled: true,
+      origin: 'bottom',
+      spriteMode: 'custom',
+      spriteFrames: 8,
+      spriteFps: 15,
+      spriteFeetY: 44,
+      spriteCellH: 60,
+      art: {
+        ...DEFAULT_ACTOR_BASE.art,
+        rot: 'upright',
+        turnRate: 1,
+        tiltUp: 30,
+        tiltDown: 30,
+        tiltRest: 0,
+        offsetX: 0,
+        offsetY: 9,
+        rotationDeg: 0,
+        states: {
+          idle: {
+            sprite: 'sprites/actor_feet_rt/actor_idle.png',
+            frames: 1,
+            fps: 15,
+            feetY: 43,
+            cellH: 60,
+          },
+        },
+      },
+      map: {
+        enabled: true,
+        kindId: '',
+        label: 'Actor Feet RT',
+        category: 'Actors',
+        description: '',
+        health: 50,
+        team: 'Neutral',
+        facing: 'auto',
+        clearWith: '',
+      },
+    },
+  };
+  const rtFiles: ModFile[] = [
+    { path: 'actor_feet_rt/mod.toml', text: generateModToml(srcFeetProj) },
+    { path: 'actor_feet_rt/weapons/actor_feet_rt.lua', text: generateLuaCode(srcFeetProj) },
+  ];
+  const rtWeapon = readWeapons(readBundles(rtFiles), rtFiles)[0];
+  const rtImp = rtWeapon ? await importBundleWeapon(rtWeapon, rtFiles) : null;
+  const ab = rtImp?.project.actorBase;
+  const reEmittedWeaponLua = rtImp ? generateLuaCode({ ...srcFeetProj, actorBase: ab }) : '';
+  const mapEntry = rtImp
+    ? generateActorMapEntry({
+        id: 'wfws.actor_feet_rt',
+        name: 'Actor Feet RT',
+        author: 'Test',
+        version: '1.0.0',
+        weapons: [{ ...srcFeetProj, actorBase: ab }],
+      })
+    : null;
+  const mapLua = mapEntry?.modules[0]?.lua ?? '';
+  check(
+    'actor feet_y and cell_h survive import -> export on both ACTOR and art.states.idle and reach map actor module',
+    ab?.spriteFeetY === 44 &&
+      ab.spriteCellH === 60 &&
+      ab.art?.states?.idle?.feetY === 43 &&
+      ab.art?.states?.idle?.cellH === 60 &&
+      reEmittedWeaponLua.includes('feet_y = 44,') &&
+      reEmittedWeaponLua.includes('cell_h = 60,') &&
+      reEmittedWeaponLua.includes('feet_y = 43, cell_h = 60') &&
+      mapLua.includes('feet_y = 44,') &&
+      mapLua.includes('cell_h = 60,') &&
+      mapLua.includes('feet_y = 43, cell_h = 60'),
+    JSON.stringify({
+      feetY: ab?.spriteFeetY,
+      cellH: ab?.spriteCellH,
+      idle: ab?.art?.states?.idle,
+      hasMapFeet: mapLua.includes('feet_y = 44,'),
+      hasMapIdleFeet: mapLua.includes('feet_y = 43, cell_h = 60'),
+    }),
+  );
 }
 
 if (failures.length > 0) {

@@ -109,7 +109,7 @@
   "Bounces & Contact Limit": "Отскоки и лимит касаний",
   "Sets native bounce action, contact_sides = 31, and custom normal reflection from ev.nx / ev.ny.": "Включает встроенный режим отскока, contact_sides = 31 и отражение по нормали из ev.nx / ev.ny.",
   "Explode on Contact": "Взрыв на касании №",
-  "Contact number that detonates the round (e.g. 5 means 4 bounces and explode on the 5th touch). 0 keeps fuse-only timing.": "Номер касания, на котором снаряд взрывается (например, 5 — 4 отскока и взрыв на 5-м касании). 0 оставляет только таймер взрывателя.",
+  "Contact number that detonates the round (e.g. 5 means 4 bounces and explode on the 5th touch). 0 keeps fuse-only timing.": "Номер касания, на котором снаряд взрывается (например, 5: 4 отскока и взрыв на 5-м касании). 0 оставляет только таймер взрывателя.",
   "Keep Speed": "Сохранение скорости",
   "Restitution percentage applied along the reflected surface normal.": "Процент сохранения скорости вдоль нормали отражённой поверхности.",
   "Min Bounce Speed": "Мин. скорость отскока",

@@ -147,6 +147,7 @@ import {
   evalThrownFireSequence,
   thrownSequenceTotalTicks,
 } from '../utils/thrownFireAnim';
+import { extractCarriedPreview } from '../utils/carriedPreview';
 import { t as __t, useLocale } from '../i18n';
 
 const actorStripFeetCache = new WeakMap<HTMLImageElement, Map<string, ActorSpriteFeetPlatform | null>>();
@@ -297,6 +298,7 @@ function stepMuzzleToTick(
 
 export interface UnifiedStageCanvasProps {
   project: WeaponProject;
+  bundleWeapons?: WeaponProject[];
   theme: StageTheme;
   layout?: StageLayout;
   onLayoutChange?: (layout: StageLayout) => void;
@@ -348,6 +350,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
   (
     {
       project,
+      bundleWeapons = [],
       theme,
       layout = DEFAULT_STAGE_LAYOUT,
       onLayoutChange,
@@ -521,6 +524,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     const sheepARef = useRef<HTMLImageElement | null>(null);
     const sheepBRef = useRef<HTMLImageElement | null>(null);
     const packMissileImgRef = useRef<HTMLImageElement | null>(null);
+    const carriedFlightImgRef = useRef<HTMLImageElement | null>(null);
     const packClusterImgRef = useRef<HTMLImageElement | null>(null);
     const packClusterHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockMainImgRef = useRef<HTMLImageElement | null>(null);
@@ -528,6 +532,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     // draws the stock mine sheet, never the weapon's missile or grenade art.
     const stockMineImgRef = useRef<HTMLImageElement | null>(null);
     const actorSpriteImgRef = useRef<HTMLImageElement | null>(null);
+    const actorHeadImgRef = useRef<HTMLImageElement | null>(null);
+    const actorHeadFireImgRef = useRef<HTMLImageElement | null>(null);
     const actorStateImgsRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
     const stockMainHomingImgRef = useRef<HTMLImageElement | null>(null);
     const stockClusterImgRef = useRef<HTMLImageElement | null>(null);
@@ -585,6 +591,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     }, []);
 
     const defaultArt = useMemo(() => defaultArtFor(project), [project]);
+    const carriedPreview = useMemo(() => extractCarriedPreview(project), [project]);
     useEffect(() => {
       const bump = () => setAssetEpoch((n) => n + 1);
       defaultHoldRef.current = loadImg(defaultArt.url, bump);
@@ -628,6 +635,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       sheepARef.current = loadImg(project.roamSheets?.flight1?.preview, bump);
       sheepBRef.current = loadImg(project.roamSheets?.flight2?.preview, bump);
       packMissileImgRef.current = loadImg(project.packArt?.strike_sprite?.previewUrl, bump);
+      carriedFlightImgRef.current = loadImg(carriedPreview?.primary?.previewUrl, bump);
       packClusterImgRef.current = loadImg(project.packArt?.cluster_sprite?.previewUrl, bump);
       packClusterHomingImgRef.current = loadImg(project.packArt?.cluster_homing_sprite?.previewUrl, bump);
       const mainSpriteRaw =
@@ -644,6 +652,22 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       );
       actorSpriteImgRef.current = loadImg(
         project.actorBase?.spriteMode === 'custom' ? project.actorBase.spritePreviewUrl : undefined,
+        bump,
+      );
+      const headCfgForLoad = project.actorBase?.head;
+      actorHeadImgRef.current = loadImg(
+        headCfgForLoad?.enabled
+          ? headCfgForLoad.spriteMode === 'stock'
+            ? (headCfgForLoad.stockSprite ? stockSpritePreviewFor(headCfgForLoad.stockSprite)?.url : undefined)
+            : headCfgForLoad.spritePreviewUrl
+          : undefined,
+        bump,
+      );
+      actorHeadFireImgRef.current = loadImg(
+        headCfgForLoad?.enabled
+          ? (headCfgForLoad.fireSpritePreviewUrl ??
+              (headCfgForLoad.fireSprite ? stockSpritePreviewFor(headCfgForLoad.fireSprite)?.url : undefined))
+          : undefined,
         bump,
       );
       const nextActorStateImgs = new Map<string, HTMLImageElement | null>();
@@ -748,7 +772,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       homingBitTrailSheetRef.current = loadImg(project.behaviorArt?.homing_bit?.trail?.sheetPreview, bump);
       roamTrailSheetRef.current = loadImg(project.behaviorArt?.roam?.trail?.sheetPreview, bump);
       digTrailSheetRef.current = loadImg(project.behaviorArt?.dig?.trail?.sheetPreview, bump);
-    }, [project]);
+    }, [project, carriedPreview?.primary?.previewUrl]);
 
     const {
       isBeam,
@@ -842,8 +866,8 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     );
 
     const meteors = useMemo(
-      () => (isArmageddon ? buildArmageddonMeteors() : []),
-      [isArmageddon],
+      () => (isArmageddon ? buildArmageddonMeteors(project, bundleWeapons, layout, showWall) : []),
+      [isArmageddon, project, bundleWeapons, layout, showWall],
     );
 
     const cycleFrames = useMemo(() => {
@@ -858,7 +882,14 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
         return Math.max(76, lastRay + 24);
       }
       if (isFlame) return 80;
-      if (isArmageddon) return 120;
+      if (isArmageddon) {
+        if (meteors.length === 0) return 120;
+        const last = meteors[meteors.length - 1];
+        const tail = last.kind === 'beam'
+          ? (last.beamPlan?.totalFrames ?? ((last.bufferFrames ?? 0) + (last.growFrames ?? 0) + (last.holdFrames ?? 8) + (last.fadeFrames ?? 6) + 20))
+          : (last.impactFrame ?? 60) + 32;
+        return Math.max(120, Math.min(600, last.spawnFrame + tail));
+      }
       if (isSpecialTool) return 96;
       if (isDrop) return project.body?.fuse ? 96 : 84;
       if (isTeleport) return 60;
@@ -1690,6 +1721,54 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
                 ? customImg
                 : null;
 
+          const actorHead = cfg.head?.enabled ? cfg.head : null;
+          const drawHead = () => {
+            if (!actorHead) return;
+            const useFire = !!s.headFiring && !!(actorHeadFireImgRef.current && actorHeadFireImgRef.current.complete && actorHeadFireImgRef.current.naturalWidth > 0);
+            const hImg = useFire ? actorHeadFireImgRef.current : actorHeadImgRef.current;
+            const hox = (actorHead.mirrorOffsetWithFacing !== false ? actorHead.offsetX * s.facing : actorHead.offsetX);
+            const aimDeg = s.headAngleDeg ?? (s.facing < 0 ? 180 : 0);
+            const aimRad = (aimDeg * Math.PI) / 180;
+            const pr = actorHead.pivotRadius || 0;
+            const hx = s.x + actorArt.offsetX + hox + Math.cos(aimRad) * pr;
+            const hy = s.y + actorArt.offsetY + actorHead.offsetY + Math.sin(aimRad) * pr;
+            const flipY = actorHead.flipWithFacing !== false && Math.cos(aimRad) < 0;
+            const artRad = ((actorHead.rotationDeg || 0) * Math.PI) / 180 * (flipY ? -1 : 1);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(hx, hy);
+            ctx.rotate(aimRad + artRad);
+            ctx.scale(1, flipY ? -1 : 1);
+            if (hImg && hImg.complete && hImg.naturalWidth > 0) {
+              const hf = useFire ? Math.max(1, actorHead.fireFrames || 1) : Math.max(1, actorHead.frames || 1);
+              const hStrip = resolvePreviewSpriteStrip(hImg.naturalWidth, hImg.naturalHeight, hf, { columns: 1 });
+              const hFrame = hStrip.frames > 1 ? Math.floor((Math.max(0, aTick) / 50) * (useFire ? actorHead.fireFps || 18 : actorHead.fps || 12)) % hStrip.frames : 0;
+              let hSrc: HTMLImageElement | HTMLCanvasElement = hImg;
+              if (actorHead.teamColorMod) {
+                const key = `actor_head_tint0:${hImg.src}`;
+                let cached = getCachedCanvas(tintCacheRef.current, key);
+                if (!cached) {
+                  cached = tintedAlphaSheet(hImg, '#ff6447');
+                  setCachedCanvas(tintCacheRef.current, key, cached);
+                }
+                hSrc = cached;
+              }
+              const dw = hStrip.cellW * (actorHead.scale || 1);
+              const dh = hStrip.cellH * (actorHead.scale || 1);
+              const sx = hStrip.orientation === 'horizontal' ? hFrame * hStrip.cellW : 0;
+              const sy = hStrip.orientation === 'vertical' ? hFrame * hStrip.cellH : 0;
+              ctx.drawImage(hSrc, sx, sy, hStrip.cellW, hStrip.cellH, -dw / 2, -dh / 2, dw, dh);
+            } else {
+              ctx.fillStyle = actorHead.teamColorMod ? '#ff6447' : '#e7e5e4';
+              ctx.strokeStyle = '#1c1917';
+              ctx.lineWidth = 1;
+              ctx.fillRect(-6, -4, 16, 8);
+              ctx.strokeRect(-6, -4, 16, 8);
+            }
+            ctx.restore();
+          };
+
+          if (actorHead && actorHead.layer === 'back') drawHead();
           if (chosenImg) {
             const isStock =
               stateImg === chosenImg &&
@@ -1737,6 +1816,11 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
             let drawnDeg = s.angleDeg;
             if (actorArt.rot === 'roam' && s.facing < 0) drawnDeg = -drawnDeg;
             else if (actorArt.rot === 'direction' && s.facing < 0) drawnDeg = 180 - drawnDeg;
+            const baseRot =
+              (stateImg === chosenImg && stSpec?.rotationDeg !== undefined
+                ? stSpec.rotationDeg
+                : actorArt.rotationDeg) || 0;
+            drawnDeg += baseRot * s.facing;
 
             const dw = strip.cellW * scale;
             const dh = strip.cellH * scale;
@@ -1753,14 +1837,22 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
               dh,
               feetPlatform,
             );
+            const effOx =
+              stateImg === chosenImg && stSpec?.offsetX !== undefined
+                ? stSpec.offsetX
+                : actorArt.offsetX;
+            const effOy =
+              stateImg === chosenImg && stSpec?.offsetY !== undefined
+                ? stSpec.offsetY
+                : actorArt.offsetY;
             const oy =
-              actorArt.offsetY +
+              effOy +
               (cfg.origin === 'bottom' && !isStock ? -(dh * 0.5) : 0) +
               anchorShift;
 
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            ctx.translate(s.x + actorArt.offsetX, s.y + oy);
+            ctx.translate(s.x + effOx, s.y + oy);
             if (drawnDeg !== 0) ctx.rotate((drawnDeg * Math.PI) / 180);
             ctx.scale(drawSign, 1);
             ctx.drawImage(srcSheet, sx, sy, strip.cellW, strip.cellH, -dw / 2, -dh / 2, dw, dh);
@@ -1780,6 +1872,66 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
             ctx.lineTo(s.facing * 12, 0);
             ctx.stroke();
             ctx.restore();
+          }
+          if (actorHead && actorHead.layer !== 'back') drawHead();
+
+          // Fired shots & predicted arcs from Actor Firing
+          for (const sh of activeActorPlan.shots) {
+            const age = aTick - sh.startTick;
+            if (age < 0) continue;
+            if (sh.kind === 'beam') {
+              if (age <= sh.durationTicks) {
+                const alpha = Math.max(0, 1 - age / sh.durationTicks);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = sh.beamColor ?? '#38bdf8';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(sh.x0, sh.y0);
+                ctx.lineTo(sh.endX, sh.endY);
+                ctx.stroke();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+              }
+            } else if (age <= sh.durationTicks) {
+              if (showGuides) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(249, 115, 22, 0.25)';
+                ctx.setLineDash([3, 3]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let k = 0; k <= sh.durationTicks; k += 2) {
+                  const ax = sh.x0 + sh.vx * k;
+                  const ay = sh.y0 + sh.vy * k + 0.5 * sh.gravity * k * (k + 1);
+                  if (k === 0) ctx.moveTo(ax, ay);
+                  else ctx.lineTo(ax, ay);
+                }
+                ctx.stroke();
+                ctx.restore();
+              }
+              const px = sh.x0 + sh.vx * age;
+              const py = sh.y0 + sh.vy * age + 0.5 * sh.gravity * age * (age + 1);
+              ctx.save();
+              ctx.fillStyle = sh.kind === 'mine' ? '#ef4444' : sh.kind === 'flame' ? '#f97316' : '#fbbf24';
+              ctx.strokeStyle = '#1c1917';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            } else if (age < sh.durationTicks + 14) {
+              const p = (age - sh.durationTicks) / 14;
+              ctx.save();
+              ctx.globalAlpha = 1 - p;
+              ctx.fillStyle = '#fb923c';
+              ctx.beginPath();
+              ctx.arc(sh.endX, sh.endY, 6 + p * 18, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
           }
         } else if (s.explodeAge >= 0) {
           if (expActive) {
@@ -2866,6 +3018,25 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
             images: actorImages,
           });
+          if (project.armageddon?.enabled) {
+            const cx = WORLD_W * 0.5;
+            const cy = 6;
+            const r = 110;
+            const lo = ((project.armageddon.angleFromDeg ?? -45) * Math.PI) / 180;
+            const hi = ((project.armageddon.angleToDeg ?? 45) * Math.PI) / 180;
+            ctx.save();
+            ctx.fillStyle = 'rgba(249, 115, 22, 0.11)';
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.42)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.sin(lo) * r, cy + Math.cos(lo) * r);
+            ctx.arc(cx, cy, r, Math.PI / 2 - lo, Math.PI / 2 - hi, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
           if (shotTick >= 0) {
             const stockMeteor = stockSpritePreviewFor(
               recordField(project, 'armageddon.meteor.sprite', 'meteor'),
@@ -2875,6 +3046,106 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
             for (const m of meteors) {
               const age = shotTick - m.spawnFrame;
               if (age < 0) continue;
+
+              if (m.kind === 'beam' && m.beamPlan) {
+                if (age >= m.beamPlan.totalFrames) continue;
+                renderUnifiedBeam(ctx, m.beamWeapon ?? project, m.beamPlan, {
+                  shotTick: age,
+                  ambientTick,
+                  aimDeg: 0,
+                  facing: (m.dx ?? 0) < 0 ? -1 : 1,
+                  showWall,
+                  inspectBufferPose: false,
+                  sheets: beamSheetsRef.current,
+                  pxSheets,
+                  tintCache: tintCacheRef.current,
+                  layout: stageLayout,
+                  detached: true,
+                });
+                continue;
+              }
+
+              if (m.points && m.points.length > 0) {
+                const impF = m.impactFrame ?? m.points.length;
+                if (age < impF) {
+                  const pt = m.points[Math.min(age, m.points.length - 1)];
+                  const mx = pt.x;
+                  const my = pt.y;
+                  if (m.kind === 'mine') {
+                    ctx.save();
+                    ctx.fillStyle = '#3f3f46';
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = (Math.floor(age / 4) % 2 === 0) ? '#ef4444' : '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  } else if (
+                    m.slotIndex === 0 &&
+                    stockMeteor &&
+                    stockMeteorImg &&
+                    stockMeteorImg.complete &&
+                    stockMeteorImg.naturalWidth > 0
+                  ) {
+                    drawPackArtProjectile(ctx, stockMeteorImg, {
+                      x: mx,
+                      y: my,
+                      vx: pt.vx,
+                      vy: pt.vy,
+                      tick: age,
+                      traj: [{ vx: pt.vx, vy: pt.vy }],
+                      frames: stockMeteor.frames,
+                      fps: stockMeteor.fps,
+                      recordAnimation: meteorAnim,
+                      columns: 1,
+                    });
+                  } else {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.strokeStyle = m.color || '#fb923c';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(mx - pt.vx * 2.5, my - pt.vy * 2.5);
+                    ctx.lineTo(mx, my);
+                    ctx.stroke();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                } else {
+                  const bAge = age - impF;
+                  const bx = m.impactX ?? m.points[m.points.length - 1].x;
+                  const by = m.impactY;
+                  if (expOnMain && m.slotIndex === 0) {
+                    if (bAge >= 0 && bAge < 28) {
+                      renderExplosionBurst(ctx, bx, by, bAge, expCfg, fxAssets, tintCacheRef.current);
+                    }
+                  } else if (bAge >= 0 && bAge < 24) {
+                    const p = bAge / 24;
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.globalAlpha = Math.max(0, 1 - p);
+                    const g = ctx.createRadialGradient(bx, by, 3, bx, by, 10 + p * 34);
+                    g.addColorStop(0, '#ffffff');
+                    g.addColorStop(0.45, m.color || '#f59e0b');
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 10 + p * 34, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                }
+                continue;
+              }
+
               const mx = m.x0 + m.vx * age;
               const my = m.y0 + m.vy * age;
               if (my < m.impactY) {
@@ -3679,6 +3950,22 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         animate: false,
                       });
                     }
+                  } else if (
+                    carriedPreview?.primary &&
+                    carriedFlightImgRef.current &&
+                    carriedFlightImgRef.current.complete &&
+                    carriedFlightImgRef.current.naturalWidth > 0
+                  ) {
+                    drawNativeStrip(ctx, carriedFlightImgRef.current, {
+                      x: cur.x,
+                      y: cur.y,
+                      tick: lf,
+                      frames: carriedPreview.primary.frames,
+                      fps: carriedPreview.primary.fps,
+                      play: carriedPreview.primary.play,
+                      animate: carriedPreview.primary.frames > 1,
+                      facing: cur.vx < 0 ? -1 : 1,
+                    });
                   } else if (builderActive && msCfg) {
                     drawWithRole(msCfg, missileImgRef.current);
                   } else {
@@ -3798,6 +4085,22 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       fps: stockBody.fps,
                       recordAnimation: cur.homingActive ? primaryHomingAnim : primaryAnim,
                       columns: 1,
+                    });
+                  } else if (
+                    carriedPreview?.primary &&
+                    carriedFlightImgRef.current &&
+                    carriedFlightImgRef.current.complete &&
+                    carriedFlightImgRef.current.naturalWidth > 0
+                  ) {
+                    drawNativeStrip(ctx, carriedFlightImgRef.current, {
+                      x: cur.x,
+                      y: cur.y,
+                      tick: lf,
+                      frames: carriedPreview.primary.frames,
+                      fps: carriedPreview.primary.fps,
+                      play: carriedPreview.primary.play,
+                      animate: carriedPreview.primary.frames > 1,
+                      facing: cur.vx < 0 ? -1 : 1,
                     });
                   } else {
                     const recRot =
@@ -4186,9 +4489,41 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         ctx.fill();
                         ctx.restore();
                       }
+                      if (
+                        project.fireConfig?.enabled &&
+                        (project.fireConfig.target === 'bit' || project.fireConfig.target === 'all')
+                      ) {
+                        const fireGens = Math.max(1, Math.min(20, Math.round(Number(project.fireConfig?.spread_generations ?? 6))));
+                        const fireBurnFrames = Math.max(24, Math.min(90, Math.round((Number(project.fireConfig?.burn_time_ms ?? 1500)) / 40)));
+                        if (bAge >= 0 && bAge < fireBurnFrames) {
+                          const flameCount = Math.max(6, Math.min(20, fireGens * 2));
+                          const alpha = Math.max(0, 1 - Math.max(0, bAge - fireBurnFrames * 0.65) / (fireBurnFrames * 0.35));
+                          ctx.save();
+                          ctx.globalAlpha = alpha;
+                          for (let f = 0; f < flameCount; f += 1) {
+                            const spread = (f / Math.max(1, flameCount - 1) - 0.5) * 1.9;
+                            const fx = bImp.x + spread * bAge * 2.0;
+                            const fy = Math.min(
+                              GROUND_Y - 2,
+                              bImp.y - Math.abs(Math.cos(spread)) * bAge * 1.4 + 0.11 * bAge * bAge,
+                            );
+                            ctx.fillStyle = f % 3 === 0 ? '#fde047' : f % 2 === 0 ? '#fb923c' : '#ef4444';
+                            ctx.beginPath();
+                            ctx.arc(fx, fy, 2.2 + ((f + bAge) % 3) * 0.5, 0, Math.PI * 2);
+                            ctx.fill();
+                          }
+                          ctx.restore();
+                        }
+                      }
                     }
                   }
-                } else if (project.burst === 'fire') {
+                }
+                if (
+                  project.burst === 'fire' ||
+                  (project.burst === 'clusters' &&
+                    project.fireConfig?.enabled &&
+                    (project.fireConfig.target ?? 'main') !== 'bit')
+                ) {
                   const fireGens = Math.max(1, Math.min(20, Math.round(Number(project.fireConfig?.spread_generations ?? 6))));
                   const fireBurnFrames = Math.max(24, Math.min(90, Math.round((Number(project.fireConfig?.burn_time_ms ?? 1500)) / 40)));
                   if (blastAge < fireBurnFrames) {

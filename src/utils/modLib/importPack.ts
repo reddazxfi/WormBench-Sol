@@ -209,6 +209,33 @@ export async function importBundlePack(
     ...(entry.requires ? { requires: remapIds(entry.requires) } : {}),
     ...(entry.conflicts ? { conflicts: remapIds(entry.conflicts) } : {}),
     ...(entry.launches ? { launches: remapIds(entry.launches) } : {}),
+    ...(entry.armageddon?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)
+      ? {
+          armageddon: {
+            ...entry.armageddon,
+            payloads: entry.armageddon.payloads.map((p) =>
+              p.source === 'bundle' && p.weaponId
+                ? { ...p, weaponId: remappedComponentIds.get(p.weaponId) ?? p.weaponId }
+                : p,
+            ),
+          },
+        }
+      : {}),
+    ...(entry.actorBase?.firing?.payloads?.some((p) => p.source === 'bundle' && p.weaponId)
+      ? {
+          actorBase: {
+            ...entry.actorBase,
+            firing: {
+              ...entry.actorBase.firing,
+              payloads: entry.actorBase.firing.payloads.map((p) =>
+                p.source === 'bundle' && p.weaponId
+                  ? { ...p, weaponId: remappedComponentIds.get(p.weaponId) ?? p.weaponId }
+                  : p,
+              ),
+            },
+          },
+        }
+      : {}),
   }));
   const skippedMapObjects = bundle.components
     .filter((component) => component.type === 'feature')

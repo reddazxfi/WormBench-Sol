@@ -68,10 +68,15 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
 
   const activeFileRef = useRef<File | undefined>(asset?.file);
   activeFileRef.current = asset?.file;
+  const packArtRef = useRef(project.packArt);
+  packArtRef.current = project.packArt;
 
   const updateAsset = (patch: Partial<PackArtAsset>) => {
-    const next = { ...(asset || DEFAULT_ASSET), ...patch };
-    onChange({ packArt: { ...(project.packArt || {}), [slot]: next } });
+    const currentPackArt = packArtRef.current || {};
+    const next = { ...(currentPackArt[slot] || asset || DEFAULT_ASSET), ...patch };
+    const updatedPackArt = { ...currentPackArt, [slot]: next };
+    packArtRef.current = updatedPackArt;
+    onChange({ packArt: updatedPackArt });
   };
 
   const applyFile = (file: File, framesHint?: number) => {
@@ -90,8 +95,10 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
       frames: framesHint && framesHint > 0 ? framesHint : 1,
     };
     activeFileRef.current = file;
+    const updatedPackArt = { ...(packArtRef.current || {}), [slot]: initialAsset };
+    packArtRef.current = updatedPackArt;
     // A GIF carries its own frame timing, so it cannot be sliced by `frames`.
-    onChange({ packArt: { ...(project.packArt || {}), [slot]: initialAsset } });
+    onChange({ packArt: updatedPackArt });
     setRotateError(null);
     onUpload?.();
 
@@ -101,12 +108,14 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
           if (activeFileRef.current !== file) return;
           const inferred = resolveEngineSpriteStrip(width, height, { columns: 1 });
           if (inferred.orientation === 'vertical' && inferred.frames > 1) {
-            onChange({
-              packArt: {
-                ...(project.packArt || {}),
-                [slot]: { ...initialAsset, frames: inferred.frames },
-              },
-            });
+            const latestPackArt = packArtRef.current || {};
+            const latestAsset = latestPackArt[slot] || initialAsset;
+            const nextPackArt = {
+              ...latestPackArt,
+              [slot]: { ...latestAsset, frames: inferred.frames },
+            };
+            packArtRef.current = nextPackArt;
+            onChange({ packArt: nextPackArt });
           }
         })
         .catch(() => {});
@@ -122,11 +131,18 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
   const makeRotationSheet = async () => {
     const source = asset?.sourceFile || asset?.file;
     if (!source || !rotate) return;
+    const startedWith = activeFileRef.current;
+    const previousUrl = asset?.previewUrl;
     setRotating(true);
     setRotateError(null);
     try {
       const sheet = await buildRotationSheet(source, rotateFrames);
-      if (asset?.previewUrl) URL.revokeObjectURL(asset.previewUrl);
+      if (activeFileRef.current !== startedWith) {
+        URL.revokeObjectURL(sheet.previewUrl);
+        return;
+      }
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      activeFileRef.current = sheet.file;
       updateAsset({
         file: sheet.file,
         fileName: sheet.file.name,
@@ -147,6 +163,7 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
     const source = asset?.sourceFile;
     if (!source) return;
     if (asset?.previewUrl) URL.revokeObjectURL(asset.previewUrl);
+    activeFileRef.current = source;
     updateAsset({
       file: source,
       fileName: asset?.sourceName || source.name,
@@ -159,8 +176,10 @@ export const PackSpriteUpload: React.FC<PackSpriteUploadProps> = ({
 
   const removeArt = () => {
     if (asset?.previewUrl) URL.revokeObjectURL(asset.previewUrl);
-    const next = { ...(project.packArt || {}) };
+    activeFileRef.current = undefined;
+    const next = { ...(packArtRef.current || {}) };
     delete next[slot];
+    packArtRef.current = next;
     onChange({ packArt: next });
     setRotateError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';

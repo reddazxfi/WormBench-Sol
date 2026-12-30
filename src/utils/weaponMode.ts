@@ -53,7 +53,9 @@ export function resolveWeaponMode(project: WeaponProject): ResolvedWeaponMode {
   const isDrop = fireType === 'drop';
   const isFlame = fireType === 'spray';
   const isArrow = fireType === 'arrow';
-  const isArmageddon = fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE;
+  const isArmageddon =
+    (fireType === 'special' && project.specialSubtype === ARMAGEDDON_SUBTYPE) ||
+    project.armageddon?.enabled === true;
   const isSpecialTool = fireType === 'special' && !isArmageddon;
   const isThrownMine = !!project.mineLaunch?.enabled && supportsMineLaunch(project);
   const isActorBase = actorBaseActive(project);

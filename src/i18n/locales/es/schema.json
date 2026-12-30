@@ -105,7 +105,7 @@
   "Explosion push force percentage. 100% is normal knockback; 0% removes push while keeping damage.": "Porcentaje de fuerza del empuje de la explosión. 100% es el empuje normal; 0% lo elimina y conserva el daño.",
   "Extra elasticity above a standard Grenade (0 = Grenade, 60 = Banana Bomb, 80 = Super Banana).": "Elasticidad extra sobre una Grenade estándar (0 = Grenade, 60 = Banana Bomb, 80 = Super Banana).",
   "Fire Decay Mode": "Modo de decaimiento",
-  "Firearm Specs": "Especificaciones de arma de fuego",
+  "Firearm Specs": "Arma de fuego",
   "Firing Animation": "Animación de disparo",
   "Flame Thrower": "Lanzallamas",
   "Flight": "Vuelo",

@@ -152,8 +152,8 @@ export function drawHoldOverlay(
   const roleWeapY = cy - Math.cos(rotW) * roleWeapRadius;
 
   const poseScale = swingPose?.scale ?? 1;
-  const roleDrawScale = roleScale * putAwayShrink * poseScale;
-  const roleAngle = rot + roleRotRad + ((swingPose?.angle ?? 0) * Math.PI) / 180;
+  const roleDrawScale = isAltRole ? roleScale : roleScale * putAwayShrink * poseScale;
+  const roleAngle = isAltRole ? rot + roleRotRad : rot + roleRotRad + ((swingPose?.angle ?? 0) * Math.PI) / 180;
 
   const hasFlashImg = !!flashImg && flashImg.complete && flashImg.naturalWidth > 0;
   const useFirePoseOnMain = isFiring && !hasFlashImg && hasHoldFireOverrides(hold);
@@ -352,19 +352,19 @@ export function drawHoldOverlay(
     let handX = cx + Math.sin(rotH) * handRadius;
     let handY = cy - Math.cos(rotH) * handRadius;
     const handAngle = rot + Math.PI * (1 + roleHandRotation / 180);
-    const handCarry = roleHandScale * putAwayShrink;
+    const handCarry = isAltRole ? roleHandScale : roleHandScale * putAwayShrink;
     const handNudgeX =
       (isFiring
         ? Number(hold.fireHandOffsetX ?? hold.handOffsetX ?? 0)
         : isBuffer
           ? Number(hold.bufferHandOffsetX ?? hold.handOffsetX ?? 0)
-          : Number(hold.handOffsetX ?? 0)) + (swingPose?.dx ?? 0);
+          : Number(hold.handOffsetX ?? 0)) + (isAltRole ? 0 : (swingPose?.dx ?? 0));
     const handNudgeY =
       (isFiring
         ? Number(hold.fireHandOffsetY ?? hold.handOffsetY ?? 0)
         : isBuffer
           ? Number(hold.bufferHandOffsetY ?? hold.handOffsetY ?? 0)
-          : Number(hold.handOffsetY ?? 0)) + (swingPose?.dy ?? 0);
+          : Number(hold.handOffsetY ?? 0)) + (isAltRole ? 0 : (swingPose?.dy ?? 0));
     const hox = handNudgeX * handCarry;
     const hoy = handNudgeY * handCarry;
     if (hox || hoy) {
@@ -377,10 +377,10 @@ export function drawHoldOverlay(
     else if (hold.handType === 'upper') handImg = handUpperImg ?? null;
 
     if (handImg && handImg.complete && handImg.naturalWidth > 0) {
-      const handScale = roleHandScale * putAwayShrink;
+      const handScale = isAltRole ? roleHandScale : roleHandScale * putAwayShrink;
       offCtx.save();
       offCtx.imageSmoothingEnabled = false;
-      offCtx.globalAlpha = swingPose?.alpha ?? 1;
+      offCtx.globalAlpha = isAltRole ? 1 : (swingPose?.alpha ?? 1);
       offCtx.translate(handX, handY);
       offCtx.rotate(handAngle);
       offCtx.scale(handScale, handScale);
@@ -410,8 +410,8 @@ export function drawHoldOverlay(
     let xY = cy - Math.cos(rotX) * xRadius;
     const xAngle = rot + Math.PI * (1 + xRotation / 180);
     const xSize = Number(xScale) * (isAltRole ? 1 : putAwayShrink);
-    const xNudgeX = Number(xOffX) + (swingPose?.dx ?? 0);
-    const xNudgeY = Number(xOffY) + (swingPose?.dy ?? 0);
+    const xNudgeX = Number(xOffX) + (isAltRole ? 0 : (swingPose?.dx ?? 0));
+    const xNudgeY = Number(xOffY) + (isAltRole ? 0 : (swingPose?.dy ?? 0));
     if (xNudgeX || xNudgeY) {
       const ox = xNudgeX * xSize;
       const oy = xNudgeY * xSize;
@@ -427,7 +427,7 @@ export function drawHoldOverlay(
     if (xImg && xImg.complete && xImg.naturalWidth > 0) {
       offCtx.save();
       offCtx.imageSmoothingEnabled = false;
-      offCtx.globalAlpha = swingPose?.alpha ?? 1;
+      offCtx.globalAlpha = isAltRole ? 1 : (swingPose?.alpha ?? 1);
       offCtx.translate(xX, xY);
       offCtx.rotate(xAngle);
       offCtx.scale(xSize, xSize);

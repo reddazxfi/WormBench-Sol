@@ -103,18 +103,10 @@ export function renderMeleeScanGuide(
   ctx.strokeStyle = isHit ? 'rgba(251, 113, 133, 0.95)' : 'rgba(244, 63, 94, 0.65)';
   ctx.lineWidth = (isHit ? 2 : 1.3) / camZoom;
   ctx.setLineDash(isHit ? [] : [4, 4]);
-  ctx.fillRect(
-    snap.scanCenterX - snap.halfW,
-    snap.scanCenterY - snap.halfH,
-    snap.halfW * 2,
-    snap.halfH * 2,
-  );
-  ctx.strokeRect(
-    snap.scanCenterX - snap.halfW,
-    snap.scanCenterY - snap.halfH,
-    snap.halfW * 2,
-    snap.halfH * 2,
-  );
+  ctx.translate(snap.originX, snap.originY);
+  ctx.rotate(snap.scanAngle);
+  ctx.fillRect(-snap.slack, -snap.width, snap.radius + snap.slack, snap.width * 2);
+  ctx.strokeRect(-snap.slack, -snap.width, snap.radius + snap.slack, snap.width * 2);
   ctx.restore();
 }
 

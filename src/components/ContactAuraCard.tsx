@@ -167,6 +167,7 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                       oil: true,
                       actors: true,
                       spareShooter: true,
+                      onlyWhenMoving: false,
                     })
                   }
                   title={__t("Reset tuning parameters to PX Bulldozer defaults")}
@@ -298,10 +299,16 @@ export const ContactAuraCard: React.FC<Props> = ({ project, onChange }) => {
                   { key: 'oil', label: 'Oil Drums' },
                   { key: 'actors', label: 'Actors (Magnets, Turrets)' },
                   { key: 'spareShooter', label: 'Spare firing worm' },
+                  { key: 'onlyWhenMoving', label: 'Only hit when moving / walking' },
                 ] as const
               ).map((item) => (
                 <label
                   key={item.key}
+                  title={
+                    item.key === 'onlyWhenMoving'
+                      ? __t('Skips aura hits while stationary. Ideal for walking actors so idle sentries do not deal contact damage.')
+                      : undefined
+                  }
                   className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-stone-600"
                 >
                   <input

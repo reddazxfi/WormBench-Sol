@@ -46,8 +46,8 @@ const PHASE_META: Record<SimPhase, { label: string; color: string; badge: string
   },
   exit: {
     label: 'Exit',
-    color: '#22c55e',
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+    color: '#38bdf8',
+    badge: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
   },
   done: {
     label: 'Complete',

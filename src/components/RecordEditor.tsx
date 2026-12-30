@@ -44,6 +44,7 @@ import { NumberInput, useNumberDraft } from './NumberInput';
 import { MeleeCard } from './MeleeCard';
 import { CanisterCard } from './CanisterCard';
 import { AirstrikeCard } from './AirstrikeCard';
+import { ArmageddonCard } from './ArmageddonCard';
 import { BeamCard } from './BeamCard';
 import { BeamPreBufferCard } from './BeamPreBufferCard';
 import { ExplosionEffectCard } from './EffectsCards';
@@ -51,7 +52,6 @@ import { LuaFindings } from './LuaFindings';
 import { checkLua, fixLockstepRng } from '../utils/luaCheck';
 import { recordField } from '../utils/recordField';
 import { supportsHerding } from '../data/herding';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import { t as __t, Rich, useLocale } from '../i18n';
 
 type CollisionTargetKey = Exclude<keyof CollisionMask, 'extra_bits'>;
@@ -182,6 +182,7 @@ const DEFAULT_BIT_DIG: DigActionConfig = {
 
 interface RecordEditorProps {
   project: WeaponProject;
+  bundleWeapons?: WeaponProject[];
   onChange: (updated: Partial<WeaponProject>) => void;
   activeSubTab: RecordTabId;
   onSelectSubTab: (tab: RecordTabId) => void;
@@ -368,6 +369,7 @@ const CheckboxCard: React.FC<{
 
 export const RecordEditor: React.FC<RecordEditorProps> = ({
   project,
+  bundleWeapons,
   onChange,
   activeSubTab,
   onSelectSubTab,
@@ -408,12 +410,14 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
     body.fuse,
     fireSequenceMissileActive(project),
     project.specialSubtype,
-    !!project.canister
+    !!project.canister,
+    !!project.armageddon?.enabled
   );
   // A Worm Strike still uses the flyover header, but WA ignores the dropped
-  // body (physics, action, burst, sprite). A native Mine Strike carries a
-  // shifted mine body (+0x50..+0x68) that WormBench 1.0 cannot patch through
-  // Lua record keys, so hide the missile tabs and body edits here too.
+  // body (physics, action, burst, sprite). A native Mine Strike drops mines
+  // using the shifted `mine.*` body (+0x50..+0x68), so missile action, burst
+  // and sprite tabs do not apply there either. Keep hidden values in the
+  // project so switching Munition Type back restores them.
   const visibleTabs = isWormStrike
     ? [
         ...(project.airstrike?.enabled
@@ -433,8 +437,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             .filter((tab) => tab.id === 'missile')
             .map((tab) => ({
               ...tab,
-              label: 'Strike Flyover',
-              hint: 'Native Mine Strike flyover; dropped mine body is read-only on WormBench 1.0',
+              label: 'Strike & Mines',
+              hint: 'Native Mine Strike flyover and dropped mine sensor, timers and blast',
             })),
           ...baseTabs.filter((tab) => tab.id === 'airstrike' || tab.id === 'callbacks'),
         ]
@@ -851,16 +855,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
   const tabWhisper = (id: RecordTabId): string | null => {
     if (id === 'airstrike' && project.airstrike?.enabled) {
-      return 'on';
+      return __t('on');
     }
     if (id === 'action' && project.action && project.action !== 'none') {
-      return project.action;
+      return __t(project.action);
     }
     if (id === 'burst' && project.burst && project.burst !== 'nothing') {
-      return project.burst;
+      return __t(project.burst);
     }
     if (id === 'callbacks' && project.enableCustomLua) {
-      return 'on';
+      return __t('on');
     }
     return null;
   };
@@ -1106,7 +1110,23 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <option value="2">{__t("Missiles")}</option>
                   </select>
                 </div>
-                {numField('strike.plane', 'Plane Sprite ID', 86, 'Stock sprite ID or name of the aircraft (default 86).')}
+                <StockSpriteInput
+                  id="strike-plane"
+                  label={__t("Plane Sprite ID")}
+                  code="strike.plane"
+                  numeric
+                  placeholder="86"
+                  value={field('strike.plane', 86)}
+                  onChange={(v) => {
+                    if (v === '') {
+                      updateOverride('strike.plane', undefined);
+                      return;
+                    }
+                    const n = Number(v);
+                    if (Number.isFinite(n)) updateOverride('strike.plane', n);
+                  }}
+                  desc={__t("Stock sprite ID or name of the aircraft (default 86).")}
+                />
                 {numField('strike.spacing', 'Drop Spacing', 0, 'Distance between consecutive dropped munitions.')}
                 {numField('strike.munition_speed', 'Drop Forward Speed', 0, 'Horizontal speed multiplier inherited from the aircraft.', { step: 0.01 })}
                 {numField('strike.plane_sound', 'Plane Sound ID', 0, 'Native sound ID played for the flyover aircraft.')}
@@ -1124,23 +1144,83 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 {__t("Worm Strike drops live worms, so WA does not read the dropped-bomb record body. Only the flyover fields above are used; physics, action, burst and sprite controls do not apply.")}
                 </p>
               )}
-              {isNativeMineStrike && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3.5 py-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200 space-y-1.5">
-                  <p className="font-semibold">
-                    {__t("Dropped mine parameters are hidden on WormBench 1.0")}
-                  </p>
-                  <p>
-                    {__t("A Mine Strike stores a shifted mine body (+0x50..+0x68), not missile physics, and WormBench 1.0 does not accept mine.* record keys on air strikes. Only the flyover header above is editable here. To customize the dropped mines, create the weapon in PXL Editor and import its .wep / .pxl, or switch to the Airstrike tab for a Lua takeover with a Mine payload.")}
-                  </p>
-                </div>
-              )}
             </div>
           ) : null}
 
-          {/* Native Worm Strike ignores the dropped body, and native Mine Strike
-              uses a shifted mine body that WormBench 1.0 cannot patch via Lua
-              record keys. Keep hidden values in the project so switching back to
-              Missiles restores them, without offering invalid edits. */}
+          {/* A native Mine Strike drops proximity mines from the shifted mine body
+              (+0x50..+0x68), not missile physics, action, burst or sprite fields. */}
+          {isNativeMineStrike && (
+            <div className="space-y-4">
+              <SectionHeader
+                title={__t("Dropped Mine Setup")}
+                code="mine"
+                icon={<Wrench className="h-4 w-4 text-forge-500" aria-hidden="true" />}
+                desc={__t("Detection radius, arming delay, trigger fuse, blast power, and sensor targets for mines dropped by this strike (shifted +0x50..+0x68).")}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div>
+                  <TooltipLabel label={__t("Detection Radius")} code="mine.proximity" desc={__t("Trigger radius in pixels around each armed mine.")} />
+                  <UnitNumberInput
+                    min={0}
+                    max={150}
+                    value={body.proximity ?? 48}
+                    onChange={(e) => updateBody({ proximity: Number(e.target.value) })}
+                    unit="px"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Arming Delay")} code="mine.arm" desc={__t("Arming field on the shifted mine body (stock Mine Strike uses 5; placed Mine uses 4000 ms).")} />
+                  <UnitNumberInput
+                    min={0}
+                    step={1}
+                    value={body.arm_delay_ms ?? 5}
+                    onChange={(e) => updateBody({ arm_delay_ms: Number(e.target.value) })}
+                    unit="ms"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Trigger Fuse")} code="mine.fuse" desc={__t("Countdown beep duration after tripping before detonation.")} />
+                  <UnitNumberInput
+                    min={0}
+                    step={250}
+                    value={body.trigger_delay_ms ?? 3000}
+                    onChange={(e) => updateBody({ trigger_delay_ms: Number(e.target.value) })}
+                    unit="ms"
+                  />
+                </div>
+                <div>
+                  <TooltipLabel label={__t("Blast Power")} code="mine.explosion.power" desc={__t("Maximum damage and terrain crater radius.")} />
+                  <UnitNumberInput
+                    min={0}
+                    max={500}
+                    value={body.damage ?? 50}
+                    onChange={(e) => updateBody({ damage: Number(e.target.value) })}
+                    unit="dmg"
+                  />
+                </div>
+                {numField('mine.explosion.push_pct', 'Mine Knockback', 100, 'Knockback percentage of the mine blast.', { min: 0, max: 400, unit: '%' })}
+                {numField('mine.explosion.bias', 'Mine Blast Bias', 50, 'Vertical elevation bias for the mine explosion.')}
+              </div>
+
+              <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">
+                <SubSectionTitle
+                  title={__t("Sensor Triggers On")}
+                  code="mine.detects"
+                  desc={__t("Entities that trip each dropped mine's proximity sensor.")}
+                />
+                {maskGrid('mine.detects', (field('mine.detects', undefined) || {}) as CollisionMask)}
+              </div>
+
+              <p className="rounded-lg border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-stone-600 dark:border-stone-800 dark:bg-stone-900/40 dark:text-stone-400">
+                {__t("Mine Strike uses the shifted mine.* body instead of missile.* physics, action, burst, or sprite settings. Switch Munition Type to Missiles to edit falling bomb physics.")}
+              </p>
+            </div>
+          )}
+
+          {/* The native Worm Strike ignores the dropped body and Mine Strike uses
+              the mine.* controls above. Keep missile values in the project so
+              switching back to Missiles restores them. */}
           {!isWormStrike && !isNativeMineStrike && (
             <>
           <div className="space-y-3.5">
@@ -1793,37 +1873,47 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <TooltipLabel label={__t("Dive Sprite")} code="missile.dig.dive_sprite" desc={__t("Stock sprite ID shown while diving into terrain.")} />
-                    <NumberInput
-                      value={project.digConfig.dive_sprite}
-                      onChange={(e) =>
-                        onChange({ digConfig: { ...project.digConfig, dive_sprite: Number(e.target.value) } })
+                  <StockSpriteInput
+                    id="dig-dive-sprite"
+                    label={__t("Dive Sprite")}
+                    code="missile.dig.dive_sprite"
+                    numeric
+                    placeholder="0"
+                    value={project.digConfig.dive_sprite}
+                    onChange={(v) => {
+                      if (v === '') {
+                        onChange({ digConfig: { ...project.digConfig, dive_sprite: 0 } });
+                        return;
                       }
-                      className={inputClass}
-                    />
-                  </div>
+                      const n = Number(v);
+                      if (Number.isFinite(n)) {
+                        onChange({ digConfig: { ...project.digConfig, dive_sprite: n } });
+                      }
+                    }}
+                    desc={__t("Stock sprite ID shown while diving into terrain.")}
+                  />
 
                   {([1, 2, 3] as const).map((n) => (
-                    <div key={n}>
-                      <TooltipLabel
-                        label={__t("Digging Frame {n}", { n })}
-                        code={`missile.dig.sprite_${n}`}
-                        desc={__t("Native digging sprite frame {n}.", { n })}
-                      />
-                      <NumberInput
-                        value={project.digConfig[`sprite_${n}` as 'sprite_1' | 'sprite_2' | 'sprite_3']}
-                        onChange={(e) =>
-                          onChange({
-                            digConfig: {
-                              ...project.digConfig,
-                              [`sprite_${n}`]: Number(e.target.value),
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
+                    <StockSpriteInput
+                      key={n}
+                      id={`dig-sprite-${n}`}
+                      label={__t("Digging Frame {n}", { n })}
+                      code={`missile.dig.sprite_${n}`}
+                      numeric
+                      placeholder="0"
+                      value={project.digConfig[`sprite_${n}` as 'sprite_1' | 'sprite_2' | 'sprite_3']}
+                      onChange={(v) => {
+                        const val = v === '' ? 0 : Number(v);
+                        if (!Number.isFinite(val)) return;
+                        onChange({
+                          digConfig: {
+                            ...project.digConfig,
+                            [`sprite_${n}`]: val,
+                          },
+                        });
+                      }}
+                      desc={__t("Native digging sprite frame {n}.", { n })}
+                    />
                   ))}
                 </div>
               </div>
@@ -1854,44 +1944,109 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
       )}
 
       {/* PANEL 3: Explodes Into */}
-      {normalizedTab === 'burst' && (
+      {normalizedTab === 'burst' && (() => {
+        const hasClusters = project.burst === 'clusters';
+        const hasFire = project.burst === 'fire' || (hasClusters && !!project.fireConfig?.enabled);
+        const isPlain = !hasClusters && !hasFire;
+        const luaFireTarget: 'main' | 'bit' | 'all' =
+          project.fireConfig?.target === 'bit' || project.fireConfig?.target === 'all'
+            ? project.fireConfig.target
+            : 'main';
+        const isNativeAirstrike =
+          project.fireType === 'cursor' && !project.teleport && !project.airstrike?.enabled;
+        return (
         <div className="p-4 sm:p-5 space-y-5">
           <SectionHeader
             title={__t("Explodes Into")}
-            code="missile.burst"
-            desc={__t("What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire.")}
+            code={hasClusters && hasFire ? 'clusters + wa.fire.spawn' : 'missile.burst'}
+            desc={__t("What spawns when the main projectile detonates: a single blast, cluster submunitions, or spreading fire (combines with Cluster Bits via Lua wa.fire.spawn).")}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-950/60">
-            {(
-              [
-                { id: 'nothing', label: 'Plain Blast', icon: CircleDot, desc: 'Single explosion with no extra submunitions.' },
-                { id: 'clusters', label: 'Cluster Bits', icon: Sparkles, desc: 'Splits into multiple smaller projectiles on detonation.' },
-                { id: 'fire', label: 'Spreading Fire', icon: Flame, desc: 'Drops napalm flames that ignite and spread across terrain.' },
-              ] as const
-            ).map((b) => {
-              const Icon = b.icon;
-              const isSelected = (project.burst || 'nothing') === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => onChange({ burst: b.id })}
-                  title={buildTooltip(b.desc, `"${b.id}"`)}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
-                      : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-forge-500' : ''}`} aria-hidden="true" />
-                  <span>{__t(b.label)}</span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-pressed={isPlain}
+              onClick={() =>
+                onChange({
+                  burst: 'nothing',
+                  fireConfig: { ...project.fireConfig, enabled: false },
+                })
+              }
+              title={buildTooltip('Single explosion with no extra submunitions.', '"nothing"')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isPlain
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <CircleDot className={`h-3.5 w-3.5 ${isPlain ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Plain Blast')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={hasClusters}
+              onClick={() => {
+                if (hasClusters) {
+                  onChange(
+                    hasFire
+                      ? { burst: 'fire', fireConfig: { ...project.fireConfig, enabled: false } }
+                      : { burst: 'nothing' },
+                  );
+                } else if (project.burst === 'fire') {
+                  onChange({
+                    burst: 'clusters',
+                    fireConfig: { ...project.fireConfig, enabled: true },
+                  });
+                } else {
+                  onChange({ burst: 'clusters' });
+                }
+              }}
+              title={buildTooltip('Splits into multiple smaller projectiles on detonation.', '"clusters"')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hasClusters
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${hasClusters ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Cluster Bits')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={hasFire}
+              onClick={() => {
+                if (project.burst === 'fire') {
+                  onChange({
+                    burst: 'nothing',
+                    fireConfig: { ...project.fireConfig, enabled: false },
+                  });
+                } else if (hasClusters) {
+                  onChange({
+                    fireConfig: { ...project.fireConfig, enabled: !project.fireConfig?.enabled },
+                  });
+                } else {
+                  onChange({
+                    burst: 'fire',
+                    fireConfig: { ...project.fireConfig, enabled: false },
+                  });
+                }
+              }}
+              title={buildTooltip(
+                'Drops napalm flames that ignite and spread across terrain (uses native missile.fire without clustlets, or Lua wa.fire.spawn alongside Cluster Bits).',
+                hasClusters ? 'wa.fire.spawn' : '"fire"',
+              )}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hasFire
+                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-forge-500/40 dark:bg-stone-800 dark:text-white'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
+              }`}
+            >
+              <Flame className={`h-3.5 w-3.5 ${hasFire ? 'text-forge-500' : ''}`} aria-hidden="true" />
+              <span>{__t('Spreading Fire')}</span>
+            </button>
           </div>
 
-          {(!project.burst || project.burst === 'nothing') && (
+          {isPlain && (
             <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-950/40 dark:text-stone-400">
 {__t("Detonates in a single explosion without spawning extra cluster projectiles or fire.")}
             </p>
@@ -2107,46 +2262,26 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                             </div>
 
                             {!bitBuilderOwnsBits && (
-                              <>
-                                <div>
-                                  <TooltipLabel
-                                    label={__t("Bit Sprite")}
-                                    code="clusters.bit.sprite"
-                                    desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
-                                  />
-                                  <input
-                                    type="text"
-                                    value={clustlet.sprite}
-                                    onChange={(e) => updateClustlet({ sprite: e.target.value })}
-                                    placeholder={'clustlet / 54'}
-                                    className={inputClass}
-                                  />
-                                </div>
-                              </>
+                              <StockSpriteInput
+                                id="cluster-bit-sprite"
+                                label={__t("Bit Sprite")}
+                                code="clusters.bit.sprite"
+                                placeholder="clustlet / 54"
+                                value={clustlet.sprite}
+                                onChange={(v) => updateClustlet({ sprite: v })}
+                                desc={__t("Stock sprite name or numeric ID; replaced automatically if a pack sheet is uploaded.")}
+                              />
                             )}
 
-                            <div>
-                              <TooltipLabel
-                                label={__t("Bit Smoke Trail")}
-                                code="clusters.bit.trail.sprite"
-                                desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
-                              />
-                              <select
-                                value={clustlet.trail}
-                                onChange={(e) => updateClustlet({ trail: e.target.value })}
-                                className={selectClass}
-                              >
-                                <option value="">{__t("None")}</option>
-                                <option value="smklt25">{__t("Light Smoke")}</option>
-                                <option value="smklt50">{__t("Medium Smoke")}</option>
-                                <option value="smklt75">{__t("Dense Smoke")}</option>
-                                <option value="smklt100">{__t("Heavy Smoke")}</option>
-                                <option value="skdsmoke">{__t("Skid Smoke")}</option>
-                                {!['', 'smklt25', 'smklt50', 'smklt75', 'smklt100', 'skdsmoke'].includes(clustlet.trail) && (
-                                  <option value={clustlet.trail}>{clustlet.trail}</option>
-                                )}
-                              </select>
-                            </div>
+                            <StockSpriteInput
+                              id="cluster-bit-trail-sprite"
+                              label={__t("Bit Smoke Trail")}
+                              code="clusters.bit.trail.sprite"
+                              placeholder="smklt25"
+                              value={clustlet.trail}
+                              onChange={(v) => updateClustlet({ trail: v })}
+                              desc={__t("Stock particle smoke trail emitted behind each cluster bit.")}
+                            />
 
                             {!bitBuilderOwnsBits &&
                               bitAnimField('animation', 'Bit Animation Mode', 'clusters.bit.animation', 0)}
@@ -2394,9 +2529,33 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         </div>
                         {bitNum('homing_arm_ms', 'Arming Delay', 'clusters.bit.homing.arm', 1000, 'Milliseconds before homing steering begins.', { min: 0, step: 250, unit: 'ms' })}
                         {bitNum('homing_time_ms', 'Guidance Duration', 'clusters.bit.homing.time', 8000, 'How long homing steering lasts.', { min: 0, step: 500, unit: 'ms' })}
-                        {bitNum('homing_sprite', 'Homing Sprite ID', 'clusters.bit.homing.sprite', 0, 'Native stock sprite ID shown while homing.')}
+                        <StockSpriteInput
+                          id="cluster-bit-homing-sprite"
+                          label={__t("Homing Sprite ID")}
+                          code="clusters.bit.homing.sprite"
+                          numeric
+                          placeholder="0"
+                          value={clustlet.homing_sprite ?? 0}
+                          onChange={(v) => {
+                            const val = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(val)) updateClustlet({ homing_sprite: val });
+                          }}
+                          desc={__t("Native stock sprite ID shown while homing.")}
+                        />
                         {bitAnimField('homing_animation', 'Homing Animation Mode', 'clusters.bit.homing.animation', 0)}
-                        {bitNum('homing_trail_sprite', 'Homing Trail ID', 'clusters.bit.homing.trail.sprite', 0, 'Native stock trail sprite ID while homing.')}
+                        <StockSpriteInput
+                          id="cluster-bit-homing-trail-sprite"
+                          label={__t("Homing Trail ID")}
+                          code="clusters.bit.homing.trail.sprite"
+                          numeric
+                          placeholder="0"
+                          value={clustlet.homing_trail_sprite ?? 0}
+                          onChange={(v) => {
+                            const val = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(val)) updateClustlet({ homing_trail_sprite: val });
+                          }}
+                          desc={__t("Native stock trail sprite ID while homing.")}
+                        />
                         {bitNum('homing_trail_power', 'Homing Trail Density', 'clusters.bit.homing.trail.power', 0, 'Particle trail density while homing.')}
                         {bitNum('homing_trail_speed', 'Homing Trail Speed', 'clusters.bit.homing.trail.speed', 0, 'Particle ejection speed while homing.')}
                         {bitNum('homing_trail_bubbles', 'Homing Bubbles / sec', 'clusters.bit.homing.trail.bubbles_per_second', 0, 'Underwater bubble rate while homing.')}
@@ -2490,10 +2649,31 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
                       <SubSectionTitle title={__t("Bit Digging Settings")} code="clusters.bit.dig" />
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                        {bitDigNum('dive_sprite', 'Dive Sprite', 'clusters.bit.dig.dive_sprite', 'Stock sprite ID shown while diving into terrain.')}
-                        {bitDigNum('sprite_1', 'Digging Frame 1', 'clusters.bit.dig.sprite_1', 'Native digging sprite frame 1.')}
-                        {bitDigNum('sprite_2', 'Digging Frame 2', 'clusters.bit.dig.sprite_2', 'Native digging sprite frame 2.')}
-                        {bitDigNum('sprite_3', 'Digging Frame 3', 'clusters.bit.dig.sprite_3', 'Native digging sprite frame 3.')}
+                        {([
+                          { key: 'dive_sprite', label: 'Dive Sprite', code: 'clusters.bit.dig.dive_sprite', desc: 'Stock sprite ID shown while diving into terrain.' },
+                          { key: 'sprite_1', label: 'Digging Frame 1', code: 'clusters.bit.dig.sprite_1', desc: 'Native digging sprite frame 1.' },
+                          { key: 'sprite_2', label: 'Digging Frame 2', code: 'clusters.bit.dig.sprite_2', desc: 'Native digging sprite frame 2.' },
+                          { key: 'sprite_3', label: 'Digging Frame 3', code: 'clusters.bit.dig.sprite_3', desc: 'Native digging sprite frame 3.' },
+                        ] as const).map((item) => {
+                          const d = clustlet.dig ?? DEFAULT_BIT_DIG;
+                          return (
+                            <StockSpriteInput
+                              key={item.key}
+                              id={`cluster-bit-dig-${item.key}`}
+                              label={__t(item.label)}
+                              code={item.code}
+                              numeric
+                              placeholder="0"
+                              value={d[item.key] ?? 0}
+                              onChange={(v) => {
+                                const val = v === '' ? 0 : Number(v);
+                                if (!Number.isFinite(val)) return;
+                                updateClustlet({ dig: { ...d, [item.key]: val } });
+                              }}
+                              desc={__t(item.desc)}
+                            />
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -2544,29 +2724,76 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
             </div>
           )}
 
-          {project.burst === 'fire' && (
+          {hasFire && (
             <div className="space-y-3 rounded-xl bg-stone-50/70 p-4 dark:bg-stone-950/40">
-              <SubSectionTitle title={__t("Spreading Fire Settings")} code="missile.fire" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div>
-                  <TooltipLabel
-                    label={__t("Spread Delay")}
-                    code="missile.fire.spread_delay_ms"
-                    desc={__t("Milliseconds before a flame spawns the next spreading generation.")}
-                  />
-                  <UnitNumberInput
-                    value={project.fireConfig.spread_delay_ms}
-                    onChange={(e) =>
-                      onChange({ fireConfig: { ...project.fireConfig, spread_delay_ms: Number(e.target.value) } })
-                    }
-                    unit="ms"
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SubSectionTitle
+                  title={__t("Spreading Fire Settings")}
+                  code={hasClusters ? 'wa.fire.spawn (Lua)' : 'missile.fire (Native)'}
+                />
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                    hasClusters
+                      ? 'border-amber-400/70 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300'
+                      : 'border-sky-300/80 bg-sky-50 text-sky-800 dark:border-sky-500/40 dark:bg-sky-950/40 dark:text-sky-300'
+                  }`}
+                >
+                  {hasClusters ? __t('Lua path') : __t('Native path')}
+                </span>
+              </div>
+
+              {hasClusters && isNativeAirstrike && (
+                <div className="rounded-lg border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200">
+                  {__t('Native air strikes cannot run Lua on_explode. Enable Airstrike Takeover, or turn off Cluster Bits to use native missile.fire.')}
                 </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {hasClusters ? (
+                  <div>
+                    <TooltipLabel
+                      label={__t("Triggers On")}
+                      code="wa.fire.spawn"
+                      desc={__t("Which detonations spawn flames when paired with Cluster Bits.")}
+                    />
+                    <select
+                      value={luaFireTarget}
+                      onChange={(e) =>
+                        onChange({
+                          fireConfig: {
+                            ...project.fireConfig,
+                            target: e.target.value as 'main' | 'bit' | 'all',
+                          },
+                        })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="main">{__t('Main Round')}</option>
+                      <option value="bit">{__t('Cluster Bits')}</option>
+                      <option value="all">{__t('Main + Cluster Bits')}</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <TooltipLabel
+                      label={__t("Spread Delay")}
+                      code="missile.fire.spread_delay_ms"
+                      desc={__t("Milliseconds before a flame spawns the next spreading generation.")}
+                    />
+                    <UnitNumberInput
+                      value={project.fireConfig.spread_delay_ms}
+                      onChange={(e) =>
+                        onChange({ fireConfig: { ...project.fireConfig, spread_delay_ms: Number(e.target.value) } })
+                      }
+                      unit="ms"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <TooltipLabel
                     label={__t("Burn Duration")}
-                    code="missile.fire.burn_time_ms"
+                    code={hasClusters ? 'duration' : 'missile.fire.burn_time_ms'}
                     desc={__t("Nominal settled burn time before flames go out.")}
                   />
                   <UnitNumberInput
@@ -2580,9 +2807,13 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                 <div>
                   <TooltipLabel
-                    label={__t("Spread Generations")}
-                    code="missile.fire.spread_generations"
-                    desc={__t("How many times flames can branch outward (0 keeps initial flames only).")}
+                    label={hasClusters ? __t("Flame Count") : __t("Spread Generations")}
+                    code={hasClusters ? 'count' : 'missile.fire.spread_generations'}
+                    desc={
+                      hasClusters
+                        ? __t("Number of flames spawned by wa.fire.spawn.")
+                        : __t("How many times flames can branch outward (0 keeps initial flames only).")
+                    }
                   />
                   <NumberInput
                     min={0}
@@ -2598,7 +2829,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 <div>
                   <TooltipLabel
                     label={__t("Fuel Burn Mode")}
-                    code="missile.fire.decay_mode"
+                    code={hasClusters ? 'decay_mode' : 'missile.fire.decay_mode'}
                     desc={__t("Controls whether flames decay immediately while burning or hold until the next turn start.")}
                   />
                   <select
@@ -2616,11 +2847,59 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     <option value="at_turn_start">{__t("At Turn Start (Holds until turn start)")}</option>
                   </select>
                 </div>
+
+                {hasClusters && (
+                  <>
+                    <div>
+                      <TooltipLabel
+                        label={__t("Flame Damage")}
+                        code="damage"
+                        desc={__t("Damage value passed to wa.fire.spawn (WA Petrol Bomb default is 20).")}
+                      />
+                      <NumberInput
+                        min={0}
+                        max={200}
+                        value={project.fireConfig.damage ?? 20}
+                        onChange={(e) =>
+                          onChange({
+                            fireConfig: {
+                              ...project.fireConfig,
+                              damage: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <TooltipLabel
+                        label={__t("Upward Power")}
+                        code="up_power"
+                        desc={__t("Upward splash power passed to wa.fire.spawn (default 100).")}
+                      />
+                      <NumberInput
+                        min={0}
+                        max={500}
+                        value={project.fireConfig.up_power ?? 100}
+                        onChange={(e) =>
+                          onChange({
+                            fireConfig: {
+                              ...project.fireConfig,
+                              up_power: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* PANEL 4: Sprites, Trail & Native Audio */}
       {normalizedTab === 'sprite' && (
@@ -2719,21 +2998,18 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <TooltipLabel
+                            <StockSpriteInput
+                              id="missile-sprite-raw"
                               label={__t("Raw Sprite Name or ID")}
                               code="missile.sprite"
-                              desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
-                            />
-                            <input
-                              type="text"
                               placeholder={__t("0 or bazooka")}
                               value={
                                 project.recordOverrides['missile.sprite'] !== undefined
                                   ? String(project.recordOverrides['missile.sprite'])
                                   : ''
                               }
-                              onChange={(e) => {
-                                const val = e.target.value.trim();
+                              onChange={(rawVal) => {
+                                const val = rawVal.trim();
                                 if (val === '') {
                                   updateOverride('missile.sprite', undefined);
                                 } else if (!isNaN(Number(val))) {
@@ -2742,16 +3018,17 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                                   updateOverride('missile.sprite', val);
                                 }
                               }}
-                              className={inputClass}
+                              desc={__t("Optional numeric sprite ID or internal name override. Leave blank to use the preset above.")}
                             />
-                            <StockSpriteThumb
-                              value={
-                                project.recordOverrides['missile.sprite'] ??
-                                (project.missileSprite?.enabled && project.missileSprite?.hideStock
-                                  ? 0
-                                  : field('missile.sprite', project.body.sprite))
-                              }
-                            />
+                            {project.recordOverrides['missile.sprite'] === undefined && (
+                              <StockSpriteThumb
+                                value={
+                                  project.missileSprite?.enabled && project.missileSprite?.hideStock
+                                    ? 0
+                                    : field('missile.sprite', project.body.sprite)
+                                }
+                              />
+                            )}
                           </div>
                           {animField('missile.animation', 'Flight Animation', 0)}
                         </div>
@@ -3096,9 +3373,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
         </div>
       )}
 
-      {/* PANEL 6a2: Armageddon meteor (special subtype 24) */}
+      {/* PANEL 6a2: Armageddon (takeover + native meteor for special subtype 24) */}
       {normalizedTab === 'armageddon' && (
         <div className="p-4 sm:p-5 space-y-5">
+          <ArmageddonCard
+            project={project}
+            bundleWeapons={bundleWeapons}
+            onChange={onChange}
+          />
+          {isArmageddonWeapon && (
+            <>
           <SectionHeader
             title={__t("Armageddon Meteor")}
             code={`${MP}meteor`}
@@ -3331,6 +3615,8 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
       )}
 
@@ -3441,8 +3727,7 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                 </div>
                 {numField('mine.explosion.push_pct', 'Mine Knockback', 100, 'Knockback percentage of the mine blast.', { min: 0, max: 400, unit: '%' })}
                 {numField('mine.explosion.bias', 'Mine Blast Bias', 0, 'Vertical elevation bias for the mine explosion.')}
-                {!TARGET_WORMBENCH_1_0 &&
-                  herdField(__t('Places 1 to 5 mines from one use. The herd keys pick the count and the HUD shows it.'))}
+                {herdField(__t('Places 1 to 5 mines from one use. The herd keys pick the count and the HUD shows it.'))}
               </div>
 
               <div className="space-y-2 border-t border-stone-200/80 pt-4 dark:border-stone-800">
@@ -3557,25 +3842,34 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                   numField('jet_pack.fuel', 'Jet Pack Fuel', 0, 'Native fuel amount from 0 to 255 (0 = unlimited).', { min: 0, max: 255 })}
 
                 {project.specialSubtype === 19 && (
-                  <div>
-                    <TooltipLabel
-                      label={__t("Utility Effect")}
-                      code="utility.effect"
-                      desc={__t("Team effect toggled when used. Choose Custom Scripted when Lua implements the effect.")}
-                      htmlFor="utility-effect"
-                    />
-                    <select
-                      id="utility-effect"
-                      value={String(field('utility.effect', 'low_gravity'))}
-                      onChange={(e) => updateOverride('utility.effect', e.target.value)}
-                      className={selectClass}
-                    >
-                      {UTILITY_EFFECTS.map((effect) => (
-                        <option key={effect.value} value={effect.value}>
-                          {__t(effect.label)}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="sm:col-span-2 lg:col-span-3 space-y-3">
+                    <div className="max-w-xs">
+                      <TooltipLabel
+                        label={__t("Utility Effect")}
+                        code="utility.effect"
+                        desc={__t("Team effect toggled when used. Choose Custom Scripted when Lua implements the effect.")}
+                        htmlFor="utility-effect"
+                      />
+                      <select
+                        id="utility-effect"
+                        value={String(field('utility.effect', 'low_gravity'))}
+                        onChange={(e) => updateOverride('utility.effect', e.target.value)}
+                        className={selectClass}
+                      >
+                        {UTILITY_EFFECTS.map((effect) => (
+                          <option key={effect.value} value={effect.value}>
+                            {__t(effect.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {String(field('utility.effect', 'low_gravity')) === 'scripted' && (
+                      <ArmageddonCard
+                        project={project}
+                        bundleWeapons={bundleWeapons}
+                        onChange={onChange}
+                      />
+                    )}
                   </div>
                 )}
               </div>

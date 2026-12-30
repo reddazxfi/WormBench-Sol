@@ -111,13 +111,13 @@ const ProjectCard: React.FC<{ project: WeaponProject; onCopyId: () => void }> = 
         <span className="font-medium text-stone-700 dark:text-stone-200">{typeText}</span>
         <span aria-hidden="true">·</span>
         <span className="truncate">
-          {project.useWepFile && project.wepFile ? '.wep base' : project.based_on}
+          {project.useWepFile && project.wepFile ? __t('.wep base') : project.based_on}
         </span>
         {showMissileMeta && (
           <>
             <span aria-hidden="true">·</span>
             <span className="capitalize">
-              {project.action && project.action !== 'none' ? project.action : 'direct'}
+              {project.action && project.action !== 'none' ? __t(project.action) : __t('direct')}
             </span>
           </>
         )}
@@ -262,12 +262,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         type="button"
         onClick={onExportZip}
         disabled={isExporting}
-        className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap ${
+        className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
           isExporting
-            ? 'cursor-wait bg-forge-600/80 dark:bg-forge-500/80'
+            ? 'cursor-wait bg-forge-600/80 text-white dark:bg-forge-500/80'
             : justExported
-              ? 'cursor-pointer bg-emerald-600 hover:bg-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400'
-              : 'cursor-pointer bg-forge-600 hover:bg-forge-700 dark:bg-forge-500 dark:hover:bg-forge-400'
+              ? 'cursor-pointer bg-amber-500 text-stone-950 hover:bg-amber-400'
+              : 'cursor-pointer bg-forge-600 text-white hover:bg-forge-700 dark:bg-forge-500 dark:hover:bg-forge-400'
         }`}
       >
         {isExporting ? (
@@ -378,12 +378,12 @@ export const MobileBar: React.FC<MobileBarProps> = ({
         type="button"
         onClick={onExportZip}
         disabled={isExporting}
-        className={`rounded-lg p-1.5 text-white transition-colors ${
+        className={`rounded-lg p-1.5 transition-colors ${
           isExporting
-            ? 'cursor-wait bg-forge-600/80 dark:bg-forge-500/80'
+            ? 'cursor-wait bg-forge-600/80 text-white dark:bg-forge-500/80'
             : justExported
-              ? 'bg-emerald-600 dark:bg-emerald-500'
-              : 'bg-forge-600 dark:bg-forge-500'
+              ? 'bg-amber-500 text-stone-950'
+              : 'bg-forge-600 text-white dark:bg-forge-500'
         }`}
         aria-label={__t("Export mod zip")}
         title={__t("Export mod zip")}

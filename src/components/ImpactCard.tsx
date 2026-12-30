@@ -20,7 +20,6 @@ import { DEFAULT_BURST_GLOW } from '../data/beam';
 import { ExplosionPreview } from './ExplosionPreview';
 import { NumberInput, UnitNumberInput } from './NumberInput';
 import { SectionHeader, SubSectionTitle, TooltipLabel, buildTooltip } from './RecordEditor';
-import { TARGET_WORMBENCH_1_0 } from '../data/targetVersion';
 import { t as __t } from '../i18n';
 
 interface Props {
@@ -610,20 +609,18 @@ export const ImpactCard: React.FC<Props> = ({
                       />
                       <span>{__t('Add Smoke Cloud')}</span>
                     </label>
-                    {!TARGET_WORMBENCH_1_0 && (
-                      <label
-                        title={buildTooltip('Spawns pure draw-only native WA explosion particles (tiered flashes, comic word, smoke rings, and embers) with no extra damage or crater.', 'wa_explosion')}
-                        className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!!impact.waExplosion}
-                          onChange={(e) => patchImpact({ waExplosion: e.target.checked, preset: 'custom' })}
-                          className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
-                        />
-                        <span>{__t('WA Explosion Particles')}</span>
-                      </label>
-                    )}
+                    <label
+                      title={buildTooltip('Spawns pure draw-only native WA explosion particles (tiered flashes, comic word, smoke rings, and embers) with no extra damage or crater.', 'wa_explosion')}
+                      className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!impact.waExplosion}
+                        onChange={(e) => patchImpact({ waExplosion: e.target.checked, preset: 'custom' })}
+                        className="h-3.5 w-3.5 rounded text-forge-600 focus:ring-forge-500"
+                      />
+                      <span>{__t('WA Explosion Particles')}</span>
+                    </label>
                   </div>
                 </div>
 

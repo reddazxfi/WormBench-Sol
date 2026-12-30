@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, FileCode2 } from 'lucide-react';
 import type { FlightRoleArt, MissileAnimType, PackArtAsset, WeaponProject } from '../../types/weapon';
 import type { FlightRoleMode } from '../../stage/sim/projectileSim';
+import type { CarriedPreviewInfo } from '../../utils/carriedPreview';
 import {
   DEFAULT_DIG_ROLE_ART,
   DEFAULT_ROAM_ROLE_ART,
@@ -35,6 +36,8 @@ interface WorkbenchRolePreviewStripProps {
   project: WeaponProject;
   previewRole: FlightRoleMode;
   onSelectRole: (role: FlightRoleMode) => void;
+  carriedPreview?: CarriedPreviewInfo | null;
+  onOpenCarriedNotice?: () => void;
 }
 
 type RoleId = Exclude<FlightRoleMode, 'auto'>;
@@ -648,6 +651,8 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
   project,
   previewRole,
   onSelectRole,
+  carriedPreview,
+  onOpenCarriedNotice,
 }) => {
   const locale = useLocale();
   const [collapsed, setCollapsed] = useState(false);
@@ -655,9 +660,15 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
   const dirtyRef = useRef(true);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const canvasMapRef = useRef<Map<RoleId, HTMLCanvasElement>>(new Map());
-  const latestRef = useRef<{ specs: RoleSpec[]; project: WeaponProject }>({
+  const carriedCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const latestRef = useRef<{
+    specs: RoleSpec[];
+    project: WeaponProject;
+    carriedPreview?: CarriedPreviewInfo | null;
+  }>({
     specs: [],
     project,
+    carriedPreview,
   });
 
   const supported = resolveWeaponMode(project).supportsRoleStrip;
@@ -667,12 +678,12 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
     [supported, project, locale],
   );
 
-  latestRef.current = { specs, project };
+  latestRef.current = { specs, project, carriedPreview };
   dirtyRef.current = true;
 
   // Preload all referenced sprite URLs
   useEffect(() => {
-    if (!supported) return;
+    if (!supported && !carriedPreview?.primary) return;
     const urls = new Set<string>();
     for (const s of specs) {
       if (s.url) urls.add(s.url);
@@ -683,6 +694,9 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
           if (meta?.url) urls.add(meta.url);
         }
       }
+    }
+    if (carriedPreview?.primary?.previewUrl) {
+      urls.add(carriedPreview.primary.previewUrl);
     }
 
     let cancelled = false;
@@ -701,11 +715,11 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
     return () => {
       cancelled = true;
     };
-  }, [supported, specs]);
+  }, [supported, specs, carriedPreview?.primary?.previewUrl]);
 
   // Single shared 50 Hz RAF loop drawing all mounted role mini-canvases
   useEffect(() => {
-    if (!supported || collapsed) return;
+    if ((!supported && !carriedPreview?.primary) || collapsed) return;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
@@ -727,12 +741,46 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
       if (dirtyRef.current || tick !== lastDrawnTick) {
         dirtyRef.current = false;
         lastDrawnTick = tick;
-        const { specs: curSpecs, project: curProject } = latestRef.current;
+        const { specs: curSpecs, project: curProject, carriedPreview: curCarried } = latestRef.current;
         const cache = imgCacheRef.current;
         const canvases = canvasMapRef.current;
         for (const spec of curSpecs) {
           const canvas = canvases.get(spec.id);
           if (canvas) drawRoleSpec(canvas, spec, curProject, tick, cache);
+        }
+        const carriedCanvas = carriedCanvasRef.current;
+        const primary = curCarried?.primary;
+        if (carriedCanvas && primary) {
+          const cctx = carriedCanvas.getContext('2d');
+          if (cctx) {
+            cctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+            cctx.imageSmoothingEnabled = false;
+            const cimg = cache.get(primary.previewUrl);
+            if (cimg && cimg.complete && cimg.naturalWidth > 0) {
+              const strip = resolvePreviewSpriteStrip(
+                cimg.naturalWidth,
+                cimg.naturalHeight,
+                primary.frames,
+                { columns: 1 },
+              );
+              const maxDim = Math.max(12, Math.max(strip.cellW, strip.cellH));
+              const fit = Math.min(1, (CANVAS_SIZE - 8) / maxDim);
+              cctx.save();
+              cctx.translate(CANVAS_SIZE / 2, CANVAS_SIZE / 2);
+              cctx.scale(fit, fit);
+              drawNativeStrip(cctx, cimg, {
+                x: 0,
+                y: 0,
+                tick,
+                frames: primary.frames,
+                fps: primary.fps,
+                play: primary.play,
+                animate: primary.frames > 1,
+                facing: 1,
+              });
+              cctx.restore();
+            }
+          }
         }
       }
 
@@ -740,9 +788,9 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
     };
     raf = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(raf);
-  }, [supported, collapsed]);
+  }, [supported, collapsed, carriedPreview?.primary?.previewUrl]);
 
-  if (!supported || specs.length === 0) return null;
+  if ((!supported || specs.length === 0) && !carriedPreview) return null;
 
   return (
     <div
@@ -782,6 +830,42 @@ export const WorkbenchRolePreviewStrip: React.FC<WorkbenchRolePreviewStripProps>
 
         {!collapsed && (
           <div className="flex flex-wrap items-stretch justify-end gap-1 p-1.5 max-w-[360px] sm:max-w-[460px]">
+            {carriedPreview && (
+              <button
+                type="button"
+                title={__t('Carried Lua graphics or logic may not be modified by editor controls. Click for details.')}
+                onClick={() => onOpenCarriedNotice?.()}
+                className="group flex w-[68px] flex-col items-center gap-0.5 rounded-lg border border-amber-400/80 bg-amber-50/90 px-1 py-1 text-center transition-colors hover:border-amber-500 hover:bg-amber-100/90 dark:border-amber-500/50 dark:bg-amber-950/45 dark:hover:border-amber-400 dark:hover:bg-amber-900/50 cursor-pointer"
+              >
+                <div className="flex w-full items-center justify-center gap-0.5">
+                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <span className="truncate text-[10px] font-bold text-amber-900 dark:text-amber-200">
+                    {__t('Carried')}
+                  </span>
+                </div>
+
+                <div className="flex h-11 w-11 items-center justify-center rounded-md bg-stone-900/85 dark:bg-stone-900">
+                  {carriedPreview.primary ? (
+                    <canvas
+                      ref={(el) => {
+                        carriedCanvasRef.current = el;
+                        if (el) dirtyRef.current = true;
+                      }}
+                      width={CANVAS_SIZE}
+                      height={CANVAS_SIZE}
+                      className="h-11 w-11 shrink-0"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  ) : (
+                    <FileCode2 className="h-5 w-5 text-amber-400" aria-hidden="true" />
+                  )}
+                </div>
+
+                <span className="w-full truncate font-mono text-[9px] font-semibold text-amber-800 dark:text-amber-300">
+                  {__t('Carried Lua')}
+                </span>
+              </button>
+            )}
             {specs.map((spec) => {
               const selected = previewRole === spec.id;
               return (

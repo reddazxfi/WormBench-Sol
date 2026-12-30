@@ -30,6 +30,8 @@ import { supportsMineLaunch } from '../../data/mineLaunch';
 import { actorBaseActive } from '../../data/actorBase';
 import { ActorBaseCard } from '../ActorBaseCard';
 import { ActorSpritesCard } from '../ActorSpritesCard';
+import { ActorFiringCard } from '../ActorFiringCard';
+import { ActorSoundsCard } from '../ActorSoundsCard';
 import { ContactAuraCard } from '../ContactAuraCard';
 import { DigLandCard } from '../DigLandCard';
 import { ImpactCard } from '../ImpactCard';
@@ -83,6 +85,7 @@ interface WorkbenchPanelBodyProps {
   ) => void;
   onFocusStage: (preset: CameraPreset) => void;
   onTriggerExplosion?: () => void;
+  codeJumpTarget?: { sectionId: string; nonce: number } | null;
 }
 
 const EffectsWindowContent: React.FC<{
@@ -236,7 +239,17 @@ const CodeWindowContent: React.FC<{
   onUpdateWeapon: (patch: Partial<WeaponProject>) => void;
   subTab?: string;
   onChangeSubTab?: (tab: string) => void;
-}> = ({ pack, project, activeIndex, onSelectWeapon, onUpdateWeapon, subTab, onChangeSubTab }) => {
+  jumpTarget?: { sectionId: string; nonce: number } | null;
+}> = ({
+  pack,
+  project,
+  activeIndex,
+  onSelectWeapon,
+  onUpdateWeapon,
+  subTab,
+  onChangeSubTab,
+  jumpTarget = null,
+}) => {
   const valid = ['files', 'callbacks', 'carried', 'deps'] as const;
   type CodeTab = (typeof valid)[number];
   const [fallbackSub, setFallbackSub] = useState<CodeTab>('files');
@@ -291,6 +304,7 @@ const CodeWindowContent: React.FC<{
             activeWeaponIndex={activeIndex}
             onSelectWeapon={onSelectWeapon}
             inline
+            jumpTarget={jumpTarget}
           />
         </div>
       )}
@@ -324,6 +338,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
   onOpenWindow,
   onFocusStage,
   onTriggerExplosion,
+  codeJumpTarget = null,
 }) => {
   useLocale();
   if (id === 'loadout') {
@@ -391,6 +406,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
         onUpdateWeapon={onUpdateWeapon}
         subTab={subTab}
         onChangeSubTab={onChangeSubTab}
+        jumpTarget={codeJumpTarget}
       />
     );
   }
@@ -400,6 +416,7 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
         project={project}
         onChange={onUpdateWeapon}
         onOpenActorSprites={() => onOpenWindow('actor_sprites')}
+        onOpenActorSounds={() => onOpenWindow('actor_sounds')}
       />
     );
   }
@@ -412,9 +429,31 @@ export const WorkbenchPanelBody: React.FC<WorkbenchPanelBodyProps> = React.memo(
       />
     );
   }
+  if (id === 'actor_firing') {
+    return (
+      <ActorFiringCard
+        project={project}
+        bundleWeapons={pack.weapons}
+        onChange={onUpdateWeapon}
+        onOpenActorSprites={() => onOpenWindow('actor_sprites')}
+        onOpenActorSounds={() => onOpenWindow('actor_sounds')}
+      />
+    );
+  }
+  if (id === 'actor_sounds') {
+    return (
+      <ActorSoundsCard
+        project={project}
+        onChange={onUpdateWeapon}
+        onOpenActorSettings={() => onOpenWindow('actor')}
+        onOpenActorFiring={() => onOpenWindow('actor_firing')}
+      />
+    );
+  }
   return (
     <RecordEditor
       project={project}
+      bundleWeapons={pack.weapons}
       onChange={onUpdateWeapon}
       activeSubTab={id as RecordTabId}
       onSelectSubTab={(tab) => onOpenWindow(tab)}
@@ -456,6 +495,7 @@ interface WorkbenchWindowManagerProps {
   ) => void;
   onFocusStage: (preset: CameraPreset) => void;
   onTriggerExplosion?: () => void;
+  codeJumpTarget?: { sectionId: string; nonce: number } | null;
   mode?: 'floating-only' | 'pinned-only' | 'all';
   highlightedPinnedId?: WorkbenchWindowId | null;
 }
@@ -482,6 +522,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
   onOpenWindow,
   onFocusStage,
   onTriggerExplosion,
+  codeJumpTarget = null,
   mode = 'floating-only',
   highlightedPinnedId = null,
 }) => {
@@ -682,6 +723,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                     onOpenWindow={onOpenWindow}
                     onFocusStage={onFocusStage}
                     onTriggerExplosion={onTriggerExplosion}
+                    codeJumpTarget={codeJumpTarget}
                   />
                 </div>
 
@@ -829,6 +871,7 @@ export const WorkbenchWindowManager: React.FC<WorkbenchWindowManagerProps> = Rea
                     onOpenWindow={onOpenWindow}
                     onFocusStage={onFocusStage}
                     onTriggerExplosion={onTriggerExplosion}
+                    codeJumpTarget={codeJumpTarget}
                   />
                 </div>
                 <div

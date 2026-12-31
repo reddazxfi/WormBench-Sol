@@ -140,7 +140,7 @@ function fireTypeOf(record: LuaTable | undefined): WeaponProject['fireType'] | u
 }
 
 /**
- * WormBench 1.0 is Lua API 5, and the engine refuses a manifest that still
+ * WormBench 1.1 is Lua API 5, and the engine refuses a manifest that still
  * declares an older one. The editor does not read such a bundle: the bundle Lua
  * uses verbs API 5 removed, so an import that guesses would export a weapon that
  * compiles and misbehaves. Refusing the bundle says which one and what to do.
@@ -149,7 +149,7 @@ export function api5OnlyError(apiVersion: number | undefined, name: string): Err
   if (apiVersion === undefined || apiVersion >= 5) return null;
   return new Error(
     __t(
-      '{name} is a WormBench Lua API {apiVersion} bundle. WormBench 1.0 is API 5 and refuses older manifests, so the editor only imports API 5: update the Lua to API 5 and set api_version = 5 (see the 1.0 release notes).',
+      '{name} is a WormBench Lua API {apiVersion} bundle. WormBench 1.1 is API 5 and refuses older manifests, so the editor only imports API 5: update the Lua to API 5 and set api_version = 5 (see the 1.0 release notes).',
       { name, apiVersion },
     ),
   );

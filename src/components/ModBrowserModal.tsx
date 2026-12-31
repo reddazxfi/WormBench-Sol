@@ -368,7 +368,7 @@ export function ModBrowserModal({
                       </p>
                       {legacyBundleApi && selectedBundleInfo && (
                         <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                          {__t('This bundle declares API {version}. WormBench 1.0 is API 5 and refuses older manifests, so it can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
+                          {__t('This bundle declares API {version}. WormBench 1.1 is API 5 and refuses older manifests, so it can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
                             version: selectedBundleInfo.apiVersion ?? 0,
                           })}
                         </p>
@@ -437,7 +437,7 @@ export function ModBrowserModal({
 
                       {legacyWeaponApi && (
                         <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                          {__t('This bundle declares API {version}. WormBench 1.0 is API 5 and refuses older manifests, so this weapon can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
+                          {__t('This bundle declares API {version}. WormBench 1.1 is API 5 and refuses older manifests, so this weapon can\'t be imported. Update the Lua to API 5 and set api_version = 5.', {
                             version: selectedWeapon.bundleApiVersion ?? 0,
                           })}
                         </p>

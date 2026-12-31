@@ -1,6 +1,6 @@
 [package]
 name = "wormbench-sol"
-version = "1.0.0"
+version = "1.1.0"
 description = "WormBench Sol Weapon Studio"
 authors = ["LucianoWorms"]
 edition = "2021"

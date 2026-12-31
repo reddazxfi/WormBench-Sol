@@ -73,7 +73,9 @@ import {
 import {
   BUILTIN_STAGE_THEMES,
   SOL_COSMOS_THEME,
+  SOL_DAYLIGHT_THEME,
   deleteUserStageTheme,
+  getSavedActiveThemeId,
   importLocalWaIcons,
   importStageThemeFiles,
   loadSavedUserStageThemes,
@@ -436,13 +438,7 @@ export default function App() {
 
   // Stage Themes + Preview-Only WA Weapon Icons
   const [stageThemes, setStageThemes] = useState<StageTheme[]>(BUILTIN_STAGE_THEMES);
-  const [activeThemeId, setActiveThemeId] = useState<string>(() => {
-    try {
-      return localStorage.getItem('wf_active_stage_theme') || SOL_COSMOS_THEME.id;
-    } catch {
-      return SOL_COSMOS_THEME.id;
-    }
-  });
+  const [activeThemeId, setActiveThemeId] = useState<string>(() => getSavedActiveThemeId(isDark));
   const [waIconMap, setWaIconMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -467,9 +463,10 @@ export default function App() {
     };
   }, []);
 
+  const defaultStageTheme = isDark ? SOL_COSMOS_THEME : SOL_DAYLIGHT_THEME;
   const activeTheme = useMemo(
-    () => stageThemes.find((t) => t.id === activeThemeId) ?? SOL_COSMOS_THEME,
-    [stageThemes, activeThemeId],
+    () => stageThemes.find((t) => t.id === activeThemeId) ?? defaultStageTheme,
+    [stageThemes, activeThemeId, defaultStageTheme],
   );
 
   const selectStageTheme = useCallback((id: string) => {
@@ -1998,7 +1995,7 @@ export default function App() {
           onDeleteTheme={async (id) => {
             await deleteUserStageTheme(id);
             setStageThemes((prev) => prev.filter((t) => t.id !== id));
-            if (activeThemeId === id) selectStageTheme(SOL_COSMOS_THEME.id);
+            if (activeThemeId === id) selectStageTheme(defaultStageTheme.id);
           }}
           onLoadWaIcons={async (files) => {
             const loaded = await importLocalWaIcons(files);

@@ -129,6 +129,7 @@ export function waSpriteFrameIndex(
  */
 const WA_BACKDROP_CENTER_ABOVE_WATER = 124;
 const BUILTIN_BACKDROP_HEIGHT = 160;
+const WA_BACKDROP_ANIMATION_FPS = 25;
 
 interface LayerSpec {
   sheet?: HTMLCanvasElement;
@@ -165,7 +166,12 @@ function paintTiledLayer(
 ): void {
   const { sheet, frames } = spec;
   if (!sheet || !frames || frames.length === 0) return;
-  const frameIndex = waSpriteFrameIndex(frames.length, ambientTick, spec.fps, spec.flags);
+  const frameIndex = waSpriteFrameIndex(
+    frames.length,
+    ambientTick,
+    WA_BACKDROP_ANIMATION_FPS,
+    spec.flags,
+  );
   const frame = frames[frameIndex];
   const cell = layerCell(spec, frame);
   const tileW = cell.w;

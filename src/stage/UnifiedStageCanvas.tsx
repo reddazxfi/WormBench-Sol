@@ -542,6 +542,7 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     const stockSheepBRef = useRef<HTMLImageElement | null>(null);
     const stockDigImgRef = useRef<HTMLImageElement | null>(null);
     const stockDigImgsRef = useRef<Map<number, HTMLImageElement | null>>(new Map());
+    const packDigImgsRef = useRef<Partial<Record<string, HTMLImageElement | null>>>({});
     const stockMeteorImgRef = useRef<HTMLImageElement | null>(null);
     const planeImgRef = useRef<HTMLImageElement | null>(null);
     const packPlaneImgRef = useRef<HTMLImageElement | null>(null);
@@ -552,7 +553,9 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
     const flightTrailSheetRef = useRef<HTMLImageElement | null>(null);
     const bitTrailSheetRef = useRef<HTMLImageElement | null>(null);
   const packMissileTrailRef = useRef<HTMLImageElement | null>(null);
+  const packHomingTrailRef = useRef<HTMLImageElement | null>(null);
   const packClusterTrailRef = useRef<HTMLImageElement | null>(null);
+  const packClusterHomingTrailRef = useRef<HTMLImageElement | null>(null);
   const stockMissileTrailRef = useRef<HTMLImageElement | null>(null);
   const stockHomingTrailRef = useRef<HTMLImageElement | null>(null);
   const stockClusterTrailRef = useRef<HTMLImageElement | null>(null);
@@ -714,6 +717,16 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       );
       stockDigImgRef.current =
         stockDigImgsRef.current.get(Number(digConfig?.dive_sprite)) ?? null;
+      packDigImgsRef.current = {
+        dig_dive: loadImg(project.packArt?.dig_dive?.previewUrl, bump),
+        dig_1: loadImg(project.packArt?.dig_1?.previewUrl, bump),
+        dig_2: loadImg(project.packArt?.dig_2?.previewUrl, bump),
+        dig_3: loadImg(project.packArt?.dig_3?.previewUrl, bump),
+        cluster_dig_dive: loadImg(project.packArt?.cluster_dig_dive?.previewUrl, bump),
+        cluster_dig_1: loadImg(project.packArt?.cluster_dig_1?.previewUrl, bump),
+        cluster_dig_2: loadImg(project.packArt?.cluster_dig_2?.previewUrl, bump),
+        cluster_dig_3: loadImg(project.packArt?.cluster_dig_3?.previewUrl, bump),
+      };
       stockMeteorImgRef.current = loadImg(
         stockSpritePreviewFor(recordField(project, 'armageddon.meteor.sprite', 'meteor'))?.url,
         bump,
@@ -742,7 +755,9 @@ export const UnifiedStageCanvas = React.memo(forwardRef<StageHandle, UnifiedStag
       muzzleSheetRef.current = loadImg(project.muzzleFlash?.sheetPreview, bump);
       flightTrailSheetRef.current = loadImg(project.missileSprite?.trail?.sheetPreview, bump);
       packMissileTrailRef.current = loadImg(project.packArt?.missile_trail?.previewUrl, bump);
+      packHomingTrailRef.current = loadImg(project.packArt?.missile_homing_trail?.previewUrl, bump);
       packClusterTrailRef.current = loadImg(project.packArt?.cluster_trail?.previewUrl, bump);
+      packClusterHomingTrailRef.current = loadImg(project.packArt?.cluster_homing_trail?.previewUrl, bump);
       stockMissileTrailRef.current = loadImg(
         stockSpritePreviewFor(recordField(project, 'missile.trail.sprite', ''))?.url,
         bump,
@@ -2517,7 +2532,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                         ? nativeRecordTrail(
                             project,
                             'clusters.bit.homing.trail',
-                            project.packArt?.cluster_trail,
+                            project.packArt?.cluster_homing_trail ?? project.packArt?.cluster_trail,
                             stockBitHomingMeta,
                           )
                         : null) ??
@@ -2531,8 +2546,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                           ));
                     if (nativeBitTrail) {
                       const trailImg =
+                        (bitCur?.homingActive
+                          ? packClusterHomingTrailRef.current ?? stockClusterHomingTrailRef.current
+                          : null) ??
                         packClusterTrailRef.current ??
-                        (bitCur?.homingActive ? stockClusterHomingTrailRef.current : null) ??
                         stockClusterTrailRef.current;
                       renderNativeTrailParticles(
                         ctx,
@@ -3686,7 +3703,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                     ? nativeRecordTrail(
                         project,
                         'missile.homing.trail',
-                        project.packArt?.missile_trail,
+                        project.packArt?.missile_homing_trail ?? project.packArt?.missile_trail,
                         stockHomingMeta,
                       )
                     : null) ??
@@ -3700,8 +3717,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                       ));
                 if (nativeTrail) {
                   const trailImg =
+                    (homingPhase
+                      ? packHomingTrailRef.current ?? stockHomingTrailRef.current
+                      : null) ??
                     packMissileTrailRef.current ??
-                    (homingPhase ? stockHomingTrailRef.current : null) ??
                     stockMissileTrailRef.current;
                   renderNativeTrailParticles(
                     ctx,
@@ -3991,29 +4010,50 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                   const firstDig = r.traj.findIndex((sample) => sample.digging);
                   const digTick = Math.max(0, lf - (firstDig >= 0 ? firstDig : lf));
                   const nativeDig = effectiveDigConfig(project);
-                  const digId = digSpriteIdAt(nativeDig, digTick);
-                  const stockDig = stockSpritePreviewFor(digId);
-                  const stockDigImg =
-                    (digId !== undefined ? stockDigImgsRef.current.get(digId) : null) ??
-                    (stockDigImgRef.current?.complete && stockDigImgRef.current.naturalWidth > 0
-                      ? stockDigImgRef.current
-                      : stockMainImgRef.current);
-                  if (stockDig && stockDigImg && stockDigImg.complete && stockDigImg.naturalWidth > 0) {
-                    drawPackArtProjectile(ctx, stockDigImg, {
+                  const digSlotOrder = (['dig_dive', 'dig_1', 'dig_2', 'dig_3'] as const)
+                    .map((slot) => ({ slot, asset: project.packArt?.[slot], img: packDigImgsRef.current[slot] }))
+                    .filter((entry) => !!entry.asset?.previewUrl && !!entry.img?.complete && entry.img.naturalWidth > 0);
+                  if (digSlotOrder.length > 0) {
+                    const phaseLen = Math.max(3, Math.ceil(24 / digSlotOrder.length));
+                    const chosen = digSlotOrder[Math.min(digSlotOrder.length - 1, Math.floor(digTick / phaseLen))];
+                    drawPackArtProjectile(ctx, chosen.img!, {
                       x: cur.x,
                       y: cur.y,
                       vx: cur.vx,
                       vy: cur.vy,
                       tick: digTick,
                       traj: r.traj,
-                      frames: stockDig.frames,
-                      fps: stockDig.fps,
+                      frames: Math.max(1, chosen.asset!.frames || 1),
+                      fps: Math.max(1, chosen.asset!.fps || 15),
                       recordAnimation: 4,
-                      animate: true,
+                      animate: (chosen.asset!.frames || 1) > 1,
                       columns: 1,
                     });
                   } else {
-                    drawWithRole(DEFAULT_DIG_ROLE_ART, null, true);
+                    const digId = digSpriteIdAt(nativeDig, digTick);
+                    const stockDig = stockSpritePreviewFor(digId);
+                    const stockDigImg =
+                      (digId !== undefined ? stockDigImgsRef.current.get(digId) : null) ??
+                      (stockDigImgRef.current?.complete && stockDigImgRef.current.naturalWidth > 0
+                        ? stockDigImgRef.current
+                        : stockMainImgRef.current);
+                    if (stockDig && stockDigImg && stockDigImg.complete && stockDigImg.naturalWidth > 0) {
+                      drawPackArtProjectile(ctx, stockDigImg, {
+                        x: cur.x,
+                        y: cur.y,
+                        vx: cur.vx,
+                        vy: cur.vy,
+                        tick: digTick,
+                        traj: r.traj,
+                        frames: stockDig.frames,
+                        fps: stockDig.fps,
+                        recordAnimation: 4,
+                        animate: true,
+                        columns: 1,
+                      });
+                    } else {
+                      drawWithRole(DEFAULT_DIG_ROLE_ART, null, true);
+                    }
                   }
                 } else if (cur.homingActive && homingRole.mode === 'builder') {
                   if (swapTriggeredAt(homingRole.swap, lf, r.impactIdx, true) && homingRole.swap) {
@@ -4232,7 +4272,7 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                           ? nativeRecordTrail(
                               project,
                               'clusters.bit.homing.trail',
-                              project.packArt?.cluster_trail,
+                              project.packArt?.cluster_homing_trail ?? project.packArt?.cluster_trail,
                               stockBitHomingMeta,
                             )
                           : null) ??
@@ -4246,8 +4286,10 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
                             ));
                       if (nativeBitTrail) {
                         const trailImg =
+                          (bitCur?.homingActive
+                            ? packClusterHomingTrailRef.current ?? stockClusterHomingTrailRef.current
+                            : null) ??
                           packClusterTrailRef.current ??
-                          (bitCur?.homingActive ? stockClusterHomingTrailRef.current : null) ??
                           stockClusterTrailRef.current;
                         renderNativeTrailParticles(
                           ctx,
@@ -4277,36 +4319,55 @@ renderEmitterState(ctx, rSim, emitterCfg, fxAssets, tintCacheRef.current);
 
                     const digConfig = effectiveDigConfig(project);
                     const digIds = digSpriteIds(digConfig);
-                    if (blf <= bit.impactIdx && isDigBit && !digBitUsesBuilder && digIds.length > 0) {
-                      // A native digging bit does not fly as the helmeted sheep stored in
-                      // `clusters.bit.sprite`; it burrows with its own dig chain.
-                      // Walk that chain from launch so the whole preview shows the
-                      // mole (158, 159, 160), not only once it reaches impact.
+                    const bitDigSlotOrder = (['cluster_dig_dive', 'cluster_dig_1', 'cluster_dig_2', 'cluster_dig_3'] as const)
+                      .map((slot) => ({ slot, asset: project.packArt?.[slot], img: packDigImgsRef.current[slot] }))
+                      .filter((entry) => !!entry.asset?.previewUrl && !!entry.img?.complete && entry.img.naturalWidth > 0);
+                    if (blf <= bit.impactIdx && isDigBit && !digBitUsesBuilder && (bitDigSlotOrder.length > 0 || digIds.length > 0)) {
                       const digTick = Math.max(0, blf);
-                      const digId = digSpriteIdAt(digConfig, digTick);
-                      const stockDig = stockSpritePreviewFor(digId);
-                      const stockDigImg = digId !== undefined
-                        ? stockDigImgsRef.current.get(digId)
-                        : null;
-                      if (
-                        stockDig &&
-                        stockDigImg &&
-                        stockDigImg.complete &&
-                        stockDigImg.naturalWidth > 0
-                      ) {
-                        drawPackArtProjectile(ctx, stockDigImg, {
+                      if (bitDigSlotOrder.length > 0) {
+                        const phaseLen = Math.max(3, Math.ceil(24 / bitDigSlotOrder.length));
+                        const chosen = bitDigSlotOrder[Math.min(bitDigSlotOrder.length - 1, Math.floor(digTick / phaseLen))];
+                        drawPackArtProjectile(ctx, chosen.img!, {
                           x: bitCur.x,
                           y: bitCur.y,
                           vx: bitCur.vx,
                           vy: bitCur.vy,
-                          tick: Math.max(0, blf),
+                          tick: digTick,
                           traj: bit.traj,
-                          frames: stockDig.frames,
-                          fps: stockDig.fps,
+                          frames: Math.max(1, chosen.asset!.frames || 1),
+                          fps: Math.max(1, chosen.asset!.fps || 15),
                           recordAnimation: 4,
-                          animate: true,
+                          animate: (chosen.asset!.frames || 1) > 1,
                           columns: 1,
                         });
+                      } else {
+                        // A native digging bit does not fly as the helmeted sheep stored in
+                        // `clusters.bit.sprite`; it burrows with its own dig chain.
+                        const digId = digSpriteIdAt(digConfig, digTick);
+                        const stockDig = stockSpritePreviewFor(digId);
+                        const stockDigImg = digId !== undefined
+                          ? stockDigImgsRef.current.get(digId)
+                          : null;
+                        if (
+                          stockDig &&
+                          stockDigImg &&
+                          stockDigImg.complete &&
+                          stockDigImg.naturalWidth > 0
+                        ) {
+                          drawPackArtProjectile(ctx, stockDigImg, {
+                            x: bitCur.x,
+                            y: bitCur.y,
+                            vx: bitCur.vx,
+                            vy: bitCur.vy,
+                            tick: digTick,
+                            traj: bit.traj,
+                            frames: stockDig.frames,
+                            fps: stockDig.fps,
+                            recordAnimation: 4,
+                            animate: true,
+                            columns: 1,
+                          });
+                        }
                       }
                     } else if (blf <= bit.impactIdx) {
                       const baseGlobal = {

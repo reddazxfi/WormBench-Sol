@@ -1407,10 +1407,41 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
     (activeFlightRole === 'clusters' &&
       bitActionOf(project) === 'dig' &&
       bitFlight.mode === 'native');
+  const useBitDigPack =
+    activeFlightRole === 'clusters' || (project.action !== 'dig' && bitActionOf(project) === 'dig');
+  const digPackSlots = useBitDigPack
+    ? (['cluster_dig_dive', 'cluster_dig_1', 'cluster_dig_2', 'cluster_dig_3'] as const)
+    : (['dig_dive', 'dig_1', 'dig_2', 'dig_3'] as const);
+  const digRecordIds = [
+    nativeDigConfig?.dive_sprite,
+    nativeDigConfig?.sprite_1,
+    nativeDigConfig?.sprite_2,
+    nativeDigConfig?.sprite_3,
+  ];
   const nativeDigIds = nativeDigActive ? digSpriteIds(nativeDigConfig) : [];
-  const nativeDigPreviews = nativeDigIds
-    .map((id) => stockSpritePreviewFor(id))
-    .filter((preview): preview is NonNullable<typeof preview> => !!preview);
+  const nativeDigPreviews = nativeDigActive
+    ? digPackSlots
+        .map((slot, idx) => {
+          const pack = project.packArt?.[slot];
+          if (pack?.previewUrl) {
+            return {
+              id: -(idx + 1),
+              url: pack.previewUrl,
+              frames: Math.max(1, pack.frames || 1),
+              fps: Math.max(1, pack.fps || 15),
+            };
+          }
+          const stockId = Number(digRecordIds[idx]);
+          if (Number.isFinite(stockId) && stockId > 0) {
+            const stock = stockSpritePreviewFor(stockId);
+            if (stock) {
+              return { id: stockId, url: stock.url, frames: stock.frames, fps: stock.fps };
+            }
+          }
+          return null;
+        })
+        .filter((preview): preview is NonNullable<typeof preview> => !!preview)
+    : [];
   const nativeDigUrlKey = nativeDigPreviews.map((preview) => preview.url).join('|');
   const [stockDigLoaded, setStockDigLoaded] = useState<(HTMLImageElement | null)[]>([]);
   const [trailLoadedImg, setTrailLoadedImg] = useState<HTMLImageElement | null>(null);
@@ -2219,7 +2250,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
           (homingBitRole.trail.hideNativeTrail ?? true);
         const homingInfo = buildNative(
           'clusters.bit.homing.trail',
-          project.packArt?.cluster_trail,
+          project.packArt?.cluster_homing_trail ?? project.packArt?.cluster_trail,
           stockSpritePreviewFor(
             recordField(
               project,
@@ -2248,7 +2279,7 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
         (homingRole.trail.hideNativeTrail ?? true);
       const homingInfo = buildNative(
         'missile.homing.trail',
-        project.packArt?.missile_trail,
+        project.packArt?.missile_homing_trail ?? project.packArt?.missile_trail,
         stockSpritePreviewFor(recordField(project, 'missile.homing.trail.sprite', '')),
         homingHidden,
       );
@@ -3045,11 +3076,14 @@ export const HoldPreview: React.FC<HoldPreviewProps> = ({
                   : (missile.offsetY ?? 0);
       if (offsetX || offsetY) ctx.translate(offsetX, offsetY);
 
+      const hasPackDig = nativeDigPreviews.some((p) => p.id < 0);
       const nativeDigId: number = nativeDigPreviews.length
-        ? (digSpriteIdAt(nativeDigConfig, stockTick) ?? nativeDigIds[0] ?? 0)
+        ? hasPackDig
+          ? nativeDigPreviews[Math.min(nativeDigPreviews.length - 1, Math.floor(stockTick / Math.max(3, Math.ceil(24 / nativeDigPreviews.length))))].id
+          : (digSpriteIdAt(nativeDigConfig, stockTick) ?? nativeDigIds[0] ?? 0)
         : 0;
       const nativeDigIdx = nativeDigPreviews.length
-        ? Math.max(0, nativeDigIds.indexOf(nativeDigId))
+        ? Math.max(0, nativeDigPreviews.findIndex((p) => p.id === nativeDigId))
         : -1;
       const nativeDigPreview =
         nativeDigIdx >= 0 ? nativeDigPreviews[nativeDigIdx] : null;

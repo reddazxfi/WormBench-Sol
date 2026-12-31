@@ -20,6 +20,7 @@ import type {
 import { DEFAULT_ID_NAMESPACE, slugId } from '../weaponId';
 import { t as __t } from '../../i18n';
 import { parseWepBinary } from '../wepParser';
+import { ARMAGEDDON_METEOR_PREFIX, isArmageddonWeapon } from '../../data/recordSchema';
 import { holdFireModeForSubtype } from '../../data/fireSubtypes';
 import {
   DEFAULT_DIG_ROLE_ART,
@@ -391,6 +392,11 @@ export function importPxlWeapon(
   // 4. Flight / strike / cluster / trail / override sprites
   const isAirStrike =
     parsed.fireType === 'cursor' && !parsed.projectState.teleport;
+  const isArmageddon = isArmageddonWeapon(
+    parsed.projectState.fireType,
+    parsed.projectState.specialSubtype,
+  );
+  const bodyPrefix = isArmageddon ? ARMAGEDDON_METEOR_PREFIX : 'missile.';
   const packArt: Partial<Record<PackArtSlot, PackArtAsset>> = {};
   const overrides = parsed.projectState.recordOverrides ?? {};
   const recordOverrides = { ...overrides };
@@ -402,11 +408,21 @@ export function importPxlWeapon(
           : undefined,
       }
     : undefined;
-  const missileId = numericRecordId(overrides['missile.sprite']);
-  const trailId = numericRecordId(overrides['missile.trail.sprite']);
-  const bitSpriteId = numericRecordId(parsed.projectState.body?.clustlet?.sprite);
-  const bitTrailId = numericRecordId(parsed.projectState.body?.clustlet?.trail);
-  const homingId = numericRecordId(overrides['missile.homing.sprite']);
+  const clustlet = body?.clustlet;
+  const bitAction =
+    clustlet?.bit_action ??
+    (clustlet?.homing && clustlet.homing !== 'off'
+      ? 'homing'
+      : clustlet?.contact === 'bounce'
+        ? 'bounce'
+        : 'none');
+  const missileId = numericRecordId(overrides[`${bodyPrefix}sprite`]);
+  const trailId = numericRecordId(overrides[`${bodyPrefix}trail.sprite`]);
+  const bitSpriteId = numericRecordId(clustlet?.sprite);
+  const bitTrailId = numericRecordId(clustlet?.trail);
+  const homingId = numericRecordId(overrides[`${bodyPrefix}homing.sprite`]);
+  const homingTrailId = numericRecordId(overrides[`${bodyPrefix}homing.trail.sprite`]);
+  const bitHomingId = numericRecordId(clustlet?.homing_sprite);
   const planeId = numericRecordId(overrides['strike.plane']);
   let unresolvedOverride = false;
 
@@ -434,7 +450,7 @@ export function importPxlWeapon(
       const asset = makePackArt(payloadHit.art, payloadHit.lib.key);
       packArt.strike_sprite = asset;
       summary.push(`strike payload: ${payloadHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'})`);
-    } else if (weapon.missileSprite || (missileId && missileId > 690)) {
+    } else if (weapon.missileSprite || isPxOverrideSlotId(missileId)) {
       unresolvedOverride = true;
       summary.push(
         `strike payload: ${weapon.missileSprite ?? `sprite #${missileId}`} (not in open libraries)`,
@@ -449,7 +465,7 @@ export function importPxlWeapon(
       const asset = makePackArt(clusterHit.art, clusterHit.lib.key);
       packArt.cluster_sprite = asset;
       summary.push(`cluster art: ${clusterHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'})`);
-    } else if (weapon.clustletSprite || (bitSpriteId && bitSpriteId > 690)) {
+    } else if (weapon.clustletSprite || isPxOverrideSlotId(bitSpriteId)) {
       unresolvedOverride = true;
       summary.push(
         `cluster art: ${weapon.clustletSprite ?? `sprite #${bitSpriteId}`} (not in open libraries)`,
@@ -466,11 +482,55 @@ export function importPxlWeapon(
       summary.push(
         `strike plane: ${planeHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'} -> plane = ...)`,
       );
-    } else if (weapon.planeSprite || (planeId && planeId > 690)) {
+    } else if (weapon.planeSprite || isPxOverrideSlotId(planeId)) {
       unresolvedOverride = true;
       summary.push(
         `strike plane: ${weapon.planeSprite ?? `sprite #${planeId}`} (not in open libraries)`,
       );
+    }
+  } else if (isArmageddon) {
+    // Armageddon meteor body lives under `armageddon.meteor.*`, which WormBench
+    // currently takes as numeric sprite IDs only (not PACK_IMAGE_FIELDS).
+    if (missileId) {
+      const mHit = resolveSpriteOverride(missileId, allLibraries, library.key);
+      if (mHit && mHit.art.kind === 'image') {
+        summary.push(`meteor sprite: override #${missileId} (${mHit.art.name}, numeric IDs only)`);
+      } else if (isPxOverrideSlotId(missileId)) {
+        unresolvedOverride = true;
+        summary.push(`meteor sprite: override #${missileId} (not in open libraries)`);
+      }
+    }
+    if (homingId && parsed.projectState.action === 'homing') {
+      const hHit = resolveSpriteOverride(homingId, allLibraries, library.key);
+      if (hHit && hHit.art.kind === 'image') {
+        summary.push(`meteor homing sprite: override #${homingId} (${hHit.art.name}, numeric IDs only)`);
+      } else if (isPxOverrideSlotId(homingId)) {
+        unresolvedOverride = true;
+        summary.push(`meteor homing sprite: override #${homingId} (not in open libraries)`);
+      }
+    }
+    if (trailId) {
+      const tHit = resolveSpriteOverride(trailId, allLibraries, library.key);
+      if (tHit && tHit.art.kind === 'image') {
+        summary.push(`meteor trail: override #${trailId} (${tHit.art.name}, numeric IDs only)`);
+      } else if (isPxOverrideSlotId(trailId)) {
+        unresolvedOverride = true;
+        recordOverrides[`${bodyPrefix}trail.sprite`] = '131';
+        recordOverrides[`${bodyPrefix}trail.enabled`] = true;
+        project.recordOverrides = recordOverrides as WeaponProject['recordOverrides'];
+        summary.push(`meteor trail: override #${trailId} not in open libraries -> fallback #131 (hexhaust)`);
+      }
+    }
+    if (homingTrailId && parsed.projectState.action === 'homing') {
+      const htHit = resolveSpriteOverride(homingTrailId, allLibraries, library.key);
+      if (htHit && htHit.art.kind === 'image') {
+        summary.push(`meteor homing trail: override #${homingTrailId} (${htHit.art.name}, numeric IDs only)`);
+      } else if (isPxOverrideSlotId(homingTrailId)) {
+        unresolvedOverride = true;
+        recordOverrides[`${bodyPrefix}homing.trail.sprite`] = '131';
+        project.recordOverrides = recordOverrides as WeaponProject['recordOverrides'];
+        summary.push(`meteor homing trail: override #${homingTrailId} not in open libraries -> fallback #131 (hexhaust)`);
+      }
     }
   } else {
     const scriptFlight = pickScriptFlightParams(library, weapon);
@@ -523,7 +583,7 @@ export function importPxlWeapon(
           `weapon sprite: ${flightResolved.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'} -> sprite = ...)`,
         );
       }
-    } else if (scriptFlight?.sheetName || weapon.missileSprite || (missileId && missileId > 690)) {
+    } else if (scriptFlight?.sheetName || weapon.missileSprite || isPxOverrideSlotId(missileId)) {
       unresolvedOverride = true;
       summary.push(
         `flight art: ${scriptFlight?.sheetName ?? weapon.missileSprite ?? `sprite #${missileId}`} (not in open libraries)`,
@@ -543,7 +603,7 @@ export function importPxlWeapon(
           mode: 'builder',
           sheetFile: bitFile,
           sheetPreview: objectUrl(bitFile),
-          anim: nativeAnimToBuilder(parsed.projectState.body?.clustlet?.animation),
+          anim: nativeAnimToBuilder(clustlet?.animation),
           frames,
           fps: frames > 1 ? Math.max(1, Math.round(1.5 * frames)) : 15,
         };
@@ -553,23 +613,25 @@ export function importPxlWeapon(
         packArt.cluster_sprite = asset;
         summary.push(`cluster bit art: ${bitHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'})`);
       }
-    } else if (weapon.clustletSprite || (bitSpriteId && bitSpriteId > 690)) {
+    } else if (weapon.clustletSprite || isPxOverrideSlotId(bitSpriteId)) {
       unresolvedOverride = true;
       summary.push(
         `cluster bit art: ${weapon.clustletSprite ?? `sprite #${bitSpriteId}`} (not in open libraries)`,
       );
     }
 
-    const homingHit =
-      (weapon.homingSprite
-        ? resolvePxlArt(weapon.homingSprite, allLibraries, library.key)
-        : undefined) ?? resolveSpriteOverride(homingId, allLibraries, library.key);
-    if (homingHit && homingHit.art.kind === 'image') {
-      if (parsed.projectState.burst === 'clusters') {
-        const asset = makePackArt(homingHit.art, homingHit.lib.key);
-        packArt.cluster_homing_sprite = asset;
-        summary.push(`cluster homing art: ${homingHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'})`);
-      } else if (!scriptFlight && !project.missileSprite?.enabled && weapon.homingSprite) {
+    // Primary missile homing sprite -> behaviorArt.homing (never misrouted to cluster_homing_sprite).
+    if (parsed.projectState.action === 'homing' || weapon.homingSprite) {
+      const homingHit =
+        (weapon.homingSprite
+          ? resolvePxlArt(weapon.homingSprite, allLibraries, library.key)
+          : undefined) ?? resolveSpriteOverride(homingId, allLibraries, library.key);
+      if (homingHit && homingHit.art.kind === 'image') {
+        if (!project.missileSprite?.enabled) {
+          summary.push(
+            `homing art: ${homingHit.art.name} (override #${homingId ?? 'manifest'}, requires Sprite Builder for primary homing)`,
+          );
+        }
         const hFile = pxlArtToFile(homingHit.art);
         const frames = inferStripFrames(homingHit.art, allLibraries, homingHit.lib.key);
         project.behaviorArt = {
@@ -582,15 +644,51 @@ export function importPxlWeapon(
             frames,
           },
         };
-        summary.push(`homing art: ${homingHit.art.name} (${frames} frame${frames === 1 ? '' : 's'})`);
+        if (project.missileSprite?.enabled) {
+          summary.push(`homing art: ${homingHit.art.name} (${frames} frame${frames === 1 ? '' : 's'})`);
+        }
+      } else if (weapon.homingSprite || (parsed.projectState.action === 'homing' && isPxOverrideSlotId(homingId))) {
+        unresolvedOverride = true;
+        summary.push(
+          `homing art: ${weapon.homingSprite ?? `sprite #${homingId}`} (not in open libraries)`,
+        );
+      }
+    }
+
+    // Cluster bit homing sprite (`clusters.bit.homing.sprite`) -> cluster_homing_sprite / homing_bit.
+    if (parsed.projectState.burst === 'clusters' && bitAction === 'homing' && bitHomingId) {
+      const bitHomingHit = resolveSpriteOverride(bitHomingId, allLibraries, library.key);
+      if (bitHomingHit && bitHomingHit.art.kind === 'image') {
+        if (project.missileSprite?.enabled && project.bitFlight?.mode === 'builder') {
+          const hFile = pxlArtToFile(bitHomingHit.art);
+          const frames = inferStripFrames(bitHomingHit.art, allLibraries, bitHomingHit.lib.key);
+          project.behaviorArt = {
+            ...(project.behaviorArt ?? {}),
+            homing_bit: {
+              ...DEFAULT_ROLE_ART,
+              mode: 'builder',
+              sheetFile: hFile,
+              sheetPreview: objectUrl(hFile),
+              frames,
+            },
+          };
+          summary.push(`cluster homing art: ${bitHomingHit.art.name} (${frames} frame${frames === 1 ? '' : 's'}, builder)`);
+        } else {
+          const asset = makePackArt(bitHomingHit.art, bitHomingHit.lib.key);
+          packArt.cluster_homing_sprite = asset;
+          summary.push(`cluster homing art: ${bitHomingHit.art.name} (${asset.frames} frame${asset.frames === 1 ? '' : 's'})`);
+        }
+      } else if (isPxOverrideSlotId(bitHomingId)) {
+        unresolvedOverride = true;
+        summary.push(`cluster homing art: sprite #${bitHomingId} (not in open libraries)`);
       }
     }
   }
 
-  // Trails resolved via SetSpriteOverride (for both air strikes and projectiles).
+  // Trails resolved via SetSpriteOverride (for air strikes and projectiles; Armageddon handled above).
   // Unresolved PX override IDs (240..470 or >690) fall back to WA ID 131 (`hexhaust`)
   // instead of leaving dark/empty stock slots like `wsv*` in the `.wep`.
-  if (trailId) {
+  if (!isArmageddon && trailId) {
     const trailHit = resolveSpriteOverride(trailId, allLibraries, library.key);
     if (trailHit && trailHit.art.kind === 'image') {
       const asset = makePackArt(trailHit.art, trailHit.lib.key);
@@ -612,18 +710,14 @@ export function importPxlWeapon(
       const asset = makePackArt(bitTrailHit.art, bitTrailHit.lib.key);
       packArt.cluster_trail = asset;
       summary.push(`cluster trail: ${bitTrailHit.art.name} (override #${bitTrailId}, ${asset.frames}f)`);
-    } else if (isPxOverrideSlotId(bitTrailId) && body?.clustlet) {
+    } else if (isPxOverrideSlotId(bitTrailId) && clustlet) {
       unresolvedOverride = true;
-      body.clustlet.trail = '131';
+      clustlet.trail = '131';
       project.body = body as WeaponProject['body'];
       summary.push(
         `cluster trail: override #${bitTrailId} not in open libraries -> fallback #131 (hexhaust)`,
       );
     }
-  }
-
-  if (Object.keys(packArt).length > 0) {
-    project.packArt = packArt;
   }
 
   // PX's sprite builder applies to the main weapon only; homing, roaming, and
@@ -656,7 +750,7 @@ export function importPxlWeapon(
       if (!id) return {};
       const hit = resolveSpriteOverride(id, allLibraries, library.key);
       if (!hit || hit.art.kind !== 'image') {
-        if (id > 690 || (id >= 240 && id <= 470)) unresolvedOverride = true;
+        if (isPxOverrideSlotId(id)) unresolvedOverride = true;
         return {};
       }
       const file = pxlArtToFile(hit.art);
@@ -685,85 +779,165 @@ export function importPxlWeapon(
     }
   }
 
-  // Trail fields WormBench only takes as numeric IDs (homing trails): replace any PX
-  // SetSpriteOverride slot with ID 131 (`hexhaust`) so dark/unloaded `wsv*` or
-  // >690 slots are not drawn while homing.
-  const clustlet = body?.clustlet;
-  const bitAction =
-    clustlet?.bit_action ??
-    (clustlet?.homing && clustlet.homing !== 'off'
-      ? 'homing'
-      : clustlet?.contact === 'bounce'
-        ? 'bounce'
-        : 'none');
-
-  if (parsed.projectState.action === 'homing') {
-    const homingTrailId = numericRecordId(overrides['missile.homing.trail.sprite']);
-    if (isPxOverrideSlotId(homingTrailId)) {
-      const hit = resolveSpriteOverride(homingTrailId, allLibraries, library.key);
-      if (!hit || hit.art.kind !== 'image') unresolvedOverride = true;
+  // Homing trails (engine-supported PACK_IMAGE_FIELDS): resolve SetSpriteOverride
+  // into packArt; only fall back to WA ID 131 (`hexhaust`) when unresolved and
+  // the record holds a PX override slot (240..470 or >690).
+  if (!isArmageddon && parsed.projectState.action === 'homing' && homingTrailId) {
+    const hit = resolveSpriteOverride(homingTrailId, allLibraries, library.key);
+    if (hit && hit.art.kind === 'image') {
+      const asset = makePackArt(hit.art, hit.lib.key);
+      packArt.missile_homing_trail = asset;
+      summary.push(
+        `missile homing trail: ${hit.art.name} (override #${homingTrailId}, ${asset.frames}f)`,
+      );
+    } else if (isPxOverrideSlotId(homingTrailId)) {
+      unresolvedOverride = true;
       recordOverrides['missile.homing.trail.sprite'] = '131';
       project.recordOverrides = recordOverrides as WeaponProject['recordOverrides'];
       summary.push(
-        `missile.homing.trail.sprite: override #${homingTrailId}${hit ? ` (${hit.art.name})` : ''} uses numeric IDs only -> fallback #131 (hexhaust)`,
+        `missile.homing.trail.sprite: override #${homingTrailId} not in open libraries -> fallback #131 (hexhaust)`,
       );
     }
   }
 
   if (parsed.projectState.burst === 'clusters' && bitAction === 'homing' && clustlet) {
     const bitHomingTrailId = numericRecordId(clustlet.homing_trail_sprite);
-    if (isPxOverrideSlotId(bitHomingTrailId)) {
+    if (bitHomingTrailId) {
       const hit = resolveSpriteOverride(bitHomingTrailId, allLibraries, library.key);
-      if (!hit || hit.art.kind !== 'image') unresolvedOverride = true;
-      clustlet.homing_trail_sprite = 131;
-      project.body = body as WeaponProject['body'];
-      summary.push(
-        `clusters.bit.homing_trail_sprite: override #${bitHomingTrailId}${hit ? ` (${hit.art.name})` : ''} uses numeric IDs only -> fallback #131 (hexhaust)`,
-      );
+      if (hit && hit.art.kind === 'image') {
+        const asset = makePackArt(hit.art, hit.lib.key);
+        packArt.cluster_homing_trail = asset;
+        summary.push(
+          `cluster homing trail: ${hit.art.name} (override #${bitHomingTrailId}, ${asset.frames}f)`,
+        );
+      } else if (isPxOverrideSlotId(bitHomingTrailId)) {
+        unresolvedOverride = true;
+        clustlet.homing_trail_sprite = 131;
+        project.body = body as WeaponProject['body'];
+        summary.push(
+          `clusters.bit.homing.trail.sprite: override #${bitHomingTrailId} not in open libraries -> fallback #131 (hexhaust)`,
+        );
+      }
     }
   }
 
-  // Remaining numeric-only sprite fields (gas/farting, dig frames, and their clustlet twins)
-  const numericOnlyFields: [string, unknown][] = [
-    ...(parsed.projectState.action === 'roam'
-      ? ([['roam.gas.animal_sprite', parsed.projectState.roamConfig?.gas_animal_sprite]] as [
-          string,
-          unknown,
-        ][])
-      : []),
-    ...(parsed.projectState.action === 'dig'
-      ? ([
-          ['dig.dive_sprite', parsed.projectState.digConfig?.dive_sprite],
-          ['dig.sprite_1', parsed.projectState.digConfig?.sprite_1],
-          ['dig.sprite_2', parsed.projectState.digConfig?.sprite_2],
-          ['dig.sprite_3', parsed.projectState.digConfig?.sprite_3],
-        ] as [string, unknown][])
-      : []),
-    ...(parsed.projectState.burst === 'clusters' && bitAction === 'roam'
-      ? ([
-          ['clusters.bit.roam.gas_animal_sprite', clustlet?.roam?.gas_animal_sprite],
-        ] as [string, unknown][])
-      : []),
-    ...(parsed.projectState.burst === 'clusters' && bitAction === 'dig'
-      ? ([
-          ['clusters.bit.dig.dive_sprite', clustlet?.dig?.dive_sprite],
-          ['clusters.bit.dig.sprite_1', clustlet?.dig?.sprite_1],
-          ['clusters.bit.dig.sprite_2', clustlet?.dig?.sprite_2],
-          ['clusters.bit.dig.sprite_3', clustlet?.dig?.sprite_3],
-        ] as [string, unknown][])
-      : []),
-  ];
-  for (const [field, rawVal] of numericOnlyFields) {
-    const id = numericRecordId(rawVal);
-    if (!id) continue;
-    const hit = resolveSpriteOverride(id, allLibraries, library.key);
-    if (hit && hit.art.kind === 'image') {
-      summary.push(
-        `override #${id} (${field}): ${hit.art.name} (WormBench ${field} uses numeric IDs only)`,
-      );
-    } else if (isPxOverrideSlotId(id)) {
-      unresolvedOverride = true;
+  // Dig sprites (engine-supported PACK_IMAGE_FIELDS): resolve SetSpriteOverride
+  // into packArt; fall back unresolved PX override slots to stock Mole IDs
+  // (158 dive, 159 dig1, 160 dig2/dig3).
+  if (!isArmageddon && parsed.projectState.action === 'dig' && parsed.projectState.digConfig) {
+    const mainDig = { ...parsed.projectState.digConfig };
+    let digFallbackApplied = false;
+    const mainDigSpecs: [
+      'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3',
+      PackArtSlot,
+      number,
+    ][] = [
+      ['dive_sprite', 'dig_dive', 158],
+      ['sprite_1', 'dig_1', 159],
+      ['sprite_2', 'dig_2', 160],
+      ['sprite_3', 'dig_3', 160],
+    ];
+    for (const [key, slot, fallbackId] of mainDigSpecs) {
+      const id = numericRecordId(mainDig[key]);
+      if (!id) continue;
+      const hit = resolveSpriteOverride(id, allLibraries, library.key);
+      if (hit && hit.art.kind === 'image') {
+        const asset = makePackArt(hit.art, hit.lib.key);
+        packArt[slot] = asset;
+        summary.push(`missile.dig.${key}: ${hit.art.name} (override #${id}, ${asset.frames}f)`);
+      } else if (isPxOverrideSlotId(id)) {
+        unresolvedOverride = true;
+        mainDig[key] = fallbackId;
+        digFallbackApplied = true;
+        summary.push(
+          `missile.dig.${key}: override #${id} not in open libraries -> fallback #${fallbackId} (mole)`,
+        );
+      }
     }
+    if (digFallbackApplied) project.digConfig = mainDig;
+  }
+
+  if (parsed.projectState.burst === 'clusters' && bitAction === 'dig' && clustlet?.dig) {
+    const bitDig = { ...clustlet.dig };
+    let bitDigFallbackApplied = false;
+    const bitDigSpecs: [
+      'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3',
+      PackArtSlot,
+      number,
+    ][] = [
+      ['dive_sprite', 'cluster_dig_dive', 158],
+      ['sprite_1', 'cluster_dig_1', 159],
+      ['sprite_2', 'cluster_dig_2', 160],
+      ['sprite_3', 'cluster_dig_3', 160],
+    ];
+    for (const [key, slot, fallbackId] of bitDigSpecs) {
+      const id = numericRecordId(bitDig[key]);
+      if (!id) continue;
+      const hit = resolveSpriteOverride(id, allLibraries, library.key);
+      if (hit && hit.art.kind === 'image') {
+        const asset = makePackArt(hit.art, hit.lib.key);
+        packArt[slot] = asset;
+        summary.push(`clusters.bit.dig.${key}: ${hit.art.name} (override #${id}, ${asset.frames}f)`);
+      } else if (isPxOverrideSlotId(id)) {
+        unresolvedOverride = true;
+        bitDig[key] = fallbackId;
+        bitDigFallbackApplied = true;
+        summary.push(
+          `clusters.bit.dig.${key}: override #${id} not in open libraries -> fallback #${fallbackId} (mole)`,
+        );
+      }
+    }
+    if (bitDigFallbackApplied) {
+      clustlet.dig = bitDig;
+      project.body = body as WeaponProject['body'];
+    }
+  }
+
+  // Roam gas pose sprites are numeric-only in WormBench; fall back unresolved
+  // PX override slots to stock Skunk gas sprite #174.
+  if (parsed.projectState.action === 'roam' && parsed.projectState.roamConfig) {
+    const gasId = numericRecordId(parsed.projectState.roamConfig.gas_animal_sprite);
+    if (gasId) {
+      const hit = resolveSpriteOverride(gasId, allLibraries, library.key);
+      if (hit && hit.art.kind === 'image') {
+        summary.push(
+          `override #${gasId} (roam.gas.animal_sprite): ${hit.art.name} (WormBench uses numeric IDs only)`,
+        );
+      } else if (isPxOverrideSlotId(gasId)) {
+        unresolvedOverride = true;
+        project.roamConfig = { ...parsed.projectState.roamConfig, gas_animal_sprite: 174 };
+        summary.push(
+          `roam.gas.animal_sprite: override #${gasId} not in open libraries -> fallback #174 (skunk)`,
+        );
+      }
+    }
+  }
+
+  if (
+    parsed.projectState.burst === 'clusters' &&
+    bitAction === 'roam' &&
+    clustlet?.roam
+  ) {
+    const bitGasId = numericRecordId(clustlet.roam.gas_animal_sprite);
+    if (bitGasId) {
+      const hit = resolveSpriteOverride(bitGasId, allLibraries, library.key);
+      if (hit && hit.art.kind === 'image') {
+        summary.push(
+          `override #${bitGasId} (clusters.bit.roam.gas.animal_sprite): ${hit.art.name} (WormBench uses numeric IDs only)`,
+        );
+      } else if (isPxOverrideSlotId(bitGasId)) {
+        unresolvedOverride = true;
+        clustlet.roam = { ...clustlet.roam, gas_animal_sprite: 174 };
+        project.body = body as WeaponProject['body'];
+        summary.push(
+          `clusters.bit.roam.gas.animal_sprite: override #${bitGasId} not in open libraries -> fallback #174 (skunk)`,
+        );
+      }
+    }
+  }
+
+  if (Object.keys(packArt).length > 0) {
+    project.packArt = packArt;
   }
 
   const missingReqs = missingLibraryRequires(library, allLibraries);

@@ -948,18 +948,38 @@ export const PACK_ART_SLOTS: PackArtSlot[] = [
   'strike_sprite',
   'strike_plane',
   'missile_trail',
+  'missile_homing_trail',
+  'dig_dive',
+  'dig_1',
+  'dig_2',
+  'dig_3',
   'cluster_sprite',
   'cluster_homing_sprite',
   'cluster_trail',
+  'cluster_homing_trail',
+  'cluster_dig_dive',
+  'cluster_dig_1',
+  'cluster_dig_2',
+  'cluster_dig_3',
 ];
 
 /** Bundle filenames for the pack art. They are fixed per slot so the file name
  *  cannot collide with hold.png / missile.png / icon.png in the same folder. */
 const PACK_ART_STEM: Record<PackArtSlot, string> = {
   missile_trail: 'trail',
+  missile_homing_trail: 'homing_trail',
+  dig_dive: 'dig_dive',
+  dig_1: 'dig_1',
+  dig_2: 'dig_2',
+  dig_3: 'dig_3',
   cluster_sprite: 'bit',
   cluster_homing_sprite: 'bit_homing',
   cluster_trail: 'bit_trail',
+  cluster_homing_trail: 'bit_homing_trail',
+  cluster_dig_dive: 'bit_dig_dive',
+  cluster_dig_1: 'bit_dig_1',
+  cluster_dig_2: 'bit_dig_2',
+  cluster_dig_3: 'bit_dig_3',
   strike_sprite: 'body',
   strike_plane: 'plane',
 };
@@ -975,6 +995,27 @@ export function packArtSlotApplies(project: WeaponProject, slot: PackArtSlot): b
   }
   if (slot === 'strike_plane') {
     return project.fireType === 'cursor' && !project.teleport && !airstrikeActive(project);
+  }
+  if (slot === 'missile_homing_trail') {
+    return project.action === 'homing';
+  }
+  if (slot === 'cluster_homing_trail') {
+    return project.burst === 'clusters' && bitActionOf(project) === 'homing';
+  }
+  if (slot === 'dig_dive' || slot === 'dig_1' || slot === 'dig_2' || slot === 'dig_3') {
+    return project.action === 'dig' && !wfwsRoleFlags(project).zeroMainDig;
+  }
+  if (
+    slot === 'cluster_dig_dive' ||
+    slot === 'cluster_dig_1' ||
+    slot === 'cluster_dig_2' ||
+    slot === 'cluster_dig_3'
+  ) {
+    return (
+      project.burst === 'clusters' &&
+      bitActionOf(project) === 'dig' &&
+      !wfwsRoleFlags(project).zeroBitDig
+    );
   }
   return true;
 }
@@ -1279,6 +1320,7 @@ function buildImpactClustersLines(opts: {
   builderOn: boolean;
   bitRoleActive: boolean;
   clusterBitTrailArt: string | null;
+  clusterBitHomingTrailArt: string | null;
   roamWalkPose: number;
   indent: string;
 }): string[] {
@@ -1291,6 +1333,7 @@ function buildImpactClustersLines(opts: {
     builderOn,
     bitRoleActive,
     clusterBitTrailArt,
+    clusterBitHomingTrailArt,
     roamWalkPose,
     indent,
   } = opts;
@@ -1400,12 +1443,22 @@ function buildImpactClustersLines(opts: {
     out.push(`${i2}},`);
   } else if (effectiveBitAction === 'homing') {
     const hKind = c.homing !== 'off' ? c.homing : 'lock';
+    const hideBitHomingNativeTrail =
+      builderOn &&
+      bitRoleActive &&
+      !!project.behaviorArt?.homing_bit?.trail?.enabled &&
+      (project.behaviorArt.homing_bit.trail.hideNativeTrail ?? true);
     out.push(`${i2}homing = {`);
     out.push(`${i3}kind = ${luaQuote(hKind)},`);
     out.push(`${i3}arm = ${c.homing_arm_ms ?? 1000},`);
     out.push(`${i3}time = ${c.homing_time_ms ?? 8000},`);
     out.push(`${i3}sprite = ${c.homing_sprite ?? 0},`);
     out.push(`${i3}animation = ${c.homing_animation ?? 0},`);
+    if (clusterBitHomingTrailArt && !hideBitHomingNativeTrail) {
+      out.push(
+        `${i3}trail = { sprite = ${luaQuote(clusterBitHomingTrailArt)}, power = ${c.homing_trail_power ?? 0}, speed = ${c.homing_trail_speed ?? 0}, bubbles_per_second = ${c.homing_trail_bubbles ?? 0} },`,
+      );
+    }
     out.push(`${i2}},`);
   }
   out.push(`${i1}},`);
@@ -3976,9 +4029,25 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
   const strikeBodyArt = packArtPath(project, 'strike_sprite');
   const strikePlaneArt = packArtPath(project, 'strike_plane');
   const missileTrailArt = packArtPath(project, 'missile_trail');
+  const missileHomingTrailArt = packArtPath(project, 'missile_homing_trail');
   const clusterBitArt = packArtPath(project, 'cluster_sprite');
   const clusterBitHomingArt = packArtPath(project, 'cluster_homing_sprite');
   const clusterBitTrailArt = packArtPath(project, 'cluster_trail');
+  const clusterBitHomingTrailArt = packArtPath(project, 'cluster_homing_trail');
+  const mainDigArt: Record<'dig_dive' | 'dig_1' | 'dig_2' | 'dig_3', string | null> = {
+    dig_dive: packArtPath(project, 'dig_dive'),
+    dig_1: packArtPath(project, 'dig_1'),
+    dig_2: packArtPath(project, 'dig_2'),
+    dig_3: packArtPath(project, 'dig_3'),
+  };
+  const bitDigArt: Record<'dig_dive' | 'dig_1' | 'dig_2' | 'dig_3', string | null> = {
+    dig_dive: packArtPath(project, 'cluster_dig_dive'),
+    dig_1: packArtPath(project, 'cluster_dig_1'),
+    dig_2: packArtPath(project, 'cluster_dig_2'),
+    dig_3: packArtPath(project, 'cluster_dig_3'),
+  };
+  const hasMainDigPackArt = Object.values(mainDigArt).some(Boolean);
+  const hasBitDigPackArt = Object.values(bitDigArt).some(Boolean);
 
   const usesHold = project.hold && project.hold.enabled;
   const wormPoseEntries = wormSpriteEntries(project);
@@ -7354,6 +7423,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       (!!homingState ||
         homingBuilder ||
         zeroMainHoming ||
+        !!missileHomingTrailArt ||
         actionChanged ||
         bodyChanged('homing') ||
         bodyChanged('homing_arm_ms') ||
@@ -7431,6 +7501,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       // trail's sprite -- `oildrum4` with its own odd particle gravity.
       if (
         hideHomingNativeTrail ||
+        !!missileHomingTrailArt ||
         fullGroup ||
         homingTrailSprite !== undefined ||
         homingTrailPower !== undefined ||
@@ -7443,14 +7514,18 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
           // its puffs never draw under the particles.
           lines.push('            sprite = 0, power = 0, speed = 0,');
         } else {
-          const hts = fullGroup ? (homingTrailSprite ?? 0) : homingTrailSprite;
-          if (hts !== undefined) {
-            if (hts === 0 || hts === '0' || hts === '') {
-              lines.push('            sprite = 0,');
-            } else if (!isNaN(Number(hts))) {
-              lines.push(`            sprite = ${Number(hts)},`);
-            } else {
-              lines.push(`            sprite = ${luaQuote(String(hts))},`);
+          if (missileHomingTrailArt) {
+            lines.push(`            sprite = ${luaQuote(missileHomingTrailArt)},`);
+          } else {
+            const hts = fullGroup ? (homingTrailSprite ?? 0) : homingTrailSprite;
+            if (hts !== undefined) {
+              if (hts === 0 || hts === '0' || hts === '') {
+                lines.push('            sprite = 0,');
+              } else if (!isNaN(Number(hts))) {
+                lines.push(`            sprite = ${Number(hts)},`);
+              } else {
+                lines.push(`            sprite = ${luaQuote(String(hts))},`);
+              }
             }
           }
           if (fullGroup || homingTrailPower !== undefined) {
@@ -7562,7 +7637,11 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
       // values, so the group has to be written even where our own value is the
       // default -- otherwise `action = "dig"` reaches the engine with no `dig`
       // table at all.
-      (zeroMainDig || fullGroup || digTouched || (digState?.scope === 'main' && !!digState))
+      (zeroMainDig ||
+        hasMainDigPackArt ||
+        fullGroup ||
+        digTouched ||
+        (digState?.scope === 'main' && !!digState))
     ) {
       const d = project.digConfig;
       const digMainState = digState?.scope === 'main' ? digState : undefined;
@@ -7573,6 +7652,15 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         key: 'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3',
         name: string
       ) => {
+        if (zeroMainDig) {
+          digRows.push(`          ${name} = 0,`);
+          return;
+        }
+        const packPath = mainDigArt[field];
+        if (packPath) {
+          digRows.push(`          ${name} = ${luaQuote(packPath)},`);
+          return;
+        }
         const assigned = digMainState?.assigned[field];
         const value =
           assigned !== undefined
@@ -7697,6 +7785,8 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         clustletTouched ||
         collisionOverridesBits ||
         clusterBitTrailArt ||
+        clusterBitHomingTrailArt ||
+        hasBitDigPackArt ||
         bitRoleActive ||
         silencesBitBlast ||
         !!homingBitState ||
@@ -7778,6 +7868,8 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         bitActionChangedEarly ||
         collisionOverridesBits ||
         clusterBitTrailArt ||
+        clusterBitHomingTrailArt ||
+        hasBitDigPackArt ||
         bitRoleActive ||
         silencesBitBlast ||
         !!homingBitState ||
@@ -8066,6 +8158,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
             clustletChanged('homing_time_ms') ||
             clustletChanged('homing_sprite') ||
             clustletChanged('homing_animation') ||
+            !!clusterBitHomingTrailArt ||
             clustletChanged('homing_trail_sprite') ||
             clustletChanged('homing_trail_power') ||
             clustletChanged('homing_trail_speed') ||
@@ -8101,6 +8194,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
           }
           if (
             hideBitHomingNativeTrail ||
+            !!clusterBitHomingTrailArt ||
             clustletChanged('homing_trail_sprite') ||
             clustletChanged('homing_trail_power') ||
             clustletChanged('homing_trail_speed') ||
@@ -8110,7 +8204,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
             if (hideBitHomingNativeTrail) {
               lines.push('              sprite = 0, power = 0, speed = 0,');
             } else {
-              if (clustletChanged('homing_trail_sprite')) {
+              if (clusterBitHomingTrailArt) {
+                lines.push(`              sprite = ${luaQuote(clusterBitHomingTrailArt)},`);
+              } else if (clustletChanged('homing_trail_sprite')) {
                 lines.push(`              sprite = ${c.homing_trail_sprite ?? 0},`);
               }
               if (clustletChanged('homing_trail_power')) {
@@ -8212,8 +8308,9 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
 
         if (
           bitAction === 'dig' &&
-          (zeroBitDig || c.dig || digState?.scope === 'bit') &&
+          (zeroBitDig || hasBitDigPackArt || c.dig || digState?.scope === 'bit') &&
           (zeroBitDig ||
+            hasBitDigPackArt ||
             clustletChanged('bit_action') ||
             clustletChanged('dig') ||
             digState?.scope === 'bit')
@@ -8233,6 +8330,15 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
             key: 'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3',
             name: string
           ) => {
+            if (zeroBitDig) {
+              bitRows.push(`            ${name} = 0,`);
+              return;
+            }
+            const packPath = bitDigArt[field];
+            if (packPath) {
+              bitRows.push(`            ${name} = ${luaQuote(packPath)},`);
+              return;
+            }
             const assigned = digBitState?.assigned[field];
             const value =
               assigned !== undefined
@@ -9696,6 +9802,7 @@ export function generateLuaCode(project: WeaponProject, opts?: GenerateLuaOption
         builderOn,
         bitRoleActive: bitMode === 'builder' || bitMode === 'inherit',
         clusterBitTrailArt,
+        clusterBitHomingTrailArt,
         roamWalkPose,
         indent: '        ',
       })) {

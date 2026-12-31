@@ -261,6 +261,19 @@ export function readSpriteScripts(scripts: readonly string[]): PxlParsedScripts 
         if (target) spriteVars.set(indexAlias[1], target);
       }
 
+      // Simple sprite / file variable alias: `alias_spr = base_spr`
+      const varAlias = stmt.match(/^\s*(?:(?:local|CSprite\s*\*?|CFile\s*\*?)\s+)?(\w+)\s*=\s*(\w+)\s*$/);
+      if (varAlias) {
+        const [, lhs, rhs] = varAlias;
+        const sprTarget = spriteVars.get(rhs);
+        if (sprTarget) {
+          spriteVars.set(lhs, sprTarget);
+        } else {
+          const fileTarget = fileVars.get(rhs);
+          if (fileTarget) fileVars.set(lhs, fileTarget);
+        }
+      }
+
       // Sound attachment: `sndVar = new CSoundFile(fileVar)` or `new CSoundFile(GetAttachment("..."))`
       const directSound = stmt.match(
         /(?:(?:local|CSoundFile\s*\*?)\s+)?(\w+)\s*=\s*(?:new\s+)?CSoundFile\s*\(\s*GetAttachment\s*\(\s*"((?:[^"\\]|\\.)+)"\s*\)\s*\)/,
@@ -426,14 +439,43 @@ export function readSpriteScripts(scripts: readonly string[]): PxlParsedScripts 
         });
       }
 
-      // `SetSpriteOverride(259, explosivea_tr)`
-      const overrideCall = stmt.match(/SetSpriteOverride\s*\(\s*(\d+)\s*,\s*([^)]+?)\s*\)/);
-      if (overrideCall) {
-        const spriteId = Number(overrideCall[1]);
-        const varKey = overrideCall[2].replace(/->Index$/i, '').trim();
-        const fileName = spriteVars.get(varKey);
-        if (Number.isFinite(spriteId) && fileName && !spriteOverrides.has(spriteId)) {
+      // `SetSpriteOverride(id, sprVar)` or inline `SetSpriteOverride(id, LoadSprite(...))`
+      const overrideInlineAttach = stmt.match(
+        /SetSpriteOverride\s*\(\s*(\d+)\s*,\s*LoadSprite\s*\(\s*GetAttachment\s*\(\s*"((?:[^"\\]|\\.)+)"\s*\)\s*,\s*(\d+)/,
+      );
+      if (overrideInlineAttach) {
+        const spriteId = Number(overrideInlineAttach[1]);
+        const fileName = unescapeStringLiteral(overrideInlineAttach[2]);
+        const frames = Number(overrideInlineAttach[3]);
+        recordFrames(fileName, frames);
+        if (Number.isFinite(spriteId) && !spriteOverrides.has(spriteId)) {
           spriteOverrides.set(spriteId, fileName);
+        }
+      } else {
+        const overrideInlineVar = stmt.match(
+          /SetSpriteOverride\s*\(\s*(\d+)\s*,\s*LoadSprite\s*\(\s*(\w+)\s*,\s*(\d+)/,
+        );
+        if (overrideInlineVar) {
+          const spriteId = Number(overrideInlineVar[1]);
+          const fVar = overrideInlineVar[2];
+          const frames = Number(overrideInlineVar[3]);
+          const attached = fileVars.get(fVar);
+          if (attached) {
+            recordFrames(attached, frames);
+            if (Number.isFinite(spriteId) && !spriteOverrides.has(spriteId)) {
+              spriteOverrides.set(spriteId, attached);
+            }
+          }
+        } else {
+          const overrideCall = stmt.match(/SetSpriteOverride\s*\(\s*(\d+)\s*,\s*([^)]+?)\s*\)/);
+          if (overrideCall) {
+            const spriteId = Number(overrideCall[1]);
+            const varKey = overrideCall[2].replace(/->Index$/i, '').trim();
+            const fileName = spriteVars.get(varKey);
+            if (Number.isFinite(spriteId) && fileName && !spriteOverrides.has(spriteId)) {
+              spriteOverrides.set(spriteId, fileName);
+            }
+          }
         }
       }
     }

@@ -20,6 +20,7 @@ import type {
   HomingKind,
   MissileAction,
   BurstPayload,
+  PackArtSlot,
   RoamActionConfig,
   WeaponProject,
 } from '../../types/weapon';
@@ -168,16 +169,29 @@ function readRoam(table: LuaTable | undefined, base: RoamActionConfig): RoamActi
 }
 
 /** `dig` / `clusters.bit.dig` -> `DigActionConfig`. */
-function readDig(table: LuaTable | undefined, base: DigActionConfig): DigActionConfig {
+function readDig(
+  table: LuaTable | undefined,
+  base: DigActionConfig,
+  onPackPath?: (key: 'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3', path: string) => void,
+): DigActionConfig {
   if (!table) return base;
   const tape = new Tape(table);
+  const readField = (key: 'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3'): number => {
+    const raw = tape.take(key);
+    const strVal = text(raw);
+    if (strVal && strVal.includes('/')) {
+      onPackPath?.(key, strVal);
+      return base[key];
+    }
+    return int(raw) ?? base[key];
+  };
   return {
     ...base,
     sound: int(tape.take('sound')) ?? base.sound,
-    dive_sprite: int(tape.take('dive_sprite')) ?? base.dive_sprite,
-    sprite_1: int(tape.take('sprite_1')) ?? base.sprite_1,
-    sprite_2: int(tape.take('sprite_2')) ?? base.sprite_2,
-    sprite_3: int(tape.take('sprite_3')) ?? base.sprite_3,
+    dive_sprite: readField('dive_sprite'),
+    sprite_1: readField('sprite_1'),
+    sprite_2: readField('sprite_2'),
+    sprite_3: readField('sprite_3'),
   };
 }
 
@@ -211,8 +225,8 @@ export interface MappedRecord {
   recordOverrides: Record<string, unknown>;
   /** Keys the mapper does not model, still emitted verbatim. */
   recordExtra?: LuaTable;
-  /** Trail sheets the record points at inside its own bundle. */
-  packArt: Partial<Record<'missile_trail' | 'cluster_trail', string>>;
+  /** Scoped sprite sheets the record points at inside its own bundle. */
+  packArt: Partial<Record<PackArtSlot, string>>;
   /** `on_select = { cursor = true }` on a cursor record. */
   teleport?: boolean;
   /** `fires.subtype` selector when declared by the module. */
@@ -280,8 +294,8 @@ export function mapRecord(
     node[last] = isTable(existing) ? { ...existing, ...remaining } : remaining;
   };
 
-  /** A pack path in a trail field is claim art, not a stock sprite id. */
-  const packArt: Partial<Record<'missile_trail' | 'cluster_trail', string>> = {};
+  /** A pack path in a scoped sprite/trail field is claim art, not a stock sprite id. */
+  const packArt: Partial<Record<PackArtSlot, string>> = {};
   const trailValue = (value: LuaValue | undefined): string | undefined => {
     const raw = text(value);
     if (raw === undefined) return undefined;
@@ -502,7 +516,12 @@ export function mapRecord(
       const trail = h.take('trail');
       if (isTable(trail)) {
         const t = new Tape(trail);
-        set('missile.homing.trail.sprite', text(t.take('sprite')));
+        const hTrail = trailValue(t.take('sprite'));
+        if (hTrail && hTrail.includes('/')) {
+          packArt.missile_homing_trail = hTrail;
+        } else {
+          set('missile.homing.trail.sprite', hTrail);
+        }
         set('missile.homing.trail.power', int(t.take('power')));
         set('missile.homing.trail.speed', int(t.take('speed')));
         set('missile.homing.trail.bubbles_per_second', int(t.take('bubbles_per_second')));
@@ -513,7 +532,17 @@ export function mapRecord(
     if (isTable(roam)) roamConfig = readRoam(roam, roamConfig);
 
     const dig = m.take('dig');
-    if (isTable(dig)) digConfig = readDig(dig, digConfig);
+    if (isTable(dig)) {
+      const mainDigSlots: Record<'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3', PackArtSlot> = {
+        dive_sprite: 'dig_dive',
+        sprite_1: 'dig_1',
+        sprite_2: 'dig_2',
+        sprite_3: 'dig_3',
+      };
+      digConfig = readDig(dig, digConfig, (key, path) => {
+        packArt[mainDigSlots[key]] = path;
+      });
+    }
 
     const burstValue = m.take('burst');
     if (burstValue === 'nothing' || burstValue === 'clusters' || burstValue === 'fire') {
@@ -751,8 +780,14 @@ export function mapRecord(
         const trail = h.take('trail');
         if (isTable(trail)) {
           const t = new Tape(trail);
-          const trailSprite = toSpriteId(t.take('sprite'));
-          if (trailSprite !== undefined) clustlet.homing_trail_sprite = trailSprite;
+          const rawTrail = t.take('sprite');
+          const trailPath = text(rawTrail);
+          if (trailPath && trailPath.includes('/')) {
+            packArt.cluster_homing_trail = trailPath;
+          } else {
+            const trailSprite = toSpriteId(rawTrail);
+            if (trailSprite !== undefined) clustlet.homing_trail_sprite = trailSprite;
+          }
           const power = int(t.take('power'));
           if (power !== undefined) clustlet.homing_trail_power = power;
           const speed = int(t.take('speed'));
@@ -768,7 +803,15 @@ export function mapRecord(
       }
       const dig = b.take('dig');
       if (isTable(dig)) {
-        clustlet.dig = readDig(dig, clustlet.dig ?? digConfig);
+        const bitDigSlots: Record<'dive_sprite' | 'sprite_1' | 'sprite_2' | 'sprite_3', PackArtSlot> = {
+          dive_sprite: 'cluster_dig_dive',
+          sprite_1: 'cluster_dig_1',
+          sprite_2: 'cluster_dig_2',
+          sprite_3: 'cluster_dig_3',
+        };
+        clustlet.dig = readDig(dig, clustlet.dig ?? digConfig, (key, path) => {
+          packArt[bitDigSlots[key]] = path;
+        });
       }
       const contact = b.take('contact');
       if (contact === 'impact' || contact === 'bounce') clustlet.contact = contact;

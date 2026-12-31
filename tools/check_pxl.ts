@@ -632,13 +632,15 @@ if (!existsSync(LIBS_DIR)) {
   const homingArrow = bowsLib.weapons.find((w) => w.name.includes('Homing Arrow'));
   const homingImport = homingArrow ? importPxlWeapon(homingArrow, bowsLib, bowsGroup) : undefined;
   check(
-    'Homing Arrow SPB sets behaviorArt.homing.mode === inherit',
+    'Homing Arrow SPB resolves homing sprite override onto behaviorArt.homing (builder) instead of dropping it',
     homingImport?.project?.missileSprite?.enabled === true &&
-      homingImport?.project?.behaviorArt?.homing?.mode === 'inherit',
+      homingImport?.project?.behaviorArt?.homing?.mode === 'builder' &&
+      homingImport?.project?.behaviorArt?.homing?.sheetFile?.name === 'multibt.png',
   );
   check(
-    'Homing Arrow falls back numeric-only homing trail #259 to ID 131',
-    homingImport?.project?.recordOverrides?.['missile.homing.trail.sprite'] === '131',
+    'Homing Arrow resolves homing trail #259 onto packArt.missile_homing_trail',
+    homingImport?.project?.packArt?.missile_homing_trail?.fileName === 'explosiveat.png' &&
+      homingImport?.project?.packArt?.missile_homing_trail?.frames === 8,
   );
   if (homingImport?.project) {
     const homingLua = generateLuaCode({
@@ -654,15 +656,20 @@ if (!existsSync(LIBS_DIR)) {
       },
     } as WeaponProject);
     check(
-      'Homing Arrow Lua diffs against stock.homing_missile, zeroes homing.sprite (inherit uses sb.flight), and never leaks #259',
+      'Homing Arrow Lua diffs against stock.homing_missile, zeroes homing.sprite (builder owns homing), and never leaks #259',
       homingImport.project.useWepFile === false &&
         !homingImport.project.wepFile &&
         homingLua.includes('copy_from = "stock.homing_missile",') &&
         homingLua.includes('          sprite = 0,') &&
-        homingLua.includes('          sprite = 131,') &&
         !homingLua.includes('259'),
     );
   }
+  const homingBlind = homingArrow ? importPxlWeapon(homingArrow, bowsLib, [bowsLib]) : undefined;
+  check(
+    'Blind Homing Arrow (no sprite_curtis_259) falls back missile.homing.trail.sprite -> 131',
+    homingBlind?.project?.recordOverrides?.['missile.homing.trail.sprite'] === '131' &&
+      !homingBlind?.project?.packArt?.missile_homing_trail,
+  );
   const explosiveArrow = bowsLib.weapons.find((w) => w.name.includes('Explosive Arrow'));
   const explosiveBlind = explosiveArrow ? importPxlWeapon(explosiveArrow, bowsLib, [bowsLib]) : undefined;
   check(
@@ -679,8 +686,15 @@ if (!existsSync(LIBS_DIR)) {
   const smartBomb = cwepsLib.weapons.find((w) => w.name.trim() === 'S.M.A.R.T Bomb');
   const smartImport = smartBomb ? importPxlWeapon(smartBomb, cwepsLib, [cwepsLib, cwepsGfxLib]) : undefined;
   check(
-    'S.M.A.R.T Bomb falls back clustlet homing_trail_sprite #246 -> 131',
-    smartImport?.project?.body?.clustlet?.homing_trail_sprite === 131,
+    'S.M.A.R.T Bomb resolves clustlet homing_trail_sprite #246 onto packArt.cluster_homing_trail',
+    smartImport?.project?.packArt?.cluster_homing_trail?.fileName === 'smrtbt.png' &&
+      smartImport?.project?.packArt?.cluster_homing_trail?.frames === 8,
+  );
+  const smartBlind = smartBomb ? importPxlWeapon(smartBomb, cwepsLib, [cwepsLib]) : undefined;
+  check(
+    'Blind S.M.A.R.T Bomb falls back clustlet homing_trail_sprite #246 -> 131',
+    smartBlind?.project?.body?.clustlet?.homing_trail_sprite === 131 &&
+      !smartBlind?.project?.packArt?.cluster_homing_trail,
   );
   const beesPath = resolve(LIBS_DIR, 'weapon_bees_sb.pxl');
   if (existsSync(beesPath)) {
@@ -688,8 +702,9 @@ if (!existsSync(LIBS_DIR)) {
     const queenBee = beesLib.weapons.find((w) => w.name === 'Queen Bee');
     const queenImport = queenBee ? importPxlWeapon(queenBee, beesLib, [beesLib]) : undefined;
     check(
-      'Queen Bee falls back clustlet homing_trail_sprite #712 -> 131',
-      queenImport?.project?.body?.clustlet?.homing_trail_sprite === 131,
+      'Queen Bee resolves clustlet homing_trail_sprite #712 onto packArt.cluster_homing_trail',
+      queenImport?.project?.packArt?.cluster_homing_trail?.fileName === 'beect.png' &&
+        queenImport?.project?.packArt?.cluster_homing_trail?.frames === 9,
     );
   }
   const expArrowImport = explosiveArrow
@@ -825,6 +840,358 @@ if (!existsSync(LIBS_DIR)) {
       wepWeaponSpriteToStockDonor(4) === 'cluster_bomb' &&
       wepWeaponSpriteToStockDonor(3) === 'banana_bomb' &&
       wepWeaponSpriteToStockDonor(0) === undefined,
+  );
+}
+
+// 5. Synthetic self-contained SetSpriteOverride & scoped pack-art round-trip tests
+{
+  // 5a. Script scanner: inline LoadSprite + simple variable alias
+  const scanned = readSpriteScripts([
+    `
+    SetSpriteOverride(260, LoadSprite(GetAttachment("inline_ov.png"), 6, 0));
+    base_file = GetAttachment("alias_ov.png");
+    base_spr = LoadSprite(base_file, 4, 0);
+    alias_spr = base_spr;
+    SetSpriteOverride(261, alias_spr);
+    var_file = GetAttachment("inline_var.png");
+    SetSpriteOverride(262, LoadSprite(var_file, 5, 0));
+    `,
+  ]);
+  check(
+    'readSpriteScripts parses inline SetSpriteOverride(id, LoadSprite(GetAttachment(...)))',
+    scanned.spriteOverrides.get(260) === 'inline_ov.png' &&
+      scanned.frameCounts.get('inline_ov.png') === 6,
+    JSON.stringify([...scanned.spriteOverrides.entries()]),
+  );
+  check(
+    'readSpriteScripts parses simple sprite variable alias (alias_spr = base_spr)',
+    scanned.spriteOverrides.get(261) === 'alias_ov.png' &&
+      scanned.frameCounts.get('alias_ov.png') === 4,
+  );
+  check(
+    'readSpriteScripts parses inline SetSpriteOverride(id, LoadSprite(fileVar, frames))',
+    scanned.spriteOverrides.get(262) === 'inline_var.png' &&
+      scanned.frameCounts.get('inline_var.png') === 5,
+  );
+
+  // 5b. Full PXL -> Lua -> pack export -> modLib round-trip for homing trails,
+  //     bit homing sprite, main dig sprites, and cluster bit dig sprites.
+  const tinyPng = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54,
+    0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01,
+    0x0d, 0x0a, 0x2d, 0xb4,
+    0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  ]);
+  const makeWepBytes = (opts: {
+    name: string;
+    action: number;
+    burst: number;
+    homingSprite?: number;
+    homingTrail?: number;
+    digDive?: number;
+    dig1?: number;
+    dig2?: number;
+    dig3?: number;
+    bitAction?: number;
+    bitHomingSprite?: number;
+    bitHomingTrail?: number;
+    bitDigDive?: number;
+    bitDig1?: number;
+    bitDig2?: number;
+    bitDig3?: number;
+  }): Uint8Array => {
+    const out = new Uint8Array(0x1e4 + 64);
+    const dv = new DataView(out.buffer);
+    out.set([0x06, 0xdd, 0xbb, 0x5a], 0);
+    // Missile fire type 1, method 3 (offsets relative to slab start 0x04)
+    dv.setInt32(0x04 + 0x30, 1, true);
+    dv.setInt32(0x04 + 0x38, 3, true);
+    dv.setInt32(0x04 + 0x60, 50, true); // missile.sprite = grenade
+    dv.setInt32(0x04 + 0xa4, opts.action, true);
+    dv.setInt32(0x04 + 0xf0, opts.burst, true);
+    if (opts.action === 1) {
+      dv.setInt32(0x04 + 0xc4, 1, true); // homing kind lock
+      dv.setInt32(0x04 + 0xac, opts.homingSprite ?? 0, true);
+      dv.setInt32(0x04 + 0xb4, opts.homingTrail ?? 0, true);
+      dv.setInt32(0x04 + 0xb8, 25, true); // trail power
+      dv.setInt32(0x04 + 0xbc, 100, true); // trail speed
+    } else if (opts.action === 4) {
+      dv.setInt32(0x04 + 0xb0, 90, true); // dig sound
+      dv.setInt32(0x04 + 0xb4, opts.digDive ?? 0, true);
+      dv.setInt32(0x04 + 0xb8, opts.dig1 ?? 0, true);
+      dv.setInt32(0x04 + 0xbc, opts.dig2 ?? 0, true);
+      dv.setInt32(0x04 + 0xc0, opts.dig3 ?? 0, true);
+    }
+    if (opts.burst === 1) {
+      dv.setInt32(0x04 + 0x104, 3, true); // cluster count
+      dv.setInt32(0x04 + 0x168, opts.bitAction ?? 0, true);
+      if (opts.bitAction === 1) {
+        dv.setInt32(0x04 + 0x188, 1, true); // bit homing kind lock
+        dv.setInt32(0x04 + 0x170, opts.bitHomingSprite ?? 0, true);
+        dv.setInt32(0x04 + 0x178, opts.bitHomingTrail ?? 0, true);
+        dv.setInt32(0x04 + 0x17c, 20, true);
+        dv.setInt32(0x04 + 0x180, 90, true);
+      } else if (opts.bitAction === 4) {
+        dv.setInt32(0x04 + 0x174, 90, true); // bit dig sound
+        dv.setInt32(0x04 + 0x178, opts.bitDigDive ?? 0, true);
+        dv.setInt32(0x04 + 0x17c, opts.bitDig1 ?? 0, true);
+        dv.setInt32(0x04 + 0x180, opts.bitDig2 ?? 0, true);
+        dv.setInt32(0x04 + 0x184, opts.bitDig3 ?? 0, true);
+      }
+    }
+    for (let i = 0; i < opts.name.length && i < 31; i++) {
+      out[0x1e4 + i] = opts.name.charCodeAt(i);
+    }
+    return out;
+  };
+  const makeFakeLib = (
+    key: string,
+    weapons: { name: string; bytes: Uint8Array }[],
+    images: Record<string, number>,
+    overrides: Record<number, string>,
+    requires: string[] = [],
+  ): ReturnType<typeof parsePxlLibrary> => ({
+    key,
+    fileName: `${key}.pxl`,
+    version: 1,
+    items: [],
+    weapons: weapons.map((w) => ({
+      itemName: `${w.name}.wep`,
+      name: w.name,
+      id: w.name.toLowerCase().replace(/\s+/g, '_'),
+      isSectionHeading: false,
+      icon: '',
+      art: [],
+      holdSlots: [],
+      poseSlots: {},
+      offset: 0,
+      length: w.bytes.byteLength,
+      bytesOf: () => w.bytes,
+    })),
+    art: Object.keys(images).map((name) => ({
+      name,
+      kind: 'image' as const,
+      mime: 'image/png',
+      offset: 0,
+      length: tinyPng.byteLength,
+      bytesOf: () => tinyPng,
+    })),
+    scripts: [],
+    parsedScripts: {
+      frameCounts: new Map(Object.entries(images)),
+      frameCountsRaw: new Map(Object.entries(images)),
+      holdParams: [],
+      flightParams: [],
+      sounds: [],
+      requires,
+      spriteOverrides: new Map(Object.entries(overrides).map(([k, v]) => [Number(k), v])),
+    },
+    buffer: new ArrayBuffer(0),
+  });
+
+  const makeBase = (id: string, name: string): WeaponProject => {
+    const donor = stockDonor('grenade') as Partial<WeaponProject>;
+    return {
+      ...(donor as WeaponProject),
+      id,
+      name,
+      based_on: 'stock.grenade',
+      donorBaseline: stockDonorBaseline('grenade') as WeaponProject['donorBaseline'],
+      defaults: { ammo: 1, delay: 0, crateChance: 0, crateType: 'weapon', afterUse: 'end' },
+      fireType: 'power',
+      body: { ...DEFAULT_BODY, ...(donor.body ?? {}) },
+      roamConfig: { ...DEFAULT_ROAM },
+      digConfig: { ...DEFAULT_DIG },
+      fireConfig: { ...DEFAULT_FIRE },
+      recordOverrides: { ...(donor.recordOverrides ?? {}) },
+      customSprites: {},
+      customSounds: { ...DEFAULT_CUSTOM_SOUNDS },
+      explosionEffect: { ...DEFAULT_EXPLOSION_EFFECT },
+      terrainStamp: { ...DEFAULT_TERRAIN_STAMP },
+      packArt: {},
+    } as WeaponProject;
+  };
+  const emptyLibs: PackLibraries = {};
+
+  // 5b-i. Homing main + homing cluster bit (no misrouting of missile.homing.sprite!)
+  const homingWepBytes = makeWepBytes({
+    name: 'Synth Homing Cluster',
+    action: 1,
+    burst: 1,
+    homingSprite: 705,
+    homingTrail: 706,
+    bitAction: 1,
+    bitHomingSprite: 707,
+    bitHomingTrail: 708,
+  });
+  const synthHomingLib = makeFakeLib(
+    'synth_homing',
+    [{ name: 'Synth Homing Cluster', bytes: homingWepBytes }],
+    {
+      'main_homing.png': 1,
+      'main_homing_trail.png': 4,
+      'bit_homing.png': 1,
+      'bit_homing_trail.png': 3,
+    },
+    {
+      705: 'main_homing.png',
+      706: 'main_homing_trail.png',
+      707: 'bit_homing.png',
+      708: 'bit_homing_trail.png',
+    },
+    ['missing_dep'],
+  );
+  const synHomingImp = importPxlWeapon(synthHomingLib.weapons[0], synthHomingLib, [synthHomingLib]);
+  check(
+    'synthetic homing cluster: routes missile.homing.sprite -> behaviorArt.homing, bit homing -> cluster_homing_sprite, and both trails -> packArt',
+    synHomingImp.project?.behaviorArt?.homing?.sheetFile?.name === 'main_homing.png' &&
+      synHomingImp.project?.packArt?.missile_homing_trail?.fileName === 'main_homing_trail.png' &&
+      synHomingImp.project?.packArt?.cluster_homing_sprite?.fileName === 'bit_homing.png' &&
+      synHomingImp.project?.packArt?.cluster_homing_trail?.fileName === 'bit_homing_trail.png',
+    JSON.stringify({
+      homing: synHomingImp.project?.behaviorArt?.homing?.sheetFile?.name,
+      packArt: Object.keys(synHomingImp.project?.packArt ?? {}),
+    }),
+  );
+  if (synHomingImp.project) {
+    const proj = { ...makeBase('wfws.test.syn_homing', 'Synth Homing Cluster'), ...synHomingImp.project } as WeaponProject;
+    delete (proj as Partial<WeaponProject>).behaviorArt;
+    const lua = generateLuaCode(proj);
+    check(
+      'synthetic homing cluster Lua emits string pack paths for both homing trails and bit homing sprite',
+      lua.includes('sprites/synth_homing_cluster/homing_trail.png') &&
+        lua.includes('sprites/synth_homing_cluster/bit_homing_trail.png') &&
+        lua.includes('cluster_homing_sprite = "sprites/synth_homing_cluster/bit_homing.png"'),
+      lua,
+    );
+    const emitted = await emitPackFiles(singleWeaponPack(proj), emptyLibs, async () => null);
+    const modFiles: ModFile[] = [...emitted.entries()].map(([path, content]) => ({
+      path,
+      text: typeof content === 'string' ? content : '',
+      bytes: content instanceof Uint8Array ? content : undefined,
+    }));
+    const reimp = await importBundleWeapon(readWeapons(readBundles(modFiles), modFiles)[0], modFiles);
+    check(
+      'synthetic homing cluster round-trips missile_homing_trail and cluster_homing_trail through modLib',
+      !!reimp.project.packArt?.missile_homing_trail?.file &&
+        !!reimp.project.packArt?.cluster_homing_trail?.file &&
+        reimp.project.packArt?.missile_homing_trail?.frames === 4 &&
+        reimp.project.packArt?.cluster_homing_trail?.frames === 3,
+      JSON.stringify(Object.keys(reimp.project.packArt ?? {})),
+    );
+  }
+
+  // 5b-ii. Dig main + dig cluster bit
+  const digMainBytes = makeWepBytes({
+    name: 'Synth Main Dig',
+    action: 4,
+    burst: 0,
+    digDive: 710,
+    dig1: 711,
+    dig2: 712,
+    dig3: 713,
+  });
+  const digBitBytes = makeWepBytes({
+    name: 'Synth Bit Dig',
+    action: 0,
+    burst: 1,
+    bitAction: 4,
+    bitDigDive: 714,
+    bitDig1: 715,
+    bitDig2: 716,
+    bitDig3: 717,
+  });
+  const synthDigLib = makeFakeLib(
+    'synth_dig',
+    [
+      { name: 'Synth Main Dig', bytes: digMainBytes },
+      { name: 'Synth Bit Dig', bytes: digBitBytes },
+    ],
+    {
+      'mdive.png': 2, 'mdig1.png': 2, 'mdig2.png': 2, 'mdig3.png': 2,
+      'bdive.png': 3, 'bdig1.png': 3, 'bdig2.png': 3, 'bdig3.png': 3,
+    },
+    {
+      710: 'mdive.png', 711: 'mdig1.png', 712: 'mdig2.png', 713: 'mdig3.png',
+      714: 'bdive.png', 715: 'bdig1.png', 716: 'bdig2.png', 717: 'bdig3.png',
+    },
+    ['missing_dig_lib'],
+  );
+  const synMainDigImp = importPxlWeapon(synthDigLib.weapons[0], synthDigLib, [synthDigLib]);
+  const synBitDigImp = importPxlWeapon(synthDigLib.weapons[1], synthDigLib, [synthDigLib]);
+  if (synMainDigImp.project && synBitDigImp.project) {
+    const mdProj = { ...makeBase('wfws.test.syn_mdig', 'Synth Main Dig'), ...synMainDigImp.project } as WeaponProject;
+    const mdEmitted = await emitPackFiles(singleWeaponPack(mdProj), emptyLibs, async () => null);
+    const mdFiles: ModFile[] = [...mdEmitted.entries()].map(([path, content]) => ({
+      path,
+      text: typeof content === 'string' ? content : '',
+      bytes: content instanceof Uint8Array ? content : undefined,
+    }));
+    const mdReimp = await importBundleWeapon(readWeapons(readBundles(mdFiles), mdFiles)[0], mdFiles);
+    check(
+      'synthetic main dig sprites resolve, export, and round-trip dig_dive/dig_1..3',
+      !!mdReimp.project.packArt?.dig_dive?.file &&
+        !!mdReimp.project.packArt?.dig_1?.file &&
+        !!mdReimp.project.packArt?.dig_2?.file &&
+        !!mdReimp.project.packArt?.dig_3?.file,
+      JSON.stringify(Object.keys(mdReimp.project.packArt ?? {})),
+    );
+
+    const bdProj = { ...makeBase('wfws.test.syn_bdig', 'Synth Bit Dig'), ...synBitDigImp.project } as WeaponProject;
+    const bdEmitted = await emitPackFiles(singleWeaponPack(bdProj), emptyLibs, async () => null);
+    const bdFiles: ModFile[] = [...bdEmitted.entries()].map(([path, content]) => ({
+      path,
+      text: typeof content === 'string' ? content : '',
+      bytes: content instanceof Uint8Array ? content : undefined,
+    }));
+    const bdReimp = await importBundleWeapon(readWeapons(readBundles(bdFiles), bdFiles)[0], bdFiles);
+    check(
+      'synthetic cluster bit dig sprites resolve, export, and round-trip cluster_dig_dive/cluster_dig_1..3',
+      !!bdReimp.project.packArt?.cluster_dig_dive?.file &&
+        !!bdReimp.project.packArt?.cluster_dig_1?.file &&
+        !!bdReimp.project.packArt?.cluster_dig_2?.file &&
+        !!bdReimp.project.packArt?.cluster_dig_3?.file,
+      JSON.stringify(Object.keys(bdReimp.project.packArt ?? {})),
+    );
+  }
+
+  // 5c. Unresolved fallback tests (libraries not loaded)
+  const emptyLib = makeFakeLib('empty_overrides', [], {}, {});
+  const blindDigMain = importPxlWeapon(synthDigLib.weapons[0], makeFakeLib(
+    'blind_dig',
+    [{ name: 'Synth Main Dig', bytes: digMainBytes }],
+    {},
+    {},
+    ['missing_dig_lib'],
+  ), [emptyLib]);
+  check(
+    'unresolved main dig PX overrides fall back to stock Mole IDs (158, 159, 160, 160) and report missing require',
+    blindDigMain.project?.digConfig?.dive_sprite === 158 &&
+      blindDigMain.project?.digConfig?.sprite_1 === 159 &&
+      blindDigMain.project?.digConfig?.sprite_2 === 160 &&
+      blindDigMain.project?.digConfig?.sprite_3 === 160 &&
+      blindDigMain.summary.some((s) => s.includes('missing_dig_lib')),
+    JSON.stringify(blindDigMain.project?.digConfig),
+  );
+  const blindDigBit = importPxlWeapon(synthDigLib.weapons[1], makeFakeLib(
+    'blind_bdig',
+    [{ name: 'Synth Bit Dig', bytes: digBitBytes }],
+    {},
+    {},
+    ['missing_bdig_lib'],
+  ), [emptyLib]);
+  check(
+    'unresolved cluster bit dig PX overrides fall back to stock Mole IDs (158, 159, 160, 160) and report missing require',
+    blindDigBit.project?.body?.clustlet?.dig?.dive_sprite === 158 &&
+      blindDigBit.project?.body?.clustlet?.dig?.sprite_1 === 159 &&
+      blindDigBit.project?.body?.clustlet?.dig?.sprite_2 === 160 &&
+      blindDigBit.project?.body?.clustlet?.dig?.sprite_3 === 160 &&
+      blindDigBit.summary.some((s) => s.includes('missing_bdig_lib')),
+    JSON.stringify(blindDigBit.project?.body?.clustlet?.dig),
   );
 }
 

@@ -555,17 +555,29 @@ export interface CustomSpriteAsset {
  * Native record art that also accepts a pack-relative image during weapon
  * installation (weapon-records.md, "Sprites and other declarations"): the
  * weapon's own body sheet (`sprite`, the only art path for an air strike's
- * munition), `plane` (strike flyover plane), `missile.trail.sprite`, `cluster.sprite`,
- * `cluster.homing_sprite` and `clusters.bit.trail.sprite`. Unlike
- * `CustomSpriteAsset`, the bundle path is derived at export time from the
- * weapon id, so renaming the weapon cannot leave the declaration pointing at
- * an old folder.
+ * munition), `plane` (strike flyover plane), `missile.trail.sprite`,
+ * `missile.homing.trail.sprite`, `missile.dig.dive_sprite` / `sprite_1..3`,
+ * `cluster.sprite`, `cluster.homing_sprite`, `clusters.bit.trail.sprite`,
+ * `clusters.bit.homing.trail.sprite`, and `clusters.bit.dig.dive_sprite` /
+ * `sprite_1..3`. Unlike `CustomSpriteAsset`, the bundle path is derived at
+ * export time from the weapon id, so renaming the weapon cannot leave the
+ * declaration pointing at an old folder.
  */
 export type PackArtSlot =
   | 'missile_trail'
+  | 'missile_homing_trail'
+  | 'dig_dive'
+  | 'dig_1'
+  | 'dig_2'
+  | 'dig_3'
   | 'cluster_sprite'
   | 'cluster_homing_sprite'
   | 'cluster_trail'
+  | 'cluster_homing_trail'
+  | 'cluster_dig_dive'
+  | 'cluster_dig_1'
+  | 'cluster_dig_2'
+  | 'cluster_dig_3'
   | 'strike_sprite'
   | 'strike_plane';
 

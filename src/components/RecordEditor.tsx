@@ -1723,6 +1723,16 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                     {numField('missile.homing.trail.speed', 'Homing Trail Speed', 0, 'Particle ejection speed while homing.')}
                     {numField('missile.homing.trail.bubbles_per_second', 'Homing Bubbles / sec', 0, 'Underwater bubble rate while homing (0.25 steps).', { min: 0, max: 20, step: 0.25 })}
                   </div>
+                  <div className="pt-2">
+                    <PackSpriteUpload
+                      project={project}
+                      onChange={onChange}
+                      slot="missile_homing_trail"
+                      label={__t("Homing Trail Sheet")}
+                      code="missile.homing.trail.sprite"
+                      hint={__t("Custom trail particle sheet while homing; density, speed, and bubbles still apply.")}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -1913,6 +1923,30 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         });
                       }}
                       desc={__t("Native digging sprite frame {n}.", { n })}
+                    />
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-stone-200/80 dark:border-stone-800">
+                  {([
+                    { slot: 'dig_dive', label: 'Dive Sprite Sheet', code: 'missile.dig.dive_sprite' },
+                    { slot: 'dig_1', label: 'Digging Frame 1 Sheet', code: 'missile.dig.sprite_1' },
+                    { slot: 'dig_2', label: 'Digging Frame 2 Sheet', code: 'missile.dig.sprite_2' },
+                    { slot: 'dig_3', label: 'Digging Frame 3 Sheet', code: 'missile.dig.sprite_3' },
+                  ] as const).map((item) => (
+                    <PackSpriteUpload
+                      key={item.slot}
+                      project={project}
+                      onChange={onChange}
+                      slot={item.slot}
+                      label={__t(item.label)}
+                      code={item.code}
+                      hint={__t("Custom PNG sheet installed directly onto the native digging record field.")}
+                      warning={
+                        primaryBuilderOn(project) &&
+                        (project.behaviorArt?.dig?.mode ?? 'inherit') !== 'native'
+                          ? 'Sprite Builder owns digging art: set Dig role to Native in Hold & Sprite Builder to use this sheet.'
+                          : undefined
+                      }
                     />
                   ))}
                 </div>
@@ -2560,25 +2594,35 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                         {bitNum('homing_trail_speed', 'Homing Trail Speed', 'clusters.bit.homing.trail.speed', 0, 'Particle ejection speed while homing.')}
                         {bitNum('homing_trail_bubbles', 'Homing Bubbles / sec', 'clusters.bit.homing.trail.bubbles_per_second', 0, 'Underwater bubble rate while homing.')}
                       </div>
-                      {isStrike ? (
-                        <p className="text-[11px] text-stone-500">
-{__t("Air strike bits follow the main munition sheet automatically.")}
-</p>
-                      ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        {!isStrike ? (
+                          <PackSpriteUpload
+                            project={project}
+                            onChange={onChange}
+                            slot="cluster_homing_sprite"
+                            label={__t("Homing Bit Sheet")}
+                            code="cluster.homing_sprite"
+                            hint={__t("Custom sprite sheet drawn while cluster bits are homing.")}
+                            warning={
+                              bitBuilderMode(project) === 'builder'
+                                ? 'WFWS bit builder owns the bits: edit homing bit art in Hold & Sprite Builder.'
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <p className="text-[11px] text-stone-500">
+                            {__t("Air strike bits follow the main munition sheet automatically.")}
+                          </p>
+                        )}
                         <PackSpriteUpload
                           project={project}
                           onChange={onChange}
-                          slot="cluster_homing_sprite"
-                          label={__t("Homing Bit Sheet")}
-                          code="cluster.homing_sprite"
-                          hint={__t("Custom sprite sheet drawn while cluster bits are homing.")}
-                          warning={
-                            bitBuilderMode(project) === 'builder'
-                              ? 'WFWS bit builder owns the bits: edit homing bit art in Hold & Sprite Builder.'
-                              : undefined
-                          }
+                          slot="cluster_homing_trail"
+                          label={__t("Bit Homing Trail Sheet")}
+                          code="clusters.bit.homing.trail.sprite"
+                          hint={__t("Custom trail particle sheet while cluster bits are homing; density, speed, and bubbles still apply.")}
                         />
-                      )}
+                      </div>
                     </div>
                   )}
 
@@ -2674,6 +2718,31 @@ export const RecordEditor: React.FC<RecordEditorProps> = ({
                             />
                           );
                         })}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-stone-200/80 dark:border-stone-800">
+                        {([
+                          { slot: 'cluster_dig_dive', label: 'Bit Dive Sprite Sheet', code: 'clusters.bit.dig.dive_sprite' },
+                          { slot: 'cluster_dig_1', label: 'Bit Digging Frame 1 Sheet', code: 'clusters.bit.dig.sprite_1' },
+                          { slot: 'cluster_dig_2', label: 'Bit Digging Frame 2 Sheet', code: 'clusters.bit.dig.sprite_2' },
+                          { slot: 'cluster_dig_3', label: 'Bit Digging Frame 3 Sheet', code: 'clusters.bit.dig.sprite_3' },
+                        ] as const).map((item) => (
+                          <PackSpriteUpload
+                            key={item.slot}
+                            project={project}
+                            onChange={onChange}
+                            slot={item.slot}
+                            label={__t(item.label)}
+                            code={item.code}
+                            hint={__t("Custom PNG sheet installed directly onto the cluster bit digging record field.")}
+                            warning={
+                              primaryBuilderOn(project) &&
+                              bitBuilderMode(project) !== null &&
+                              (project.behaviorArt?.dig?.mode ?? 'inherit') !== 'native'
+                                ? 'Sprite Builder owns bit digging art: set Dig role to Native in Hold & Sprite Builder to use this sheet.'
+                                : undefined
+                            }
+                          />
+                        ))}
                       </div>
                     </div>
                   )}

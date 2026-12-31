@@ -123,6 +123,13 @@ export function waSpriteFrameIndex(
   return raw % frameCount;
 }
 
+/**
+ * WA draws `back.spr` / `back2.spr` centered at `height - 124` (the map
+ * bottom), so a stock 160 px backdrop has its bottom 44 px above the water.
+ */
+const WA_BACKDROP_CENTER_ABOVE_WATER = 124;
+const BUILTIN_BACKDROP_HEIGHT = 160;
+
 interface LayerSpec {
   sheet?: HTMLCanvasElement;
   frames?: StageSpriteFrame[];
@@ -142,7 +149,9 @@ function layerCell(spec: LayerSpec, frame: StageSpriteFrame): { w: number; h: nu
  * Draws a WA backdrop layer at native 1:1 pixel size, tiled horizontally by
  * its logical sprite cell width. Frame boxes are placed inside the cell using
  * their signed `left/top` offsets, so cropped animation frames stay registered
- * to the same cell origin and the tiling period never jitters.
+ * to the same cell origin and the tiling period never jitters. Layers either
+ * hang from a fixed bottom edge or center on a vertical anchor (WA
+ * `BackgroundSurface::tile`).
  */
 function paintTiledLayer(
   ctx: CanvasRenderingContext2D,
@@ -152,6 +161,7 @@ function paintTiledLayer(
   alpha: number,
   viewLeft = -WORLD_W,
   viewRight = WORLD_W * 2,
+  centerY: number | null = null,
 ): void {
   const { sheet, frames } = spec;
   if (!sheet || !frames || frames.length === 0) return;
@@ -160,8 +170,10 @@ function paintTiledLayer(
   const cell = layerCell(spec, frame);
   const tileW = cell.w;
   if (tileW <= 0 || cell.h <= 0) return;
-  // Layer art is anchored to the bottom of its logical cell at the water line.
-  const cellTop = bottomY - cell.h;
+  const cellTop =
+    centerY !== null
+      ? centerY - Math.floor(cell.h / 2)
+      : bottomY - cell.h;
   const startTile = Math.floor(viewLeft / tileW) - 1;
   const endTile = Math.ceil(viewRight / tileW) + 1;
   ctx.save();
@@ -266,10 +278,51 @@ function isDegenerateBackdrop(sheet: HTMLCanvasElement): boolean {
 }
 
 /**
+ * Built-in themes have no `back.spr`, so they use a 160 px low-poly silhouette
+ * in the same rear background pass: centered 124 px above the waterline, which
+ * puts its bottom 44 px above the water like stock WA backdrops. It is drawn
+ * before the rear water band and wave rows so the water stays in front.
+ */
+function paintBuiltInBackdrop(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  viewLeft: number,
+  viewRight: number,
+): void {
+  const bottom = WATER_Y - (WA_BACKDROP_CENTER_ABOVE_WATER - BUILTIN_BACKDROP_HEIGHT / 2);
+  const left = Math.min(-1600, viewLeft - 512);
+  const right = Math.max(2800, viewRight + 512);
+  // Heights above the silhouette baseline, scaled from the original 220 px
+  // ridge to a stock 160 px backdrop.
+  const ridge: [number, number][] = [
+    [-400, 114],
+    [120, 132],
+    [310, 89],
+    [540, 160],
+    [750, 97],
+    [980, 145],
+    [1480, 95],
+  ];
+  ctx.save();
+  ctx.fillStyle = theme.isNight ? 'rgba(19, 39, 71, 0.72)' : 'rgba(125, 211, 252, 0.38)';
+  ctx.beginPath();
+  ctx.moveTo(left, bottom);
+  for (const [x, height] of ridge) {
+    ctx.lineTo(x, bottom - height);
+  }
+  ctx.lineTo(right, bottom);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
  * Draws the rear level art into the world. WA has two distinct layers here:
  * the static `_back.spr` / `back.spr` base, then when the level goes above
- * water the animated `back2.spr` layer. Both sit on the waterline like the
- * game does.
+ * water the animated `back2.spr` layer. Both center at `waterline - 124`
+ * like WA `BackgroundSurface::tile`, so a 160 px backdrop sits 44 px above
+ * the water. Built-in themes without a level backdrop draw their low-poly
+ * ridge in this same pass.
  */
 function paintThemeBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -278,7 +331,12 @@ function paintThemeBackdrop(
   viewLeft: number,
   viewRight: number,
 ): void {
-  if (theme.backdropSheet && !isDegenerateBackdrop(theme.backdropSheet)) {
+  const backdropY = WATER_Y - WA_BACKDROP_CENTER_ABOVE_WATER;
+  const hasBackdrop = !!(
+    theme.backdropSheet && !isDegenerateBackdrop(theme.backdropSheet)
+  );
+  const hasBack2 = !!(theme.back2Sheet && !isDegenerateBackdrop(theme.back2Sheet));
+  if (hasBackdrop) {
     paintTiledLayer(
       ctx,
       {
@@ -294,9 +352,10 @@ function paintThemeBackdrop(
       1,
       viewLeft,
       viewRight,
+      backdropY,
     );
   }
-  if (theme.back2Sheet && !isDegenerateBackdrop(theme.back2Sheet)) {
+  if (hasBack2) {
     paintTiledLayer(
       ctx,
       {
@@ -312,7 +371,11 @@ function paintThemeBackdrop(
       1,
       viewLeft,
       viewRight,
+      backdropY,
     );
+  }
+  if (!hasBackdrop && !hasBack2 && !theme.mapCanvas) {
+    paintBuiltInBackdrop(ctx, theme, viewLeft, viewRight);
   }
 }
 
@@ -1067,25 +1130,6 @@ function paintStaticTerrain(
     return;
   }
 
-  if (!theme.backdropSheet && !theme.back2Sheet) {
-    // Low-poly distant silhouettes for built-in themes.
-    ctx.save();
-    ctx.fillStyle = theme.isNight ? 'rgba(19, 39, 71, 0.72)' : 'rgba(125, 211, 252, 0.38)';
-    ctx.beginPath();
-    ctx.moveTo(-1600, GROUND_Y + 40);
-    ctx.lineTo(-400, 320);
-    ctx.lineTo(120, 294);
-    ctx.lineTo(310, 354);
-    ctx.lineTo(540, 256);
-    ctx.lineTo(750, 342);
-    ctx.lineTo(980, 276);
-    ctx.lineTo(1480, 346);
-    ctx.lineTo(2800, GROUND_Y + 40);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
   const mask = buildTerrainMask(theme, showWall, craters);
   const placements = buildPropPlacements(theme, showWall);
 
@@ -1312,9 +1356,339 @@ function drawSimpleGrassTop(
   }
 }
 
+function hasWaWaterLayer(theme: StageTheme): boolean {
+  return !!(theme.waterSheet && theme.waterFrames && theme.waterFrames.length > 0);
+}
+
+/** WA `BackgroundSurface::surface_frame`: phase advances with the 50 Hz frame. */
+function waWaterFrameIndex(frameCount: number, playback: number, phase: number): number {
+  if (frameCount <= 1) return 0;
+  const pingPong = (playback & 2) !== 0;
+  const span = pingPong ? frameCount * 2 - 1 : frameCount;
+  let frame = Math.floor((span * (phase & 0xffff)) / 65536);
+  if (frame >= frameCount) frame = span - frame;
+  return Math.max(0, Math.min(frameCount - 1, frame));
+}
+
+function projectWaterDepth(position: number, center: number, depth: number): number {
+  return center + Math.floor(((position - center) * 256) / (256 + depth));
+}
+
+function waterFillRange(viewLeft: number, viewRight: number): { left: number; width: number } {
+  const left = Math.min(viewLeft, -WORLD_W) - 256;
+  const right = Math.max(viewRight, WORLD_W * 2) + 256;
+  return { left, width: right - left };
+}
+
+interface SeamlessWaterEntry {
+  frames: StageSpriteFrame[];
+  sheet: HTMLCanvasElement;
+}
+
+const seamlessWaterCache = new WeakMap<HTMLCanvasElement, SeamlessWaterEntry>();
+
+/**
+ * WA water wave strips tile horizontally, but palette dithering can leave the
+ * first and last columns one shade apart, which shows as a 1 px vertical seam
+ * at every repeat. Match each frame's last column to its first column once per
+ * sheet so the tiled edges are continuous.
+ */
+function seamlessWaterSheet(theme: StageTheme): HTMLCanvasElement | undefined {
+  const sheet = theme.waterSheet;
+  const frames = theme.waterFrames;
+  if (!sheet || !frames || frames.length === 0) return sheet;
+  const cached = seamlessWaterCache.get(sheet);
+  if (cached && cached.frames === frames) return cached.sheet;
+  try {
+    const ctx = sheet.getContext('2d');
+    if (!ctx) return sheet;
+    const frameImages: { frame: StageSpriteFrame; image: ImageData }[] = [];
+    let differs = false;
+    for (const frame of frames) {
+      if (frame.w <= 1 || frame.h <= 0) continue;
+      const image = ctx.getImageData(frame.x, frame.y, frame.w, frame.h);
+      const data = image.data;
+      for (let y = 0; y < frame.h && !differs; y += 1) {
+        const row = y * frame.w * 4;
+        const first = row;
+        const last = row + (frame.w - 1) * 4;
+        if (
+          data[first] !== data[last] ||
+          data[first + 1] !== data[last + 1] ||
+          data[first + 2] !== data[last + 2] ||
+          data[first + 3] !== data[last + 3]
+        ) {
+          differs = true;
+        }
+      }
+      frameImages.push({ frame, image });
+    }
+    if (!differs) {
+      seamlessWaterCache.set(sheet, { frames, sheet });
+      return sheet;
+    }
+    const seamless = document.createElement('canvas');
+    seamless.width = sheet.width;
+    seamless.height = sheet.height;
+    const out = seamless.getContext('2d');
+    if (!out) return sheet;
+    out.drawImage(sheet, 0, 0);
+    for (const { frame, image } of frameImages) {
+      const data = image.data;
+      for (let y = 0; y < frame.h; y += 1) {
+        const row = y * frame.w * 4;
+        const first = row;
+        const last = row + (frame.w - 1) * 4;
+        data[last] = data[first];
+        data[last + 1] = data[first + 1];
+        data[last + 2] = data[first + 2];
+        data[last + 3] = data[first + 3];
+      }
+      out.putImageData(image, frame.x, frame.y);
+    }
+    seamlessWaterCache.set(sheet, { frames, sheet: seamless });
+    return seamless;
+  } catch {
+    return sheet;
+  }
+}
+
+/**
+ * Draws one WA water wave strip row. Rows above the surface sit behind the
+ * terrain (`2`, `1`) and rows at or below it sit in front of everything
+ * (`0`, `-1`, `-2`), matching `terrain.rs`'s `water_wave_rows`.
+ */
+function paintWaterWaveRow(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+  camCx: number,
+  camZoom: number,
+  row: number,
+  viewLeft: number,
+  viewRight: number,
+): void {
+  const sheet = seamlessWaterSheet(theme);
+  const frames = theme.waterFrames;
+  if (!sheet || !frames || frames.length === 0) return;
+  // WA phase: frame * 0x7ae plus a different row offset per wave strip.
+  const phase = (Math.floor(Math.max(0, ambientTick)) * 0x7ae + row * 0x3333) & 0xffff;
+  const frameIndex = waWaterFrameIndex(frames.length, theme.waterFlags ?? 0, phase);
+  const frame = frames[frameIndex];
+  if (!frame || frame.w <= 0 || frame.h <= 0) return;
+  const cellW = Math.max(1, theme.waterCellW ?? frame.cellW ?? frame.w);
+  const cellH = Math.max(1, theme.waterCellH ?? frame.cellH ?? frame.h);
+  const depth = 20 * row - 10;
+  const anchorX =
+    projectWaterDepth(WORLD_W / 2, camCx, depth) + (frame.left ?? 0) - cellW / 2;
+  const top = WATER_Y - 20 * row - 4 + (frame.top ?? 0) - cellH / 2;
+  const period = Math.max(1, frame.w);
+  const startTile = Math.floor((viewLeft - period - anchorX) / period);
+  const endTile = Math.ceil((viewRight + period - anchorX) / period);
+  // Adjacent wave tiles can leave a sub-pixel seam once the camera zoom is
+  // applied. Bleed the edge column into the next tile; the following tile
+  // paints over the overlap except in that fractional gap.
+  const seamOverlap = 2 / Math.max(0.01, camZoom);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (let tile = startTile; tile <= endTile; tile += 1) {
+    const tileX = anchorX + tile * period;
+    ctx.drawImage(
+      sheet,
+      frame.x,
+      frame.y,
+      frame.w,
+      frame.h,
+      tileX,
+      top,
+      frame.w,
+      frame.h,
+    );
+    ctx.drawImage(
+      sheet,
+      frame.x + frame.w - 1,
+      frame.y,
+      1,
+      frame.h,
+      tileX + frame.w - 1,
+      top,
+      1 + seamOverlap * 2,
+      frame.h,
+    );
+  }
+  ctx.restore();
+}
+
+function paintThemeRearWater(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+  camCx: number,
+  camZoom: number,
+  viewLeft: number,
+  viewRight: number,
+): void {
+  if (!hasWaWaterLayer(theme)) return;
+  const range = waterFillRange(viewLeft, viewRight);
+  ctx.save();
+  ctx.fillStyle = theme.waterColor;
+  ctx.fillRect(range.left, WATER_Y - 44, range.width, 44);
+  ctx.restore();
+  for (const row of [2, 1]) {
+    paintWaterWaveRow(ctx, theme, ambientTick, camCx, camZoom, row, viewLeft, viewRight);
+  }
+}
+
+/** WA `SpriteAnimation::select` with truncating frame rounding. */
+function waBubbleFrameIndex(frameCount: number, flags: number, phase: number): number {
+  if (frameCount <= 1) return 0;
+  let p = (flags & 1) !== 0 ? phase & 0xffff : Math.max(0, Math.min(0xffff, phase));
+  if ((flags & 2) !== 0) p = Math.min(2 * p, 131070 - 2 * p);
+  const frame = Math.floor((frameCount * p) / 65536);
+  return frame === frameCount ? 0 : Math.max(0, Math.min(frameCount - 1, frame));
+}
+
+function advanceLcg(state: number): number {
+  return (Math.imul(state, 1664525) + 1013904223) >>> 0;
+}
+
+/** Advances the WA particle LCG by `steps` without mutating intermediate states. */
+function lcgAhead(state: number, steps: number): number {
+  let current = state >>> 0;
+  let mul = 1664525;
+  let add = 1013904223;
+  let n = steps;
+  while (n > 0) {
+    if (n % 2 === 1) current = (Math.imul(current, mul) + add) >>> 0;
+    add = Math.imul(add, (mul + 1) >>> 0) >>> 0;
+    mul = Math.imul(mul, mul) >>> 0;
+    n = Math.floor(n / 2);
+  }
+  return current;
+}
+
+/**
+ * WA `bubble_motion`: integrates the bubble's buoyant drift for `age` ticks.
+ * Positions are 16.16 fixed point, matching the game's LCG particle model.
+ */
+function bubbleMotion(random: number, size: number, age: number): [number, number] {
+  const lift = Math.floor((((size + 1) * 0x9999 + 0x6667) * 0x4ccc) / 65536);
+  const damp = (value: number) => Math.floor((value * 0xcccc) / 65536);
+  let x = 0;
+  let y = 0;
+  let vx = 0;
+  let vy = 0;
+  let r = random >>> 0;
+  for (let i = 0; i < age; i += 1) {
+    x += vx;
+    y += vy;
+    r = advanceLcg(r);
+    vx = damp(vx + (r >>> 16) - 0x8000);
+    vy = damp(vy - lift + (r & 0xffff) - 0x8000);
+  }
+  return [Math.floor(x / 65536), Math.floor(y / 65536)];
+}
+
+function drawWaterBubble(
+  ctx: CanvasRenderingContext2D,
+  sprite: NonNullable<StageTheme['waterBubbles']>[number],
+  px: number,
+  py: number,
+  phase: number,
+  viewLeft: number,
+  viewRight: number,
+): void {
+  if (!sprite) return;
+  const frames = sprite.frames;
+  if (frames.length === 0) return;
+  const index = waBubbleFrameIndex(frames.length, sprite.flags ?? 0, phase);
+  const frame = frames[index];
+  if (!frame || frame.w <= 0 || frame.h <= 0) return;
+  const cellW = Math.max(1, sprite.cellW ?? frame.cellW ?? frame.w);
+  const cellH = Math.max(1, sprite.cellH ?? frame.cellH ?? frame.h);
+  const x = px + (frame.left ?? 0) - Math.floor(cellW / 2);
+  const y = py + (frame.top ?? 0) - Math.floor(cellH / 2);
+  if (x + frame.w < viewLeft || x > viewRight) return;
+  ctx.drawImage(sprite.sheet, frame.x, frame.y, frame.w, frame.h, x, y, frame.w, frame.h);
+}
+
+/**
+ * Classic WA `UnderwaterBubbles`: deterministic rising bubble particles from
+ * `bubble1..3.spr`, spawned in the open-water band below the wave strips.
+ */
+function paintWaterBubbles(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+  viewLeft: number,
+  viewRight: number,
+  viewBottom: number,
+): void {
+  const bubbles = theme.waterBubbles;
+  if (!bubbles || bubbles.length === 0 || ambientTick <= 0) return;
+  if (viewBottom <= WATER_Y + 40) return;
+  // Open-map WA water draws 200 background particles; the foreground pass uses
+  // a stride of 3 after each spawn, matching `UnderwaterBubbles::draw`.
+  const particles = 200;
+  const spawnY = WATER_Y + 200;
+  const last = Math.floor((ambientTick - 1) / 8);
+  const count = Math.min(96, Math.max(0, Math.floor((spawnY - WATER_Y) / 8) + 4));
+  const first = Math.max(0, last - count);
+  let random = lcgAhead(0x87654321, 2 * particles + 3 * first);
+  ctx.save();
+  ctx.beginPath();
+  // The front-water band above surface + 40 covers bubbles in the game's
+  // FrontWater pass; waves draw over bubbles but below-surface fill stays behind.
+  ctx.rect(
+    viewLeft - 64,
+    WATER_Y + 40,
+    viewRight - viewLeft + 128,
+    Math.max(0, viewBottom - (WATER_Y + 40) + 64),
+  );
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  for (let n = first; n <= last; n += 1) {
+    const x = ((random & 0xffff) % (WORLD_W + 512)) - 256;
+    const size = (lcgAhead(random, 1) >>> 16) % 3;
+    const age = ambientTick - n * 8;
+    const sprite = bubbles[size] ?? null;
+    if (sprite) {
+      const [dx, dy] = bubbleMotion(random, size, age);
+      const y = spawnY + dy;
+      if (y > WATER_Y) {
+        drawWaterBubble(ctx, sprite, x + dx, y, age * 0x189, viewLeft, viewRight);
+      }
+    }
+    random = lcgAhead(random, 3);
+  }
+  ctx.restore();
+}
+
+function paintThemeFrontWater(
+  ctx: CanvasRenderingContext2D,
+  theme: StageTheme,
+  ambientTick: number,
+  camCx: number,
+  camZoom: number,
+  viewLeft: number,
+  viewRight: number,
+  viewBottom: number,
+): void {
+  if (!hasWaWaterLayer(theme)) return;
+  const range = waterFillRange(viewLeft, viewRight);
+  ctx.save();
+  ctx.fillStyle = theme.waterColor;
+  ctx.fillRect(range.left, WATER_Y - 4, range.width, WORLD_H + 4000);
+  ctx.restore();
+  paintWaterBubbles(ctx, theme, ambientTick, viewLeft, viewRight, viewBottom);
+  for (const row of [0, -1, -2]) {
+    paintWaterWaveRow(ctx, theme, ambientTick, camCx, camZoom, row, viewLeft, viewRight);
+  }
+}
+
 /**
  * Renders the active `StageTheme` sky, parallax props, ground terrain, bridge
- * ledge, test wall, destructible craters, and bottom water strip.
+ * ledge, test wall, destructible craters, and water surface.
  */
 export function renderStageBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -1386,30 +1760,37 @@ export function renderStageBackdrop(
   ctx.translate(-cam.cx, -cam.cy);
 
   const halfViewW = vw / 2 / Math.max(0.01, cam.zoom);
+  const halfViewH = vh / 2 / Math.max(0.01, cam.zoom);
   const viewLeft = cam.cx - halfViewW;
   const viewRight = cam.cx + halfViewW;
+  const viewBottom = cam.cy + halfViewH;
 
   paintThemeBackdrop(ctx, theme, ambientTick, viewLeft, viewRight);
+  paintThemeRearWater(ctx, theme, ambientTick, cam.cx, cam.zoom, viewLeft, viewRight);
   paintThemeDebris(ctx, theme, ambientTick, craters, viewLeft, viewRight);
   ctx.drawImage(getStaticTerrain(ctx, theme, showWall, craters), 0, 0);
   paintThemeFront(ctx, theme, ambientTick, viewLeft, viewRight);
 
-  // Water strip at bottom of arena (extends generously below and sideways for tall/zoomed viewports)
-  ctx.save();
-  ctx.fillStyle = theme.waterColor;
-  ctx.globalAlpha = 0.86;
-  ctx.fillRect(-2000, WATER_Y, WORLD_W + 4000, 2000);
-  ctx.globalAlpha = 0.95;
-  ctx.strokeStyle = theme.isNight ? '#38bdf8' : '#e0f2fe';
-  ctx.lineWidth = 1.8 / cam.zoom;
-  ctx.beginPath();
-  for (let wx = -1600; wx <= WORLD_W + 1600; wx += 18) {
-    const wy = WATER_Y + Math.sin(wx * 0.04 + ambientTick * 0.09) * 2.2;
-    if (wx === -1600) ctx.moveTo(wx, wy);
-    else ctx.lineTo(wx, wy);
+  if (hasWaWaterLayer(theme)) {
+    paintThemeFrontWater(ctx, theme, ambientTick, cam.cx, cam.zoom, viewLeft, viewRight, viewBottom);
+  } else {
+    // Fallback water strip for built-in themes, PNG maps and old saved themes.
+    ctx.save();
+    ctx.fillStyle = theme.waterColor;
+    ctx.globalAlpha = 0.86;
+    ctx.fillRect(-2000, WATER_Y, WORLD_W + 4000, 2000);
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = theme.isNight ? '#38bdf8' : '#e0f2fe';
+    ctx.lineWidth = 1.8 / cam.zoom;
+    ctx.beginPath();
+    for (let wx = -1600; wx <= WORLD_W + 1600; wx += 18) {
+      const wy = WATER_Y + Math.sin(wx * 0.04 + ambientTick * 0.09) * 2.2;
+      if (wx === -1600) ctx.moveTo(wx, wy);
+      else ctx.lineTo(wx, wy);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
-  ctx.stroke();
-  ctx.restore();
 
   ctx.restore();
 }

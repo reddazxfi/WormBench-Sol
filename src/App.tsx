@@ -74,10 +74,12 @@ import {
   BUILTIN_STAGE_THEMES,
   SOL_COSMOS_THEME,
   SOL_DAYLIGHT_THEME,
+  applyBundledWaWater,
   deleteUserStageTheme,
   getSavedActiveThemeId,
   importLocalWaIcons,
   importStageThemeFiles,
+  loadBundledWaWater,
   loadSavedUserStageThemes,
   loadSavedWaIcons,
   probeCommunityLowpolyTheme,
@@ -448,10 +450,11 @@ export default function App() {
         loadSavedUserStageThemes(),
         probeCommunityLowpolyTheme(),
         loadSavedWaIcons(),
+        loadBundledWaWater(),
       ]);
       if (cancelled) return;
       const merged = [
-        ...BUILTIN_STAGE_THEMES,
+        ...BUILTIN_STAGE_THEMES.map(applyBundledWaWater),
         ...(communityLowpoly ? [communityLowpoly] : []),
         ...userThemes,
       ];

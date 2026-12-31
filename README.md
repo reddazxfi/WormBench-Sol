@@ -153,6 +153,8 @@ Drop the extracted folder into `WormBench/Mods/` next to `wf-lib/` and launch Wo
 
 **Worms Armageddon and its artwork belong to Team17.** The stock art this editor displays is Team17's, used only to preview a mod: the sprite-builder tab icons (Main, Home, Bits, HomeBit, Sheep, Dig), the frozen worm preview, and the terrain preview backdrop. The fallback sprite that fills an untouched export is hand-drawn for this project, not taken from the game. WormBench, the modding engine these bundles run on, is created by [Eule](https://github.com/EdLud) as a separate community project, and this editor is a separate fan tool again.
 
+**Water in the preview:** levels without a water folder use bundled stock WA Blue water graphics converted to PNG, and a WA level with a water folder previews that water set instead. Water graphics only appear in the preview and aren't written to an export.
+
 **What an export contains:** the art you upload and, when you leave it in place, this project's hand-drawn fallback sprite. You can also import weapons, sprites and WAVs locally from Project X `.pxl` libraries into your own bundle. The editor never copies game art into your mod, and nothing is uploaded anywhere: it runs entirely on your machine.
 
 **You own what you make here, and you are responsible for it.** Weapons, bundles and anything else you build with this page are yours to publish or keep, and it is your call whether they are legal, appropriate and safe to share.

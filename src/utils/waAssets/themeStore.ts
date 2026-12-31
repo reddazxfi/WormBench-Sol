@@ -1,4 +1,9 @@
-import type { StagePropAsset, StageSpriteFrame, StageTheme } from '../../stage/types';
+import type {
+  StagePropAsset,
+  StageSpriteFrame,
+  StageTheme,
+  StageWaterBubbleSprite,
+} from '../../stage/types';
 import { assetUrl } from '../assetUrl';
 import { loadWaLevelTheme } from './readLevelTheme';
 import { loadWaMapPng } from './readMapPng';
@@ -52,6 +57,20 @@ interface SerializedThemeRecord {
   source: 'user-wa-dir' | 'user-map-png';
   attribution?: string;
   waterColor: string;
+  waterPng?: Blob;
+  waterFrames?: StageSpriteFrame[];
+  waterFps?: number;
+  waterFlags?: number;
+  waterCellW?: number;
+  waterCellH?: number;
+  waterBubbles?: ({
+    png: Blob;
+    frames: StageSpriteFrame[];
+    fps?: number;
+    flags?: number;
+    cellW?: number;
+    cellH?: number;
+  } | null)[];
   gridColor: string;
   isNight?: boolean;
   skyPng?: Blob;
@@ -145,6 +164,156 @@ async function loadImageUrlToCanvas(url: string): Promise<HTMLCanvasElement | un
   }
 }
 
+export interface BundledWaWater {
+  color: string;
+  canvas: HTMLCanvasElement;
+  frames: StageSpriteFrame[];
+  fps: number;
+  flags: number;
+  cellW: number;
+  cellH: number;
+  bubbles: (StageWaterBubbleSprite | null)[];
+}
+
+const BUNDLED_WATER_BASE = 'assets/wa-water/';
+const BUNDLED_WATER_WAVE_W = 256;
+const BUNDLED_WATER_WAVE_H = 48;
+const BUNDLED_WATER_WAVE_FRAMES = 12;
+const BUNDLED_WATER_BUBBLE_CELL = 60;
+const BUNDLED_WATER_BUBBLE_FRAMES = 16;
+
+let bundledWaWater: BundledWaWater | null = null;
+let bundledWaWaterPromise: Promise<BundledWaWater | null> | null = null;
+
+function verticalStripFrames(
+  width: number,
+  height: number,
+  frameCount: number,
+): StageSpriteFrame[] {
+  const frames: StageSpriteFrame[] = [];
+  for (let i = 0; i < frameCount; i += 1) {
+    frames.push({
+      x: 0,
+      y: i * height,
+      w: width,
+      h: height,
+      left: 0,
+      top: 0,
+      right: width,
+      bottom: height,
+      cellW: width,
+      cellH: height,
+    });
+  }
+  return frames;
+}
+
+async function loadBundledBubble(file: string): Promise<StageWaterBubbleSprite | null> {
+  const sheet = await loadImageUrlToCanvas(assetUrl(`${BUNDLED_WATER_BASE}${file}`));
+  if (
+    !sheet ||
+    sheet.width !== BUNDLED_WATER_BUBBLE_CELL ||
+    sheet.height < BUNDLED_WATER_BUBBLE_CELL * BUNDLED_WATER_BUBBLE_FRAMES
+  ) {
+    return null;
+  }
+  return {
+    sheet,
+    frames: verticalStripFrames(
+      BUNDLED_WATER_BUBBLE_CELL,
+      BUNDLED_WATER_BUBBLE_CELL,
+      BUNDLED_WATER_BUBBLE_FRAMES,
+    ),
+    fps: 25,
+    flags: 1,
+    cellW: BUNDLED_WATER_BUBBLE_CELL,
+    cellH: BUNDLED_WATER_BUBBLE_CELL,
+  };
+}
+
+async function loadBundledFillColor(): Promise<string> {
+  const fill = await loadImageUrlToCanvas(assetUrl(`${BUNDLED_WATER_BASE}blue_fill.png`));
+  if (fill) {
+    const ctx = fill.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      const px = ctx.getImageData(0, 0, 1, 1).data;
+      if (px[3] > 0) return `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
+    }
+  }
+  return 'rgb(50, 59, 126)';
+}
+
+/**
+ * Loads the stock Worms Armageddon Blue water graphics converted from
+ * `water.dir` (classic WA `layer\layer.spr`, `bubble1..3.spr`, `fill.img`)
+ * into vertical-strip PNGs. Used only when a theme has no own `water.dir`.
+ */
+export function loadBundledWaWater(): Promise<BundledWaWater | null> {
+  if (!bundledWaWaterPromise) {
+    bundledWaWaterPromise = (async () => {
+      const [wave, color, bubble1, bubble2, bubble3] = await Promise.all([
+        loadImageUrlToCanvas(assetUrl(`${BUNDLED_WATER_BASE}blue_layer.png`)),
+        loadBundledFillColor(),
+        loadBundledBubble('blue_bubble1.png'),
+        loadBundledBubble('blue_bubble2.png'),
+        loadBundledBubble('blue_bubble3.png'),
+      ]);
+      if (
+        !wave ||
+        wave.width !== BUNDLED_WATER_WAVE_W ||
+        wave.height < BUNDLED_WATER_WAVE_H * BUNDLED_WATER_WAVE_FRAMES
+      ) {
+        return null;
+      }
+      return {
+        color,
+        canvas: wave,
+        frames: verticalStripFrames(
+          BUNDLED_WATER_WAVE_W,
+          BUNDLED_WATER_WAVE_H,
+          BUNDLED_WATER_WAVE_FRAMES,
+        ),
+        fps: 0,
+        flags: 0,
+        cellW: BUNDLED_WATER_WAVE_W,
+        cellH: BUNDLED_WATER_WAVE_H,
+        bubbles: [bubble1, bubble2, bubble3],
+      };
+    })()
+      .then((water) => {
+        bundledWaWater = water;
+        return water;
+      })
+      .catch(() => {
+        bundledWaWater = null;
+        return null;
+      });
+  }
+  return bundledWaWaterPromise;
+}
+
+/**
+ * Attaches the stock WA Blue water graphics only when the theme has no real
+ * `water.dir` sheet, covering built-ins, PNG maps, and levels without water.
+ */
+export function applyBundledWaWater(theme: StageTheme): StageTheme {
+  const water = bundledWaWater;
+  if (!water || (theme.waterSheet && theme.waterFrames && theme.waterFrames.length > 0)) {
+    return theme;
+  }
+  return {
+    ...theme,
+    waterColor: water.color,
+    waterSheet: water.canvas,
+    waterFrames: water.frames,
+    waterFps: water.fps,
+    waterFlags: water.flags,
+    waterCellW: water.cellW,
+    waterCellH: water.cellH,
+    waterBubbles: water.bubbles.some(Boolean) ? water.bubbles : undefined,
+  };
+}
+
 export async function probeCommunityLowpolyTheme(): Promise<StageTheme | null> {
   try {
     const base = assetUrl('assets/stage-themes/lowpoly/');
@@ -167,7 +336,8 @@ export async function probeCommunityLowpolyTheme(): Promise<StageTheme | null> {
         files.bridgeMid ? loadImageUrlToCanvas(`${base}${files.bridgeMid}`) : Promise.resolve(undefined),
         files.bridgeRight ? loadImageUrlToCanvas(`${base}${files.bridgeRight}`) : Promise.resolve(undefined),
       ]);
-    return {
+    await loadBundledWaWater();
+    return applyBundledWaWater({
       id: 'community:lowpoly',
       name: meta.name || 'Lowpoly',
       source: 'community',
@@ -181,7 +351,7 @@ export async function probeCommunityLowpolyTheme(): Promise<StageTheme | null> {
       bridgeRight,
       waterColor: meta.waterColor || '#1e3a5f',
       gridColor: 'rgba(148, 163, 184, 0.08)',
-    };
+    });
   } catch {
     return null;
   }
@@ -197,6 +367,30 @@ export async function saveUserStageTheme(theme: StageTheme): Promise<void> {
       source: theme.source,
       attribution: theme.attribution,
       waterColor: theme.waterColor,
+      waterPng: await canvasToBlob(theme.waterSheet),
+      waterFrames: theme.waterFrames,
+      waterFps: theme.waterFps,
+      waterFlags: theme.waterFlags,
+      waterCellW: theme.waterCellW,
+      waterCellH: theme.waterCellH,
+      waterBubbles: theme.waterBubbles
+        ? await Promise.all(
+            theme.waterBubbles.map(async (bubble) => {
+              if (!bubble) return null;
+              const png = await canvasToBlob(bubble.sheet);
+              return png
+                ? {
+                    png,
+                    frames: bubble.frames,
+                    fps: bubble.fps,
+                    flags: bubble.flags,
+                    cellW: bubble.cellW,
+                    cellH: bubble.cellH,
+                  }
+                : null;
+            }),
+          )
+        : undefined,
       gridColor: theme.gridColor,
       isNight: theme.isNight,
       skyPng: await canvasToBlob(theme.skyCanvas),
@@ -271,13 +465,37 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
     });
     db.close();
 
-    return await Promise.all(
+    const themes = await Promise.all(
       rows.map(async (r) => ({
         id: r.id,
         name: r.name,
         source: r.source,
         attribution: r.attribution,
         waterColor: r.waterColor,
+        waterSheet: await blobToCanvas(r.waterPng),
+        waterFrames: r.waterFrames,
+        waterFps: r.waterFps,
+        waterFlags: r.waterFlags,
+        waterCellW: r.waterCellW,
+        waterCellH: r.waterCellH,
+        waterBubbles: r.waterBubbles
+          ? await Promise.all(
+              r.waterBubbles.map(async (bubble) => {
+                if (!bubble) return null;
+                const sheet = await blobToCanvas(bubble.png);
+                return sheet
+                  ? {
+                      sheet,
+                      frames: bubble.frames,
+                      fps: bubble.fps,
+                      flags: bubble.flags,
+                      cellW: bubble.cellW,
+                      cellH: bubble.cellH,
+                    }
+                  : null;
+              }),
+            )
+          : undefined,
         gridColor: r.gridColor,
         isNight: r.isNight,
         skyCanvas: await blobToCanvas(r.skyPng),
@@ -324,6 +542,8 @@ export async function loadSavedUserStageThemes(): Promise<StageTheme[]> {
         })(),
       })),
     );
+    await loadBundledWaWater();
+    return themes.map(applyBundledWaWater);
   } catch {
     return [];
   }
@@ -386,13 +606,17 @@ async function disambiguateThemeIds(incoming: StageTheme[]): Promise<StageTheme[
  */
 export async function importStageThemeFiles(files: File[]): Promise<StageTheme[]> {
   const results: StageTheme[] = [];
-  const lowerMap = new Map<string, File>();
   const dirGroups = new Map<string, { level?: File; water?: File; label: string }>();
+  const relPath = (file: File): string =>
+    ((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name).replace(/\\/g, '/');
+  const standardWaterFile =
+    files.find((f) => /(?:^|\/)gfx\/water\.dir$/i.test(relPath(f))) ??
+    files.find((f) => /(?:^|\/)water\/blue\/water\.dir$/i.test(relPath(f))) ??
+    files.find((f) => /(?:^|\/)water\/blue2\/water\.dir$/i.test(relPath(f)));
 
   for (const file of files) {
-    const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+    const rel = relPath(file);
     const lower = rel.toLowerCase();
-    lowerMap.set(lower, file);
 
     if (lower.endsWith('level.dir') || lower.endsWith('water.dir')) {
       const parts = rel.split(/[\\/]/);
@@ -407,10 +631,15 @@ export async function importStageThemeFiles(files: File[]): Promise<StageTheme[]
     }
   }
 
+  const standardWaterBytes = standardWaterFile
+    ? new Uint8Array(await standardWaterFile.arrayBuffer())
+    : undefined;
   for (const group of dirGroups.values()) {
     if (!group.level) continue;
     const levelBytes = new Uint8Array(await group.level.arrayBuffer());
-    const waterBytes = group.water ? new Uint8Array(await group.water.arrayBuffer()) : undefined;
+    const waterBytes = group.water
+      ? new Uint8Array(await group.water.arrayBuffer())
+      : standardWaterBytes;
     const label = group.label === 'root' || group.label.toLowerCase() === 'level' ? 'WA Level' : group.label;
     results.push(loadWaLevelTheme(label, levelBytes, waterBytes));
   }
@@ -419,7 +648,8 @@ export async function importStageThemeFiles(files: File[]): Promise<StageTheme[]
   for (const theme of unique) {
     await saveUserStageTheme(theme);
   }
-  return unique;
+  await loadBundledWaWater();
+  return unique.map(applyBundledWaWater);
 }
 
 /**
@@ -522,12 +752,53 @@ export async function browseDesktopWaLevelFolder(): Promise<DesktopWaLevelEntry[
   return out;
 }
 
+function desktopDirName(path: string): string {
+  const idx = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'));
+  return idx >= 0 ? path.slice(0, idx) : '';
+}
+
+/**
+ * Standard WA water fallbacks when a level folder has no `water.dir`: classic
+ * WA keeps it at `DATA/Gfx/Water.dir`, while Remastered keeps the colour
+ * variants under `DATA/Water/<name>/Water.dir`.
+ */
+function desktopStandardWaterCandidates(levelPath: string): string[] {
+  const levelDir = desktopDirName(levelPath);
+  const levelRoot = desktopDirName(levelDir);
+  const dataRoot = desktopDirName(levelRoot);
+  if (!dataRoot) return [];
+  const sep = levelPath.includes('\\') ? '\\' : '/';
+  return [
+    [dataRoot, 'Gfx', 'Water.dir'].join(sep),
+    [dataRoot, 'Water', 'Blue', 'Water.dir'].join(sep),
+    [dataRoot, 'Water', 'Blue2', 'Water.dir'].join(sep),
+  ];
+}
+
 export async function loadDesktopWaLevel(entry: DesktopWaLevelEntry): Promise<StageTheme> {
   const { readFile: tauriReadFile } = await import('@tauri-apps/plugin-fs');
   const levelBytes = await tauriReadFile(entry.levelPath);
-  const waterBytes = entry.waterPath ? await tauriReadFile(entry.waterPath) : undefined;
+  let waterBytes: Uint8Array | undefined;
+  if (entry.waterPath) {
+    try {
+      waterBytes = await tauriReadFile(entry.waterPath);
+    } catch {
+      waterBytes = undefined;
+    }
+  }
+  if (!waterBytes) {
+    for (const candidate of desktopStandardWaterCandidates(entry.levelPath)) {
+      try {
+        waterBytes = await tauriReadFile(candidate);
+        break;
+      } catch {
+        // Try the next standard water location.
+      }
+    }
+  }
   const theme = loadWaLevelTheme(entry.name, levelBytes, waterBytes);
   const [unique] = await disambiguateThemeIds([theme]);
   await saveUserStageTheme(unique);
-  return unique;
+  await loadBundledWaWater();
+  return applyBundledWaWater(unique);
 }

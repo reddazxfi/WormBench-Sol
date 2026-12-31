@@ -3,6 +3,7 @@ import { parseWaDir } from '../src/utils/waAssets/readDir';
 import { decodeWaImg } from '../src/utils/waAssets/readImg';
 import { decodeWaSpr } from '../src/utils/waAssets/readSpr';
 import {
+  decodeWaWaterDir,
   parseWaObjectInf,
   sampleWaGrassFillColor,
   waGrassHasFringe,
@@ -276,6 +277,43 @@ assert(
   'Aqua compressed SPR pixels mismatch',
 );
 
+// 5c. Test WA water.dir parsing: fill.img colour and layer\\layer.spr / layer.spr wave strip.
+const syntheticWaterFill = buildSyntheticImg({
+  width: 1,
+  height: 1,
+  bpp: 8,
+  palette: [47, 55, 123],
+  pixels: [1],
+});
+const syntheticWaterDir = buildSyntheticDir([
+  { name: 'fill.img', data: syntheticWaterFill },
+  { name: 'layer\\layer.spr', data: buildSyntheticAquaSpr() },
+  { name: 'bubble2.spr', data: buildSyntheticAquaSpr() },
+]);
+const decodedWater = decodeWaWaterDir(syntheticWaterDir);
+assert(decodedWater.color === 'rgb(47, 55, 123)', `water fill colour mismatch: ${decodedWater.color}`);
+assert(
+  decodedWater.layer &&
+    decodedWater.layer.width === 2 &&
+    decodedWater.layer.height === 2 &&
+    decodedWater.layer.frames.length === 1,
+  'water layer\\layer.spr should decode',
+);
+assert(
+  decodedWater.bubbles?.length === 3 && decodedWater.bubbles[0] === null && decodedWater.bubbles[1] !== null,
+  'water bubble2.spr should occupy slot 2 while preserving missing bubble1/bubble3 slots',
+);
+const syntheticRemasteredWaterDir = buildSyntheticDir([
+  { name: 'fill.img', data: syntheticWaterFill },
+  { name: 'layer.spr', data: buildSyntheticAquaSpr() },
+]);
+const decodedRemasteredWater = decodeWaWaterDir(syntheticRemasteredWaterDir);
+assert(
+  decodedRemasteredWater.color === 'rgb(47, 55, 123)' && decodedRemasteredWater.layer?.frames.length === 1,
+  'Remastered layer.spr water dir should decode',
+);
+assert(decodeWaWaterDir(undefined).layer === undefined, 'missing water dir should stay empty');
+
 // 6. Optional check against local WA Lowpoly & Art/Forest themes if installed on this machine
 const localLowpoly = 'D:\\Worms Armageddon\\DATA\\Level\\Lowpoly #7c5719\\level.dir';
 let localSummary = 'skipped (not present)';
@@ -431,6 +469,81 @@ for (const root of wwpaFixtureRoots) {
   break;
 }
 
+// 5d. Bundled stock WA Blue water graphics converted from water.dir to PNG.
+const bundledWaterFiles: [string, number, number][] = [
+  ['blue_layer.png', 256, 576],
+  ['blue_fill.png', 16, 16],
+  ['blue_bubble1.png', 60, 960],
+  ['blue_bubble2.png', 60, 960],
+  ['blue_bubble3.png', 60, 960],
+];
+for (const [file, width, height] of bundledWaterFiles) {
+  const path = `public/assets/wa-water/${file}`;
+  assert(existsSync(path), `bundled WA water asset ${file} is missing`);
+  const png = readFileSync(path);
+  assert(
+    png.length > 24 &&
+      png[0] === 0x89 &&
+      png[1] === 0x50 &&
+      png[2] === 0x4e &&
+      png[3] === 0x47,
+    `${file} should be a PNG`,
+  );
+  const actualW = png.readUInt32BE(16);
+  const actualH = png.readUInt32BE(20);
+  assert(
+    actualW === width && actualH === height,
+    `${file} should be ${width}x${height}, got ${actualW}x${actualH}`,
+  );
+}
+
+// Optional water.dir sweep: Remastered colour water folders and classic WA /
+// Aqua water archives carrying layer\\layer.spr.
+let waterSummary = 'skipped (not present)';
+const waterDirs: { label: string; path: string; expectLayer: string }[] = [];
+const remasteredWaterRoot = 'I:\\Games\\Worms World Party Remastered\\data\\Water';
+if (existsSync(remasteredWaterRoot)) {
+  for (const name of readdirSync(remasteredWaterRoot)) {
+    const p = `${remasteredWaterRoot}\\${name}\\Water.dir`;
+    if (existsSync(p)) waterDirs.push({ label: `Remastered/${name}`, path: p, expectLayer: 'layer.spr' });
+  }
+}
+const classicWaterRoot =
+  'C:\\Users\\lucia\\Documents\\GitHub\\WormKit Extreme\\tmp\\Worms-master\\src\\test\\Syroot.Worms.Test\\Files\\Archives';
+for (const [folder, label, expectLayer] of [
+  ['WA\\Blue', 'WA/Blue', 'layer\\layer.spr'],
+  ['WWPA\\Blue', 'WWPA/Blue', 'layer.spr'],
+  ['WWPA\\sand', 'WWPA/sand', 'layer.spr'],
+] as const) {
+  const p = `${classicWaterRoot}\\${folder}\\Water.dir`;
+  if (existsSync(p)) waterDirs.push({ label, path: p, expectLayer });
+}
+if (waterDirs.length > 0) {
+  let colorCount = 0;
+  let layerCount = 0;
+  let bubbleDirCount = 0;
+  for (const entry of waterDirs) {
+    const decoded = decodeWaWaterDir(new Uint8Array(readFileSync(entry.path)));
+    assert(!!decoded.color, `${entry.label} water fill colour`);
+    colorCount += 1;
+    const entries = parseWaDir(new Uint8Array(readFileSync(entry.path)));
+    assert(entries.has(entry.expectLayer), `${entry.label} ${entry.expectLayer} entry`);
+    assert(
+      decoded.layer && decoded.layer.width > 0 && decoded.layer.height > 0 && decoded.layer.frames.length > 0,
+      `${entry.label} ${entry.expectLayer} should decode`,
+    );
+    layerCount += 1;
+    if (entries.has('bubble1.spr')) {
+      assert(
+        decoded.bubbles?.length === 3 && decoded.bubbles.every((b) => !!b && b.frames.length > 0),
+        `${entry.label} bubble1..3.spr should decode`,
+      );
+      bubbleDirCount += 1;
+    }
+  }
+  waterSummary = `water dirs=${waterDirs.length} colors=${colorCount} layers=${layerCount} bubbleDirs=${bubbleDirCount}`;
+}
+
 console.log(
-  `check_wa_assets: OK (synthetic DIR+IMG+grass+Aqua passed; local Lowpoly: ${localSummary}; ${stockSummaries.join('; ')}; ${wwpaSummary})`,
+  `check_wa_assets: OK (synthetic DIR+IMG+grass+Aqua+water+bundledWaWater passed; local Lowpoly: ${localSummary}; ${stockSummaries.join('; ')}; ${waterSummary}; ${wwpaSummary})`,
 );

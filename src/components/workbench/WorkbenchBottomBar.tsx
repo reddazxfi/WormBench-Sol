@@ -231,6 +231,12 @@ export const WorkbenchBottomBar: React.FC<WorkbenchBottomBarProps> = ({
               community project, and this editor is a separate fan tool again.
             </p>
             <p>
+              <strong>Water in the preview:</strong> levels without a water folder use bundled stock WA
+              Blue water graphics converted to PNG, and a WA level with a water folder previews that
+              water set instead. Water graphics only appear in the preview and aren&apos;t written to an
+              export.
+            </p>
+            <p>
 {__t("This is unofficial and unaffiliated: not made by, endorsed by, sponsored by or supported by Team17. A bundle carries the art you upload, plus this project's hand-drawn fallback sprite when you leave it as it is. The editor never copies game art into your mod, and nothing is uploaded anywhere.")}
 </p>
             <p>

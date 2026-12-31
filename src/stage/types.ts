@@ -84,6 +84,15 @@ export interface StageSpriteFrame {
   cellH?: number;
 }
 
+export interface StageWaterBubbleSprite {
+  sheet: HTMLCanvasElement;
+  frames: StageSpriteFrame[];
+  fps?: number;
+  flags?: number;
+  cellW?: number;
+  cellH?: number;
+}
+
 export interface StageTheme {
   id: string;
   name: string;
@@ -136,6 +145,15 @@ export interface StageTheme {
   props?: StagePropAsset[];
   mapCanvas?: HTMLCanvasElement;
   waterColor: string;
+  /** Animated water wave strip from the level's `water.dir` (`layer\\layer.spr` or `layer.spr`). */
+  waterSheet?: HTMLCanvasElement;
+  waterFrames?: StageSpriteFrame[];
+  waterFps?: number;
+  waterFlags?: number;
+  waterCellW?: number;
+  waterCellH?: number;
+  /** Optional `bubble1..3.spr` underwater particles from a classic WA `water.dir`. */
+  waterBubbles?: (StageWaterBubbleSprite | null)[];
   gridColor: string;
 }
 
@@ -144,7 +162,7 @@ export const WORLD_H = 640;
 
 // Unified scenario layout in 1280 x 640 world units
 export const GROUND_Y = 436;
-export const WATER_Y = GROUND_Y + 16;
+export const WATER_Y = GROUND_Y + 26;
 export const WALL_X = 1040;
 export const WALL_TOP_Y = 188;
 export const LEDGE = { x: 560, y: 364, w: 148, h: 20 };

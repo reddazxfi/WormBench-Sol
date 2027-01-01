@@ -28,11 +28,16 @@ import type { WeaponProject } from '../src/types/weapon';
 import type { ModFile } from '../src/utils/modLib/scan';
 import { readBundles, readWeapons } from '../src/utils/modLib/scan';
 import { importBundleWeapon } from '../src/utils/modLib/importWeapon';
+import { importBundlePack } from '../src/utils/modLib/importPack';
+import { emitPackFiles } from '../src/utils/packExporter';
+import { retargetWeaponArt } from '../src/utils/pack';
+import { dedupeSheets } from '../src/utils/sheetDedupe';
 import { ownOutputOf } from '../src/utils/modLib/ownOutput';
 import { splitModule } from '../src/utils/modLib/splitModule';
 import {
   carryClosure,
   dependencyForModule,
+  resolveCarriedLibModules,
   rewriteBundlePaths,
   rewriteEffectsSpritePaths,
 } from '../src/utils/modLib/carryClosure';
@@ -1305,6 +1310,214 @@ check(
       mcReemit.includes('wa.on.missile_contact') &&
       mcReemit.includes('weapons = { ctx.id }'),
     JSON.stringify(mcImport.project.carriedLua?.registrations),
+  );
+}
+
+// ---- Bundle-local lib/*.lua carrying, transitive resolution, pinning, and shared dedupe ----
+{
+  const PNG_1X1 = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0x60, 0x60, 0x60, 0x60,
+    0x00, 0x00, 0x00, 0x05, 0x00, 0x01, 0x7a, 0xa8, 0x57, 0x50, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  ]);
+  const WAV_MIN = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45]);
+
+  // 1) Transitive lib/a -> lib/b + wf-lib/effects/px_effects + single-slash & folder assets.
+  const transFiles: ModFile[] = [
+    {
+      path: 'mod.toml',
+      text: [
+        'id = "t.libpack"',
+        'name = "Lib Pack"',
+        'version = "1.0.0"',
+        'api_version = 5',
+        'format_version = 2',
+        '',
+        '[[components]]',
+        'id = "t.libpack.alpha"',
+        'type = "weapon"',
+        'name = "Alpha"',
+        'entry = "weapons/alpha.lua"',
+        '',
+        '[[components]]',
+        'id = "t.libpack.beta"',
+        'type = "weapon"',
+        'name = "Beta"',
+        'entry = "weapons/beta.lua"',
+        '',
+        '[sprites."sprites/glow.png"]',
+        'frames = 1',
+        'fps = 15',
+        'play = "loop"',
+        '',
+        '[sprites."sprites/shared_lib/orb.png"]',
+        'frames = 1',
+        'fps = 15',
+        'play = "loop"',
+      ].join('\n'),
+    },
+    {
+      path: 'lib/a.lua',
+      text: [
+        'local b = require("lib/b")',
+        'local ART = "sprites/shared_lib/"',
+        'local M = { sheet = ART .. "orb.png" }',
+        'function M.fire(ev) b.boom(ev) end',
+        'return M',
+      ].join('\n'),
+    },
+    {
+      path: 'lib/b.lua',
+      text: [
+        'local fx = require("wf-lib/effects/px_effects")',
+        'local GLOW = "sprites/glow.png"',
+        'local B = { glow = GLOW }',
+        'function B.boom(ev) if ev and fx then return ev.x end end',
+        'return B',
+      ].join('\n'),
+    },
+    {
+      path: 'weapons/alpha.lua',
+      text: [
+        'local a = require("lib/a")',
+        'return {',
+        '  install = function(ctx)',
+        '    wa.weapons.replace{',
+        '      name = "Alpha",',
+        '      copy_from = "stock.grenade",',
+        '      on_fire = function(ev) a.fire(ev) end,',
+        '    }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+    {
+      path: 'weapons/beta.lua',
+      text: [
+        'local a = require("lib/a")',
+        'return {',
+        '  install = function(ctx)',
+        '    wa.weapons.replace{',
+        '      name = "Beta",',
+        '      copy_from = "stock.grenade",',
+        '      on_fire = function(ev) a.fire(ev) end,',
+        '    }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+    { path: 'sprites/glow.png', text: '', bytes: PNG_1X1 },
+    { path: 'sprites/shared_lib/orb.png', text: '', bytes: PNG_1X1 },
+    { path: 'sounds/shared_lib/ping.wav', text: '', bytes: WAV_MIN },
+  ];
+
+  const transBundles = readBundles(transFiles);
+  const transWeapons = readWeapons(transBundles, transFiles);
+  const transImp = await importBundlePack(transBundles[0], transWeapons, transFiles);
+  check(
+    'importing a pack with local lib/a -> lib/b has no export blocker',
+    transImp.warnings.length === 0,
+    transImp.warnings.join(' | '),
+  );
+  const alphaMods = transImp.pack.weapons[0]?.carriedLua?.modules ?? [];
+  check(
+    'transitive lib/a -> lib/b carries both modules and lifts wf.sdk dependency',
+    alphaMods.some((m) => m.path === 'lib/a.lua') &&
+      alphaMods.some((m) => m.path === 'lib/b.lua') &&
+      (transImp.pack.weapons[0]?.extraDependencies ?? []).includes('wf.sdk'),
+    JSON.stringify({ mods: alphaMods.map((m) => m.path), deps: transImp.pack.weapons[0]?.extraDependencies }),
+  );
+  const resolvedDirect = resolveCarriedLibModules(['lib/a'], transFiles, '');
+  check(
+    'lib asset extraction captures both single-slash file and folder prefix paths',
+    resolvedDirect.assetPaths.includes('sprites/glow.png') &&
+      resolvedDirect.assetPaths.includes('sprites/shared_lib/orb.png'),
+    JSON.stringify(resolvedDirect.assetPaths),
+  );
+
+  // retargetWeaponArt must leave pinned lib asset paths intact.
+  const movedAlpha = retargetWeaponArt(transImp.pack.weapons[0], 'shared_lib', 'alpha_renamed');
+  check(
+    'retargetWeaponArt leaves pinned lib asset paths unchanged',
+    Boolean(movedAlpha.customSprites?.['sprites/shared_lib/orb.png']) &&
+      movedAlpha.customSprites?.['sprites/shared_lib/orb.png']?.path === 'sprites/shared_lib/orb.png',
+    JSON.stringify(Object.keys(movedAlpha.customSprites ?? {})),
+  );
+
+  // dedupeSheets must never alias away a pinned lib path even with identical bytes.
+  const pinnedResult = dedupeSheets(
+    [
+      { path: 'sprites/other/dup.png', bytes: PNG_1X1 },
+      { path: 'sprites/shared_lib/orb.png', bytes: PNG_1X1 },
+    ],
+    '[sprites."sprites/other/dup.png"]\n\n[sprites."sprites/shared_lib/orb.png"]\n',
+    new Set(['sprites/shared_lib/orb.png']),
+  );
+  check(
+    'dedupeSheets keeps pinned lib sheet at its own path without aliasing',
+    pinnedResult.files.some((f) => f.path === 'sprites/shared_lib/orb.png') &&
+      !pinnedResult.alias.has('sprites/shared_lib/orb.png'),
+    JSON.stringify({ files: pinnedResult.files.map((f) => f.path), alias: [...pinnedResult.alias.entries()] }),
+  );
+
+  // Shared lib/a.lua across two weapons exports cleanly once with zero duplicate [sprites."..."] tables.
+  const exported = await emitPackFiles(transImp.pack, {});
+  const outToml = String(exported.get('libpack/mod.toml') ?? '');
+  const glowDecls = outToml.match(/\[sprites\."sprites\/glow\.png"\]/g)?.length ?? 0;
+  const orbDecls = outToml.match(/\[sprites\."sprites\/shared_lib\/orb\.png"\]/g)?.length ?? 0;
+  check(
+    'shared lib/a.lua across 2 weapons emits lib/a.lua, lib/b.lua, and zero duplicate sprite tables',
+    exported.has('libpack/lib/a.lua') &&
+      exported.has('libpack/lib/b.lua') &&
+      exported.has('libpack/sprites/glow.png') &&
+      exported.has('libpack/sprites/shared_lib/orb.png') &&
+      glowDecls === 1 &&
+      orbDecls === 1,
+    JSON.stringify({ glowDecls, orbDecls, keys: [...exported.keys()].sort() }),
+  );
+
+  // Truly missing require("lib/does_not_exist") must STILL block export.
+  const missingFiles: ModFile[] = [
+    {
+      path: 'mod.toml',
+      text: [
+        'id = "t.missinglib"',
+        'name = "Missing Lib"',
+        'version = "1.0.0"',
+        'api_version = 5',
+        'format_version = 2',
+        '',
+        '[[components]]',
+        'id = "t.missinglib"',
+        'type = "weapon"',
+        'name = "Missing Lib"',
+        'entry = "weapons/missing.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'weapons/missing.lua',
+      text: [
+        'local ghost = require("lib/does_not_exist")',
+        'return {',
+        '  install = function(ctx)',
+        '    wa.weapons.replace{',
+        '      name = "Missing Lib",',
+        '      copy_from = "stock.grenade",',
+        '      on_fire = function(ev) ghost.boom(ev) end,',
+        '    }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+  ];
+  const missWep = readWeapons(readBundles(missingFiles), missingFiles)[0];
+  const missImp = await importBundleWeapon(missWep, missingFiles);
+  check(
+    'missing require("lib/does_not_exist") still produces a blocking error',
+    missImp.blocking.some((b) => b.includes('lib/does_not_exist')),
+    JSON.stringify(missImp.blocking),
   );
 }
 

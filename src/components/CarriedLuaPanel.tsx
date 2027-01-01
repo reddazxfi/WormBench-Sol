@@ -11,7 +11,7 @@ interface CarriedLuaPanelProps {
   onChange: (patch: Partial<WeaponProject>) => void;
 }
 
-type RowKind = 'preamble' | 'prologue' | 'hook' | 'registration';
+type RowKind = 'preamble' | 'prologue' | 'hook' | 'registration' | 'module';
 
 interface Row {
   kind: RowKind;
@@ -31,6 +31,8 @@ const KIND_STYLE: Record<RowKind, string> = {
   hook: 'bg-forge-50/70 text-forge-800 border-forge-200/80 dark:bg-forge-950/35 dark:text-forge-300 dark:border-forge-900/60',
   registration:
     'bg-forge-50/70 text-forge-800 border-forge-200/80 dark:bg-forge-950/35 dark:text-forge-300 dark:border-forge-900/60',
+  module:
+    'bg-sky-50/70 text-sky-800 border-sky-200/80 dark:bg-sky-950/35 dark:text-sky-300 dark:border-sky-900/60',
 };
 
 const KIND_LABEL: Record<RowKind, string> = {
@@ -38,6 +40,7 @@ const KIND_LABEL: Record<RowKind, string> = {
   prologue: 'install local',
   hook: 'claim hook',
   registration: 'wa.on',
+  module: 'lib module',
 };
 
 const lineCount = (text: string) => text.split('\n').length;
@@ -64,7 +67,10 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
   const carriedFindings = useMemo(() => {
     if (!carried) return [];
     const deps = weaponManifestPart(project).dependencies;
-    const availableRequires = availableRequiresForCheck(luaCode, deps);
+    const localModules = (carried.modules ?? [])
+      .filter((mod) => !mod.disabled)
+      .map((mod) => mod.module);
+    const availableRequires = availableRequiresForCheck(luaCode, deps, localModules);
     return checkLua(luaCode, { mode: 'module', availableRequires }).filter(
       (finding) => finding.notGenerated,
     );
@@ -123,6 +129,19 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
     });
   });
 
+  (carried.modules ?? []).forEach((mod, index) => {
+    rows.push({
+      kind: 'module',
+      index,
+      title: mod.path,
+      detail: mod.module,
+      requires: mod.requires ?? [],
+      text: mod.text,
+      disabled: !!mod.disabled,
+      key: `module-${index}`,
+    });
+  });
+
   const setDisabled = (row: Row, disabled: boolean) => {
     const next: CarriedLua = { ...carried };
     if (row.kind === 'preamble' || row.kind === 'prologue') {
@@ -132,6 +151,10 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
     } else if (row.kind === 'hook') {
       next.hooks = (carried.hooks ?? []).map((hook, index) =>
         index === row.index ? { ...hook, disabled } : hook,
+      );
+    } else if (row.kind === 'module') {
+      next.modules = (carried.modules ?? []).map((mod, index) =>
+        index === row.index ? { ...mod, disabled } : mod,
       );
     } else {
       next.registrations = (carried.registrations ?? []).map((registration, index) =>
@@ -152,6 +175,7 @@ export const CarriedLuaPanel: React.FC<CarriedLuaPanelProps> = ({ project, onCha
       [
         ['hook', carried.hooks?.length ?? 0],
         ['registration', carried.registrations?.length ?? 0],
+        ['module', carried.modules?.length ?? 0],
         ['declaration', carried.preamble.length + carried.prologue.length],
         ['sheet', sheets],
         ['sound', sounds],

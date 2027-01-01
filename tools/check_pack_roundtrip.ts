@@ -709,12 +709,9 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
     packIdFromBundle('wfws.pack', ['px.port']),
   );
 
-  // A foreign bundle whose carried hook requires its own `lib/` module cannot be
-  // exported standalone: the emitted file raises at load (`module 'lib/tool' not
-  // found`), so the import says which module is missing and the export refuses
-  // it. The warning is bundle-level because a pack of eighty-nine weapons has no
-  // room for one note per weapon in a toast, and a per-weapon *count* is not
-  // something an author can act on.
+  // A foreign bundle whose carried hook requires its own `lib/` module carries
+  // that module verbatim when the file is present in the bundle, and only warns
+  // and refuses the export when the required module is genuinely missing.
   const toolFiles: ModFile[] = [
     {
       path: 'tools/mod.toml',
@@ -759,13 +756,30 @@ const DECLARED_HOLD = /\[sprites\."[^"]*\/hold\.png"\]/g;
   const toolWeapons = readWeapons(toolBundles, toolFiles).filter((weapon) => weapon.record);
   const toolPack = await importBundlePack(toolBundles[0], toolWeapons, toolFiles);
   ok(
+    'an import carries a bundle-local lib/ module with no warnings',
+    toolPack.warnings.length === 0 &&
+      (toolPack.pack.weapons[0]?.carriedLua?.modules ?? []).some((m) => m.path === 'lib/tool.lua'),
+    toolPack.warnings.join(' | ') || 'missing carried module',
+  );
+  const toolExport = await emitPack(toolPack.pack);
+  ok(
+    'and the export ships lib/tool.lua in the bundle',
+    [...toolExport.keys()].some((k) => k.endsWith('/lib/tool.lua')),
+    [...toolExport.keys()].join(', '),
+  );
+
+  const missingToolFiles = toolFiles.filter((file) => file.path !== 'tools/lib/tool.lua');
+  const missingToolBundles = readBundles(missingToolFiles);
+  const missingToolWeapons = readWeapons(missingToolBundles, missingToolFiles).filter((weapon) => weapon.record);
+  const missingToolPack = await importBundlePack(missingToolBundles[0], missingToolWeapons, missingToolFiles);
+  ok(
     'an import names a carried require no bundle ships',
-    toolPack.warnings.some((warning) => warning.includes('lib/tool')),
-    toolPack.warnings.join(' | ') || 'no warnings',
+    missingToolPack.warnings.some((warning) => warning.includes('lib/tool')),
+    missingToolPack.warnings.join(' | ') || 'no warnings',
   );
   let toolError = '';
   try {
-    await emitPack(toolPack.pack);
+    await emitPack(missingToolPack.pack);
   } catch (error) {
     toolError = (error as Error).message;
   }

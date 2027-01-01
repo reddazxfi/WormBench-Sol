@@ -2974,6 +2974,22 @@ export interface CarriedLuaHook {
   disabled?: boolean;
 }
 
+/** A bundle-local Lua module (`lib/*.lua`) carried verbatim with the export. */
+export interface CarriedLuaModule {
+  /** Module id as passed to `require(...)`, e.g. `"lib/green_shell"`. */
+  module: string;
+  /** Bundle-relative file path, e.g. `"lib/green_shell.lua"`. */
+  path: string;
+  /** Module source text, shipped verbatim in the exported bundle. */
+  text: string;
+  /** Nested module ids required by this module. */
+  requires?: string[];
+  /** Bundle-relative asset paths (`sprites/...`, `sounds/...`) referenced verbatim by this module. */
+  assetPaths?: string[];
+  /** Switched off in the Carried Lua panel; omitted from export when true. */
+  disabled?: boolean;
+}
+
 export interface CarriedLua {
   preamble: CarriedLuaBlock[];
   prologue: CarriedLuaBlock[];
@@ -2986,6 +3002,8 @@ export interface CarriedLua {
   hooks?: CarriedLuaHook[];
   /** `wa.on.*` calls carried verbatim, in the bundle's order (M6). */
   registrations?: CarriedLuaRegistration[];
+  /** Bundle-local Lua helper modules (`lib/*.lua`) required by carried code. */
+  modules?: CarriedLuaModule[];
   /** Bundle art the carried code names, so the claim lists and the zip carry it. */
   art?: CarriedLuaArt;
   /** Names a carried block reads that nothing in the bundle declares. */

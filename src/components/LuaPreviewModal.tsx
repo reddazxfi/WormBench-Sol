@@ -78,7 +78,16 @@ export const LuaPreviewModal: React.FC<LuaPreviewModalProps> = ({
     const deps = many
       ? [...new Set(pack!.weapons.flatMap((weapon) => weaponManifestPart(weapon).dependencies))]
       : weaponManifestPart(shown).dependencies;
-    const availableRequires = availableRequiresForCheck(luaCode, deps);
+    const localModules = many
+      ? [
+          ...new Set(
+            pack!.weapons.flatMap((weapon) =>
+              (weapon.carriedLua?.modules ?? []).filter((mod) => !mod.disabled).map((mod) => mod.module),
+            ),
+          ),
+        ]
+      : (shown.carriedLua?.modules ?? []).filter((mod) => !mod.disabled).map((mod) => mod.module);
+    const availableRequires = availableRequiresForCheck(luaCode, deps, localModules);
     return checkLua(luaCode, { mode: 'module', availableRequires });
   }, [visible, luaCode, many, pack, shown]);
 

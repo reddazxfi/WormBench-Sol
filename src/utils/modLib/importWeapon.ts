@@ -20,7 +20,7 @@ import { t as __t, count as __count } from '../../i18n';
 import { mapRecord } from './mapRecord';
 import { splitModule } from './splitModule';
 import { ownOutputOf } from './ownOutput';
-import { carryClosure, dependencyForModule } from './carryClosure';
+import { carryClosure, dependencyForModule, extractRequireIds, resolveCarriedLibModules } from './carryClosure';
 import {
   customSoundPath,
   declaredNames,
@@ -813,11 +813,25 @@ export async function importBundleWeapon(
       carriedPaths.push(...moved.paths);
       return { ...registration, text: moved.text };
     });
+    const inlineRequires = [
+      ...transformedHooks.flatMap((hook) => extractRequireIds(hook.text)),
+      ...transformedRegistrations.flatMap((reg) => extractRequireIds(reg.text)),
+    ];
+    const resolvedLibs = resolveCarriedLibModules(
+      [...carried.missingModules, ...inlineRequires],
+      files,
+      weapon.bundleDir,
+    );
+    const resolvedModuleIds = new Set(resolvedLibs.modules.map((m) => m.module));
+    for (const assetPath of resolvedLibs.assetPaths) {
+      carriedPaths.push({ source: assetPath, target: assetPath });
+    }
     nextProject.carriedLua = {
       preamble: carried.preamble,
       prologue: carried.prologue,
       hooks: transformedHooks,
       registrations: transformedRegistrations,
+      ...(resolvedLibs.modules.length > 0 ? { modules: resolvedLibs.modules } : {}),
       unresolved: carried.unresolved,
       origin: weapon.bundleId,
     };
@@ -866,18 +880,26 @@ export async function importBundleWeapon(
       );
     }
     for (const refused of carried.refused) notes.push(`not carried: ${refused}`);
-    notes.push(...carried.notes);
-    if (carried.missingModules.length > 0) {
+    for (const note of carried.notes) {
+      const match = /^carried `require\("([^"]+)"\)` isn't shipped by the export:/.exec(note);
+      if (match && resolvedModuleIds.has(match[1])) continue;
+      notes.push(note);
+    }
+    if (resolvedLibs.modules.length > 0) {
+      notes.push(`carried lib: ${resolvedLibs.modules.map((m) => m.path).join(', ')}`);
+    }
+    if (resolvedLibs.missingModules.length > 0) {
       blocking.push(
-        `${carried.missingModules.map((module) => `require("${module}")`).join(', ')} ${carried.missingModules.length === 1 ? 'is' : 'are'} not shipped by the export`,
+        `${resolvedLibs.missingModules.map((module) => `require("${module}")`).join(', ')} ${resolvedLibs.missingModules.length === 1 ? 'is' : 'are'} not shipped by the export`,
       );
     }
     // A carried `require` needs its own dependency in `mod.toml`: the export
     // ships `wfws.sdk` on web builds, while the engine resolves `wf-lib/effects/*`
     // through `wf.sdk` (0.4.0+) and `wf-lib/electric/*` through `px.electric`.
-    if (carried.dependencies.length > 0) {
+    const neededDeps = [...new Set([...carried.dependencies, ...resolvedLibs.dependencies])];
+    if (neededDeps.length > 0) {
       const existing = new Set(nextProject.extraDependencies ?? []);
-      const added = carried.dependencies.filter((dependency) => !existing.has(dependency));
+      const added = neededDeps.filter((dependency) => !existing.has(dependency));
       if (added.length > 0) {
         nextProject.extraDependencies = [...(nextProject.extraDependencies ?? []), ...added];
         notes.push(`dependencies: ${added.join(', ')} (a carried require needs it)`);
@@ -904,6 +926,10 @@ export async function importBundleWeapon(
       if (!full.startsWith(under)) continue;
       const name = full.slice(under.length);
       if (!name || name.includes('/') || !/\.(png|gif|wav)$/i.test(name)) continue;
+      // The generator writes `silent.png` into the weapon folder as the aim-layer mute;
+      // sweeping it up when expanding a folder prefix would pull it into `sprites = { ... }`
+      // on the next round-trip. Explicit `silent.png` refs (e.g. from `lib/*.lua`) are unaffected.
+      if (name === 'silent.png') continue;
       found.push({ source: `${path.source}${name}`, target: `${path.target}${name}` });
     }
     // A folder prefix names a set, not an order. The source tree lists it

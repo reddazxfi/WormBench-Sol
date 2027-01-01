@@ -41,6 +41,7 @@ import { fixLockstepRng, freeNames } from '../luaCheck';
 import { checkLua } from '../luaCheck';
 import { maskLuaCode, rewriteNames, scanBlockEnd } from '../luaText';
 import { dependencyForModule } from '../../data/sdkModules';
+import type { CarriedLuaModule } from '../../types/weapon';
 import type { LuaBlock, SplitModule } from './splitModule';
 
 export interface CarryBlock {
@@ -664,4 +665,170 @@ export function rewriteBundlePaths(
     },
   );
   return { text: out, moves };
+}
+
+export interface ResolvedCarriedLibModules {
+  /** Bundle-local `lib/*.lua` modules resolved from `files`, sorted by path. */
+  modules: CarriedLuaModule[];
+  /** External bundle dependencies lifted from nested `require(...)` calls. */
+  dependencies: string[];
+  /** Module ids that are neither known SDK modules nor present in `files`. */
+  missingModules: string[];
+  /** Verbatim bundle-relative asset paths (`sprites/...`, `sounds/...`) referenced by carried modules. */
+  assetPaths: string[];
+}
+
+function normalizeSlash(path: string): string {
+  return path.split('\\').join('/');
+}
+
+function safeLocalModuleRelPath(moduleId: string): string | null {
+  const cleaned = normalizeSlash(moduleId.trim()).replace(/^\.\//, '');
+  if (!cleaned || cleaned.startsWith('/')) return null;
+  const parts = cleaned.split('/');
+  if (parts.some((p) => !p || p === '.' || p === '..')) return null;
+  return cleaned.endsWith('.lua') ? cleaned : `${cleaned}.lua`;
+}
+
+/** Extract `require(...)` module ids from Lua source, ignoring comments and non-call strings. */
+export function extractRequireIds(source: string): string[] {
+  const masked = maskLuaCode(source);
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const re = /\brequire\s*(?:\(\s*)?(["'])([^"']+)\1/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(source)) !== null) {
+    const quote = match[1];
+    const modId = match[2];
+    const quoteOffset = source.indexOf(quote, match.index);
+    if (quoteOffset < 0 || masked[quoteOffset] !== quote) continue;
+    if (!seen.has(modId)) {
+      seen.add(modId);
+      found.push(modId);
+    }
+  }
+  return found;
+}
+
+/**
+ * Extract verbatim asset paths (`sprites/...`, `sounds/...`) referenced by a
+ * carried `lib/*.lua` module, expanding trailing-slash folder prefixes against
+ * the source bundle's file list.
+ */
+function extractLibAssetPaths(
+  source: string,
+  allNormalizedPaths: string[],
+  bundleDir: string,
+): string[] {
+  const masked = maskLuaCode(source);
+  const out = new Set<string>();
+  const prefixDir = bundleDir ? `${normalizeSlash(bundleDir).replace(/\/+$/, '')}/` : '';
+
+  const fileRe = /(["'])((?:sprites|sounds)\/[^"']+\.(?:png|gif|wav))\1/gi;
+  let m: RegExpExecArray | null;
+  while ((m = fileRe.exec(source)) !== null) {
+    const quote = m[1];
+    if (masked[m.index] !== quote) continue;
+    out.add(m[2]);
+  }
+
+  const dirRe = /(["'])((?:sprites|sounds)\/[^"']+\/)\1/gi;
+  while ((m = dirRe.exec(source)) !== null) {
+    const quote = m[1];
+    if (masked[m.index] !== quote) continue;
+    const relPrefix = m[2];
+    const fullPrefix = `${prefixDir}${relPrefix}`;
+    const children: string[] = [];
+    for (const full of allNormalizedPaths) {
+      if (!full.startsWith(fullPrefix)) continue;
+      const tail = full.slice(fullPrefix.length);
+      if (!tail || tail.includes('/') || !/\.(png|gif|wav)$/i.test(tail)) continue;
+      children.push(`${relPrefix}${tail}`);
+    }
+    children.sort((a, b) => a.localeCompare(b));
+    for (const child of children) out.add(child);
+  }
+
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Transitively resolve bundle-local `require(...)` modules (e.g. `lib/green_shell`)
+ * from the source bundle's files.
+ *
+ * Known SDK modules (`dependencyForModule`) are lifted into `dependencies`.
+ * Found local modules are carried verbatim at their original bundle-relative
+ * paths so multiple weapons can share one library without renaming or duplicating.
+ * Only modules that are neither a known SDK module nor present in the bundle
+ * remain in `missingModules`.
+ */
+export function resolveCarriedLibModules(
+  initialModules: string[],
+  files: { path: string; text: string }[],
+  bundleDir: string,
+): ResolvedCarriedLibModules {
+  const normDir = bundleDir ? normalizeSlash(bundleDir).replace(/\/+$/, '') : '';
+  const byPath = new Map<string, { path: string; text: string }>();
+  const allPaths: string[] = [];
+  for (const file of files) {
+    const norm = normalizeSlash(file.path);
+    byPath.set(norm, file);
+    allPaths.push(norm);
+  }
+
+  const visited = new Set<string>();
+  const queue = [...initialModules];
+  const modules: CarriedLuaModule[] = [];
+  const dependencies = new Set<string>();
+  const missingModules = new Set<string>();
+  const assetPaths = new Set<string>();
+
+  while (queue.length > 0) {
+    const modId = queue.shift()!.trim();
+    if (!modId || visited.has(modId)) continue;
+    visited.add(modId);
+
+    const dep = dependencyForModule(modId);
+    if (dep) {
+      dependencies.add(dep);
+      continue;
+    }
+
+    const relPath = safeLocalModuleRelPath(modId);
+    if (!relPath) {
+      missingModules.add(modId);
+      continue;
+    }
+
+    const fullPath = normDir ? `${normDir}/${relPath}` : relPath;
+    const found = byPath.get(fullPath);
+    if (!found || typeof found.text !== 'string') {
+      missingModules.add(modId);
+      continue;
+    }
+
+    const nestedRequires = extractRequireIds(found.text);
+    for (const nested of nestedRequires) {
+      if (!visited.has(nested)) queue.push(nested);
+    }
+
+    const modAssets = extractLibAssetPaths(found.text, allPaths, normDir);
+    for (const asset of modAssets) assetPaths.add(asset);
+
+    modules.push({
+      module: modId,
+      path: relPath,
+      text: found.text,
+      ...(nestedRequires.length > 0 ? { requires: nestedRequires } : {}),
+      ...(modAssets.length > 0 ? { assetPaths: modAssets } : {}),
+    });
+  }
+
+  modules.sort((a, b) => a.path.localeCompare(b.path));
+  return {
+    modules,
+    dependencies: [...dependencies],
+    missingModules: [...missingModules],
+    assetPaths: [...assetPaths].sort((a, b) => a.localeCompare(b)),
+  };
 }

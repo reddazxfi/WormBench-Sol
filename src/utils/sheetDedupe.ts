@@ -124,6 +124,7 @@ export function sheetFrames(modToml: string, path: string): number {
 export function dedupeSheets(
   sheets: SheetEntry[],
   modToml: string,
+  pinned?: Set<string>,
 ): { files: SheetEntry[]; alias: Map<string, string> } {
   const files: SheetEntry[] = [];
   const alias = new Map<string, string>();
@@ -138,6 +139,11 @@ export function dedupeSheets(
     // Playback only matters for a strip; one frame cannot animate.
     const playback = frames > 1 ? spriteDeclaration(modToml, sheet.path) : '';
     const key = `${hashBytes(sheet.bytes)}\u0000${frames}\u0000${playback}`;
+    if (pinned?.has(sheet.path)) {
+      if (!byKey.has(key)) byKey.set(key, sheet);
+      files.push(sheet);
+      continue;
+    }
     const kept = byKey.get(key);
     if (!kept) {
       byKey.set(key, sheet);

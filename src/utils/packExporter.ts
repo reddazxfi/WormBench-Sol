@@ -586,7 +586,17 @@ export async function emitPackFiles(
       bytes: new Uint8Array(await sheet.source.arrayBuffer()),
     })),
   );
-  const deduped = dedupeSheets(loaded, modToml);
+  const pinnedPaths = new Set<string>();
+  const carriedLibFiles = new Map<string, string>();
+  for (const project of emitted.weapons) {
+    for (const mod of project.carriedLua?.modules ?? []) {
+      if (mod.disabled) continue;
+      for (const assetPath of mod.assetPaths ?? []) pinnedPaths.add(assetPath);
+      const safe = safeBundlePath(mod.path);
+      if (safe && !carriedLibFiles.has(safe)) carriedLibFiles.set(safe, mod.text);
+    }
+  }
+  const deduped = dedupeSheets(loaded, modToml, pinnedPaths.size > 0 ? pinnedPaths : undefined);
   const alias = deduped.alias;
   const withAliases = (lua: string) =>
     alias.size > 0 ? compactSpriteLists(applySheetAliases(lua, alias)) : lua;
@@ -606,8 +616,11 @@ export async function emitPackFiles(
 
   await put(
     `${packFolder}/mod.toml`,
-    alias.size > 0 ? collapseSpriteSections(applySheetAliases(modToml, alias)) : modToml,
+    collapseSpriteSections(alias.size > 0 ? applySheetAliases(modToml, alias) : modToml),
   );
+  for (const [modPath, modText] of carriedLibFiles) {
+    await put(`${packFolder}/${modPath}`, modText);
+  }
   for (let index = 0; index < emitted.weapons.length; index += 1) {
     const project = emitted.weapons[index];
     await put(

@@ -154,8 +154,12 @@ export function retargetWeaponArt(
   const toSprites = `sprites/${toFolder}/`;
   const fromSounds = `sounds/${fromFolder}/`;
   const toSounds = `sounds/${toFolder}/`;
+  const pinnedLibAssets = new Set(
+    (project.carriedLua?.modules ?? []).flatMap((m) => m.assetPaths ?? []),
+  );
   const move = (path: string | undefined): string | undefined => {
     if (typeof path !== 'string') return path;
+    if (pinnedLibAssets.has(path)) return path;
     if (path.startsWith(fromSprites)) return `${toSprites}${path.slice(fromSprites.length)}`;
     if (path.startsWith(fromSounds)) return `${toSounds}${path.slice(fromSounds.length)}`;
     return path;
@@ -163,7 +167,10 @@ export function retargetWeaponArt(
   const escapedFrom = fromFolder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const literalPattern = new RegExp(`(["'])(sprites|sounds)/${escapedFrom}/([^"']*)\\1`, 'g');
   const rewriteLuaPaths = (text: string): string =>
-    text.replace(literalPattern, (_whole, quote: string, kind: string, rest: string) => `${quote}${kind}/${toFolder}/${rest}${quote}`);
+    text.replace(literalPattern, (whole, quote: string, kind: string, rest: string) => {
+      const orig = `${kind}/${fromFolder}/${rest}`;
+      return pinnedLibAssets.has(orig) ? whole : `${quote}${kind}/${toFolder}/${rest}${quote}`;
+    });
 
   const hold = project.hold ? { ...project.hold, sheet: move(project.hold.sheet) ?? project.hold.sheet } : project.hold;
   const missileSprite = project.missileSprite

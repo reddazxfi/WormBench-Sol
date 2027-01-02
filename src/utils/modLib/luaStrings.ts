@@ -82,7 +82,7 @@ export function resolveStringExpr(
       out += literal[2];
       continue;
     }
-    const name = /^[A-Za-z_][A-Za-z0-9_]*$/.exec(piece);
+    const name = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$/.exec(piece);
     if (name) {
       const known = constants.get(piece);
       if (known === undefined) return undefined;
@@ -227,4 +227,77 @@ function topLevelFields(masked: string, open: number, close: number): [number, n
   }
   if (start < close) fields.push([start, close]);
   return fields.filter(([from, to]) => masked.slice(from, to).trim().length > 0);
+}
+
+/**
+ * Extract exported string constants on a Lua module's return table
+ * (e.g. `M.HOLD_SHEET = ART .. "hold.png"` -> `HOLD_SHEET => "sprites/green_shell/hold.png"`).
+ */
+export function moduleExportConstants(libCode: string): Map<string, string> {
+  const locals = stringConstants(libCode);
+  const exports = new Map<string, string>();
+  const masked = maskLuaCode(libCode);
+  const decls: { table: string; field: string; expr: string }[] = [];
+  for (const match of masked.matchAll(
+    /(?:^|[\n;])[ \t]*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^\n;]+)/g,
+  )) {
+    const rawExpr = libCode.slice(
+      match.index! + match[0].length - match[3].length,
+      match.index! + match[0].length,
+    );
+    decls.push({ table: match[1], field: match[2], expr: rawExpr });
+  }
+  const combined = new Map(locals);
+  for (let pass = 0; pass < 4; pass += 1) {
+    let progress = false;
+    for (const decl of decls) {
+      const key = `${decl.table}.${decl.field}`;
+      if (combined.has(key)) continue;
+      const value = resolveStringExpr(decl.expr, combined);
+      if (value !== undefined) {
+        combined.set(key, value);
+        exports.set(decl.field, value);
+        progress = true;
+      }
+    }
+    if (!progress) break;
+  }
+  return exports;
+}
+
+/**
+ * Build a string constant map combining a module's own `local` string constants
+ * with exported `alias.FIELD` string constants from any bundle-local `require(...)`
+ * module present in `files`.
+ */
+export function crossModuleConstants(
+  code: string,
+  files: { path: string; text: string }[],
+  bundleDir = '',
+): Map<string, string> {
+  const constants = stringConstants(code);
+  if (!files || files.length === 0) return constants;
+  const byPath = new Map<string, string>();
+  for (const file of files) {
+    byPath.set(file.path.split('\\').join('/'), file.text);
+  }
+  const normDir = bundleDir ? bundleDir.split('\\').join('/').replace(/\/+$/, '') : '';
+  const masked = maskLuaCode(code);
+  for (const match of code.matchAll(
+    /\blocal\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*require\s*(?:\(\s*)?(["'])([^"']+)\2/g,
+  )) {
+    const quote = match[2];
+    const quoteOffset = code.indexOf(quote, match.index!);
+    if (quoteOffset < 0 || masked[quoteOffset] !== quote) continue;
+    const alias = match[1];
+    const modId = match[3].split('\\').join('/').replace(/^\.\//, '');
+    if (!modId || modId.startsWith('wf-lib/') || modId.includes('..')) continue;
+    const rel = modId.endsWith('.lua') ? modId : `${modId}.lua`;
+    const libText = byPath.get(normDir ? `${normDir}/${rel}` : rel) ?? byPath.get(rel);
+    if (!libText) continue;
+    for (const [field, value] of moduleExportConstants(libText)) {
+      constants.set(`${alias}.${field}`, value);
+    }
+  }
+  return constants;
 }

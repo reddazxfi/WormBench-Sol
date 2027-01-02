@@ -1519,6 +1519,84 @@ check(
     missImp.blocking.some((b) => b.includes('lib/does_not_exist')),
     JSON.stringify(missImp.blocking),
   );
+
+  // Cross-module string constants (`shell.HOLD_SHEET`, `shell.SILENT_SHEET`) resolve into hold art.
+  const xmodFiles: ModFile[] = [
+    {
+      path: 'mod.toml',
+      text: [
+        'id = "t.xmod"',
+        'name = "XMod"',
+        'version = "1.0.0"',
+        'api_version = 5',
+        'format_version = 2',
+        'dependencies = ["wf.sdk", "wfws.sdk"]',
+        '',
+        '[[components]]',
+        'id = "t.xmod"',
+        'type = "weapon"',
+        'name = "XMod"',
+        'entry = "weapons/xmod.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'lib/xmod.lua',
+      text: [
+        'local M = {}',
+        'local ART = "sprites/xmod/"',
+        'M.HOLD_SHEET = ART .. "hold.png"',
+        'M.SILENT_SHEET = ART .. "silent.png"',
+        'M.ICON = ART .. "icon.png"',
+        'function M.spawn(ev) return ev end',
+        'return M',
+      ].join('\n'),
+    },
+    {
+      path: 'weapons/xmod.lua',
+      text: [
+        'local holds = require("wf-lib/holds")',
+        'local sb = require("wf-lib/wfws_sprite_builder")',
+        'local x = require("lib/xmod")',
+        'return {',
+        '  install = function(ctx)',
+        '    local hold = sb.hold(ctx, {',
+        '      sheet = x.HOLD_SHEET,',
+        '      silent_sheet = x.SILENT_SHEET,',
+        '      weapon = ctx.id,',
+        '      weap_radius = 4,',
+        '      weap_rotation = 0,',
+        '      hand = holds.PX_HANDS[2],',
+        '      hand_type = 2,',
+        '      hand_radius = 8,',
+        '      cell_w = 60,',
+        '      cell_h = 60,',
+        '      frames = 1,',
+        '    })',
+        '    wa.weapons.replace{',
+        '      name = "XMod",',
+        '      copy_from = "stock.grenade",',
+        '      panel_icon = x.ICON,',
+        '      sprites = { x.HOLD_SHEET },',
+        '      hold = hold,',
+        '      on_fire = function(ev) x.spawn(ev) end,',
+        '    }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+    { path: 'sprites/xmod/hold.png', text: '', bytes: PNG_1X1 },
+    { path: 'sprites/xmod/silent.png', text: '', bytes: PNG_1X1 },
+    { path: 'sprites/xmod/icon.png', text: '', bytes: PNG_1X1 },
+  ];
+  const xmodWep = readWeapons(readBundles(xmodFiles), xmodFiles)[0];
+  const xmodImp = await importBundleWeapon(xmodWep, xmodFiles);
+  check(
+    'cross-module constants resolve hold.sheet and icon into real files',
+    xmodImp.project.hold?.sheet === 'sprites/xmod/hold.png' &&
+      Boolean(xmodImp.project.hold?.sheetFile) &&
+      xmodImp.blocking.length === 0,
+    JSON.stringify({ sheet: xmodImp.project.hold?.sheet, hasFile: !!xmodImp.project.hold?.sheetFile, blocking: xmodImp.blocking }),
+  );
 }
 
 console.log('');

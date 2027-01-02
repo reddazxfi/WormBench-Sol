@@ -470,6 +470,18 @@ export async function weaponBundlePart(
     }
   }
 
+  // Inline Armageddon sky-beam WAVs (e.g. BeamGeddon without sibling donor weapons).
+  if (project.armageddon?.enabled) {
+    for (const slot of project.armageddon.payloads ?? []) {
+      const ib = slot.inlineBeam;
+      if (!ib?.soundPath || !ib.soundFile) continue;
+      const safe = safeBundlePath(ib.soundPath);
+      if (safe && !plain.some((p) => p.path === safe)) {
+        plain.push({ path: safe, source: ib.soundFile });
+      }
+    }
+  }
+
   // WAVs a carried block plays by path (M6). The four roles above are the
   // editor's own; a bundle's sample that is neither is written where its code
   // names it, because the claim's `sounds` list and this file are one contract.
@@ -588,12 +600,34 @@ export async function emitPackFiles(
   );
   const pinnedPaths = new Set<string>();
   const carriedLibFiles = new Map<string, string>();
-  for (const project of emitted.weapons) {
+  const folderPrefixRe = /(["'])(sprites\/[^"']+\/)\1/g;
+  for (let index = 0; index < emitted.weapons.length; index += 1) {
+    const project = emitted.weapons[index];
     for (const mod of project.carriedLua?.modules ?? []) {
       if (mod.disabled) continue;
       for (const assetPath of mod.assetPaths ?? []) pinnedPaths.add(assetPath);
       const safe = safeBundlePath(mod.path);
       if (safe && !carriedLibFiles.has(safe)) carriedLibFiles.set(safe, mod.text);
+    }
+    const carriedSprites = project.carriedLua?.art?.sprites ?? [];
+    if (carriedSprites.length > 0) {
+      const luaText = parts[index].lua;
+      const folderPrefixes = new Set<string>();
+      folderPrefixRe.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = folderPrefixRe.exec(luaText)) !== null) {
+        folderPrefixes.add(match[2]);
+      }
+      if (folderPrefixes.size > 0) {
+        for (const spritePath of carriedSprites) {
+          for (const prefix of folderPrefixes) {
+            if (spritePath.startsWith(prefix)) {
+              pinnedPaths.add(spritePath);
+              break;
+            }
+          }
+        }
+      }
     }
   }
   const deduped = dedupeSheets(loaded, modToml, pinnedPaths.size > 0 ? pinnedPaths : undefined);
@@ -923,6 +957,7 @@ export function validateBundle(
     const siblings = pack.weapons.filter((other) => other.id !== w.id);
     for (const slot of w.armageddon.payloads ?? []) {
       if (slot.source !== 'bundle') continue;
+      if (slot.inlineBeam && !siblings.some((other) => other.id === slot.weaponId)) continue;
       if (!slot.weaponId) {
         problems.push(__t('{id}: Armageddon bundle payload has no weapon selected', { id: w.id }));
         continue;

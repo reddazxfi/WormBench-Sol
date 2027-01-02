@@ -13,7 +13,7 @@ import { maskLuaCode } from '../luaText';
 import { parseToml, type TomlDocument } from './modToml';
 import { scanLua, firstTable, isTable, type LuaTable } from './luaTable';
 import { applyPathAssignments, readAssignmentTable, readCallTable } from './luaTable';
-import { matchingBrace, resolveTableStrings, stringConstants } from './luaStrings';
+import { crossModuleConstants, matchingBrace, resolveTableStrings } from './luaStrings';
 import { t as __t } from '../../i18n';
 
 /**
@@ -647,7 +647,11 @@ function requiresOf(text: string): string[] {
 }
 
 /** The record tables a weapon module spells, whichever style it uses. */
-function readRecord(text: string): {
+function readRecord(
+  text: string,
+  files: ModFile[] = [],
+  bundleDir = '',
+): {
   record?: LuaTable;
   source?: LuaTable;
   defaults?: LuaTable;
@@ -734,7 +738,7 @@ function readRecord(text: string): {
           claimTextOf(text, 'definition', 'field'))
         : undefined) ??
       (rawSource === returned ? claimTextOf(text, '', 'return') : undefined);
-    if (claimText) resolveTableStrings(source, claimText, stringConstants(text));
+    if (claimText) resolveTableStrings(source, claimText, crossModuleConstants(text, files, bundleDir));
   }
   const defaults = isTable(returned?.defaults)
     ? (returned!.defaults as LuaTable)
@@ -992,7 +996,7 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
           modulePath = resolved.path;
           moduleText = byPath.get(resolved.path) ?? '';
         }
-        const next = readRecord(byPath.get(resolved.path) ?? '');
+        const next = readRecord(byPath.get(resolved.path) ?? '', files, bundle.dir);
         if (!parsed) parsed = next;
         else if (!parsed.record && (next.defaults || next.wepNames.length > 0)) {
           parsed = { ...next, wepNames: [...next.wepNames, ...parsed.wepNames] };
@@ -1052,7 +1056,7 @@ export function readWeapons(bundles: ModBundle[], files: ModFile[]): ModWeapon[]
           seen.add(resolved.path);
           const source = byPath.get(resolved.path) ?? '';
           noteRequires(source, resolved.path);
-          const next = readRecord(source);
+          const next = readRecord(source, files, bundle.dir);
           if (next.record) {
             parsed = next;
             recordPath = resolved.path;

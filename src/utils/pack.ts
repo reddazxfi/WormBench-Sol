@@ -271,6 +271,23 @@ export function retargetWeaponArt(
       }
     : project.fireSequence;
 
+  const armageddon = project.armageddon?.payloads?.some((p) => p.inlineBeam?.soundPath)
+    ? {
+        ...project.armageddon,
+        payloads: project.armageddon.payloads.map((p) =>
+          p.inlineBeam?.soundPath
+            ? {
+                ...p,
+                inlineBeam: {
+                  ...p.inlineBeam,
+                  soundPath: move(p.inlineBeam.soundPath) ?? p.inlineBeam.soundPath,
+                },
+              }
+            : p,
+        ),
+      }
+    : project.armageddon;
+
   const carriedArt = project.carriedLua?.art;
   const carriedLua = project.carriedLua
     ? {
@@ -312,6 +329,7 @@ export function retargetWeaponArt(
     customSprites,
     actorBase,
     fireSequence,
+    armageddon,
     carriedLua,
   };
 }

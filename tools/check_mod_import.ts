@@ -3882,6 +3882,129 @@ for (const target of ['main', 'bit', 'all'] as const) {
   );
 }
 
+// ---- Standalone inline Armageddon sky-beam payloads round-trip without sibling weapons ----
+{
+  const inlineArmaFiles: ModFile[] = [
+    {
+      path: 'inline_geddon/mod.toml',
+      text: [
+        'id = "wfws.inline_geddon"',
+        'name = "Inline Geddon"',
+        'version = "1.0.0"',
+        'api_version = 5',
+        'format_version = 2',
+        'dependencies = ["wfws.sdk", "px.electric", "wf.sdk"]',
+        '',
+        '[[components]]',
+        'id = "wfws.inline_geddon"',
+        'type = "weapon"',
+        'name = "Inline Geddon"',
+        'entry = "weapons/inline_geddon.lua"',
+      ].join('\n'),
+    },
+    {
+      path: 'inline_geddon/weapons/inline_geddon.lua',
+      text: [
+        'local arma = require("wf-lib/wfws_armageddon")',
+        'local zap',
+        'local taze_mine',
+        'local trail = require("wf-lib/effects/trail")',
+        'local fx = require("wf-lib/effects/px_effects")',
+        'return {',
+        '  defaults = { ammo = { round_start = 2 } },',
+        '  install = function(ctx)',
+        '    zap = require("wf-lib/electric/damage")',
+        '    taze_mine = require("wf-lib/electric/taze_mine")',
+        '    fx.install{ trail = false, depth = { burst = wa.depth.FRONT } }',
+        '    arma.install(ctx, {',
+        '      count = 20,',
+        '      interval_ms = 160,',
+        '      interval_jitter_ms = 40,',
+        '      spawn_height = 696,',
+        '      angle_from = -30,',
+        '      angle_to = 30,',
+        '      speed = 20,',
+        '      speed_variation = 2,',
+        '      sound_id = 48,',
+        '      sound_chance_pct = 100,',
+        '      focus_camera = true,',
+        '      camera_shake = true,',
+        '      stop_on_turn_end = false,',
+        '      max_concurrent_beams = 24,',
+        '      payloads = {',
+        '        {',
+        '          kind = "beam",',
+        '          weapon = "wfws.inline_geddon.electric",',
+        '          weight = 100,',
+        '          sequence_mode = "ignore",',
+        '          max_sequence = 5,',
+        '          seq_interval_ms = 80,',
+        '          penetration_pct = 50,',
+        '          beam = {',
+        '            reach = "instant",',
+        '            buffer = 40,',
+        '            hold = 12,',
+        '            fade = 10,',
+        '            dissipate = "fade",',
+        '            look = "ribbon",',
+        '            path = "straight",',
+        '            points = 16,',
+        '            core0 = 20,',
+        '            core1 = 20,',
+        '            glow0 = 40,',
+        '            glow1 = 20,',
+        '            color = 0x7A7AFF,',
+        '            depth = wa.depth.FRONT,',
+        '            range = 420,',
+        '            stop_on_terrain = true,',
+        '            hits = "corridor",',
+        '            width = 18,',
+        '            damage = { 25, 25 },',
+        '            interact = "hit",',
+        '            kind = "bullet",',
+        '            taze_mines = true,',
+        '            on_before_hit = function(o) if o and o.kind == "worm" and zap then zap.set_message_electric(20, 0, -1) end end,',
+        '            on_taze_mine = function(m, w) taze_mine.taze(m, { owner = w }) end,',
+        '            spare_shooter = false,',
+        '            live_aim = false,',
+        '            detached = true,',
+        '          },',
+        '        },',
+        '      },',
+        '    })',
+        '    wa.weapons.replace{',
+        '      name = "Inline Geddon",',
+        '      copy_from = "stock.armageddon",',
+        '      sprites = { trail.BEAM, trail.GLOW, fx.SPARK, fx.BLOB, fx.SMOKE },',
+        '      on_fire = function(ev) arma.fire(ev) end,',
+        '    }',
+        '  end,',
+        '}',
+      ].join('\n'),
+    },
+  ];
+  const iaWep = readWeapons(readBundles(inlineArmaFiles), inlineArmaFiles)[0];
+  const iaImp = await importBundleWeapon(iaWep, inlineArmaFiles);
+  const iaSlot = iaImp.project.armageddon?.payloads?.[0];
+  const iaReemit = generateLuaCode({
+    ...fullProject(project('WF 98 Sentry Ballistic Turret')!, 'Inline Geddon'),
+    ...iaImp.project,
+    id: 'wfws.inline_geddon',
+  } as WeaponProject);
+  check(
+    'inline Armageddon sky-beam payload imports and re-emits electric taze + taze_mines with zero blockers',
+    iaImp.blocking.length === 0 &&
+      !!iaSlot?.inlineBeam &&
+      iaSlot.inlineBeam.electricTaze === true &&
+      iaSlot.inlineBeam.electricTazeMines === true &&
+      iaSlot.inlineBeam.beam.damageMin === 25 &&
+      iaSlot.inlineBeam.beam.color.toLowerCase() === '#7a7aff' &&
+      iaReemit.includes('set_message_electric') &&
+      iaReemit.includes('taze_mines = true'),
+    JSON.stringify({ blocking: iaImp.blocking, inlineBeam: iaSlot?.inlineBeam ? { taze: iaSlot.inlineBeam.electricTaze, tazeMines: iaSlot.inlineBeam.electricTazeMines, color: iaSlot.inlineBeam.beam.color } : null }),
+  );
+}
+
 if (failures.length > 0) {
   console.error(`\n${failures.length} check(s) failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);

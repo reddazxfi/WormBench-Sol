@@ -2605,6 +2605,19 @@ export interface ArmageddonBeamRules {
   penetrationPct?: number;
 }
 
+/** Inline sky-beam payload carried directly inside `arma.install` without a sibling donor weapon. */
+export interface ArmageddonInlineBeam {
+  beam: BeamConfig;
+  electricTaze?: boolean;
+  electricTazeMines?: boolean;
+  explosionEffect?: ExplosionEffectConfig;
+  fireSequenceIntervalMs?: number;
+  fireSequenceSpreadDeg?: number;
+  /** Preserved bundle-relative launch WAV path (e.g. `sounds/beamgeddon/beam_launch.wav`). */
+  soundPath?: string;
+  soundFile?: File;
+}
+
 export interface ArmageddonPayloadSlot {
   id: string;
   source: ArmageddonPayloadSource;
@@ -2618,6 +2631,7 @@ export interface ArmageddonPayloadSlot {
   overrideClusterFuse?: number;
   mineRules?: ArmageddonMineRules;
   beamRules?: ArmageddonBeamRules;
+  inlineBeam?: ArmageddonInlineBeam;
 }
 
 export interface ArmageddonConfig {

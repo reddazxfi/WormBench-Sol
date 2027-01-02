@@ -200,6 +200,8 @@ export function carryClosure(
   folder = '',
   /** What the generator will emit, so an identical declaration is not carried twice. */
   emitted = '',
+  /** Bundle-relative asset paths owned verbatim by carried `lib/*.lua` modules. */
+  pinnedAssets?: Set<string>,
 ): CarryResult {
   const param = split.install?.param ?? 'ctx';
   /** The bundle dependencies a carried `require` needs, in the order they appear. */
@@ -458,7 +460,7 @@ export function carryClosure(
     // `sprites/<mod>/` and `sounds/<mod>/`, so a carried `sprite =
     // "sprites/vortex/hold.png"` has to name the folder the file is written to
     // or the call fails when it runs.
-    const moved = rewriteBundlePaths(fixed, folder);
+    const moved = rewriteBundlePaths(fixed, folder, pinnedAssets);
     const relocated = rewriteEffectsSpritePaths(moved.text);
     return {
       text: relocated,
@@ -616,6 +618,7 @@ export function rewriteEffectsSpritePaths(text: string): string {
 export function rewriteBundlePaths(
   text: string,
   folder: string,
+  pinnedAssets?: Set<string>,
 ): { text: string; moves: { source: string; target: string }[] } {
   if (!folder) return { text, moves: [] };
   const moves: { source: string; target: string }[] = [];
@@ -630,6 +633,14 @@ export function rewriteBundlePaths(
     /(["'])((?:sprites|sounds)\/[^/"']+\/[^"']+)\1/g,
     (whole, quote: string, path: string, offset: number) => {
       if (masked1[offset] !== quote) return whole;
+      if (pinnedAssets?.has(path)) {
+        const key = `${path},${path}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          moves.push({ source: path, target: path });
+        }
+        return whole;
+      }
       const slash = path.indexOf('/');
       const kind = path.slice(0, slash);
       const file = path.slice(path.indexOf('/', slash + 1) + 1);
@@ -743,6 +754,14 @@ function extractLibAssetPaths(
       if (!full.startsWith(fullPrefix)) continue;
       const tail = full.slice(fullPrefix.length);
       if (!tail || tail.includes('/') || !/\.(png|gif|wav)$/i.test(tail)) continue;
+      if (
+        tail === 'silent.png' ||
+        tail === 'icon.png' ||
+        tail === 'mod_icon.png' ||
+        /^worm_[a-z0-9_]+\.png$/i.test(tail)
+      ) {
+        continue;
+      }
       children.push(`${relPrefix}${tail}`);
     }
     children.sort((a, b) => a.localeCompare(b));

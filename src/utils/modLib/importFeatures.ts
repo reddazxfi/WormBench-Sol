@@ -19,6 +19,7 @@
 import type {
   ArmageddonBeamRules,
   ArmageddonConfig,
+  ArmageddonInlineBeam,
   ArmageddonMineRules,
   ArmageddonPayloadSlot,
   ArmageddonPayloadSource,
@@ -140,6 +141,7 @@ import {
   mergeBeamPreBufferConfig,
 } from '../../data/beam';
 import { CLAIM_KEYS_CARRIED, CLAIM_KEYS_MODELLED } from '../../data/luaHooks';
+import { crossModuleConstants, matchingBrace, resolveTableStrings } from './luaStrings';
 import { NOT_GENERATED_MARKER, maskLuaCode } from '../luaText';
 import type { MeleeHit, MeleeSound } from '../../types/weapon';
 import {
@@ -1293,6 +1295,8 @@ export async function readBundleFeatures(args: {
   // aiming manager's `sb.hold(ctx, { ... })` call, which returns the same table
   // plus the Lua-only keys its layer draws with.
   const sbHold = readCallTable(moduleText, 'sb.hold');
+  const modConstants = crossModuleConstants(moduleText, files, bundleDir);
+  if (sbHold) resolveTableStrings(sbHold.table, sbHold.text, modConstants);
   const sourceHold = source?.hold;
   const holdTable = isTable(sourceHold)
     ? sourceHold
@@ -1948,6 +1952,7 @@ export async function readBundleFeatures(args: {
   // ---- sprite builder -----------------------------------------------------
   const flight = readCallTable(moduleText, 'sb.flight');
   if (flight) {
+    resolveTableStrings(flight.table, flight.text, modConstants);
     const f = flight.table;
     const sheetPath = str(f.sheet) ?? resolveTopSheetInTable(flight.text, collectLocalStrings());
     const sheet = await readAsset(files, bundleDir, sheetPath);
@@ -4717,10 +4722,30 @@ export async function readBundleFeatures(args: {
     if (bool(t.stop_on_turn_end) !== undefined) arma.stopOnTurnEnd = bool(t.stop_on_turn_end)!;
 
     if (isTable(t.payloads)) {
+      const payloadTexts: string[] = [];
+      const maskedArma = maskLuaCode(armaCall.text);
+      const payKey = /\bpayloads\s*=\s*\{/.exec(maskedArma);
+      if (payKey) {
+        const payOpen = payKey.index + payKey[0].length - 1;
+        const payClose = matchingBrace(maskedArma, payOpen);
+        if (payClose > payOpen) {
+          let cursor = payOpen + 1;
+          while (cursor < payClose) {
+            const braceAt = maskedArma.indexOf('{', cursor);
+            if (braceAt < 0 || braceAt >= payClose) break;
+            const braceEnd = matchingBrace(maskedArma, braceAt);
+            if (braceEnd < 0 || braceEnd > payClose) break;
+            payloadTexts.push(armaCall.text.slice(braceAt, braceEnd + 1));
+            cursor = braceEnd + 1;
+          }
+        }
+      }
+
       const parsedPayloads: ArmageddonPayloadSlot[] = [];
       for (let i = 1; i <= 3; i += 1) {
         const entry = t.payloads[i];
         if (!isTable(entry)) break;
+        const entryText = payloadTexts[i - 1] ?? '';
         const rawWep = str(entry.weapon) ?? '';
         const exprText =
           typeof entry.weapon === 'object' &&
@@ -4784,6 +4809,213 @@ export async function readBundleFeatures(args: {
             penetrationPct: Math.max(0, Math.min(100, Math.round(num(entry.penetration_pct) ?? 50))),
           };
           slot.beamRules = br;
+        }
+        if (isTable(entry.beam)) {
+          const bt = entry.beam;
+          const beam: BeamConfig = cloneBeamConfig(DEFAULT_BEAM);
+          beam.enabled = true;
+          const reach = str(bt.reach);
+          const growVal = num(bt.grow);
+          beam.growFrames =
+            reach === 'instant'
+              ? 0
+              : growVal !== undefined
+                ? Math.max(0, Math.round(growVal))
+                : reach === 'progressive'
+                  ? DEFAULT_BEAM.growFrames
+                  : 0;
+          const ge = str(bt.grow_ease);
+          if (ge === 'linear' || ge === 'out' || ge === 'in') beam.growEase = ge as BeamGrowEase;
+          if (num(bt.buffer) !== undefined) beam.bufferFrames = Math.max(0, Math.round(num(bt.buffer)!));
+          beam.followAim = false;
+          if (num(bt.hold) !== undefined) beam.holdFrames = Math.max(1, Math.round(num(bt.hold)!));
+          if (num(bt.fade) !== undefined) beam.fadeFrames = Math.max(0, Math.round(num(bt.fade)!));
+          const diss = str(bt.dissipate);
+          if (diss === 'fade' || diss === 'retract' || diss === 'dissolve') beam.fadeMode = diss as BeamFadeMode;
+          const lk = str(bt.look);
+          if (lk === 'ribbon' || lk === 'trail') beam.look = lk as BeamLookKind;
+          beam.artStyle = beamArtStyleFromPath(str(bt.sprite) ?? str(bt.glow_sprite));
+          const pt = str(bt.path);
+          if (pt === 'straight' || pt === 'arc' || pt === 'jagged') beam.path = pt as BeamPathKind;
+          if (num(bt.bulge) !== undefined) beam.bulge = num(bt.bulge)!;
+          if (num(bt.noise) !== undefined) beam.noise = num(bt.noise)!;
+          if (num(bt.points) !== undefined) beam.points = Math.max(2, Math.round(num(bt.points)!));
+          if (num(bt.branches) !== undefined) beam.branches = Math.max(0, Math.round(num(bt.branches)!));
+          if (num(bt.core0) !== undefined) beam.coreWidth = num(bt.core0)!;
+          if (num(bt.glow0) !== undefined) beam.glowWidth = num(bt.glow0)!;
+          if (num(bt.core1) !== undefined && num(bt.core1) !== beam.coreWidth) {
+            beam.tipWidth = num(bt.core1)!;
+          } else {
+            beam.tipWidth = 0;
+          }
+          const colorInt = num(bt.color);
+          if (colorInt !== undefined) {
+            beam.color = `#${Math.max(0, Math.min(0xffffff, Math.round(colorInt))).toString(16).padStart(6, '0')}`;
+          } else {
+            const br2 = num(bt.r);
+            const bg2 = num(bt.g);
+            const bb2 = num(bt.b);
+            if (br2 !== undefined && bg2 !== undefined && bb2 !== undefined) {
+              beam.color = hexColor(br2, bg2, bb2);
+            }
+          }
+          beam.rainbow = bool(bt.rainbow) ?? false;
+          beam.flicker =
+            typeof bt.flicker === 'boolean'
+              ? bt.flicker
+              : num(bt.flicker) !== undefined
+                ? num(bt.flicker)! > 0
+                : false;
+          const depthMatch = /\bdepth\s*=\s*wa\.depth\.(\w+)/.exec(entryText);
+          if (depthMatch?.[1] === 'FRONT' || depthMatch?.[1] === 'EFFECTS' || depthMatch?.[1] === 'OBJECTS') {
+            beam.depth = depthMatch[1] as BeamDepthBand;
+          } else if (depthMatch?.[1] === 'MIDGROUND') {
+            beam.depth = 'OBJECTS';
+          }
+          const hm = str(bt.hits);
+          if (hm === 'corridor' || hm === 'cone' || hm === 'first' || hm === 'none') beam.hurtMode = hm as BeamHurtMode;
+          if (num(bt.width) !== undefined) beam.width = num(bt.width)!;
+          if (num(bt.width0) !== undefined) beam.muzzleWidth = num(bt.width0)!;
+          if (num(bt.cone_deg) !== undefined) {
+            beam.coneAngleDeg = Math.max(1, Math.min(80, Math.round((num(bt.cone_deg)! / 2) * 10) / 10));
+          }
+          beam.hitCooldownFrames = num(bt.hit_cooldown) !== undefined ? Math.max(0, Math.round(num(bt.hit_cooldown)!)) : 0;
+          if (num(bt.range) !== undefined) beam.range = num(bt.range)!;
+          if (bool(bt.stop_on_terrain) !== undefined) beam.stopOnTerrain = bool(bt.stop_on_terrain)!;
+          if (isTable(bt.damage)) {
+            const dMin = num(bt.damage['1'] ?? bt.damage[1]);
+            const dMax = num(bt.damage['2'] ?? bt.damage[2]);
+            if (dMin !== undefined) beam.damageMin = Math.max(0, Math.round(dMin));
+            if (dMax !== undefined) beam.damageMax = Math.max(beam.damageMin, Math.round(dMax));
+          } else if (num(bt.damage) !== undefined) {
+            const d = Math.max(0, Math.round(num(bt.damage)!));
+            beam.damageMin = d;
+            beam.damageMax = d;
+          }
+          if (num(bt.poison) !== undefined) beam.poisonPower = clampPoisonPower(num(bt.poison)!);
+          if (num(bt.push) !== undefined) beam.push = num(bt.push)!;
+          if (num(bt.burn_push) !== undefined) beam.burnPush = num(bt.burn_push)!;
+          beam.interact = str(bt.interact) !== 'burn';
+          const bk = str(bt.kind);
+          if (bk === 'bullet' || bk === 'prod' || bk === 'drill' || bk === 'fire' || bk === 'arrow') {
+            beam.kind = bk as BeamHitKind;
+          }
+          beam.impactSparks = bool(bt.sparks) ?? false;
+          beam.hitBranches = bool(bt.hit_branches) ?? false;
+          beam.triggerMines = bool(bt.trigger_mines) ?? false;
+          if (num(bt.cut) !== undefined && num(bt.cut)! > 0) {
+            beam.terrainCut = true;
+            beam.cutShape = 'circle';
+            beam.cutRadius = num(bt.cut)!;
+          } else if (str(bt.cut_shape) === 'drill' || str(bt.cut_shape) === 'torch') {
+            beam.terrainCut = true;
+            beam.cutShape = str(bt.cut_shape) as 'drill' | 'torch';
+          } else {
+            beam.terrainCut = false;
+          }
+          if (isTable(bt.fire)) {
+            const fMode = str(bt.fire.mode);
+            beam.fire = {
+              enabled: true,
+              mode: fMode === 'trajectory' || fMode === 'both' ? fMode : 'impact',
+              count: Math.max(1, Math.round(num(bt.fire.count) ?? 4)),
+              durationMs: Math.max(200, Math.round(num(bt.fire.duration) ?? 2000)),
+              damage: Math.max(0, Math.round(num(bt.fire.damage) ?? 5)),
+              step: Math.max(12, Math.round(num(bt.fire.step) ?? 48)),
+            };
+          }
+          if (isTable(bt.pre_buffer)) {
+            const pb = bt.pre_buffer;
+            const pbRgb = rgbOf(pb);
+            const pbSprite = str(pb.sprite);
+            const pbArtStyle: BeamPreBufferConfig['artStyle'] = pbSprite
+              ? beamArtStyleFromPath(pbSprite)
+              : 'inherit';
+            const pbDepthMatch = /\bpre_buffer\s*=\s*\{[^}]*\bdepth\s*=\s*wa\.depth\.(\w+)/.exec(entryText);
+            const pbDepthBand = pbDepthMatch?.[1];
+            const pbDepth: BeamPreBufferConfig['depth'] =
+              pbDepthBand === 'FRONT' || pbDepthBand === 'EFFECTS' || pbDepthBand === 'OBJECTS'
+                ? (pbDepthBand as BeamDepthBand)
+                : pbDepthBand === 'MIDGROUND'
+                  ? 'OBJECTS'
+                  : 'inherit';
+            const pbReach = str(pb.reach);
+            const pbPath = str(pb.path);
+            beam.preBuffer = mergeBeamPreBufferConfig({
+              ...DEFAULT_BEAM_PRE_BUFFER,
+              enabled: true,
+              showBeam: bool(pb.show_beam) ?? true,
+              showOrb: bool(pb.show_orb) ?? true,
+              orbScale: num(pb.orb_scale) ?? 1,
+              orbMotes: num(pb.orb_motes) ?? 6,
+              range: num(pb.range) ?? 0,
+              stopOnTerrain: bool(pb.stop_on_terrain) ?? beam.stopOnTerrain,
+              reach:
+                pbReach === 'grow' || pbReach === 'full' || pbReach === 'converge'
+                  ? (pbReach as BeamPreBufferReach)
+                  : 'grow',
+              convergeSpread: num(pb.converge_spread) ?? 36,
+              path:
+                pbPath === 'straight' || pbPath === 'arc' || pbPath === 'jagged'
+                  ? (pbPath as BeamPathKind)
+                  : 'straight',
+              bulge: num(pb.bulge) ?? DEFAULT_BEAM_PRE_BUFFER.bulge,
+              noise: num(pb.noise) ?? DEFAULT_BEAM_PRE_BUFFER.noise,
+              points: num(pb.points) ?? DEFAULT_BEAM_PRE_BUFFER.points,
+              coreWidth: num(pb.core_width) ?? DEFAULT_BEAM_PRE_BUFFER.coreWidth,
+              tipWidth: num(pb.tip_width) ?? DEFAULT_BEAM_PRE_BUFFER.tipWidth,
+              glowWidth: num(pb.glow_width) ?? DEFAULT_BEAM_PRE_BUFFER.glowWidth,
+              endWidthScale: num(pb.end_width_scale) ?? DEFAULT_BEAM_PRE_BUFFER.endWidthScale,
+              color: pbRgb ? hexColor(pbRgb.r, pbRgb.g, pbRgb.b) : '',
+              rainbow: pb.rainbow === true,
+              alphaStart: num(pb.alpha_start) ?? DEFAULT_BEAM_PRE_BUFFER.alphaStart,
+              alphaEnd: num(pb.alpha_end) ?? DEFAULT_BEAM_PRE_BUFFER.alphaEnd,
+              pulse: num(pb.pulse) ?? DEFAULT_BEAM_PRE_BUFFER.pulse,
+              flicker: num(pb.flicker) ?? DEFAULT_BEAM_PRE_BUFFER.flicker,
+              artStyle: pbArtStyle,
+              depth: pbDepth,
+            });
+          }
+          const electricTaze = /set_message_electric/.test(entryText);
+          const electricTazeMines = bool(bt.taze_mines) === true;
+          beam.electricTaze = electricTaze;
+          let soundPath: string | undefined;
+          let soundFile: File | undefined;
+          if (num(bt.sound) !== undefined) {
+            beam.launchSound = { id: Math.max(0, Math.round(num(bt.sound)!)) };
+          } else {
+            const wavPath = str(bt.sound);
+            if (wavPath) {
+              soundPath = wavPath;
+              const loaded = await readAsset(files, bundleDir, wavPath);
+              if (loaded) {
+                soundFile = loaded.file;
+                beam.launchSound = {
+                  id: 0,
+                  file: {
+                    file: loaded.file,
+                    fileName: loaded.file.name,
+                    previewUrl: loaded.preview,
+                    size: loaded.bytes.length,
+                  },
+                };
+              }
+            }
+          }
+          const inlineBeam: ArmageddonInlineBeam = {
+            beam,
+            ...(electricTaze ? { electricTaze: true } : {}),
+            ...(electricTazeMines ? { electricTazeMines: true } : {}),
+            ...(num(entry.seq_interval_ms) !== undefined
+              ? { fireSequenceIntervalMs: Math.max(20, Math.round(num(entry.seq_interval_ms)!)) }
+              : {}),
+            ...(num(entry.seq_spread_deg) !== undefined && num(entry.seq_spread_deg)! > 0
+              ? { fireSequenceSpreadDeg: num(entry.seq_spread_deg)! }
+              : {}),
+            ...(soundPath ? { soundPath } : {}),
+            ...(soundFile ? { soundFile } : {}),
+          };
+          slot.inlineBeam = inlineBeam;
         }
         parsedPayloads.push(slot);
       }

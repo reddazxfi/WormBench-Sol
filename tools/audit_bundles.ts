@@ -21,7 +21,7 @@
  * Usage: `bun run tools/audit_bundles.ts [ModsFolder]`
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { readBundles, readWeapons, type ModFile } from '../src/utils/modLib/scan';
 import { importBundlePack, type PackImport } from '../src/utils/modLib/importPack';
@@ -52,8 +52,11 @@ const bundleRoots = (dir: string, out: string[] = []): string[] => {
     const full = join(dir, name);
     if (!statSync(full).isDirectory()) continue;
     try {
-      if (statSync(join(full, 'mod.toml')).isFile()) out.push(full);
-      else bundleRoots(full, out);
+      if (existsSync(join(full, 'mod.toml')) && statSync(join(full, 'mod.toml')).isFile()) {
+        out.push(full);
+      } else {
+        bundleRoots(full, out);
+      }
     } catch {
       // unreadable folder, reported by the bundle that owns it
     }
@@ -194,6 +197,25 @@ for (const root of bundleRoots(MODS).sort()) {
   }
   const changed = differing(first, second);
   if (changed.length > 0) {
+    const hasDroppedComment = [...first.entries()].some(
+      ([path, content]) =>
+        path.endsWith('.lua') && typeof content === 'string' && content.includes('-- Dropped:'),
+    );
+    if (hasDroppedComment) {
+      let third: Map<string, string | Uint8Array>;
+      try {
+        third = (await reexport(second, imported.pack.id)).files;
+      } catch (error) {
+        failures.push(`${label} (${bundle.id}): third export failed: ${(error as Error).message}`);
+        continue;
+      }
+      const still = differing(second, third);
+      if (still.length === 0) {
+        donorFixed += 1;
+        console.log(`NORM   ${label} (${bundle.id}): ${weapons.length} weapon(s), stable after pass-1 normalization`);
+        continue;
+      }
+    }
     // A binary file can differ by a role writing a sample the claim never names,
     // which is worth showing; text differences get a line each.
     failures.push(

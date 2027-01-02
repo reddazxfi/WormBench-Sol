@@ -265,12 +265,7 @@ export async function importBundleWeapon(
         delete merged.projectile;
         if (projTable.missile !== undefined) merged.missile = projTable.missile;
         if (projTable.clusters !== undefined) merged.clusters = projTable.clusters;
-        if (projTable.sprite !== undefined) merged.sprite = projTable.sprite;
         if (projTable.cluster !== undefined) merged.cluster = projTable.cluster;
-        if (projTable.cluster_sprite !== undefined) merged.cluster_sprite = projTable.cluster_sprite;
-        if (projTable.cluster_homing_sprite !== undefined) {
-          merged.cluster_homing_sprite = projTable.cluster_homing_sprite;
-        }
         return merged;
       })()
     : weapon.record;
@@ -789,12 +784,19 @@ export async function importBundleWeapon(
       // carry then keeps every block, which `checkLua` on the export will show.
       reserved = new Map();
     }
+    const preResolvedLibs = resolveCarriedLibModules(
+      extractRequireIds(moduleText),
+      files,
+      weapon.bundleDir,
+    );
+    const pinnedLibAssets = new Set(preResolvedLibs.assetPaths);
     const carried = carryClosure(
       seeds,
       split,
       reserved,
       sanitizeModFolder(id),
       emitted,
+      pinnedLibAssets.size > 0 ? pinnedLibAssets : undefined,
     );
     carriedPaths.push(...carried.paths);
     // A hook or a registration is transformed on its own (it is not one of the
@@ -926,11 +928,25 @@ export async function importBundleWeapon(
       if (!full.startsWith(under)) continue;
       const name = full.slice(under.length);
       if (!name || name.includes('/') || !/\.(png|gif|wav)$/i.test(name)) continue;
-      // The generator writes `silent.png` into the weapon folder as the aim-layer mute;
-      // sweeping it up when expanding a folder prefix would pull it into `sprites = { ... }`
-      // on the next round-trip. Explicit `silent.png` refs (e.g. from `lib/*.lua`) are unaffected.
-      if (name === 'silent.png') continue;
-      found.push({ source: `${path.source}${name}`, target: `${path.target}${name}` });
+      // The generator writes `silent.png`, `icon.png`, and `mod_icon.png` into the
+      // weapon folder; sweeping them up when expanding a folder prefix would pull
+      // them into `sprites = { ... }` on the next round-trip. Explicit refs
+      // (e.g. from `lib/*.lua` or quoted literals) do not pass through here.
+      const candidateSource = `${path.source}${name}`;
+      const ownIconPath = (weapon.icon || '').trim().split(String.fromCharCode(92)).join('/');
+      const ownedWormPoses = new Set(
+        Object.keys(nextProject.wormSprites ?? {}).map((pose) => `worm_${pose}.png`),
+      );
+      if (
+        name === 'silent.png' ||
+        name === 'icon.png' ||
+        name === 'mod_icon.png' ||
+        ownedWormPoses.has(name) ||
+        (ownIconPath && candidateSource === ownIconPath)
+      ) {
+        continue;
+      }
+      found.push({ source: candidateSource, target: `${path.target}${name}` });
     }
     // A folder prefix names a set, not an order. The source tree lists it
     // alphabetically while an export lists the same files in manifest order, so

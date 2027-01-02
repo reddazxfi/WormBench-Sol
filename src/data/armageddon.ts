@@ -195,6 +195,22 @@ export function cloneArmageddonPayload(slot: ArmageddonPayloadSlot): ArmageddonP
     ...slot,
     mineRules: slot.mineRules ? { ...slot.mineRules } : undefined,
     beamRules: slot.beamRules ? { ...slot.beamRules } : undefined,
+    inlineBeam: slot.inlineBeam
+      ? {
+          ...slot.inlineBeam,
+          beam: {
+            ...slot.inlineBeam.beam,
+            targets: { ...slot.inlineBeam.beam.targets },
+            chargeSound: { ...slot.inlineBeam.beam.chargeSound },
+            launchSound: { ...slot.inlineBeam.beam.launchSound },
+            impactSound: { ...slot.inlineBeam.beam.impactSound },
+            ...(slot.inlineBeam.beam.fire ? { fire: { ...slot.inlineBeam.beam.fire } } : {}),
+            ...(slot.inlineBeam.beam.preBuffer ? { preBuffer: { ...slot.inlineBeam.beam.preBuffer } } : {}),
+            ...(slot.inlineBeam.beam.impactBurst ? { impactBurst: { ...slot.inlineBeam.beam.impactBurst } } : {}),
+          },
+          ...(slot.inlineBeam.explosionEffect ? { explosionEffect: { ...slot.inlineBeam.explosionEffect } } : {}),
+        }
+      : undefined,
   };
 }
 
@@ -237,6 +253,13 @@ export function mergeArmageddonConfig(
         : undefined,
     mineRules: p.mineRules ? { ...p.mineRules } : undefined,
     beamRules: p.beamRules ? { ...p.beamRules } : undefined,
+    inlineBeam: p.inlineBeam
+      ? {
+          ...p.inlineBeam,
+          beam: { ...p.inlineBeam.beam },
+          ...(p.inlineBeam.explosionEffect ? { explosionEffect: { ...p.inlineBeam.explosionEffect } } : {}),
+        }
+      : undefined,
   }));
 
   return {
@@ -393,6 +416,13 @@ export function classifyArmageddonSlot(
   }
   const target = bundleWeapons.find((w) => w.id === slot.weaponId);
   if (!target) {
+    if (slot.inlineBeam) {
+      return {
+        kind: 'beam',
+        label: 'Sky beam (inline)',
+        warnings: [],
+      };
+    }
     return {
       kind: 'unsupported',
       label: 'Missing',
